@@ -37,9 +37,10 @@ runs init (client) -> blkcache -> the memory-backed block service. Rules:
             late reply as a stray, and read the NEW device; the new blkcache refused the old
             instance's registration with a different epoch and served its own.
   OWNER     a fork child registered a buffer, sent a request the block service holds for 2 s,
-            and exited while it was in flight; blkcache's reply to it was refused (the replacement
-            blkcache, ST1_CACHE_REPLACE new_tid, logged BLKCACHE_REPLY_REFUSED for READ_REG inside
-            the step: the request outlived its owner), blkcache swept the dead owner's
+            and exited while it was in flight; blkcache's reply to it was refused (the ORIGINAL
+            blkcache, INIT_BLKCACHE_SPAWN's child_tid, which the child called and the witness keeps
+            through this step, logged BLKCACHE_REPLY_REFUSED for READ_REG inside the step: the
+            request outlived its owner), blkcache swept the dead owner's
             registration (OWNERS_SWEPT count=1) and PM reaped the child (status 0).
   INJECTED  every line the smoke excuses from the core smokes' blocker scans is one the witness
             caused, in exactly that number: four VIRTIO_BLK_REPLY_REFUSED opcode=0x213 (three from

@@ -600,3 +600,237 @@ fn reply_timeout_settlement_lines_fit_one_printk_record_with_their_identity() {
         }
     }
 }
+
+/// Which step of NR 13 object mode the injected owners make fail (hosted-only failure injection;
+/// every other step is the production broad adapter).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fault {
+    /// Phase R: no contiguous extent (e.g. fragmented or exhausted memory).
+    Acquire,
+    /// Phase R: the object, once created, cannot be held.
+    Pin,
+    /// Phase R: the frames cannot be cleared.
+    Zero,
+    /// Phase M: the capability cannot be minted (e.g. a full CNode).
+    Mint,
+    /// Phase I: between validation and the install another request maps one page of the range,
+    /// so the install is refused after the object, the pin and the capability all exist.
+    ConcurrentMap,
+}
+
+struct Injected<'a> {
+    inner: crate::kernel::syscall::vm::BroadVmOwners<'a>,
+    fault: Fault,
+    /// The page another request maps under `ConcurrentMap`, and the capability it got.
+    intruder: Option<(usize, u64)>,
+    rolled_back: Option<crate::kernel::syscall::vm_txn::VmTxnEvent>,
+}
+
+impl crate::kernel::syscall::vm_txn::VmMapOwners for Injected<'_> {
+    fn caller_tid(&self) -> Option<u64> {
+        self.inner.caller_tid()
+    }
+    fn caller_asid(&self, tid: u64) -> Option<crate::kernel::vm::Asid> {
+        self.inner.caller_asid(tid)
+    }
+    fn resolve_address_space_cap(
+        &self,
+        tid: u64,
+        cap: CapId,
+    ) -> Result<crate::kernel::vm::Asid, super::KernelError> {
+        self.inner.resolve_address_space_cap(tid, cap)
+    }
+    fn caller_cnode(&self, tid: u64) -> Option<crate::kernel::capabilities::CNodeId> {
+        self.inner.caller_cnode(tid)
+    }
+    fn is_page_mapped(
+        &self,
+        asid: crate::kernel::vm::Asid,
+        virt: VirtAddr,
+    ) -> Result<bool, super::KernelError> {
+        self.inner.is_page_mapped(asid, virt)
+    }
+    fn acquire_object(
+        &mut self,
+        flags: crate::kernel::vm::PageFlags,
+    ) -> Result<(u64, crate::kernel::vm::PhysAddr), super::KernelError> {
+        self.inner.acquire_object(flags)
+    }
+    fn pin_object(&mut self, object_id: u64) -> bool {
+        self.fault != Fault::Pin && self.inner.pin_object(object_id)
+    }
+    fn unpin_object(&mut self, object_id: u64) {
+        self.inner.unpin_object(object_id)
+    }
+    fn settle_displaced_hold(&mut self, object_id: u64, phys: crate::kernel::vm::PhysAddr) -> bool {
+        self.inner.settle_displaced_hold(object_id, phys)
+    }
+    fn release_unminted_object(&mut self, object_id: u64) {
+        self.inner.release_unminted_object(object_id)
+    }
+    fn mint_frame_cap(
+        &mut self,
+        object_id: u64,
+        phys: crate::kernel::vm::PhysAddr,
+    ) -> Result<CapId, super::KernelError> {
+        if self.fault == Fault::Mint {
+            return Err(super::KernelError::CapabilityFull);
+        }
+        self.inner.mint_frame_cap(object_id, phys)
+    }
+    fn install_and_account(
+        &mut self,
+        asid: crate::kernel::vm::Asid,
+        flags: crate::kernel::vm::PageFlags,
+        records: &mut [crate::kernel::syscall::vm_txn::PageRecord],
+    ) -> Result<(), (usize, super::KernelError)> {
+        self.inner.install_and_account(asid, flags, records)
+    }
+    fn remove_committed_pages(
+        &mut self,
+        asid: crate::kernel::vm::Asid,
+        records: &mut [crate::kernel::syscall::vm_txn::PageRecord],
+    ) {
+        self.inner.remove_committed_pages(asid, records)
+    }
+    fn complete_shootdown(&mut self, asid: crate::kernel::vm::Asid, virt: VirtAddr) -> bool {
+        self.inner.complete_shootdown(asid, virt)
+    }
+    fn release_provisional_cap(
+        &mut self,
+        cnode: crate::kernel::capabilities::CNodeId,
+        frame: crate::kernel::syscall::vm_txn::ProvisionalFrame,
+    ) -> crate::kernel::syscall::vm_txn::ProvisionalReleaseOutcome {
+        self.inner.release_provisional_cap(cnode, frame)
+    }
+    fn account_released_cap(&mut self, frame: crate::kernel::syscall::vm_txn::ProvisionalFrame) {
+        self.inner.account_released_cap(frame)
+    }
+    fn note(&mut self, event: crate::kernel::syscall::vm_txn::VmTxnEvent) {
+        if matches!(
+            event,
+            crate::kernel::syscall::vm_txn::VmTxnEvent::RolledBack { .. }
+        ) {
+            self.rolled_back = Some(event);
+        }
+        self.inner.note(event)
+    }
+    fn acquire_contiguous_object(
+        &mut self,
+        pages: usize,
+        flags: crate::kernel::vm::PageFlags,
+    ) -> Result<(u64, crate::kernel::vm::PhysAddr), super::KernelError> {
+        if self.fault == Fault::Acquire {
+            return Err(super::KernelError::MemoryObjectFull);
+        }
+        self.inner.acquire_contiguous_object(pages, flags)
+    }
+    fn zero_object_frames(&mut self, phys: crate::kernel::vm::PhysAddr, pages: usize) -> bool {
+        self.fault != Fault::Zero && self.inner.zero_object_frames(phys, pages)
+    }
+    fn install_object_fresh(
+        &mut self,
+        asid: crate::kernel::vm::Asid,
+        flags: crate::kernel::vm::PageFlags,
+        records: &mut [crate::kernel::syscall::vm_txn::PageRecord],
+    ) -> Result<(), (usize, super::KernelError)> {
+        if self.fault == Fault::ConcurrentMap {
+            // Another request maps the third page now, through the production handler.
+            let page = records[2].virt.0 as usize;
+            let (ok, frame) = anon(self.inner.kernel, page, PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+            assert!(ok, "the concurrent mapping succeeds");
+            self.intruder = Some((page, frame.ret2() as u64));
+        }
+        self.inner.install_object_fresh(asid, flags, records)
+    }
+}
+
+/// **NR 13 object mode is all or nothing after it has acquired something** (hosted-only failure
+/// injection). Each step that can fail once resources exist — the contiguous extent, the pin,
+/// the zeroing, the capability, and an install refused by a mapping that appeared after
+/// validation — is made to fail in turn. Each request fails, rolls back at the phase that owns
+/// the failure, and leaves free frames, live objects, the caller's capability slots and the
+/// range exactly as they were; the pages are not mapped and nothing is pinned.
+#[test]
+fn object_mode_rolls_back_completely_from_every_failure_after_acquisition() {
+    use crate::kernel::syscall::vm_txn::{VmRollbackReason as R, VmTxnEvent as E};
+    big_stack(|| {
+        const BASE: usize = 0x90_0000;
+        const PAGES: usize = 4;
+        let mut state = task0_with_asid();
+        // Warm the allocator and the CNode so that a first allocation's one-time growth is not
+        // mistaken for a leak.
+        let (ok, frame) = anon(&mut state, BASE, PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok);
+        assert!(release(&mut state, frame.ret2() as u64, BASE, PAGE_SIZE));
+        let before = snapshot(&state);
+        for (fault, reason, released) in [
+            (Fault::Acquire, R::FrameAlloc, 0),
+            (Fault::Pin, R::FrameAlloc, 1),
+            (Fault::Zero, R::FrameAlloc, 1),
+            (Fault::Mint, R::CapabilityMint, 1),
+            (Fault::ConcurrentMap, R::PageTableUpdate, 1),
+        ] {
+            let mut owners = Injected {
+                inner: crate::kernel::syscall::vm::BroadVmOwners { kernel: &mut state },
+                fault,
+                intruder: None,
+                rolled_back: None,
+            };
+            let got = crate::kernel::syscall::vm_txn::run_vm_anon_object_transaction(
+                &mut owners,
+                BASE,
+                PAGES * PAGE_SIZE,
+                RW,
+            );
+            let (rolled_back, intruder) = (owners.rolled_back, owners.intruder);
+            assert!(got.is_err(), "{fault:?} must fail the request");
+            assert_eq!(
+                rolled_back,
+                Some(E::RolledBack {
+                    reason,
+                    released,
+                    retained: 0
+                }),
+                "{fault:?} rolls back at its own phase and retains nothing"
+            );
+            if let Some((page, cap)) = intruder {
+                // The other request's page is its own, untouched; it releases it.
+                assert!(
+                    mapped(&state, page),
+                    "the concurrent mapping was not displaced"
+                );
+                assert!(release(&mut state, cap, page, PAGE_SIZE));
+            }
+            for i in 0..PAGES {
+                assert!(
+                    !mapped(&state, BASE + i * PAGE_SIZE),
+                    "{fault:?}: page {i} stayed unmapped"
+                );
+            }
+            assert_eq!(
+                snapshot(&state),
+                before,
+                "{fault:?}: frames, objects and capability slots are back"
+            );
+            assert!(
+                state.with_memory_state(|m| m
+                    .memory_objects
+                    .iter()
+                    .flatten()
+                    .all(|o| o.pin_refcount == 0)),
+                "{fault:?}: nothing is left pinned"
+            );
+        }
+        // And the same request, with nothing injected, still succeeds afterwards.
+        let (ok, frame) = anon(&mut state, BASE, PAGES * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok);
+        assert!(release(
+            &mut state,
+            frame.ret2() as u64,
+            BASE,
+            PAGES * PAGE_SIZE
+        ));
+        assert_eq!(snapshot(&state), before);
+    });
+}
