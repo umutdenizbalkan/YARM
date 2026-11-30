@@ -1152,6 +1152,89 @@ impl KernelState {
     /// Returns `(object_id, phys)`. The object is unreachable until
     /// [`Self::mint_anonymous_frame_cap`] publishes a slot for it: no capability names it, so no
     /// enumerator — including Fork's cspace walk — can see it.
+    /// STORAGE-TRANSPORT1 (NR 13 object mode) — rank 6, ONE acquisition: `pages` contiguous frames
+    /// and ONE anonymous allocator-owned object describing them, with no capability. If the slot
+    /// install refuses, the whole extent goes back to the allocator in the same acquisition, so a
+    /// refusal leaves the frame allocator and the object table exactly as they were.
+    pub(crate) fn alloc_contiguous_anonymous_object_locked(
+        memory: &mut MemorySubsystem,
+        pages: usize,
+        max_objects: usize,
+    ) -> Result<(u64, PhysAddr), KernelError> {
+        if pages == 0 {
+            return Err(KernelError::MemoryObjectFull);
+        }
+        let len = pages
+            .checked_mul(crate::kernel::vm::PAGE_SIZE)
+            .ok_or(KernelError::MemoryObjectFull)?;
+        let phys = PhysAddr(
+            kernel_mut(&mut memory.frame_allocator)
+                .alloc_contiguous(pages)
+                .map_err(|err| match err {
+                    FrameAllocError::OutOfMemory => KernelError::MemoryObjectFull,
+                    _ => KernelError::Vm(VmError::Full),
+                })?,
+        );
+        match Self::create_memory_object_slot_locked(
+            memory,
+            phys,
+            len,
+            MemoryObjectKind::Anonymous,
+            max_objects,
+        ) {
+            Ok(id) => {
+                super::storage_ledger::note_object_mode_created(id);
+                Ok((id, phys))
+            }
+            Err(e) => {
+                let _ = kernel_mut(&mut memory.frame_allocator).free_contiguous(phys.0, pages);
+                Err(e)
+            }
+        }
+    }
+
+    /// The broad twin of [`Self::alloc_contiguous_anonymous_object_locked`].
+    pub(crate) fn alloc_contiguous_anonymous_object_without_cap(
+        &mut self,
+        pages: usize,
+    ) -> Result<(u64, PhysAddr), KernelError> {
+        let max_objects = self.runtime_capacity_config().max_memory_objects;
+        self.with_memory_state_mut(|memory| {
+            Self::alloc_contiguous_anonymous_object_locked(memory, pages, max_objects)
+        })
+    }
+
+    /// STORAGE-TRANSPORT1 — zero `pages` frames from `phys` through the kernel's direct map.
+    /// Hosted builds model user memory sparsely by `(asid, va)`, so a frame there holds no
+    /// previous owner's bytes and there is nothing to clear.
+    /// Returns `false`, having written nothing, when any page lies outside the direct map: the
+    /// caller must then refuse rather than hand out frames it could not clear.
+    pub(crate) fn zero_frames(phys: PhysAddr, pages: usize) -> bool {
+        #[cfg(not(feature = "hosted-dev"))]
+        {
+            let page_ptr = |page: usize| {
+                Self::phys_to_direct_map_ptr(phys.0 + (page * crate::kernel::vm::PAGE_SIZE) as u64)
+            };
+            if (0..pages).any(|page| page_ptr(page).is_none()) {
+                return false;
+            }
+            for page in 0..pages {
+                if let Some(ptr) = page_ptr(page) {
+                    // SAFETY: the frame was just taken from the allocator; no capability and no
+                    // page table names it, and the direct map covers it (checked above; the same
+                    // translation `copy_to_user_locked` writes every user frame through).
+                    unsafe { core::ptr::write_bytes(ptr, 0, crate::kernel::vm::PAGE_SIZE) };
+                }
+            }
+            true
+        }
+        #[cfg(feature = "hosted-dev")]
+        {
+            let _ = (phys, pages);
+            true
+        }
+    }
+
     pub(crate) fn alloc_anonymous_object_without_cap(
         &mut self,
     ) -> Result<(u64, PhysAddr), KernelError> {

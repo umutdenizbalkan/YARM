@@ -93,6 +93,11 @@ pub mod syscall {
     pub const SYSCALL_CAP_RELINQUISH_NR: usize = 22;
     /// NR 22 success marker in `ret2`. Must match `kernel::syscall`.
     pub const CAP_RELINQUISH_STATUS_DONE: usize = 1;
+    /// STORAGE-TRANSPORT1 (ABI v16) — NR 13 `args[4]` bit 0: see [`vm_anon_map_object`].
+    /// Must match `kernel::syscall`.
+    pub const VM_ANON_F_OBJECT: usize = 1;
+    /// The largest NR 13 object, in pages. Must match `kernel::syscall`.
+    pub const VM_ANON_OBJECT_MAX_PAGES: usize = 16;
     /// NR 20 flag: the request is an absolute time on its clock (`kernel::syscall::clock`).
     pub const TIMER_ABSTIME: usize = 1;
     /// The clock ids (`kernel::timekeeping`).
@@ -990,6 +995,105 @@ pub mod syscall {
         }
     }
 
+    /// STORAGE-TRANSPORT1 (ABI v16) — NR 13 object mode: allocate ONE zeroed system-RAM
+    /// MemoryObject covering `addr..addr+len` (rounded up to pages, at most
+    /// `VM_ANON_OBJECT_MAX_PAGES`), map it there, and return `(addr, mapped_len, cap)`. `prot` must
+    /// include READ and must not include EXEC; every page of the range must be unmapped. All or
+    /// nothing: on any error nothing is mapped, held or allocated.
+    ///
+    /// The capability is the owner's handle: send it (NR 1 large send) to share the buffer, and
+    /// release everything with [`release_shared_region_range`]`(cap, addr, mapped_len)` (NR 4
+    /// explicit form), which unmaps the owner's range, revokes every delegated copy and returns the
+    /// frames once nothing else references them.
+    ///
+    /// # Safety
+    /// Architecture syscall ABI entry; the range must be one the caller does not otherwise use.
+    pub unsafe fn vm_anon_map_object(
+        addr: usize,
+        len: usize,
+        prot: usize,
+    ) -> core::result::Result<(usize, usize, u64), SyscallError> {
+        const SYSCALL_VM_ANON_MAP_NR: usize = 13;
+        let args = [0, addr, len, prot, VM_ANON_F_OBJECT, 0];
+        // SAFETY: architecture syscall ABI entry.
+        let ret = unsafe { crate::arch::raw_syscall(SYSCALL_VM_ANON_MAP_NR, args) };
+        #[cfg(target_arch = "x86_64")]
+        if ret.error != 0 {
+            return Err(decode_syscall_error(ret.error));
+        }
+        // AArch64 / RISC-V: an error leaves `ret1`/`ret2` zero; success always names a capability.
+        if ret.ret2 == 0 {
+            return Err(decode_syscall_error(ret.ret0));
+        }
+        Ok((ret.ret0, ret.ret1, ret.ret2 as u64))
+    }
+
+    /// A shared region taken off an endpoint by [`recv_shared_region_probe`].
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum ProbedMessage {
+        /// A region, mapped at the window's base: the receiver-local capability (release it with
+        /// [`release_shared_region_mapping`]) and the mapped length.
+        Region { cap: u64, len: usize },
+        /// An ordinary inline message (copied into the window and otherwise ignored).
+        Inline { len: usize },
+    }
+
+    /// STORAGE-TRANSPORT1 — take ONE queued message off `recv_ep` without blocking (NR 5,
+    /// deadline 0) into the page-aligned window `window..window+window_len`. A shared region is
+    /// mapped there — writable only if `write` (the map-intent word) and only if the transferred
+    /// capability allows it — and a receiver-local capability minted.
+    ///
+    /// No recv-v2 metadata is requested, deliberately: NR 5's metadata pointer is also the
+    /// map-intent word (`args[4]`), so the two cannot both be given; and the queued region receive
+    /// reports no sender. `Ok(None)` when nothing is queued.
+    ///
+    /// # Safety
+    /// The window must be unmapped, page-aligned, and at least as long as any region that may be
+    /// queued (a shorter window consumes the region and fails).
+    pub unsafe fn recv_shared_region_probe(
+        recv_ep: u64,
+        window: usize,
+        window_len: usize,
+        write: bool,
+    ) -> core::result::Result<Option<ProbedMessage>, SyscallError> {
+        const PAGE: usize = 4096;
+        if window == 0 || window % PAGE != 0 || window_len == 0 || window_len % PAGE != 0 {
+            return Err(SyscallError::InvalidArgs);
+        }
+        let intent = SYSCALL_RECV_MAP_INTENT_READ | if write { 0x2 } else { 0 };
+        let args = [recv_ep as usize, window, window_len, 0, intent, 0];
+        // SAFETY: architecture syscall ABI entry; the window is the caller's.
+        let ret = unsafe { crate::arch::raw_syscall(SYSCALL_IPC_RECV_TIMEOUT_NR, args) };
+        #[cfg(target_arch = "x86_64")]
+        if ret.error != 0 {
+            let err = decode_syscall_error(ret.error);
+            return if matches!(err, SyscallError::WouldBlock | SyscallError::TimedOut) {
+                Ok(None)
+            } else {
+                Err(err)
+            };
+        }
+        // AArch64 / RISC-V: an error zeroes `ret1`/`ret2`; every success leaves a capability or
+        // the no-transfer sentinel in `ret2`.
+        #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
+        if ret.ret2 == 0 {
+            let err = decode_syscall_error(ret.ret0);
+            return if matches!(err, SyscallError::WouldBlock | SyscallError::TimedOut) {
+                Ok(None)
+            } else {
+                Err(err)
+            };
+        }
+        let cap = ret.ret2 as u64;
+        // A region answers `(0, mapped_len, cap)` with a page-multiple length; an inline message
+        // answers `(sender, payload_len <= 128, cap-or-sentinel)`.
+        if cap != SYSCALL_NO_TRANSFER_CAP && ret.ret1 >= PAGE && ret.ret1 % PAGE == 0 {
+            Ok(Some(ProbedMessage::Region { cap, len: ret.ret1 }))
+        } else {
+            Ok(Some(ProbedMessage::Inline { len: ret.ret1 }))
+        }
+    }
+
     pub unsafe fn release_shared_region_mapping(
         cleanup_cap: u64,
     ) -> core::result::Result<usize, SyscallError> {
@@ -1197,6 +1301,58 @@ pub mod syscall {
     }
 
     #[inline]
+    /// STORAGE-TRANSPORT1 — [`ipc_recv_with_deadline`] without its per-call log line, for a
+    /// receive loop bounded by a clock deadline (`blkcache`'s correlated backend receive, which
+    /// asks for the whole remaining budget in ticks, `ticks_covering_ns`). Returns the payload and the transferred-capability lane.
+    ///
+    /// # Safety
+    /// Architecture syscall ABI entry.
+    pub unsafe fn ipc_recv_timeout_quiet(
+        ep_cap: u64,
+        timeout_ticks: u64,
+    ) -> core::result::Result<Option<Message>, SyscallError> {
+        let mut payload = [0u8; 2 + Message::MAX_PAYLOAD];
+        let mut meta = IpcRecvMetaV2 {
+            status: u64::MAX,
+            opcode: 0,
+            flags: 0,
+            payload_len: 0,
+            cap_id: SYSCALL_NO_TRANSFER_CAP,
+            recv_meta_flags: 0,
+            sender_tid: 0,
+        };
+        let args = [
+            ep_cap as usize,
+            payload.as_mut_ptr() as usize,
+            payload.len(),
+            timeout_ticks as usize,
+            (&mut meta as *mut IpcRecvMetaV2) as usize,
+            core::mem::size_of::<IpcRecvMetaV2>(),
+        ];
+        // SAFETY: architecture syscall ABI entry; the buffers outlive the call.
+        let ret = unsafe { crate::arch::raw_syscall(SYSCALL_IPC_RECV_TIMEOUT_NR, args) };
+        #[cfg(target_arch = "x86_64")]
+        if ret.error != 0 {
+            let err = decode_syscall_error(ret.error);
+            return if matches!(err, SyscallError::WouldBlock | SyscallError::TimedOut) {
+                Ok(None)
+            } else {
+                Err(err)
+            };
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
+        if ret.ret0 != 0 && meta.status == u64::MAX {
+            let err = decode_syscall_error(ret.ret0);
+            return if matches!(err, SyscallError::WouldBlock | SyscallError::TimedOut) {
+                Ok(None)
+            } else {
+                Err(err)
+            };
+        }
+        decode_recv_meta_v2(&meta, &payload).map(|r| Some(r.message))
+    }
+
+    #[inline]
     pub unsafe fn ipc_recv_with_deadline(
         ep_cap: u64,
         timeout_ticks: u64,
@@ -1397,6 +1553,10 @@ pub mod syscall {
             .map(|(gaps, elapsed, mask)| (gaps, elapsed, mask, crate::arch::CALLEE_SAVED_CHECKED))
     }
 
+    /// STORAGE-TRANSPORT1 (F10) — the largest request payload NR 6 carries: its frame is the
+    /// 2-byte opcode plus the payload, bounded by `Message::MAX_PAYLOAD`.
+    pub const IPC_CALL_MAX_PAYLOAD: usize = Message::MAX_PAYLOAD - 2;
+
     #[inline]
     pub(crate) fn ipc_call_prepare(
         msg: &Message,
@@ -1443,6 +1603,11 @@ pub mod syscall {
         // can reconstruct the application-level opcode. The kernel ABI only passes
         // raw bytes; msg.opcode is not carried in return registers.
         let (frame, frame_len, _tx_cap, _msg_flags) = ipc_call_prepare(msg);
+        // STORAGE-TRANSPORT1 (F10): a frame over the bound is refused here, before the kernel
+        // would refuse it, so the caller sees the same `InvalidArgs` and no send happens.
+        if frame_len > Message::MAX_PAYLOAD {
+            return Err(SyscallError::InvalidArgs);
+        }
         let args = [
             ep_cap as usize,
             frame.as_ptr() as usize,
@@ -1772,6 +1937,36 @@ pub mod syscall {
         // SAFETY: Uses architecture syscall ABI; startup_args lifetime covers the call.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_SPAWN_FROM_MEMORY_OBJECT_NR, args) };
         decode_spawn_return(ret)
+    }
+
+    /// STORAGE-TRANSPORT1 — [`spawn_from_memory_object`] that also provisions the child's admin
+    /// endpoint (NR 29 `arg5`, as VFS-CORRECT1B's NR 23 `arg4`): the child receives the RECEIVE end
+    /// in startup slot 17, the caller the SEND end. Returns `(tid, caller_cap, spawner_cap,
+    /// admin_send_cap)`.
+    ///
+    /// # Safety
+    /// As [`spawn_from_memory_object`].
+    pub unsafe fn spawn_from_memory_object_with_admin(
+        image_id: u64,
+        mo_cap: u64,
+        parent_pid: u64,
+        startup_args: &[u64; 18],
+    ) -> core::result::Result<(u64, u64, u64, u64), SyscallError> {
+        let mut out: u64 = 0;
+        let args = [
+            image_id as usize,
+            mo_cap as usize,
+            parent_pid as usize,
+            startup_args.as_ptr() as usize,
+            startup_args.len(),
+            (&mut out as *mut u64) as usize,
+        ];
+        // SAFETY: Uses architecture syscall ABI; `startup_args` and `out` outlive the call.
+        let ret = unsafe { crate::arch::raw_syscall(SYSCALL_SPAWN_FROM_MEMORY_OBJECT_NR, args) };
+        let (tid, caller, spawner) = decode_spawn_return(ret)?;
+        // SAFETY: the kernel wrote `out` (or the call failed above).
+        let admin = unsafe { core::ptr::read_volatile(&out) };
+        Ok((tid, caller, spawner, admin))
     }
 
     /// Reap a terminal faulted/exited/dead task after PM has successfully spawned
@@ -2190,6 +2385,34 @@ pub mod syscall {
             return Err(decode_syscall_error(ret.ret0));
         }
         Ok(ret.ret0 as u64)
+    }
+
+    /// STORAGE-TRANSPORT1 — the kernel's scheduler tick, in nanoseconds, on this port: what one
+    /// tick of an NR 1 / NR 5 `timeout_ticks` deadline means. The kernel arms such a deadline at
+    /// `now_tick + timeout_ticks` and settles it on that tick boundary, so the wait it gives is
+    /// anywhere in `((timeout_ticks - 1) * period, timeout_ticks * period]`. Equal to the kernel's
+    /// `SCHED_TICK_PERIOD_NS` (`BOOTSTRAP_TIMER_DEADLINE_TICKS * 1e9 / TIMER_COUNTER_HZ`, per
+    /// `src/arch/*/platform_layout.rs`); `scripts/check-contract-doc-enforcement.sh` checks it.
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "riscv64")))]
+    pub const SCHED_TICK_PERIOD_NS: u64 = 800_000_000;
+    /// See the x86_64 definition.
+    #[cfg(target_arch = "aarch64")]
+    pub const SCHED_TICK_PERIOD_NS: u64 = 50_000_000;
+    /// See the x86_64 definition.
+    #[cfg(target_arch = "riscv64")]
+    pub const SCHED_TICK_PERIOD_NS: u64 = 10_000_000;
+
+    /// STORAGE-TRANSPORT1 — the fewest `timeout_ticks` whose deadline cannot expire before `ns`
+    /// have passed, wherever in the current tick it is armed: `ceil(ns / period) + 1`.
+    #[must_use]
+    pub const fn ticks_covering_ns(ns: u64) -> u64 {
+        ns.div_ceil(SCHED_TICK_PERIOD_NS) + 1
+    }
+
+    /// STORAGE-TRANSPORT1 — the longest a [`ticks_covering_ns`]`(ns)` deadline can wait.
+    #[must_use]
+    pub const fn tick_window_max_ns(ns: u64) -> u64 {
+        ticks_covering_ns(ns) * SCHED_TICK_PERIOD_NS
     }
 
     /// SCHED-TIME-FOUNDATION1 — read `clock` (`CLOCK_MONOTONIC` or `CLOCK_REALTIME`) with NR 18.
@@ -3518,6 +3741,34 @@ mod tests {
     use crate::ipc::Message;
     use crate::runtime::{install_startup_arg_slots, startup_context};
     use crate::syscall::ipc_call_prepare;
+
+    /// STORAGE-TRANSPORT1 (F10) — the real NR 6 framing, at the largest advertised request: a
+    /// full block write chunk frames to exactly `MAX_PAYLOAD`; one byte more does not fit.
+    #[test]
+    fn st1_ipc_call_frames_the_largest_block_request_within_the_bound() {
+        use yarm_ipc_abi::block_abi::{
+            BLK_OP_WRITE, BLK_WRITE_F_FIRST, BLK_WRITE_MAX_CHUNK_BYTES, BlkWriteRequest,
+        };
+        let request = BlkWriteRequest {
+            request_id: 1,
+            flags: BLK_WRITE_F_FIRST,
+            device_id: 1,
+            lba: 2,
+            sector_offset: 0,
+            data_len: BLK_WRITE_MAX_CHUNK_BYTES as u32,
+            data: [0x77; BLK_WRITE_MAX_CHUNK_BYTES],
+        };
+        let payload = request.encode().expect("encode");
+        assert_eq!(payload.len(), crate::syscall::IPC_CALL_MAX_PAYLOAD);
+        let msg = Message::with_header(0, BLK_OP_WRITE, 0, None, &payload).expect("message");
+        let (frame, frame_len, _, _) = ipc_call_prepare(&msg);
+        assert_eq!(frame_len, Message::MAX_PAYLOAD);
+        assert_eq!(&frame[0..2], &BLK_OP_WRITE.to_le_bytes());
+        assert_eq!(&frame[2..frame_len], &payload[..]);
+        // The bae150be chunk (32 + 96 bytes) framed to 130.
+        let old = Message::with_header(0, BLK_OP_WRITE, 0, None, &[0u8; 128]).expect("message");
+        assert_eq!(ipc_call_prepare(&old).1, Message::MAX_PAYLOAD + 2);
+    }
 
     /// VFS-CORRECT1B — startup slots carry full-width capability IDs: a generation above 65,535
     /// puts an ID above `u32::MAX`, which `cap_from_slot` used to read as "no capability".

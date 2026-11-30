@@ -13,7 +13,7 @@ use crate::kernel::boot::TrapHandleError;
 /// FUTEX-ABS-BITSET1 — v13: NR 9 `FUTEX_FLAG_TIMED` names an ABSOLUTE `CLOCK_MONOTONIC` deadline
 /// (it named a relative tick timeout in v12), and NR 9 / NR 10 gain `FUTEX_FLAG_BITSET` and the
 /// mask in slot 4 (`doc/SYSCALL_ABI.md`).
-pub const SYSCALL_ABI_VERSION: u16 = 15;
+pub const SYSCALL_ABI_VERSION: u16 = 16;
 pub const SYSCALL_YIELD_NR: usize = 0;
 pub const SYSCALL_IPC_SEND_NR: usize = 1;
 pub const SYSCALL_IPC_RECV_NR: usize = 2;
@@ -64,6 +64,12 @@ pub const IPC_CALLER_SESSION_OP_ALIVE: usize = 1;
 pub const SYSCALL_CAP_RELINQUISH_NR: usize = 22;
 /// NR 22 success marker in `ret2` (an error leaves `ret1`/`ret2` zero on AArch64 and RISC-V).
 pub const CAP_RELINQUISH_STATUS_DONE: usize = 1;
+/// STORAGE-TRANSPORT1 (ABI v16) — NR 13 `args[4]` bit 0: allocate ONE zeroed system-RAM
+/// MemoryObject for the whole range, map it, and return its full-width capability in `ret2`.
+/// Clear: the per-page path, `args[4]` otherwise ignored and `ret2 = 0`, exactly as in v15.
+pub const VM_ANON_F_OBJECT: usize = 1;
+/// The largest object NR 13 object mode creates, in pages (64 KiB).
+pub const VM_ANON_OBJECT_MAX_PAGES: usize = 16;
 
 /// Stage 200D-0A — the exit status recorded for a task that ended itself via NR 16.
 ///
@@ -388,6 +394,7 @@ pub(crate) mod spawn_txn;
 /// (`install_and_account_locked`, `release_provisional_frame_cap_locked`) rather
 /// than restate them — one implementation of each, reached through two acquisitions.
 pub(crate) mod vm;
+pub(crate) mod vm_object_txn;
 /// U9-VM-ENTRY1 — the SPLIT adapter driving the same policy off the broad lock.
 pub(crate) mod vm_split;
 /// U9-VM-ENTRY1 — the one mapping/brk policy both the broad and the split adapters drive.
@@ -2807,7 +2814,10 @@ mod tests {
         // FUTEX-REQUEUE1: v11 — NR 17 assigned from the reserved gap (doc/SYSCALL_ABI.md).
         // SCHED-TIME-FOUNDATION1: v12 — NR 18, NR 19 and NR 20 assigned next.
         // FUTEX-ABS-BITSET1: v13 — NR 9 absolute monotonic deadlines; NR 9 / NR 10 wake masks.
-        assert_eq!(SYSCALL_ABI_VERSION, 15);
+        // STORAGE-TRANSPORT1: v16 — NR 13 object mode (`args[4]` bit 0).
+        assert_eq!(SYSCALL_ABI_VERSION, 16);
+        assert_eq!(VM_ANON_F_OBJECT, 1);
+        assert_eq!(VM_ANON_OBJECT_MAX_PAGES, 16);
         {
             use crate::kernel::boot::futex as fx;
             assert_eq!(fx::FUTEX_FLAG_SHARED, 1);

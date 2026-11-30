@@ -82,6 +82,7 @@ pub(crate) mod grant_ledger;
 pub(crate) mod memory_lifecycle_state;
 mod memory_state;
 mod orchestrator_state;
+pub(crate) mod storage_ledger;
 // U9-RECV-BLOCK1 §6 — the one-shot SMP-unlock audit's latch, readable lock-free from the trap
 // path so a split-handled trap can drive the audit the broad path used to carry.
 pub(crate) use orchestrator_state::x86_smp_unlock_audit_claimed;
@@ -10427,3 +10428,6 @@ mod d2_settle_tests;
 #[cfg(test)]
 #[path = "overtaken_tests/tests.rs"]
 mod overtaken_tests;
+#[cfg(test)]
+#[path = "storage_transport_tests/tests.rs"]
+mod storage_transport_tests;

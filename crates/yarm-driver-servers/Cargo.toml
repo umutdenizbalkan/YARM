@@ -107,6 +107,16 @@ shared-region-lifetime-witness = ["shared-region-offset-witness"]
 # Stage 200D-0D1: the RISC-V sibling, an UNUSED pass-through for the same reason — one
 # BOOTSTRAP_FEATURE_ARGS is applied to every server package. No oracle code compiles here.
 riscv-exit-current-task-oracle = []
+# STORAGE-TRANSPORT1 — the registered sector transport witness (default off): the block service's
+# delay knob (`REG_IO_F_WITNESS_*`) is accepted only with it; init drives the witness, the kernel
+# prints the ledger. The three negative controls each undo one guarantee:
+#   nc-poll-once      blkcache's backend exchange polls once and takes whatever arrives (F11);
+#   nc-cache-echo     registered writes are absorbed by blkcache's cache and never reach the device;
+#   nc-no-generation  a registration's generation is not checked (stale requests are served).
+storage-transport-witness = []
+storage-transport-nc-poll-once = ["storage-transport-witness"]
+storage-transport-nc-cache-echo = ["storage-transport-witness"]
+storage-transport-nc-no-generation = ["storage-transport-witness"]
 default = ["hosted-dev"]
 hosted-dev = []
 

@@ -298,7 +298,9 @@ filesystem  →  blkcache  →  block-driver service
 ```
 
 IPC carries control metadata only. **Block data must not be carried in IPC
-payloads.** Shared buffers / zero-copy transport are future work.
+payloads.** Shared buffers / zero-copy transport are future work. (Since
+STORAGE-TRANSPORT1, sector data moves through registered buffers, §9A; the
+FS-12 inline path, §9, remains for small transfers.)
 
 Current stage behavior:
 
@@ -378,6 +380,132 @@ IPC / VM / capability internals, and runtime spawn policy are unchanged.
 - **`BLK_OP_WRITE` = `0x0203`.**
 - The same `BlkWriteRequest` / `BlkWriteReply` codec is used by FS-facing
   callers and forwarded internally.
+
+---
+
+## 9A. Registered-buffer sector transport (STORAGE-TRANSPORT1)
+
+**What this is.** A memory-backed, cross-process sector transport: a client, `blkcache.srv` and
+the resident block service (`virtio_blk.srv`'s `VirtioBlkMemoryDevice`, 32 sectors of RAM), each
+its own process, moving sectors through buffers registered once and reused. It is not hardware
+virtio, not DMA, not a VFS direct session, not a ring, and nothing here is a throughput claim:
+those belong to later passes. Wire records: `crates/yarm-ipc-abi/src/regio_abi.rs` (both hops),
+`blkcache_abi.rs` (`BLKCACHE_OP_REG_*`, `READ_REG`, `WRITE_REG`, `SET_BACKEND_ADMIN`,
+`REPLACE_BACKEND`), `block_abi.rs` (`BLK_OP_REG_*`, `READ_REG`, `WRITE_REG`). Server side:
+`crates/yarm-driver-servers/src/drivers/regio.rs` (registration table, shared by both servers),
+`blkcache/cache.rs` (correlation, staging, cache), `virtio_blk/service.rs`.
+
+```text
+client buffer ──(registered with blkcache)──▶ blkcache ──copy──▶ staging slot
+                                                                    │ (registered with the
+                                                                    ▼  block service)
+                                                              block service ⇄ memory device
+```
+
+### Buffers and ownership
+
+- A buffer is one zeroed system-RAM MemoryObject allocated and mapped by its owner with NR 13
+  object mode (ABI v16, `doc/SYSCALL_ABI.md`): all or nothing, at most 16 pages, `READ|WRITE|MAP`
+  capability returned in `ret2`. A registration holds at most `REG_MAX_PAGES` (4) pages; one
+  transfer is at most `REG_MAX_SECTORS_PER_IO` (8) sectors.
+- **The client owns its buffer; blkcache owns a separate staging buffer** (`STAGING_SLOTS` = 2 ×
+  4 KiB at `0x3300_0000`) which it registers with the block service. The block service never maps
+  a client buffer.
+- **Data is copied through staging**: a registered read is device → staging slot (the block
+  service) → client buffer (blkcache, one `memcpy`); a write is client buffer → staging slot
+  (blkcache, one `memcpy`) → device. One user-space copy per direction in blkcache, plus the
+  memory device's own copy. Performance records must count both.
+- Each buffer is registered once and reused for any number of requests.
+
+### Registration (authenticated, bound)
+
+Three steps, the same on both hops (`regio_abi` module docs): `REG_BEGIN` (NR 6; the server
+authenticates the caller with NR 21 op 0 and returns a single-use ticket), the owner writes the
+ticket into the buffer's first 8 bytes and sends the object (NR 1 large send) to the server's
+ADMIN endpoint, then `REG_COMMIT` (NR 6; the server takes the region off its admin endpoint with
+NR 5 deadline 0 into a window reserved for that registration and binds it only if the ticket,
+the caller, the length and the direction all match). A ticket is used because the queued
+shared-region receive reports no sender. A registration is bound to its **owner** (`thread-group
+id`, incarnation), its **generation**, its **direction** (`READ_INTO`, `WRITE_FROM`, or both for
+staging) and its **length**; the reply carries `(reg_id, generation, epoch)`. Every I/O names
+`(reg_id, generation)`; the server refuses another owner (`Auth`), a stale generation (`Stale`),
+the wrong direction (`WrongDirection`), and a range past the device, the transfer limit or the
+buffer (`OutOfRange`) — before touching any memory.
+
+### Correlation (F11)
+
+Every blkcache → block-service exchange is: send; only if the send succeeded, receive on
+blkcache's reply endpoint until the reply with **this request's id** (and, for registered I/O,
+the backend instance's **epoch**) arrives, or the deadline passes. Each receive asks the kernel
+for the whole remaining budget (`BLKCACHE_BACKEND_DEADLINE_NS`, 500 ms, rounded up to whole
+scheduler ticks, so the wait is at most 1.6 s on x86_64, 550 ms on AArch64, 510 ms on RISC-V):
+the receive deadline is also the kernel's deadline for the outstanding call's reply, and a
+shorter slice would settle a reply that was still inside the budget. Anything else that arrives
+is classified (a quarantined request's late completion, or a stray) and discarded; it is never
+taken as the answer to another request. Request ids are blkcache's own and never reused while a
+reply can be outstanding.
+
+- **Timeout.** The client gets `TimedOut`; its buffer is untouched (nothing is copied after a
+  timeout). The staging slot is QUARANTINED: the block service may still be using it.
+- **Late completion.** On this kernel it never arrives: the expired deadline settles the reply
+  record and the block service's NR 7 is refused (`VIRTIO_BLK_REPLY_REFUSED`). Had it arrived, it
+  would be recognised by `(request_id, epoch)`, discarded and its slot freed.
+- **Fence.** A quarantined slot is freed when a later exchange with the same block-service
+  instance completes: that service is single-threaded and serves its endpoint in order, so it
+  finished the earlier request first. A late completion therefore cannot complete the next
+  request, and cannot touch a buffer that has been reused.
+- **Full queue.** A bounded sender (NR 1 with `timeout_ticks`) gets `TimedOut` from a full
+  endpoint. NR 6 has no send timeout in the ABI (finding F18): blkcache's call to a full block-
+  service endpoint parks until the service drains, then completes normally and correlated. A
+  send the kernel refuses outright is answered `QueueFull` without receiving. A stuck block
+  service with a full queue therefore stalls blkcache; bounding that needs a timed NR 6.
+
+### Close, restart and in-flight I/O
+
+- **Unregister** (`REG_UNREGISTER`): the server releases its mapping and capability (NR 4
+  `(cap, 0, 0)`, which handles the receiver's transferred mapping) and advances the generation;
+  every later request naming the old pair is `Stale`, including after the slot is reused.
+- **Owner release**: the owner frees its buffer with NR 4 explicit `(cap, va, len)`: its own
+  mapping is unmapped, every derived copy (the server's) is revoked recursively and the frames
+  return to the allocator. The server checks its copy is still live (NR 21 op 0 on the capability)
+  before every use and retires a revoked registration as `Stale` instead of faulting.
+- **Owner exit**: blkcache sweeps registrations whose owner has no live thread (NR 21 op 1)
+  before serving the next request; the exited owner's capability is released by the kernel's
+  reap, which now releases the capability references of every MemoryObject kind. A request in
+  flight when its owner exits is finished (or timed out) as usual; its reply is refused by the
+  kernel (the caller is gone) and logged (`BLKCACHE_REPLY_REFUSED`). Until the sweep, blkcache's
+  own reference keeps the dead owner's object alive, so a completion copied into it touches
+  memory nobody else maps; the object is freed when the sweep releases that reference. A call
+  queued by an owner that exits before blkcache takes it is withdrawn by the kernel: blkcache's
+  receive of it fails and blkcache receives again.
+- **Block-service replacement** (`REPLACE_BACKEND`): blkcache's backend incarnation advances, it
+  releases the whole staging object (revoking the old service's mapping), creates and registers a
+  new one with the new service, and any completion from the old instance carries the old epoch.
+- **blkcache replacement**: a new instance has a new epoch and an empty table; registrations made
+  with the old instance are `Stale`/`UnknownRegistration` at the new one.
+- **Requests in flight** at any of these points are answered `TimedOut` (or `Stale`) to their
+  client; no completion from an earlier request, registration or instance is ever delivered to a
+  later one.
+
+### Inline path (F09, F10)
+
+Below the registered path, the inline `BLK_OP_READ` / `BLK_OP_WRITE` path stays: an inline read
+request is a 32-byte `BlkReadRequest` and its reply carries at most `BLK_IPC_MAX_DATA_BYTES` (104)
+data bytes after a 24-byte header; an inline write carries a 94-byte chunk in a 126-byte request,
+a 128-byte NR 6 frame with the opcode — the largest the kernel accepts. `ipc_call` refuses a
+larger frame locally with the kernel's `InvalidArgs`.
+
+### Limits
+
+- Memory-backed device only; one blkcache backend exchange at a time (both servers are
+  single-threaded); two staging slots.
+- A multi-threaded owner that releases its buffer from another thread while blkcache is copying
+  into it would revoke blkcache's window mid-copy; the liveness check narrows but does not close
+  that window. Owners release only between their own requests.
+- Every timed-out request leaves one dead reply capability in the block service's CNode (F16,
+  `doc/KERNEL_UNLOCK_DEFERRED_DEFECTS.md`).
+- PM's reap request (`ST1_WITNESS_OP_REAP_EXITED_CHILD`, PM-private, outside the frozen process
+  ABI) exists only in `storage-transport-witness` builds; nothing else reaps a fork child.
 
 ---
 

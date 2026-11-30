@@ -7280,6 +7280,17 @@ fn try_split_cap_relinquish_into_frame(
             _ => 0,
         },
     );
+    // STORAGE-TRANSPORT1 witness: the storage ledger at the same checkpoint.
+    #[cfg(all(feature = "storage-transport-witness", not(feature = "hosted-dev")))]
+    crate::kernel::boot::storage_ledger::print_ledger_split(
+        shared,
+        if result.is_ok() {
+            "nr22_ok"
+        } else {
+            "nr22_refused"
+        },
+        tid,
+    );
     Some(match result {
         Ok(outcome) => {
             frame.set_ok(
@@ -10022,6 +10033,27 @@ pub(crate) fn try_split_vm_anon_map_into_frame(
     let len = frame.arg(crate::kernel::syscall::SYSCALL_ARG_LEN);
     let prot = frame.arg(crate::kernel::syscall::SYSCALL_ARG_INLINE_PAYLOAD0);
     let mut owners = crate::kernel::syscall::vm_split::SplitVmOwners { shared, tid, cpu };
+    // STORAGE-TRANSPORT1 (ABI v16): `args[4]` bit 0 selects object mode, the same classifier the
+    // broad handler asks.
+    let mode = frame.arg(crate::kernel::syscall::SYSCALL_ARG_INLINE_PAYLOAD1);
+    if let Some(object_mode) = crate::kernel::syscall::vm_txn::vm_anon_object_mode(mode) {
+        return Some(
+            match object_mode.and_then(|()| {
+                crate::kernel::syscall::vm_txn::run_vm_anon_object_transaction(
+                    &mut owners,
+                    addr,
+                    len,
+                    prot,
+                )
+            }) {
+                Ok((base, map_len, cap)) => {
+                    frame.set_ok(base, map_len, cap.0 as usize);
+                    Ok(())
+                }
+                Err(e) => Err(TrapHandleError::Syscall(e)),
+            },
+        );
+    }
     Some(
         match run_vm_map_transaction(&mut owners, MapTarget::CallerAddressSpace, addr, len, prot) {
             Ok((base, map_len)) => {

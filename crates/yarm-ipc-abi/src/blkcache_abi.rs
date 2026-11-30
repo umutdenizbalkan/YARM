@@ -17,6 +17,29 @@ pub const BLKCACHE_OP_FLUSH: u16 = 6;
 pub const BLKCACHE_OP_INVALIDATE: u16 = 7;
 pub const BLKCACHE_OP_GET_STATS: u16 = 8;
 pub const BLKCACHE_OP_CANCEL: u16 = 9;
+/// STORAGE-TRANSPORT1 — registered client buffers (`regio_abi` records). The pre-existing
+/// `REGISTER_BUFFER` / `UNREGISTER_BUFFER` / `READ_BLOCK` opcodes (2, 3, 4) keep their
+/// `ERR_UNSUPPORTED` answer; these are the ones that work.
+pub const BLKCACHE_OP_REG_BEGIN: u16 = 11;
+pub const BLKCACHE_OP_REG_COMMIT: u16 = 12;
+pub const BLKCACHE_OP_REG_UNREGISTER: u16 = 13;
+pub const BLKCACHE_OP_READ_REG: u16 = 14;
+pub const BLKCACHE_OP_WRITE_REG: u16 = 15;
+/// Give blkcache the block service's ADMIN send capability (NR 1 with the capability in `args[5]`,
+/// payload [`SetBackendAdminArgs`]), so it can register its staging buffer there.
+pub const BLKCACHE_OP_SET_BACKEND_ADMIN: u16 = 16;
+/// Replace backend `backend_id` with the transferred send capability (NR 1, [`RegisterBackendArgs`]):
+/// the backend incarnation advances, the old staging buffer is revoked, outstanding requests to the
+/// old backend are abandoned (their late replies are discarded).
+pub const BLKCACHE_OP_REPLACE_BACKEND: u16 = 17;
+
+/// STORAGE-TRANSPORT1 — how long blkcache waits for one backend reply before it times the
+/// exchange out (`RegStatus::TimedOut`) and quarantines the staging slot. A floor, not an exact
+/// bound: the kernel's receive deadline is tick-granular, so blkcache asks for the fewest ticks
+/// that cannot end sooner (`yarm_user_rt::syscall::ticks_covering_ns`), and the wait can run to
+/// `tick_window_max_ns(BLKCACHE_BACKEND_DEADLINE_NS)` (1.6 s on x86_64, 550 ms on AArch64, 510 ms
+/// on RISC-V).
+pub const BLKCACHE_BACKEND_DEADLINE_NS: u64 = 500_000_000;
 
 pub const BLKCACHE_STATUS_OK: u32 = 0;
 pub const BLKCACHE_STATUS_ERR_UNSUPPORTED: u32 = 1;
@@ -59,6 +82,22 @@ impl RegisterBackendArgs {
             block_size: u32::from_le_bytes(b[16..20].try_into().ok()?),
             flags: u32::from_le_bytes(b[20..24].try_into().ok()?),
             block_count: u64::from_le_bytes(b[24..32].try_into().ok()?),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SetBackendAdminArgs {
+    pub backend_id: u64,
+}
+impl SetBackendAdminArgs {
+    pub const ENCODED_LEN: usize = 8;
+    pub fn encode(self) -> [u8; Self::ENCODED_LEN] {
+        self.backend_id.to_le_bytes()
+    }
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        Some(Self {
+            backend_id: u64::from_le_bytes(b.try_into().ok()?),
         })
     }
 }
@@ -275,6 +314,8 @@ mod tests {
     fn frozen_opcode_values() {
         assert_eq!(BLKCACHE_OP_REGISTER_BACKEND, 1);
         assert_eq!(BLKCACHE_OP_CANCEL, 9);
+        assert_eq!(BLKCACHE_OP_REG_BEGIN, 11);
+        assert_eq!(BLKCACHE_OP_REPLACE_BACKEND, 17);
     }
     #[test]
     fn frozen_status_values() {
@@ -412,7 +453,7 @@ mod tests {
     #[test]
     fn write_block_uses_inline_block_write_codec() {
         assert_eq!(BLKCACHE_OP_WRITE_BLOCK, 5);
-        assert_eq!(BlkCacheWriteBlockRequest::ENCODED_LEN, 128);
-        assert_eq!(BlkCacheWriteBlockReply::ENCODED_LEN, 24);
+        assert_eq!(BlkCacheWriteBlockRequest::ENCODED_LEN, 126);
+        assert_eq!(BlkCacheWriteBlockReply::ENCODED_LEN, 32);
     }
 }

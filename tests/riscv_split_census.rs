@@ -169,9 +169,17 @@ fn missing_or_inconsistent_nr0_accounting_still_fails() {
 fn the_sum_is_widened_by_exactly_nr0() {
     let f = census_fn();
     // RISCV-STRICT1 adds NR 12 and NR 16, which are 0 in every image but the fd witness (below).
+    // STORAGE-TRANSPORT1 adds NR 6 and NR 31, which are 0 in every image but the storage witness.
     assert!(f.contains(
-        "riscv_split_nr2 + riscv_split_nr1 + riscv_split_nr23 + riscv_split_nr29 + riscv_split_nr0 + riscv_split_nr12 + riscv_split_nr16 )); then"
+        "riscv_split_nr2 + riscv_split_nr1 + riscv_split_nr23 + riscv_split_nr29 + riscv_split_nr0 + riscv_split_nr12 + riscv_split_nr16 + riscv_split_nr6 + riscv_split_nr31 )); then"
     ));
+    for v in ["riscv_split_nr6=0", "riscv_split_nr31=0"] {
+        assert_eq!(
+            f.matches(v).count(),
+            1,
+            "{v} is initialized once, before any workload sets it"
+        );
+    }
     assert_eq!(f.matches("if (( riscv_split_total != ").count(), 1);
     // The smoke runs the census once, on its own boot log.
     assert_eq!(
@@ -214,6 +222,8 @@ const FIX_CORE: &str = include_str!("../scripts/fixtures/riscv-workload/core.txt
 const FIX_FD: &str = include_str!("../scripts/fixtures/riscv-workload/fd-witness.txt");
 const FIX_MOUNT: &str = include_str!("../scripts/fixtures/riscv-workload/mount-witness.txt");
 const FIX_LIFE: &str = include_str!("../scripts/fixtures/riscv-workload/lifetime-witness.txt");
+const FIX_ST1: &str =
+    include_str!("../scripts/fixtures/riscv-workload/storage-transport-witness.txt");
 const HELPER: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/scripts/riscv64-workload-obligations.py"
@@ -769,4 +779,97 @@ fn vl1_the_one_refused_spawn_is_owed_exactly_and_only_as_the_fixture_use() {
         v[i] = v[i].replace("outgoing=", "outgoing=9");
     });
     assert!(census_of(&stray_exit, "vfs-lifetime-witness").0 > 0);
+}
+
+// ── STORAGE-TRANSPORT1: the storage transport witness's census ───────────────────────────────
+
+const ST1: &str = "storage-transport-witness";
+
+#[test]
+fn st1_the_storage_image_passes_its_own_obligations() {
+    let (n, out) = smoke_of(FIX_ST1, ST1);
+    assert_eq!(n, 0, "{out}");
+    assert!(
+        out.contains("RISCV-STRICT1: workload=storage-transport-witness nr29_owed=7 nr12=1 nr16=1"),
+        "{out}"
+    );
+    assert!(
+        out.contains("RISCV_WORKLOAD_OBLIGATIONS workload=storage-transport-witness result=ok"),
+        "{out}"
+    );
+}
+
+#[test]
+fn st1_the_storage_image_fails_as_any_other_image() {
+    for w in [
+        "core",
+        "vfs-fd-witness",
+        "vfs-mount-witness",
+        "vfs-lifetime-witness",
+    ] {
+        let (n, out) = census_of(FIX_ST1, w);
+        assert!(n > 0, "the storage boot passed as {w}:\n{out}");
+    }
+    for (log, w) in [(FIX_CORE, "core"), (FIX_LIFE, "vfs-lifetime-witness")] {
+        let (n, out) = census_of(log, ST1);
+        assert!(n > 0, "the {w} boot passed as the storage image:\n{out}");
+    }
+}
+
+#[test]
+fn st1_each_replacement_spawn_and_the_owner_fork_are_owed_exactly() {
+    // A replacement that did not happen, a replacement of the wrong image, an extra spawn, and a
+    // fork or exit that is not the owner child's each fail, even where a total still adds up.
+    let lost = edit(FIX_ST1, |v| {
+        let i = at(v, "msg=ST1_BACKEND_REPLACE new_tid=");
+        v.remove(i);
+    });
+    assert!(census_of(&lost, ST1).0 > 0);
+    let wrong_image = edit(FIX_ST1, |v| {
+        let t = v[at(v, "msg=ST1_CACHE_REPLACE new_tid=")]
+            .split("new_tid=")
+            .nth(1)
+            .and_then(|x| x.split_whitespace().next())
+            .expect("new_tid")
+            .to_owned();
+        let i = at(v, &format!("SPAWN_FROM_MO_OK image_id=8 spawned_tid={t}"));
+        v[i] = v[i].replace("image_id=8", "image_id=11");
+    });
+    assert!(census_of(&wrong_image, ST1).0 > 0);
+    let extra = edit(FIX_ST1, |v| {
+        let i = at(v, "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 ");
+        let line = v[i].clone();
+        v.insert(i, line);
+    });
+    assert!(census_of(&extra, ST1).0 > 0);
+    let stray_exit = edit(FIX_ST1, |v| {
+        let i = at(v, "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 ");
+        v[i] = v[i].replace("outgoing=", "outgoing=9");
+    });
+    assert!(census_of(&stray_exit, ST1).0 > 0);
+    let failed = edit(FIX_ST1, |v| {
+        let i = at(v, "msg=ST1_WITNESS_DONE ok=1");
+        v[i] = v[i].replace("ok=1", "ok=0");
+    });
+    assert!(census_of(&failed, ST1).0 > 0);
+}
+
+#[test]
+fn st1_an_nr6_or_nr31_dispatch_in_another_image_still_fails() {
+    for (nr, line) in [
+        (
+            "6",
+            "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 cpu=0 result=post_work_committed finalized=0",
+        ),
+        (
+            "31",
+            "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok",
+        ),
+    ] {
+        for (log, w) in [(FIX_CORE, "core"), (FIX_LIFE, "vfs-lifetime-witness")] {
+            let with = edit(log, |v| v.push(line.to_owned()));
+            let (n, out) = census_of(&with, w);
+            assert!(n > 0, "an NR {nr} dispatch passed in the {w} image:\n{out}");
+        }
+    }
 }

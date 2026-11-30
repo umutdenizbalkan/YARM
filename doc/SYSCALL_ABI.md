@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# YARM Syscall ABI v15 (Frozen Contract)
+# YARM Syscall ABI v16 (Frozen Contract)
 
-- ABI Version: `15`
+- ABI Version: `16`
 - Public syscall count: `23` (`0..=22`)
 - Kernel dispatch table count: `32` (`SYSCALL_COUNT`, slots `0..=31`)
 
-## Public ABI v15 syscall numbers
+## Public ABI v16 syscall numbers
 
 `SYSCALL_COUNT` in the kernel is the dispatch-table size, not the public ABI
-count. The current public ABI v15 surface is the contiguous user-callable range
+count. The current public ABI v16 surface is the contiguous user-callable range
 `0..=22` (**23 slots**). Some public slots still enforce capability or control
 plane policy and can return `MissingRight`; that does not make them private
 kernel-extension slots.
@@ -29,7 +29,7 @@ kernel-extension slots.
 | `10` | `FutexWake` | public (`arg0=addr`, 4-byte aligned; `arg1=count`, `u32`; `arg2=flags`; `arg4=mask`, a nonzero `u32`, read only with `FUTEX_FLAG_BITSET`) — FUTEX-FOUND1, bitset FUTEX-ABS-BITSET1 (ABI v13) |
 | `11` | `SpawnThread` | public (`arg0=tls_base`, `arg1=user_stack_top`, `arg2=user_entry`) |
 | `12` | `Fork` | public, forks current process with CoW and returns child tid in parent |
-| `13` | `VmAnonMap` | public, wired anonymous page mapping syscall |
+| `13` | `VmAnonMap` | public, wired anonymous page mapping syscall; `arg4` bit 0 (`VM_ANON_F_OBJECT`) maps ONE zeroed system-RAM MemoryObject and returns its capability in `ret2` — STORAGE-TRANSPORT1 (ABI v16) |
 | `14` | `VmBrk` | public staged syscall; query, grow, and page-granular shrink are supported |
 | `15` | `DebugLog` | public debug logging syscall |
 | `16` | `ExitCurrentTask` | public; terminates the **calling** task. Never returns on success — the trap disposition is non-returning, so there is no return-register contract for the success case. `16` was audited unused before assignment: the `0..=31` space held `0..=15`, `23`, `24`, `26`, `28..=31`, leaving `16..=22`, `25` and `27` free. |
@@ -44,59 +44,79 @@ kernel-extension slots.
 
 Status terms used by this matrix:
 
-- **public v15**: part of the stable user-callable syscall ABI for version `15`.
-- **privileged extension**: implemented dispatch-table slot outside the public v15
+- **public v16**: part of the stable user-callable syscall ABI for version `16`.
+- **privileged extension**: implemented dispatch-table slot outside the public v16
   range; intended for PM/SystemServer/bootstrap plumbing and not counted in the
   public ABI surface.
-- **reserved gap**: not assigned and not dispatched in v15. Calls currently fail
+- **reserved gap**: not assigned and not dispatched in v16. Calls currently fail
   with `InvalidNumber`; assignment to a public user ABI requires a future ABI
   version as described below.
 - **deprecated**: still dispatched for compatibility, but discouraged, with a
-  documented replacement and removal plan. **No public v15 syscall is currently
+  documented replacement and removal plan. **No public v16 syscall is currently
   deprecated.**
 - **removed/invalid**: not dispatched by this kernel ABI.
 
 | Slot/range | Name | Status | Caller class | Notes |
 |------------|------|--------|--------------|-------|
-| `0` | `Yield` | public v15 | any user task | Stable public syscall. |
-| `1` | `IpcSend` | public v15 | any user task with endpoint rights | Capability/right checks apply. |
-| `2` | `IpcRecv` | public v15 | any user task with endpoint rights | Capability/right checks apply. |
-| `3` | `VmMap` | public v15 | any user task with mapping capability | Capability-targeted VM mapping. |
-| `4` | `TransferRelease` | public v15 | transfer receiver | Releases auto-mapped shared-memory transfer. |
-| `5` | `IpcRecvTimeout` | public v15 | any user task with endpoint rights | Bounded receive/probe variant. |
-| `6` | `IpcCall` | public v15 | any user task with endpoint rights | Request send with kernel-minted reply-cap transfer. |
-| `7` | `IpcReply` | public v15 | reply-cap holder | Consumes one-shot reply capability. |
-| `8` | `ControlPlaneSetCnodeSlots` | public v15 | policy-gated user/control-plane callers | Public ABI slot; kernel policy may return `MissingRight`. |
-| `9` | `FutexWait` | public v15 | any user task | Futex address validation applies. |
-| `10` | `FutexWake` | public v15 | any user task | Futex address validation applies. |
-| `11` | `SpawnThread` | public v15 | any user task | Spawns a thread in the current process/thread group. |
-| `12` | `Fork` | public v15 | any user task | CoW process fork. |
-| `13` | `VmAnonMap` | public v15 | any user task | Wired anonymous mapping syscall; not reserved or deprecated. |
-| `14` | `VmBrk` | public v15 | thread-group leader | Staged per-task brk contract. |
-| `15` | `DebugLog` | public v15 | any user task | Debug logging aid; semantics are best-effort. |
-| `16` | `ExitCurrentTask` | public v15 | any user task | Terminates the calling task; non-returning trap disposition, so no success return-register contract. |
-| `17` | `FutexCmpRequeue` | public v15 | any user task | Futex address validation applies to both words; split from birth on every port. |
-| `18` | `ClockGetTime` | public v15 | any user task | Coherent clock read; split from birth on every port. |
-| `19` | `ClockSetRealtime` | public v15 | `SystemServer` only | Realtime epoch initialization; others receive `MissingRight`; split from birth. |
-| `20` | `ClockNanosleep` | public v15 | any user task | Sleep on a monotonic deadline; a switching class parked through the FutexWait park tail on every port. |
-| `21` | `IpcCallerSession` | public v15 | any user task holding a reply capability (op 0); `SystemServer` (op 1) | Authenticated session identity for servers; broad route. |
-| `22` | `CapRelinquish` | public v15 | any user task holding a MemoryObject capability | Single-slot release of the caller's own copy; delegated copies survive. Split route on every port. |
-| `23` | `SpawnProcess` | privileged extension | privileged/bootstrap control-plane use | Implemented kernel dispatch slot; not part of public v15 count. |
+| `0` | `Yield` | public v16 | any user task | Stable public syscall. |
+| `1` | `IpcSend` | public v16 | any user task with endpoint rights | Capability/right checks apply. |
+| `2` | `IpcRecv` | public v16 | any user task with endpoint rights | Capability/right checks apply. |
+| `3` | `VmMap` | public v16 | any user task with mapping capability | Capability-targeted VM mapping. |
+| `4` | `TransferRelease` | public v16 | transfer receiver | Releases auto-mapped shared-memory transfer. |
+| `5` | `IpcRecvTimeout` | public v16 | any user task with endpoint rights | Bounded receive/probe variant. |
+| `6` | `IpcCall` | public v16 | any user task with endpoint rights | Request send with kernel-minted reply-cap transfer. |
+| `7` | `IpcReply` | public v16 | reply-cap holder | Consumes one-shot reply capability. |
+| `8` | `ControlPlaneSetCnodeSlots` | public v16 | policy-gated user/control-plane callers | Public ABI slot; kernel policy may return `MissingRight`. |
+| `9` | `FutexWait` | public v16 | any user task | Futex address validation applies. |
+| `10` | `FutexWake` | public v16 | any user task | Futex address validation applies. |
+| `11` | `SpawnThread` | public v16 | any user task | Spawns a thread in the current process/thread group. |
+| `12` | `Fork` | public v16 | any user task | CoW process fork. |
+| `13` | `VmAnonMap` | public v16 | any user task | Wired anonymous mapping syscall; not reserved or deprecated. |
+| `14` | `VmBrk` | public v16 | thread-group leader | Staged per-task brk contract. |
+| `15` | `DebugLog` | public v16 | any user task | Debug logging aid; semantics are best-effort. |
+| `16` | `ExitCurrentTask` | public v16 | any user task | Terminates the calling task; non-returning trap disposition, so no success return-register contract. |
+| `17` | `FutexCmpRequeue` | public v16 | any user task | Futex address validation applies to both words; split from birth on every port. |
+| `18` | `ClockGetTime` | public v16 | any user task | Coherent clock read; split from birth on every port. |
+| `19` | `ClockSetRealtime` | public v16 | `SystemServer` only | Realtime epoch initialization; others receive `MissingRight`; split from birth. |
+| `20` | `ClockNanosleep` | public v16 | any user task | Sleep on a monotonic deadline; a switching class parked through the FutexWait park tail on every port. |
+| `21` | `IpcCallerSession` | public v16 | any user task holding a reply capability (op 0); `SystemServer` (op 1) | Authenticated session identity for servers; broad route. |
+| `22` | `CapRelinquish` | public v16 | any user task holding a MemoryObject capability | Single-slot release of the caller's own copy; delegated copies survive. Split route on every port. |
+| `23` | `SpawnProcess` | privileged extension | privileged/bootstrap control-plane use | Implemented kernel dispatch slot; not part of public v16 count. |
 | `24` | *(retired)* | — | — | `SpawnProcessFromUserBuf`, removed in U9-SPAWN2 §1. The number stays **unassigned and non-reusable**; see `RETIRED_SYSCALL_NUMBERS`. |
 | `25` | — | reserved gap | none | `Syscall::decode` rejects this with `InvalidNumber`; unavailable until explicitly assigned in a future ABI. |
 | `26` | *(retired)* | — | — | `SpawnFromInitramfsFile`, removed in U9-ASPACE1 §2. The number stays **unassigned and non-reusable**; see `RETIRED_SYSCALL_NUMBERS`. |
 | `27` | — | reserved gap (removed) | none | Formerly `InitramfsReadChunk` (Phase 2A/2B byte-copy bridge), removed in Stage 197A. `Syscall::decode` rejects `27` with `InvalidNumber`; the number is unused and reusable by a future ABI. |
-| `28` | `CreateInitramfsFileSliceMo` | privileged extension | SystemServer only | Phase 3A initramfs MemoryObject helper; not part of public v15 count. |
-| `29` | `SpawnFromMemoryObject` | privileged extension | PM TID `3` only | Phase 3A zero-copy spawn helper; not part of public v15 count. |
+| `28` | `CreateInitramfsFileSliceMo` | privileged extension | SystemServer only | Phase 3A initramfs MemoryObject helper; not part of public v16 count. |
+| `29` | `SpawnFromMemoryObject` | privileged extension | PM TID `3` only | Phase 3A zero-copy spawn helper; not part of public v16 count. |
 | `30` | `RecvSharedV3` | non-blocking recv extension | any user task | Stage 42+43: non-blocking `recv_shared_v3` (NR 30); `timeout_ticks=0` only; no mapped receive. See `KERNEL_LOCKING.md §58`. |
 | `31` | `ReapFaultedTask` | privileged PM restart-cleanup extension | PM TID `3` only | SUP-L7K-A: reaps an old terminal Faulted/Exited/Dead task after PM has successfully spawned and recorded a restart replacement. `arg0=target_tid`; self-target returns `InvalidArgs`; non-PM returns `MissingRight`; Running/Runnable/Blocked targets return `WrongObject`; missing targets are treated as already gone and return success. Uses the no-allocation terminal-task reap cleanup path (`reap_faulted_task_noalloc_cleanup`) for VM/task/cnode release; not a kill-running-task syscall. |
 | `32+` | — | removed/invalid | none | Outside `SYSCALL_COUNT = 32`; not dispatched. |
 
 ## ABI versioning and deprecation policy
 
-The v15 contract is frozen for the public ABI slots listed above. Freezing means
-call numbers and incompatible user-visible semantics do not change inside v15;
+The v16 contract is frozen for the public ABI slots listed above. Freezing means
+call numbers and incompatible user-visible semantics do not change inside v16;
 it does not prevent compatible implementation fixes or documentation updates.
+
+**v15 → v16 (STORAGE-TRANSPORT1).** NR `13` `VmAnonMap` gains object mode, selected by `args[4]`
+bit 0 (`VM_ANON_F_OBJECT`). With the bit clear nothing changes: the per-page path runs, `args[4]` is
+otherwise ignored as before, and `ret2 = 0`. With it set the kernel allocates ONE physically
+contiguous, zeroed system-RAM MemoryObject covering the rounded range (at most
+`VM_ANON_OBJECT_MAX_PAGES` = 16 pages), maps every page of it at `args[1]` in the caller's address
+space, and returns `ret0 = addr`, `ret1 = rounded length`, `ret2 =` the object's full-width
+capability (rights `READ | WRITE | MAP`, independent of the mapping's `prot`). The operation is
+all-or-nothing: an undefined `args[4]` bit next to bit 0, `prot` without `READ` or with `EXEC`, a
+zero or over-limit length, a misaligned or non-user range, or any page of the range already mapped
+is refused (`InvalidArgs`) before anything changes; a failed contiguous allocation or a full
+object registry (the allocator's / registry's error), frames the kernel cannot clear (`Internal`), a
+failed capability mint or a failed install leaves no mapping, no capability and no allocated frame
+behind. The capability is how the owner shares the buffer (an NR 1 large send
+of it) and how it releases it: NR 4 in its explicit form `(cap, addr, len)` unmaps the owner's range,
+revokes the capability and every copy delegated from it (with their transfer mappings), and the
+frames return to the allocator once no capability, mapping or pin remains. The process CNode
+teardown at reap gives back the capability references of every MemoryObject kind (v15 did this for
+file slices only), so an exited owner's object is reclaimed by PM's reap. `SYSCALL_ABI_VERSION` and
+`RECV_V3_ABI_VERSION` are `16`. Every other number, layout and contract is v15's.
 
 **v14 → v15 (VFS-LIFETIME1).** NR `22` `CapRelinquish` is assigned (it was a reserved public
 gap). It removes exactly one slot of the caller's own CNode that names a MemoryObject, without
@@ -164,7 +184,7 @@ other number, layout and contract is v10's. The bump also formally covers FUTEX-
 NR 10 argument redesign (slot 2 became `flags`; the `observed` argument was removed), which was
 made while the version still read `10`.
 
-Changes that require an ABI v16 bump include:
+Changes that require an ABI v17 bump include:
 
 - renumbering any public syscall;
 - changing public syscall argument layout, return layout, error behavior, or
@@ -173,14 +193,14 @@ Changes that require an ABI v16 bump include:
   syscall;
 - changing public struct layout, encoded metadata bytes, flag bits, sentinel
   values, or existing flag meanings incompatibly;
-- removing or making invalid a public v15 syscall that is still documented as
+- removing or making invalid a public v16 syscall that is still documented as
   callable.
 
-Changes allowed within v15 include:
+Changes allowed within v16 include:
 
 - bug fixes that preserve the documented public behavior;
 - documentation clarifications and reserved-slot documentation;
-- adding or refining privileged extension slots outside the public v15 range,
+- adding or refining privileged extension slots outside the public v16 range,
   provided they do not change existing public syscall behavior;
 - tightening access checks for privileged-only extension syscalls;
 - compatible additions that do not change existing public argument/return
@@ -195,9 +215,9 @@ Reserved/deprecated terminology:
   and planned removal gate.
 - **Removed/invalid** means not dispatched by this kernel ABI.
 
-The public tail slots `13..=15` are assigned and dispatched in v15:
+The public tail slots `13..=15` are assigned and dispatched in v16:
 `13` is `VmAnonMap`, `14` is `VmBrk`, and `15` is `DebugLog`.
-They are not reserved gaps and are covered by the public ABI v15 matrix above.
+They are not reserved gaps and are covered by the public ABI v16 matrix above.
 
 ## Per-architecture broad-lock dispatch matrix
 
@@ -228,12 +248,14 @@ cell; it is not where the defect is retired.
 AArch64 admits a syscall to the split seam only through its selective ABI import
 (`src/arch/trap_entry.rs:1384`), so NR 8 / NR 2 / NR 14 never reach it. RISC-V uses a
 purpose-built bridge (`src/arch/riscv64/trap.rs:417`) whose gate admits a fixed whitelist of numbers
-(the split-from-birth NR 17, NR 18, NR 19 and NR 22 among them).
+(the split-from-birth NR 17, NR 18, NR 19 and NR 22 among them). NR 13's object mode runs on the
+route NR 13 already takes on each port (the split VM transaction where NR 13 is split-routed, the
+broad adapter otherwise); it adds no route.
 
 ## Reserved and gap slots
 
 - `22`: `CapRelinquish` since ABI v15 (VFS-LIFETIME1). The former public gap is closed: `21` became `IpcCallerSession` in v14; `17` became `FutexCmpRequeue` in v11; `18` `ClockGetTime`, `19` `ClockSetRealtime` and `20` `ClockNanosleep` in v12. (`16` is now `ExitCurrentTask` — see above.)
-- `25`: reserved/unassigned in ABI v15. `Syscall::decode` rejects this number
+- `25`: reserved/unassigned in ABI v16. `Syscall::decode` rejects this number
   with `InvalidNumber`.
 - `30`: `RecvSharedV3` — Stage 42+43 live non-blocking recv_shared_v3 extension (NR 30).
 - `31`: `ReapFaultedTask` — SUP-L7K-A PM-only terminal-task cleanup extension.
@@ -790,12 +812,14 @@ context-management stage first.
 - `args[1]`: virtual address (page-aligned)
 - `args[2]`: mapping length in bytes (rounded up to page size)
 - `args[3]`: protection flags bitmask (`READ=0x1`, `WRITE=0x2`, `EXEC=0x4`)
-- `args[4]`: reserved for future use; portable callers should pass `0`
+- `args[4]`: mode. Bit 0 `VM_ANON_F_OBJECT` (ABI v16) selects object mode; with bit 0 set every
+  other bit must be `0`. With bit 0 clear the value is ignored, as before v16; portable callers
+  pass `0`.
 - `args[5]`: reserved for future use; portable callers should pass `0`
 
 `VmAnonMap` semantics:
 
-- The syscall is public v15 and wired; it is not reserved or deprecated.
+- The syscall is public v16 and wired; it is not reserved or deprecated.
 - The kernel validates the `(addr, len, prot)` triple, rejects zero length and
   non-page-aligned addresses, rounds length up to page size, allocates anonymous
   MemoryObjects page-by-page, and maps them into the current address space.
@@ -803,6 +827,24 @@ context-management stage first.
 - Partial mapping failures roll back physical mappings already installed for the
   requested range; any already allocated MemoryObject cap slots are reclaimed
   with the task cspace on exit.
+- The per-page path does not zero its frames (pre-existing; unchanged in v16).
+
+`VmAnonMap` object mode (`args[4]` bit 0, STORAGE-TRANSPORT1, ABI v16):
+
+- One MemoryObject, one capability, one contiguous run of frames, zeroed through the kernel's
+  direct map before the first user mapping exists. At most `VM_ANON_OBJECT_MAX_PAGES` (16) pages.
+- `prot` must include `READ` and must not include `EXEC`. Every page of the range must be unmapped;
+  object mode never replaces a mapping.
+- Success: `ret0 = addr`, `ret1 = rounded length`, `ret2 = capability` (full width, `READ | WRITE |
+  MAP`). On AArch64 / RISC-V `ret2 == 0` is the error test.
+- All-or-nothing: on every refusal or failure no page is mapped, no capability is left in the CNode
+  and no frame stays allocated. A failed install whose TLB shootdown is not acknowledged keeps the
+  object pinned and the capability held (quarantine), never freed under a stale translation.
+- Release by the owner: NR 4 explicit `(cap, addr, len)` — unmap the owner's range, revoke the
+  capability and every delegated copy (and its transfer mapping); the frames return to the
+  allocator when the last capability, mapping and pin go. Release of a receiver's transfer mapping:
+  NR 4 `(cap, 0, 0)` on the receiver's copy. An owner that exits without releasing is reclaimed at
+  reap.
 
 ### `SpawnThread` argument layout and runtime contract
 

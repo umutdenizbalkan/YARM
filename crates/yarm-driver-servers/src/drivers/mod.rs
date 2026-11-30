@@ -7,6 +7,7 @@ pub mod gpio;
 pub mod input;
 pub mod irqmux;
 pub mod mailbox;
+pub mod regio;
 pub mod rp1_gpio;
 pub mod uart;
 pub mod virtio_blk;

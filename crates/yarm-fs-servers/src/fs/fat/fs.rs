@@ -130,6 +130,8 @@ pub struct IpcBlockDevice {
     pub send_cap: u64,
     pub reply_recv_cap: u64,
     next_write_request_id: u32,
+    /// STORAGE-TRANSPORT1: inline reads carry request ids too (`read_exact_at` takes `&self`).
+    next_read_request_id: core::cell::Cell<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,49 +182,43 @@ impl BlockDevice for IpcBlockDevice {
         u64::MAX
     }
 
+    /// STORAGE-TRANSPORT1 (F09): one whole sector at a time, each as the inline chunk runs
+    /// (`blk_read_chunks`: 4 × 104 + 96 bytes), each reply matched to its request id. At bae150be
+    /// this asked for 120-byte reads, which `validate` refused before any IPC.
     fn read_exact_at(&self, offset: u64, out: &mut [u8]) -> Result<(), FatError> {
-        use yarm_ipc_abi::block_abi::{
-            BLK_IPC_MAX_DATA_BYTES, BLK_OP_READ, BLK_SECTOR_SIZE, BlkReadRequest, BlkStatus,
-        };
+        use yarm_ipc_abi::block_abi::{BLK_OP_READ, BLK_SECTOR_SIZE, BlkReadReply};
         use yarm_user_rt::ipc::Message;
-        if offset % u64::from(BLK_SECTOR_SIZE) != 0 || out.len() % BLK_SECTOR_SIZE as usize != 0 {
+        let sector_size = BLK_SECTOR_SIZE as usize;
+        if offset % u64::from(BLK_SECTOR_SIZE) != 0 || out.len() % sector_size != 0 {
             return Err(FatError::Unsupported);
         }
-        let mut done = 0usize;
-        while done < out.len() {
-            let chunk = core::cmp::min(out.len() - done, BLK_IPC_MAX_DATA_BYTES);
-            let req = BlkReadRequest {
-                device_id: self.device_id,
-                lba: (offset + done as u64) / u64::from(BLK_SECTOR_SIZE),
-                byte_len: chunk as u32,
-                _reserved0: 0,
-            };
-            req.validate().map_err(|_| FatError::Unsupported)?;
-            let mut payload = [0u8; 24];
-            payload[0..8].copy_from_slice(&req.device_id.to_le_bytes());
-            payload[8..16].copy_from_slice(&req.lba.to_le_bytes());
-            payload[16..20].copy_from_slice(&req.byte_len.to_le_bytes());
-            payload[20..24].copy_from_slice(&req._reserved0.to_le_bytes());
-            let msg = Message::with_header(0, BLK_OP_READ, 0, None, &payload)
+        for (index, sector) in out.chunks_exact_mut(sector_size).enumerate() {
+            let lba = offset / u64::from(BLK_SECTOR_SIZE)
+                + u64::try_from(index).map_err(|_| FatError::Io)?;
+            let sector: &mut [u8; 512] = sector.try_into().map_err(|_| FatError::Io)?;
+            let ids = &self.next_read_request_id;
+            read_sector_inline_chunks(self.device_id, lba, sector, ids, |request| {
+                let payload = request.encode().map_err(|_| FatError::Unsupported)?;
+                let msg = Message::with_header(0, BLK_OP_READ, 0, None, &payload)
+                    .map_err(|_| FatError::Io)?;
+                unsafe {
+                    yarm_user_rt::syscall::ipc_call(self.send_cap, self.reply_recv_cap, &msg)
+                }
                 .map_err(|_| FatError::Io)?;
-            unsafe { yarm_user_rt::syscall::ipc_call(self.send_cap, self.reply_recv_cap, &msg) }
-                .map_err(|_| FatError::Io)?;
-            let received = unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply_recv_cap) }
-                .map_err(|_| FatError::Io)?
-                .ok_or(FatError::Io)?;
-            let bytes = received.message.as_slice();
-            if bytes.len() < 8 {
-                return Err(FatError::Io);
-            }
-            let status = u32::from_le_bytes(bytes[0..4].try_into().map_err(|_| FatError::Io)?);
-            let bytes_read =
-                u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| FatError::Io)?) as usize;
-            if status != BlkStatus::Success as u32 || bytes_read != chunk || bytes.len() < 8 + chunk
-            {
-                return Err(FatError::Io);
-            }
-            out[done..done + chunk].copy_from_slice(&bytes[8..8 + chunk]);
-            done += chunk;
+                // Receive only after a successful send; skip a bounded number of replies that
+                // belong to earlier requests.
+                for _ in 0..IPC_STRAY_REPLY_LIMIT {
+                    let received =
+                        unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply_recv_cap) }
+                            .map_err(|_| FatError::Io)?
+                            .ok_or(FatError::Io)?;
+                    match BlkReadReply::decode(received.message.as_slice()) {
+                        Some(reply) if reply.request_id == request.request_id => return Ok(reply),
+                        _ => {}
+                    }
+                }
+                Err(FatError::Io)
+            })?;
         }
         Ok(())
     }
@@ -268,12 +264,65 @@ impl IpcBlockDevice {
                 .map_err(|_| FatError::Io)?;
             unsafe { yarm_user_rt::syscall::ipc_call(send_cap, reply_recv_cap, &msg) }
                 .map_err(|_| FatError::Io)?;
-            let received = unsafe { yarm_user_rt::syscall::ipc_recv_v2(reply_recv_cap) }
-                .map_err(|_| FatError::Io)?
-                .ok_or(FatError::Io)?;
-            BlkWriteReply::decode(received.message.as_slice()).ok_or(FatError::Io)
+            for _ in 0..IPC_STRAY_REPLY_LIMIT {
+                let received = unsafe { yarm_user_rt::syscall::ipc_recv_v2(reply_recv_cap) }
+                    .map_err(|_| FatError::Io)?
+                    .ok_or(FatError::Io)?;
+                match BlkWriteReply::decode(received.message.as_slice()) {
+                    Some(reply) if reply.request_id == request.request_id && reply.lba == lba => {
+                        return Ok(reply);
+                    }
+                    _ => {}
+                }
+            }
+            Err(FatError::Io)
         })
     }
+}
+
+/// How many replies to earlier requests a block exchange skips before it gives up.
+const IPC_STRAY_REPLY_LIMIT: usize = 8;
+
+/// The pure half of the inline sector read: issue the chunk runs of one sector through
+/// `exchange` and assemble them, checking every reply against its request.
+fn read_sector_inline_chunks<F>(
+    device_id: u64,
+    lba: u64,
+    sector: &mut [u8; 512],
+    ids: &core::cell::Cell<u32>,
+    mut exchange: F,
+) -> Result<(), FatError>
+where
+    F: FnMut(
+        &yarm_ipc_abi::block_abi::BlkReadRequest,
+    ) -> Result<yarm_ipc_abi::block_abi::BlkReadReply, FatError>,
+{
+    use yarm_ipc_abi::block_abi::{BlkReadRequest, BlkStatus, blk_read_chunks};
+    for (sector_offset, byte_len) in blk_read_chunks() {
+        let request_id = ids.get().max(1);
+        ids.set(request_id.wrapping_add(1).max(1));
+        let request = BlkReadRequest {
+            request_id,
+            sector_offset,
+            device_id,
+            lba,
+            byte_len,
+            _reserved0: 0,
+        };
+        request.validate().map_err(|_| FatError::Unsupported)?;
+        let reply = exchange(&request)?;
+        if reply.request_id != request_id
+            || reply.status != BlkStatus::Success
+            || reply.lba != lba
+            || reply.sector_offset != sector_offset
+            || reply.bytes_read != byte_len
+        {
+            return Err(FatError::Io);
+        }
+        let start = sector_offset as usize;
+        sector[start..start + byte_len as usize].copy_from_slice(reply.bytes());
+    }
+    Ok(())
 }
 
 fn send_sector_write_chunks<F>(
@@ -1164,6 +1213,7 @@ impl FatBackend {
                 send_cap,
                 reply_recv_cap,
                 next_write_request_id: 1,
+                next_read_request_id: core::cell::Cell::new(1),
             }))?,
             entries: Vec::new(),
             open_fds: [None; MAX_OPEN_FDS],
@@ -1409,6 +1459,7 @@ mod tests {
             send_cap: 8,
             reply_recv_cap: 9,
             next_write_request_id: 1,
+            next_read_request_id: core::cell::Cell::new(1),
         };
         assert_eq!(
             device.write_exact_at(1, &[0u8; 512]),
@@ -1439,6 +1490,7 @@ mod tests {
                 bytes_accepted: request.data_len,
                 sector_committed: u32::from(request.flags & BLK_WRITE_F_LAST != 0),
                 lba: request.lba,
+                epoch: 0,
             })
         })
         .expect("write chunks");
@@ -1467,10 +1519,65 @@ mod tests {
                     bytes_accepted: request.data_len.saturating_sub(1),
                     sector_committed: 0,
                     lba: request.lba,
+                    epoch: 0,
                 })
             }),
             Err(FatError::Io)
         );
+    }
+
+    /// STORAGE-TRANSPORT1 (F09): the FAT reader issues valid inline chunks that cover the sector
+    /// exactly, and reassembles the replies by offset.
+    #[test]
+    fn ipc_sector_read_issues_valid_chunks_and_reassembles_the_sector() {
+        use yarm_ipc_abi::block_abi::{BlkReadReply, BlkStatus};
+        let device: [u8; 512] = core::array::from_fn(|i| (i * 7 + 3) as u8);
+        let ids = core::cell::Cell::new(40);
+        let mut seen = Vec::new();
+        let mut sector = [0u8; 512];
+        read_sector_inline_chunks(1, 9, &mut sector, &ids, |request| {
+            request.validate().expect("valid chunk");
+            seen.push((request.request_id, request.sector_offset, request.byte_len));
+            let mut reply = BlkReadReply::status_only(request, BlkStatus::Success);
+            let start = request.sector_offset as usize;
+            let n = request.byte_len as usize;
+            reply.bytes_read = n as u32;
+            reply.data[..n].copy_from_slice(&device[start..start + n]);
+            Ok(reply)
+        })
+        .expect("read");
+        assert_eq!(sector, device);
+        assert_eq!(
+            seen,
+            vec![
+                (40, 0, 104),
+                (41, 104, 104),
+                (42, 208, 104),
+                (43, 312, 104),
+                (44, 416, 96)
+            ]
+        );
+        assert_eq!(ids.get(), 45);
+    }
+
+    #[test]
+    fn ipc_sector_read_rejects_a_reply_for_another_request_or_range() {
+        use yarm_ipc_abi::block_abi::{BlkReadReply, BlkStatus};
+        let ids = core::cell::Cell::new(1);
+        let mut sector = [0u8; 512];
+        for corrupt in 0..3 {
+            let r = read_sector_inline_chunks(1, 9, &mut sector, &ids, |request| {
+                let mut reply = BlkReadReply::status_only(request, BlkStatus::Success);
+                reply.bytes_read = request.byte_len;
+                match corrupt {
+                    0 => reply.request_id ^= 1,
+                    1 => reply.sector_offset += 1,
+                    _ => reply.lba += 1,
+                }
+                Ok(reply)
+            });
+            assert_eq!(r, Err(FatError::Io));
+        }
     }
 
     #[test]

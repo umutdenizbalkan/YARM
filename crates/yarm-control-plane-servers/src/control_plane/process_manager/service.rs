@@ -194,6 +194,11 @@ pub enum ProcessRequest {
     LifecycleQuery {
         tid: u64,
     },
+    /// STORAGE-TRANSPORT1 witness: reap an exited child of the requester (init only).
+    ReapExitedChild {
+        tid: u64,
+        sender_tid: u64,
+    },
     PmRestartV1 {
         request: AbiPmRestartRequestV1,
         sender_tid: u64,
@@ -970,6 +975,20 @@ impl KernelProcessSpawnBackend {
         result
     }
 }
+
+/// STORAGE-TRANSPORT1 witness opcode (`storage-transport-witness` builds only; any other build
+/// answers it `Unsupported`). Deliberately NOT in the frozen process ABI
+/// (`yarm_ipc_abi::process_abi`, whose opcode count the SUP guards pin): init asks PM to reap an
+/// EXITED child of its own (payload: the child's TID, `u64`); PM calls NR 31, which refuses a task
+/// that is not terminal. Reply: `u64`, 0 on success, else the `SyscallError` code. Nothing reaps an
+/// unsupervised fork child otherwise. Defined in every build (the request type names it); only a
+/// witness build parses it.
+pub const ST1_WITNESS_OP_REAP_EXITED_CHILD: u16 = 0x5352;
+
+/// STORAGE-TRANSPORT1 — the images PM spawns (through VFS, NR 29) with an admin endpoint: blkcache
+/// (8) and the block service (9). The admin endpoint is where a buffer owner sends the region it
+/// registers; the SEND end goes to the requester (init) with the spawn reply.
+const BLOCK_ADMIN_IMAGE_IDS: [u64; 2] = [8, 9];
 
 /// VFS-CORRECT1B — the image whose spawn PM provisions with a mount-admin endpoint: the VFS
 /// router. Mount policy stays in userspace: PM decides which service gets an admin endpoint, and
@@ -1929,6 +1948,11 @@ impl ProcessService {
                     .map_err(|_| ProcessManagerError::Malformed)?;
                 Ok(ProcessRequest::LifecycleQuery { tid: args.tid })
             }
+            #[cfg(feature = "storage-transport-witness")]
+            ST1_WITNESS_OP_REAP_EXITED_CHILD => Ok(ProcessRequest::ReapExitedChild {
+                tid: Self::read_u64(msg.as_slice())?,
+                sender_tid: msg.sender_tid.0,
+            }),
             _ => Err(ProcessManagerError::Unsupported),
         }
     }
@@ -2183,6 +2207,9 @@ impl ProcessService {
                                     &startup_args,
                                     vfs_send_cap,
                                     self.supervisor_restart_test_enabled,
+                                    BLOCK_ADMIN_IMAGE_IDS
+                                        .contains(&req.image_id)
+                                        .then_some(&mut admin_send_cap),
                                 )
                             } {
                                 Ok(values) => values,
@@ -2366,6 +2393,28 @@ impl ProcessService {
                 target_tid,
                 failure,
             } => Self::pm_restart_decode_failure_reply(failure, request_id, target_tid),
+            ProcessRequest::ReapExitedChild { tid, sender_tid } => {
+                // Only init may ask, and only for a task NR 31 accepts (terminal, not PM).
+                let status: u64 = if sender_tid != 1 || tid <= 3 {
+                    u64::MAX
+                } else {
+                    #[cfg(not(test))]
+                    let r = unsafe { yarm_user_rt::syscall::reap_faulted_task(tid) };
+                    #[cfg(test)]
+                    let r: Result<(), SyscallError> = Ok(());
+                    match r {
+                        Ok(()) => 0,
+                        Err(e) => e as u64 + 1,
+                    }
+                };
+                yarm_user_rt::user_log!(
+                    "PM_ST1_REAP_EXITED_CHILD tid={} sender_tid={} status={}",
+                    tid,
+                    sender_tid,
+                    status
+                );
+                Self::u64_reply(ST1_WITNESS_OP_REAP_EXITED_CHILD, status)
+            }
             ProcessRequest::LifecycleQuery { tid } => {
                 yarm_user_rt::user_log!("PM_LIFECYCLE_QUERY_RECV tid={}", tid);
                 let reply = match self.lifecycle_table.get_by_tid(tid) {
@@ -2640,6 +2689,7 @@ impl ProcessService {
                         &startup_args,
                         vfs_send_cap,
                         self.supervisor_restart_test_enabled,
+                        None,
                     )
                 }?;
                 return Ok(tid);
@@ -3039,6 +3089,7 @@ unsafe fn pm_vfs_spawn_inline(
     startup_args: &[u64; 18],
     vfs_send_cap: u64,
     supervisor_restart_test_enabled: bool,
+    admin_out: Option<&mut Option<u64>>,
 ) -> Result<(u64, u64, u64), ProcessManagerError> {
     let path_label = match pm_vfs_image_path_label(image_id, supervisor_restart_test_enabled) {
         Some(path) => path,
@@ -3096,6 +3147,7 @@ unsafe fn pm_vfs_spawn_inline(
                 path_label,
                 parent_pid,
                 startup_args,
+                admin_out,
             )
         };
         match phase3a_result {
@@ -3283,6 +3335,7 @@ unsafe fn pm_try_grant_ro_and_spawn(
     vfs_path: &[u8],
     parent_pid: u64,
     startup_args: &[u64; 18],
+    admin_out: Option<&mut Option<u64>>,
 ) -> Result<(u64, u64, u64), ProcessManagerError> {
     let path_str = core::str::from_utf8(vfs_path).unwrap_or("<path>");
 
@@ -3411,9 +3464,37 @@ unsafe fn pm_try_grant_ro_and_spawn(
 
     // ── 3. Spawn from MemoryObject cap (kernel syscall nr=29) ────────────────
     // SAFETY: mo_cap is a valid MemoryObject cap minted by the kernel.
+    let want_admin = admin_out.is_some();
     let result = unsafe {
-        yarm_user_rt::syscall::spawn_from_memory_object(image_id, mo_cap, parent_pid, startup_args)
+        if want_admin {
+            yarm_user_rt::syscall::spawn_from_memory_object_with_admin(
+                image_id,
+                mo_cap,
+                parent_pid,
+                startup_args,
+            )
+        } else {
+            yarm_user_rt::syscall::spawn_from_memory_object(
+                image_id,
+                mo_cap,
+                parent_pid,
+                startup_args,
+            )
+            .map(|(t, c, s)| (t, c, s, 0))
+        }
     };
+    let result = result.map(|(t, c, s, admin)| {
+        if let Some(out) = admin_out {
+            yarm_user_rt::user_log!(
+                "PM_SPAWN_ADMIN_RESULT image_id={} ok={} admin_send={}",
+                image_id,
+                (admin != 0) as u8,
+                admin
+            );
+            *out = (admin != 0).then_some(admin);
+        }
+        (t, c, s)
+    });
     pm_release_grant(
         image_id,
         mo_cap,

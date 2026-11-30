@@ -1045,7 +1045,16 @@ acceptance table. Declaring without smoke is a hard violation of §13.
     syscall (`IPCREPLY_DIRECT_TERMINAL_CLAIM … resolution=commit`). A capability-bearing reply
     commits in its post-work settle, once its copy is delivered (`IPC_REPLY_DIRECT_CAP_SETTLED …
     terminal_committed=1`). Both go through the same commit, and each counts once. The reply
-    requirement applies only to operations that owe one.
+    requirement applies only to operations that owe one. A call whose caller exited before any
+    reply committed is terminated by that exit: the caller's `EXIT_TASK_CLAIM_RETIRED …
+    caller_records` >= 1 retires the record, and the replier's later reply is refused
+    (STORAGE-TRANSPORT1).
+  - **Withdrawn calls** (STORAGE-TRANSPORT1). A raced call whose caller exited before the
+    receiver took it is delivered as nothing: the restored receive finds the record retired and
+    rolls its reply-cap mint back (`YARM_D5_SPLIT_RECORD_ROLLBACK … receiver_tid=R`, in R's own
+    program order). That rollback is the race's delivery, provided the record was queued once on
+    the endpoint, never bound or committed, rolled back once, and its caller's exit retired a call
+    record.
   - **Defects.** Orphans in either direction (a companion with no race, a `queue_non_empty`
     settle with no race) are defects. So is a duplicate publication sharing one recovery, or a
     duplicate commit.

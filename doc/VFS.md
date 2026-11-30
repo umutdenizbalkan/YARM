@@ -364,8 +364,8 @@ occupant of a reused slot. A full table (16 held grants per relay) releases at o
 - A process that exits holding a grant keeps it until reaped. The exit (U9-EXIT1) does no general
   capability revoke, and only PM's restart path reaps; an unsupervised fork child is never reaped
   today. This is general zombie retention, not specific to grants.
-- The reap releases only borrowed-backing (file-slice) references. Allocator-owned objects in a
-  reaped CNode keep the earlier behaviour.
+- The reap releases the reaped CNode's references to every MemoryObject, file slices and
+  allocator-owned objects alike (STORAGE-TRANSPORT1 extended it beyond file slices).
 - Releasing a slot in the instant between a receiver taking its transfer envelope and minting its
   copy cancels that delivery, as the sender's exit would. The relays here never do so, because
   they release only after the client's CLOSE.

@@ -1000,6 +1000,8 @@ case "${RISCV_WORKLOAD:-core}" in
   vfs-fd-witness) rv_workload_nr29=1 ;;
   # VFS-LIFETIME1: four more launches and the one refused image-14 use.
   vfs-lifetime-witness) rv_workload_nr29=5 ;;
+  # STORAGE-TRANSPORT1: the replacement block service (image 9) and blkcache (image 8).
+  storage-transport-witness) rv_workload_nr29=2 ;;
   *)
     echo "[fail] RISCV-STRICT1: unknown workload '${RISCV_WORKLOAD}'"
     failures=$((failures + 1))
@@ -1080,6 +1082,8 @@ echo "[info] RISC-V NR 0 (Yield) split dispatches: ${riscv_split_nr0}, each pair
 # before.
 riscv_split_nr12=0
 riscv_split_nr16=0
+riscv_split_nr6=0
+riscv_split_nr31=0
 if [[ "${RISCV_WORKLOAD:-core}" == "vfs-fd-witness" ]]; then
   riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
   riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
@@ -1109,9 +1113,30 @@ if [[ "${RISCV_WORKLOAD:-core}" == "vfs-lifetime-witness" ]]; then
     failures=$((failures + 1))
   fi
 fi
-echo "[info] RISCV-STRICT1: workload=${RISCV_WORKLOAD:-core} nr29_owed=${rv_nr29_owed} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16}"
-if (( riscv_split_total != riscv_split_nr15 + riscv_split_nr10 + riscv_split_nr9 + riscv_split_nr20 + riscv_split_nr5 + riscv_split_nr2 + riscv_split_nr1 + riscv_split_nr23 + riscv_split_nr29 + riscv_split_nr0 + riscv_split_nr12 + riscv_split_nr16 )); then
-  echo "[fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=${riscv_split_total} nr15=${riscv_split_nr15} nr10=${riscv_split_nr10} nr9=${riscv_split_nr9} nr20=${riscv_split_nr20} nr5=${riscv_split_nr5} nr2=${riscv_split_nr2} nr1=${riscv_split_nr1} nr23=${riscv_split_nr23} nr29=${riscv_split_nr29} nr0=${riscv_split_nr0} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16} workload=${RISCV_WORKLOAD:-core})"
+# STORAGE-TRANSPORT1: the owner child's fork (NR 12), its exit (NR 16) and PM's reap of it (NR 31),
+# and blkcache's one call parked on a full endpoint (NR 6, finding F18), joined to the sum only once
+# the `st1` obligations tie each to its own task and step (and the two extra NR 29 to the
+# replacements).
+if [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]]; then
+  riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
+  riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
+  riscv_split_nr6=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 " "$LOGFILE" 2>/dev/null || echo 0)
+  riscv_split_nr31=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 " "$LOGFILE" 2>/dev/null || echo 0)
+  riscv_split_nr12=${riscv_split_nr12:-0}
+  riscv_split_nr16=${riscv_split_nr16:-0}
+  riscv_split_nr6=${riscv_split_nr6:-0}
+  riscv_split_nr31=${riscv_split_nr31:-0}
+  rv_st1_rc=0
+  rv_st1_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" st1 "$LOGFILE")" || rv_st1_rc=$?
+  printf '%s\n' "$rv_st1_out"
+  if (( rv_st1_rc != 0 )); then
+    echo "[fail] RISC-V storage-transport-witness workload is not reconciled: its replacements, fork and exit are not each its own task's (nr29=${riscv_split_nr29} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16})"
+    failures=$((failures + 1))
+  fi
+fi
+echo "[info] RISCV-STRICT1: workload=${RISCV_WORKLOAD:-core} nr29_owed=${rv_nr29_owed} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16}$( [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]] && echo " nr6=${riscv_split_nr6} nr31=${riscv_split_nr31}")"
+if (( riscv_split_total != riscv_split_nr15 + riscv_split_nr10 + riscv_split_nr9 + riscv_split_nr20 + riscv_split_nr5 + riscv_split_nr2 + riscv_split_nr1 + riscv_split_nr23 + riscv_split_nr29 + riscv_split_nr0 + riscv_split_nr12 + riscv_split_nr16 + riscv_split_nr6 + riscv_split_nr31 )); then
+  echo "[fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=${riscv_split_total} nr15=${riscv_split_nr15} nr10=${riscv_split_nr10} nr9=${riscv_split_nr9} nr20=${riscv_split_nr20} nr5=${riscv_split_nr5} nr2=${riscv_split_nr2} nr1=${riscv_split_nr1} nr23=${riscv_split_nr23} nr29=${riscv_split_nr29} nr0=${riscv_split_nr0} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16} nr6=${riscv_split_nr6} nr31=${riscv_split_nr31} workload=${RISCV_WORKLOAD:-core})"
   failures=$((failures + 1))
 fi
 rm -f "$LOGFILE"

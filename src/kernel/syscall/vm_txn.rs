@@ -114,7 +114,7 @@ pub(crate) struct PageRecord {
 }
 
 impl PageRecord {
-    fn new(virt: VirtAddr, object_id: u64, phys: PhysAddr) -> Self {
+    pub(crate) fn new(virt: VirtAddr, object_id: u64, phys: PhysAddr) -> Self {
         Self {
             virt,
             object_id,
@@ -311,6 +311,60 @@ pub(crate) trait VmMapOwners {
     /// Diagnostic only. The broad adapter emits the delivered `VM_MAP_*` markers; the split
     /// adapter emits its own. Neither decides anything.
     fn note(&mut self, _event: VmTxnEvent) {}
+
+    /// STORAGE-TRANSPORT1 (NR 13 object mode) — rank 6, ONE acquisition: take `pages` physically
+    /// contiguous frames and create ONE anonymous, allocator-owned object describing all of them.
+    /// NO capability is minted. On a refused slot install the extent goes back to the allocator
+    /// in the same acquisition. The default refuses, so an adapter that does not implement object
+    /// mode cannot be reached by it.
+    fn acquire_contiguous_object(
+        &mut self,
+        _pages: usize,
+        _flags: PageFlags,
+    ) -> Result<(u64, PhysAddr), KernelError> {
+        Err(KernelError::MemoryObjectFull)
+    }
+
+    /// STORAGE-TRANSPORT1 — zero `pages` frames starting at `phys`, or return `false` having
+    /// written nothing. Called while the object is unreachable: no capability names it and no page
+    /// table maps it, so nothing can observe the frames before they are zero.
+    fn zero_object_frames(&mut self, _phys: PhysAddr, _pages: usize) -> bool {
+        false
+    }
+
+    /// STORAGE-TRANSPORT1 — ONE acquisition, VM rank 5 then memory rank 6: install `records` only
+    /// if EVERY page of the range is unmapped at this instant, and take the map reference on each.
+    /// A mapped page refuses the whole request before any page-table write, so object mode never
+    /// displaces a translation. The default refuses.
+    fn install_object_fresh(
+        &mut self,
+        _asid: Asid,
+        _flags: PageFlags,
+        _records: &mut [PageRecord],
+    ) -> Result<(), (usize, KernelError)> {
+        Err((0, KernelError::MemoryObjectFull))
+    }
+}
+
+/// The object-mode transaction lives in its own module (`vm_object_txn`), so that each of the two
+/// anonymous-mapping transactions has exactly one journal allocation, guarded by its own test.
+pub(crate) use crate::kernel::syscall::vm_object_txn::run_vm_anon_object_transaction;
+/// STORAGE-TRANSPORT1 (ABI v16) — NR 13 object mode; the constants live with the ABI numbers.
+/// The page bound also bounds the contiguous allocation and the journal.
+pub(crate) use crate::kernel::syscall::{VM_ANON_F_OBJECT, VM_ANON_OBJECT_MAX_PAGES};
+
+/// STORAGE-TRANSPORT1 — classify NR 13's `args[4]`. `None`: bit 0 clear, the delivered per-page
+/// path, with `args[4]` otherwise ignored exactly as before. `Some(Ok(()))`: object mode.
+/// `Some(Err(InvalidArgs))`: bit 0 set together with an undefined bit — refused before anything
+/// is read or acquired, so a future flag cannot be silently ignored by this kernel.
+pub(crate) fn vm_anon_object_mode(mode: usize) -> Option<Result<(), SyscallError>> {
+    if mode & VM_ANON_F_OBJECT == 0 {
+        return None;
+    }
+    if mode & !VM_ANON_F_OBJECT != 0 {
+        return Some(Err(SyscallError::InvalidArgs));
+    }
+    Some(Ok(()))
 }
 
 /// The observable events of one mapping transaction, so each adapter can keep its own delivered
@@ -497,7 +551,7 @@ fn release_capabilities<O: VmMapOwners>(
 /// architectural broadcast, nor on RISC-V, where no secondary hart ever dispatches a user task and
 /// so the remote target set is empty by the port's own dispatch rules. On x86_64 it requires a
 /// target that took the shootdown IPI but never published its acknowledgement.
-fn settle_rollback_shootdowns<O: VmMapOwners>(
+pub(crate) fn settle_rollback_shootdowns<O: VmMapOwners>(
     owners: &mut O,
     asid: Asid,
     records: &mut [PageRecord],

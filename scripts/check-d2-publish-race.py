@@ -56,7 +56,18 @@ THE RULE.
          capability-bearing reply in the post-work settle once its copy is delivered
          (`IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1`, DIRECT3-CAP-FINAL). Either counts
          once; a settle with `terminal_committed=0` is no commit. The reply requirement applies
-         only to operations that owe one.
+         only to operations that owe one. STORAGE-TRANSPORT1: a call whose CALLER exited before
+         any reply committed is terminated by that exit instead — the caller's
+         `EXIT_TASK_CLAIM_RETIRED tid=C … caller_records=N` with N >= 1 retires its call record;
+         the replier's later reply is refused. Counted only when (i, g) has no commit at all.
+  W   Withdrawn (STORAGE-TRANSPORT1). The raced message was a call whose caller exited after
+      queuing it and before the receiver took it: the receiver's restored receive found the record
+      already retired, rolled its reply-capability mint back and failed the receive
+      (`YARM_D5_SPLIT_RECORD_ROLLBACK reply_index=i reply_gen=g … receiver_tid=R`, emitted in R's
+      own program order). That rollback, R's first after the settle and before its next wait or
+      receive, is the race's delivery: (i, g) must have exactly one `IPCCALL_QUEUED_SPLIT_OK`
+      naming E, no `RESPONDER_BOUND` and no commit anywhere in the boot, exactly one rollback, and
+      its caller C one `EXIT_TASK_CLAIM_RETIRED tid=C` with `caller_records` >= 1.
   O   Orphans, both directions: a companion with no race, and a `queue_non_empty` settle with no
       race, are defects.
   U   Unverified rather than defect, because the trace cannot decide:
@@ -121,9 +132,17 @@ def check_lines(lines):
     commits = {}  # record -> list of lines
     releases = {}
     noreply_enq = {}  # endpoint -> lines (queued sends / replies: owe no reply)
+    exits = {}        # tid -> [(line, caller_records)] (STORAGE-TRANSPORT1)
+    rollbacks = {}    # record -> [(line, receiver_tid)]
     for n, l in enumerate(lines, 1):
         s = l.strip()
-        if s.startswith("IPCCALL_QUEUED_SPLIT_OK"):
+        if s.startswith("EXIT_TASK_CLAIM_RETIRED"):
+            d = kv(s)
+            exits.setdefault(d.get("tid"), []).append((n, d.get("caller_records")))
+        elif s.startswith("YARM_D5_SPLIT_RECORD_ROLLBACK"):
+            d = kv(s)
+            rollbacks.setdefault((d.get("reply_index"), d.get("reply_gen")), []).append((n, d.get("receiver_tid")))
+        elif s.startswith("IPCCALL_QUEUED_SPLIT_OK"):
             d = kv(s)
             enq.setdefault((d.get("record_index"), d.get("record_generation")), []).append(
                 (n, d.get("endpoint"), d.get("endpoint_generation"), d.get("tid")))
@@ -189,6 +208,8 @@ def check_lines(lines):
                 own.append(("settle", n, s))
             elif s.startswith("IPC_RECV_REPLY_CAP_RESPONDER_BOUND") and f" responder_tid={r} " in s:
                 own.append(("bound", n, s))
+            elif s.startswith("YARM_D5_SPLIT_RECORD_ROLLBACK") and kv(s).get("receiver_tid") == r:
+                own.append(("withdrawn", n, s))
         recv_ep = None          # (index, generation) of the current receive
         wait = None             # (line, gen, consumed)
         race = None             # open race context
@@ -197,7 +218,7 @@ def check_lines(lines):
         for kind, n, s in own:
             if pending_delivery is not None and kind in ("entry", "wait", "race"):
                 _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases,
-                                noreply_enq, attributed, defect)
+                                noreply_enq, attributed, defect, exits, rollbacks)
                 pending_delivery = None
             if kind == "entry":
                 m = re.search(r"index: (\d+), generation: (\d+)", s)
@@ -268,17 +289,31 @@ def check_lines(lines):
                 if pending_delivery is not None:
                     d = kv(s)
                     _close_delivery(rep, pending_delivery, (d.get("reply_index"), d.get("reply_gen"), n),
-                                    enq, bound, commits, releases, noreply_enq, attributed, defect)
+                                    enq, bound, commits, releases, noreply_enq, attributed, defect, exits,
+                                    rollbacks)
+                    pending_delivery = None
+            elif kind == "withdrawn":
+                if pending_delivery is not None:
+                    d = kv(s)
+                    _close_delivery(rep, pending_delivery, (d.get("reply_index"), d.get("reply_gen"), n),
+                                    enq, bound, commits, releases, noreply_enq, attributed, defect, exits,
+                                    rollbacks, withdrawn=True)
                     pending_delivery = None
         if pending_delivery is not None:
             _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases, noreply_enq,
-                            attributed, defect)
+                            attributed, defect, exits, rollbacks)
         if race is not None:
             defect(f"S4: line {race['line']} tid={r}: race never settled", missing=True)
     return rep
 
 
-def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, attributed, defect):
+def _caller_retired(exits, c):
+    """STORAGE-TRANSPORT1: did caller C's exit retire a call record (`caller_records` >= 1)?"""
+    return [n for n, k in exits.get(c, []) if k is not None and k.isdigit() and int(k) >= 1]
+
+
+def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, attributed, defect,
+                    exits, rollbacks, withdrawn=False):
     r, ep = ev["receiver"], ev.get("endpoint")
     if rec is None:
         others = noreply_enq.get(ep[0] if ep else None, [])
@@ -296,7 +331,14 @@ def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, at
                            f"{attributed[key]}")
     attributed[key] = ev["line"]
     b = bound.get(key, [])
-    if len(b) != 1:
+    if withdrawn:
+        if b:
+            rep.defects.append(f"W: line {ev['line']} tid={r}: record {key} rolled back as withdrawn, yet bound "
+                               f"{len(b)} time(s)")
+        if len(rollbacks.get(key, [])) != 1:
+            rep.defects.append(f"W: line {ev['line']} tid={r}: record {key} rolled back "
+                               f"{len(rollbacks.get(key, []))} times")
+    elif len(b) != 1:
         rep.defects.append(f"S5: line {ev['line']} tid={r}: record {key} bound {len(b)} times in the boot")
     e = enq.get(key, [])
     if not e:
@@ -310,8 +352,24 @@ def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, at
                            f"the receive was on {ep[0]}/{ep[1]}")
     ev["sender"] = e[0][3]
     c = commits.get(key, [])
+    retired = _caller_retired(exits, e[0][3])
+    if withdrawn:
+        if c:
+            rep.defects.append(f"W: line {ev['line']} tid={r}: record {key} withdrawn, yet committed (lines {c})")
+        elif len(retired) != 1:
+            defect(f"W: line {ev['line']} tid={r}: record {key} withdrawn, but its caller {e[0][3]} retired "
+                   f"{len(retired)} call record exits", missing=not retired)
+        else:
+            ev["recovered"] = True
+            ev["terminal"] = "withdrawn_by_caller_exit"
+        return
     if len(c) > 1:
         rep.defects.append(f"S6: line {ev['line']} tid={r}: record {key} committed {len(c)} times (lines {c})")
+    elif not c and len(retired) == 1:
+        # STORAGE-TRANSPORT1: the caller exited before any reply committed; its exit retired the
+        # record (the replier's later reply is refused).
+        ev["recovered"] = True
+        ev["terminal"] = "caller_exit"
     elif not c:
         if releases.get(key):
             rep.unverified.append(f"U: line {ev['line']} tid={r}: record {key} released (lines {releases[key]}) and "
@@ -432,6 +490,32 @@ def self_test(fixtures):
     expect(syn + [cap2], "defect", "S6", "a payload commit and a capability settle for one record")
     expect(syn[:c2] + [cap2.replace("record_generation=60", "record_generation=61")] + syn[c2 + 1:], "defect", "S6",
            "a capability settle of another record must not answer call 2")
+    # STORAGE-TRANSPORT1: a call whose caller exited — withdrawn before delivery (W), or
+    # delivered and never answered (S6 caller-exit terminal).
+    exit2 = ("EXIT_TASK_CLAIM_RETIRED tid=202 asid=9 pid=202 code=0 token=1 caller_records=1 "
+             "replier_records=0 links=0 joiners=0 server_death=0")
+    rb2 = "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index=5 reply_gen=60 cap=11 reason=slot_empty receiver_tid=100"
+    wd = syn[:b2] + [rb2, exit2] + [x for x in syn[b2 + 1:] if not (is_commit(x) and "record_index=5 " in x)]
+    expect(wd, "ok", None, "call 2 withdrawn by its caller's exit")
+    rep = check_lines(wd)
+    assert rep.events[1].get("terminal") == "withdrawn_by_caller_exit", rep.events
+    expect([x for x in wd if x != exit2], "defect", "W", "withdrawn, but the caller never exited")
+    expect([x.replace("caller_records=1", "caller_records=0") for x in wd], "defect", "W",
+           "the caller's exit retired no call record")
+    expect([x.replace("receiver_tid=100", "receiver_tid=300") for x in wd], "defect", "S5",
+           "another receiver's rollback is not this race's delivery")
+    expect(wd + [syn[b2]], "defect", "W", "withdrawn and also bound")
+    expect(wd + [syn[c2]], "defect", "W", "withdrawn and also committed")
+    expect(wd + [rb2], "defect", "W", "rolled back twice")
+    expect(wd + [exit2], "defect", "W", "the caller exited twice")
+    unans = syn[:c2] + [exit2] + syn[c2 + 1:]
+    expect(unans, "ok", None, "call 2 delivered; its caller exited before any reply")
+    assert check_lines(unans).events[1].get("terminal") == "caller_exit"
+    expect([x.replace("caller_records=1", "caller_records=0") for x in unans], "defect", "S6",
+           "the caller's exit retired no call record: the reply is still owed")
+    expect(unans[:c1] + unans[c1 + 1:] + [exit2.replace("tid=202", "tid=201").replace("pid=202", "pid=201")],
+           "ok", None, "each call's own caller exit terminates only that call")
+    expect(unans[:c1] + unans[c1 + 1:], "defect", "S6", "call 1's caller did not exit: call 2's exit does not answer it")
     n_syn = count
 
     # (3) the 11 retained controls of the IPC-D2-PUBLISH1 prototype, on each archived fixture

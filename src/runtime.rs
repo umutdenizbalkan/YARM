@@ -11051,12 +11051,16 @@ impl SharedKernel {
                 // mint all the way back so no cap is published against a record that will never
                 // reference it, then fail exactly as the broad path did.
                 self.rollback_minted_cap_split(receiver_cnode, minted, reply_object);
+                // STORAGE-TRANSPORT1: names its receiver (appended), so the D2 publish-race
+                // checker can place it in that receiver's program order: a raced call withdrawn
+                // by its caller's exit ends here, in the receive that tried to take it.
                 crate::yarm_log!(
-                    "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index={} reply_gen={} cap={} reason={}",
+                    "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index={} reply_gen={} cap={} reason={} receiver_tid={}",
                     reply_index,
                     reply_generation,
                     minted.0,
-                    stale.stale_reason().unwrap_or("unknown")
+                    stale.stale_reason().unwrap_or("unknown"),
+                    receiver_tid
                 );
                 Err(SyscallError::WrongObject)
             }
@@ -18651,16 +18655,28 @@ impl SharedKernel {
             }
             match outcome {
                 ReplyTimeoutOutcome::Woken => {
+                    // STORAGE-TRANSPORT1: both lines name the terminal they settled (appended, so
+                    // every prefix match keeps matching). A boot with more than one reply timeout
+                    // — the storage witness times out three of blkcache's calls — could not
+                    // otherwise attribute a settlement to its call (the AArch64 U9-RX4 evaluator
+                    // counted them all against tid 2's PM query).
+                    let tid_ = work.handle.identity().terminal_identity;
                     crate::yarm_log!(
-                        "IPC_REPLY_TIMEOUT_OK arch={} terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok",
-                        crate::kernel::boot::REPLY_TIMEOUT_ARCH
+                        "IPC_REPLY_TIMEOUT_OK arch={} terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok caller_tid={} record_index={} record_generation={}",
+                        crate::kernel::boot::REPLY_TIMEOUT_ARCH,
+                        tid_.caller_tid.0,
+                        tid_.reply_record_index,
+                        tid_.reply_record_generation
                     );
                     // The terminal is COMMITTED off-lock — but the caller has not yet been
                     // delivered its result. Attest the commit here and ARM the class-retirement
                     // marker; it fires only from the delivery point.
                     crate::yarm_log!(
-                        "IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch={} terminal=Timeout result=ok",
-                        crate::kernel::boot::REPLY_TIMEOUT_ARCH
+                        "IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch={} terminal=Timeout result=ok caller_tid={} record_index={} record_generation={}",
+                        crate::kernel::boot::REPLY_TIMEOUT_ARCH,
+                        tid_.caller_tid.0,
+                        tid_.reply_record_index,
+                        tid_.reply_record_generation
                     );
                     crate::kernel::boot::arm_reply_timeout_class_retired();
                     // x86_64 delivers via SAVED-FRAME return installed by the transaction itself,

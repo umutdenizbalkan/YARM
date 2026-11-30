@@ -1040,6 +1040,21 @@ if check_common_boot_markers "$LOGFILE" "$MARKER_REGEX" "$INIT_SERVER_REGEX"; th
   if ! check_log_sequence "$LOGFILE" "${SPAWN_IPC_SEQUENCE[@]}"; then
     echo "[warn] spawn IPC sequence absent (user_log! is a no-op in no_std; expected)"
   fi
+  # STORAGE-TRANSPORT1 — WITNESS_EXTRA_INSTANCES ("8=1,9=1"): a witness that spawns REPLACEMENT
+  # instances of a late service declares how many per image id; that image's PM_ELF_ZC_DONE and its
+  # service's ENTRY/READY markers are then owed 1 + n times. The witness's own grader requires each
+  # replacement spawn exactly (scripts/grade-storage-transport-witness.py); unset, nothing changes.
+  witness_extra_for() {
+    local want="$1" item
+    local IFS=,
+    for item in ${WITNESS_EXTRA_INSTANCES:-}; do
+      if [[ "${item%%=*}" == "$want" ]]; then
+        echo "${item#*=}"
+        return 0
+      fi
+    done
+    echo 0
+  }
   declare -A REQUIRED_SERVICE_ENTRIES=(
     [INITRAMFS_SRV_ENTRY]=1
     [DEVFS_SRV_ENTRY]=1
@@ -1051,6 +1066,12 @@ if check_common_boot_markers "$LOGFILE" "$MARKER_REGEX" "$INIT_SERVER_REGEX"; th
     [BLKCACHE_SRV_READY]=1
     [VIRTIO_BLK_SRV_READY]=1
   )
+  for marker in BLKCACHE_SRV_ENTRY BLKCACHE_SRV_READY; do
+    REQUIRED_SERVICE_ENTRIES[$marker]=$((1 + $(witness_extra_for 8)))
+  done
+  for marker in VIRTIO_BLK_SRV_ENTRY VIRTIO_BLK_SRV_READY; do
+    REQUIRED_SERVICE_ENTRIES[$marker]=$((1 + $(witness_extra_for 9)))
+  done
   # Phase 3B freeze: VFS-mediated bulk read (Phase 2B) must NOT be used for
   # image_id 7/8/9 — all three late services must spawn via the ZC grant path.
   if [[ -f "$LOGFILE" ]]; then
@@ -1076,8 +1097,9 @@ if check_common_boot_markers "$LOGFILE" "$MARKER_REGEX" "$INIT_SERVER_REGEX"; th
     for img_id in 7 8 9; do
       zc_count=$(tr '\r' '\n' <"$LOGFILE" | rg -a -c "PM_ELF_ZC_DONE image_id=${img_id}\\b" 2>/dev/null || echo 0)
       zc_nonzero=$(tr '\r' '\n' <"$LOGFILE" | rg -a -c "PM_ELF_ZC_DONE image_id=${img_id}\\b.*zc_pages=[1-9]" 2>/dev/null || echo 0)
-      if [[ "$zc_count" -eq 1 && "$zc_nonzero" -eq 1 ]]; then
-        echo "[ok] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=1 zc_pages>0"
+      zc_owed=$((1 + $(witness_extra_for "$img_id")))
+      if [[ "$zc_count" -eq "$zc_owed" && "$zc_nonzero" -eq "$zc_owed" ]]; then
+        echo "[ok] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=${zc_count} zc_pages>0"
       elif [[ "$zc_count" -eq 1 && "$zc_nonzero" -eq 0 ]]; then
         echo "[error] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=1 but zc_pages=0 (CPIO or ELF alignment regression)"
         phase3b_zc_fail=1

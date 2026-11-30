@@ -74,6 +74,31 @@ impl VmMapOwners for BroadVmOwners<'_> {
             .with_memory_state_mut(|memory| pin_object_locked(memory, object_id))
     }
 
+    fn acquire_contiguous_object(
+        &mut self,
+        pages: usize,
+        flags: PageFlags,
+    ) -> Result<(u64, PhysAddr), KernelError> {
+        anonymous_rights_admit(flags)?;
+        self.kernel
+            .alloc_contiguous_anonymous_object_without_cap(pages)
+    }
+
+    fn zero_object_frames(&mut self, phys: PhysAddr, pages: usize) -> bool {
+        KernelState::zero_frames(phys, pages)
+    }
+
+    fn install_object_fresh(
+        &mut self,
+        asid: Asid,
+        flags: PageFlags,
+        records: &mut [PageRecord],
+    ) -> Result<(), (usize, KernelError)> {
+        self.kernel.with_vm_then_memory_mut(|spaces, memory| {
+            install_object_fresh_locked(spaces, memory, asid, flags, records)
+        })
+    }
+
     fn unpin_object(&mut self, object_id: u64) {
         self.kernel
             .with_memory_state_mut(|memory| unpin_object_locked(memory, object_id));
@@ -283,6 +308,29 @@ pub(crate) fn install_and_account_locked(
         }
     }
     Ok(())
+}
+
+/// STORAGE-TRANSPORT1 (NR 13 object mode) — the FRESH install: inside the caller's one
+/// VM rank 5 → memory rank 6 acquisition, refuse before any page-table write if any page of the
+/// range is mapped at this instant, then run [`install_and_account_locked`], which therefore
+/// displaces nothing. Both adapters run this body.
+pub(crate) fn install_object_fresh_locked(
+    spaces: &mut crate::kernel::vm::AddressSpaceManager,
+    memory: &mut crate::kernel::boot::MemorySubsystem,
+    asid: Asid,
+    flags: PageFlags,
+    records: &mut [PageRecord],
+) -> Result<(), (usize, KernelError)> {
+    use crate::kernel::vm::VmError;
+    let Some(aspace) = spaces.get_mut(asid) else {
+        return Err((0, KernelError::Vm(VmError::InvalidAsid)));
+    };
+    for (index, record) in records.iter().enumerate() {
+        if aspace.resolve(record.virt).is_some() {
+            return Err((index, KernelError::Vm(VmError::InvalidAddress)));
+        }
+    }
+    install_and_account_locked(spaces, memory, asid, flags, records)
 }
 
 /// rank 6 — this transaction's own hold on the object with `object_id`. Returns whether it was
@@ -610,6 +658,17 @@ pub(super) fn handle_vm_anon_map(
     let addr = frame.arg(SYSCALL_ARG_PTR);
     let len = frame.arg(SYSCALL_ARG_LEN);
     let prot = frame.arg(SYSCALL_ARG_INLINE_PAYLOAD0);
+    // STORAGE-TRANSPORT1 (ABI v16): `args[4]` bit 0 selects object mode. With it clear `args[4]`
+    // is ignored exactly as before and `ret2` stays 0.
+    let mode = frame.arg(super::SYSCALL_ARG_INLINE_PAYLOAD1);
+    if let Some(object_mode) = super::vm_txn::vm_anon_object_mode(mode) {
+        object_mode?;
+        let mut owners = BroadVmOwners { kernel };
+        let (base, map_len, cap) =
+            super::vm_txn::run_vm_anon_object_transaction(&mut owners, addr, len, prot)?;
+        frame.set_ok(base, map_len, cap.0 as usize);
+        return Ok(());
+    }
     let mut owners = BroadVmOwners { kernel };
     let (base, map_len) =
         run_vm_map_transaction(&mut owners, MapTarget::CallerAddressSpace, addr, len, prot)?;

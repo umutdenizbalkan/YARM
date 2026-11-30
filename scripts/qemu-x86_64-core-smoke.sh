@@ -619,6 +619,21 @@ if [[ "$TERMINAL_FAULT_ORACLE" == "1" || "$TERMINAL_FAULT_PORTIO_ORACLE" == "1" 
   svc_expected=0
   echo "[ok] BL5b: init faulted before the SpawnV5 chain (fault at log line ${tf_begin_line}, 0 spawn calls) — each service owes 0 entries"
 fi
+# STORAGE-TRANSPORT1 — WITNESS_EXTRA_INSTANCES ("8=1,9=1"): a witness that spawns REPLACEMENT
+# instances of a late service declares how many per image id; that image's PM_ELF_ZC_DONE and its
+# service's ENTRY/READY markers are then owed 1 + n times. The witness's own grader requires each
+# replacement spawn exactly (scripts/grade-storage-transport-witness.py); unset, nothing changes.
+witness_extra_for() {
+  local want="$1" item
+  local IFS=,
+  for item in ${WITNESS_EXTRA_INSTANCES:-}; do
+    if [[ "${item%%=*}" == "$want" ]]; then
+      echo "${item#*=}"
+      return 0
+    fi
+  done
+  echo 0
+}
 declare -A REQUIRED_SERVICE_ENTRIES
 REQUIRED_SERVICE_ENTRIES=(
   [INITRAMFS_SRV_ENTRY]=$svc_expected
@@ -631,6 +646,14 @@ REQUIRED_SERVICE_ENTRIES=(
   [BLKCACHE_SRV_READY]=$svc_expected
   [VIRTIO_BLK_SRV_READY]=$svc_expected
 )
+if [[ "$svc_expected" -eq 1 ]]; then
+  for marker in BLKCACHE_SRV_ENTRY BLKCACHE_SRV_READY; do
+    REQUIRED_SERVICE_ENTRIES[$marker]=$((1 + $(witness_extra_for 8)))
+  done
+  for marker in VIRTIO_BLK_SRV_ENTRY VIRTIO_BLK_SRV_READY; do
+    REQUIRED_SERVICE_ENTRIES[$marker]=$((1 + $(witness_extra_for 9)))
+  done
+fi
 
 service_count_fail=0
 for marker in "${!REQUIRED_SERVICE_ENTRIES[@]}"; do
@@ -672,10 +695,11 @@ if [[ -f "$LOGFILE" ]]; then
   for img_id in 7 8 9; do
     zc_count=$(tr '\r' '\n' <"$LOGFILE" | rg -a -c "PM_ELF_ZC_DONE image_id=${img_id}\\b" 2>/dev/null || echo 0)
     zc_nonzero=$(tr '\r' '\n' <"$LOGFILE" | rg -a -c "PM_ELF_ZC_DONE image_id=${img_id}\\b.*zc_pages=[1-9]" 2>/dev/null || echo 0)
+    zc_owed=$(( svc_expected == 1 ? 1 + $(witness_extra_for "$img_id") : 0 ))
     if [[ "$svc_expected" -eq 0 && "$zc_count" -eq 0 ]]; then
       echo "[ok] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=0 (never spawned in this cell)"
-    elif [[ "$svc_expected" -eq 1 && "$zc_count" -eq 1 && "$zc_nonzero" -eq 1 ]]; then
-      echo "[ok] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=1 zc_pages>0"
+    elif [[ "$svc_expected" -eq 1 && "$zc_count" -eq "$zc_owed" && "$zc_nonzero" -eq "$zc_owed" ]]; then
+      echo "[ok] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=${zc_count} zc_pages>0"
     elif [[ "$zc_count" -eq 1 && "$zc_nonzero" -eq 0 ]]; then
       echo "[warn] Phase 3B: PM_ELF_ZC_DONE image_id=${img_id} count=1 but zc_pages=0 (CPIO or ELF alignment regression)"
       phase3b_fail=1

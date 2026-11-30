@@ -1,154 +1,224 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Umut Deniz Balkan
 
+//! blkcache's receive loop: decode, dispatch to the core (`cache.rs`), reply. STORAGE-TRANSPORT1
+//! made every backend exchange correlated (F11) and added registered client buffers (F15).
+
 use yarm_ipc_abi::blkcache_abi::*;
 use yarm_ipc_abi::block_abi::{
-    BLK_OP_GET_INFO, BLK_OP_WRITE, BlkAssembledSector, BlkGetInfoReply, BlkGetInfoRequest,
-    BlkSectorWriteAssembler, BlkStatus, BlkWriteReply, BlkWriteRequest,
+    BLK_OP_GET_INFO, BLK_OP_READ, BlkGetInfoRequest, BlkReadReply, BlkReadRequest, BlkWriteReply,
+    BlkWriteRequest,
 };
-use yarm_ipc_abi::block_backend_abi::{
-    BLK_BACKEND_OP_QUERY_STATE, BlkBackendQueryRequest, BlkBackendResponse,
+use yarm_ipc_abi::regio_abi::{
+    RegBeginReply, RegBeginRequest, RegCommitRequest, RegIoRequest, RegReply, RegStatus,
+    RegUnregisterRequest,
 };
 use yarm_user_rt::ipc::Message;
 
-#[derive(Clone, Copy)]
-struct BackendRecord {
-    backend_id: u64,
-    backend_send_cap: u64,
-    block_size: u32,
-    _flags: u32,
-    block_count: u64,
-    registered: bool,
+use super::cache::{Cache, CacheOs, Event, Reply, SendError, register_backend};
+use crate::drivers::regio::{Owner, Probe, RegOs, SyscallRegOs, instance_epoch};
+
+#[cfg(test)]
+use super::cache::{BackendRecord, MAX_BACKENDS, WriteThroughCache, block_reply};
+
+/// The production [`CacheOs`]: blkcache's reply endpoint, its admin endpoint and the syscalls.
+struct Sys {
+    reply_recv: u64,
+    admin: Option<SyscallRegOs>,
 }
 
-impl BackendRecord {
-    const fn empty() -> Self {
-        Self {
-            backend_id: 0,
-            backend_send_cap: 0,
-            block_size: 0,
-            _flags: 0,
-            block_count: 0,
-            registered: false,
-        }
-    }
-}
-
-const MAX_BACKENDS: usize = 8;
-const CACHE_SLOTS: usize = 8;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct CachedSector {
-    valid: bool,
-    backend_id: u64,
-    lba: u64,
-    data: [u8; 512],
-}
-
-impl CachedSector {
-    const fn empty() -> Self {
-        Self {
-            valid: false,
-            backend_id: 0,
-            lba: 0,
-            data: [0; 512],
-        }
-    }
-}
-
-#[derive(Debug)]
-struct WriteThroughCache {
-    assembler: BlkSectorWriteAssembler,
-    sectors: [CachedSector; CACHE_SLOTS],
-    next_slot: usize,
-}
-
-impl WriteThroughCache {
-    const fn new() -> Self {
-        Self {
-            assembler: BlkSectorWriteAssembler::new(),
-            sectors: [CachedSector::empty(); CACHE_SLOTS],
-            next_slot: 0,
-        }
-    }
-
-    fn write<F>(
+impl RegOs for Sys {
+    fn probe_region(
         &mut self,
-        backend: BackendRecord,
-        request: &BlkWriteRequest,
-        mut forward: F,
-    ) -> BlkWriteReply
-    where
-        F: FnMut(&BlkWriteRequest) -> BlkWriteReply,
-    {
-        if backend.block_size != 512 || request.lba >= backend.block_count {
-            self.assembler.reset();
-            return block_reply(request, BlkStatus::InvalidRequest, 0, false);
+        window: usize,
+        window_len: usize,
+        write: bool,
+    ) -> Result<Option<Probe>, ()> {
+        match self.admin.as_mut() {
+            Some(admin) => admin.probe_region(window, window_len, write),
+            None => Err(()),
         }
-        let completed = match self.assembler.accept(request) {
-            Ok(completed) => completed,
-            Err(status) => return block_reply(request, status, 0, false),
-        };
-        let reply = forward(request);
-        if reply.status != BlkStatus::Success
-            || reply.request_id != request.request_id
-            || reply.lba != request.lba
-            || reply.bytes_accepted != request.data_len
-        {
-            self.assembler.reset();
-            return block_reply(request, BlkStatus::IOError, 0, false);
-        }
-        if let Some(sector) = completed {
-            if reply.sector_committed != 1 {
-                self.assembler.reset();
-                return block_reply(request, BlkStatus::IOError, 0, false);
-            }
-            self.store_sector(sector);
-        }
-        reply
     }
-
-    fn store_sector(&mut self, sector: BlkAssembledSector) {
-        let index = self
-            .sectors
-            .iter()
-            .position(|entry| {
-                entry.valid && entry.backend_id == sector.device_id && entry.lba == sector.lba
-            })
-            .unwrap_or_else(|| {
-                let index = self.next_slot;
-                self.next_slot = (self.next_slot + 1) % CACHE_SLOTS;
-                index
-            });
-        self.sectors[index] = CachedSector {
-            valid: true,
-            backend_id: sector.device_id,
-            lba: sector.lba,
-            data: sector.data,
-        };
+    fn read_ticket(&mut self, window: usize) -> u64 {
+        // SAFETY: the region was just mapped at `window`.
+        unsafe { core::ptr::read_volatile(window as *const u64) }
     }
-
-    #[cfg(test)]
-    fn read_sector(&self, backend_id: u64, lba: u64) -> Option<[u8; 512]> {
-        self.sectors
-            .iter()
-            .find(|entry| entry.valid && entry.backend_id == backend_id && entry.lba == lba)
-            .map(|entry| entry.data)
+    fn release_region(&mut self, cap: u64) {
+        // SAFETY: this task's receiver-local copy.
+        let _ = unsafe { yarm_user_rt::syscall::release_shared_region_mapping(cap) };
+    }
+    fn cap_live(&mut self, cap: u64) -> bool {
+        matches!(
+            yarm_user_rt::syscall::ipc_caller_session(cap),
+            Err(yarm_user_rt::syscall::SyscallError::WrongObject)
+        )
+    }
+    fn alive(&mut self, owner: Owner) -> bool {
+        yarm_user_rt::syscall::ipc_session_live_threads(owner.tgid, owner.incarnation)
+            .map(|n| n != 0)
+            .unwrap_or(true)
     }
 }
 
-fn block_reply(
-    request: &BlkWriteRequest,
-    status: BlkStatus,
-    bytes_accepted: u32,
-    committed: bool,
-) -> BlkWriteReply {
-    BlkWriteReply {
-        request_id: request.request_id,
-        status,
-        bytes_accepted,
-        sector_committed: u32::from(committed),
-        lba: request.lba,
+impl CacheOs for Sys {
+    fn send(&mut self, send_cap: u64, opcode: u16, payload: &[u8]) -> Result<(), SendError> {
+        let Ok(msg) = Message::with_header(0, opcode, 0, None, payload) else {
+            return Err(SendError::Failed);
+        };
+        // SAFETY: `send_cap` is a backend SEND capability; replies come to `reply_recv`.
+        match unsafe { yarm_user_rt::syscall::ipc_call(send_cap, self.reply_recv, &msg) } {
+            Ok(()) => Ok(()),
+            Err(
+                yarm_user_rt::syscall::SyscallError::QueueFull
+                | yarm_user_rt::syscall::SyscallError::WouldBlock,
+            ) => Err(SendError::QueueFull),
+            Err(_) => Err(SendError::Failed),
+        }
+    }
+
+    fn recv_until(&mut self, deadline_ns: Option<u64>) -> Result<Option<Reply>, ()> {
+        loop {
+            // One receive covering ALL of the remaining budget, never a shorter slice: the
+            // receive's deadline is also the kernel's deadline for the outstanding call's reply,
+            // and when it expires the reply record is settled and the service's NR 7 is refused
+            // (`IPCREPLY_DIRECT_REFUSED_PRE_LOCK ... terminal=Settled`). A 1-tick slice therefore
+            // killed a reply that was still inside the budget whenever a tick boundary fell just
+            // after the call (live, x86_64, where a tick is 800 ms). Deadlines are tick-granular,
+            // so the wait is at least the remainder and at most one tick more.
+            let ticks = match deadline_ns {
+                None => 0,
+                Some(d) => {
+                    let now = self.now_ns();
+                    if now >= d {
+                        return Ok(None);
+                    }
+                    yarm_user_rt::syscall::ticks_covering_ns(d - now)
+                }
+            };
+            // SAFETY: blkcache's own reply endpoint.
+            match unsafe { yarm_user_rt::syscall::ipc_recv_timeout_quiet(self.reply_recv, ticks) } {
+                Ok(Some(msg)) => return Ok(Some(Reply::from_slice(msg.as_slice()))),
+                Ok(None) if deadline_ns.is_none() => return Ok(None),
+                Ok(None) => {}
+                Err(_) => return Err(()),
+            }
+        }
+    }
+
+    fn now_ns(&mut self) -> u64 {
+        yarm_user_rt::syscall::clock_gettime(yarm_user_rt::syscall::CLOCK_MONOTONIC)
+            .map(|ts| {
+                (ts.sec as u64)
+                    .wrapping_mul(1_000_000_000)
+                    .wrapping_add(ts.nsec as u64)
+            })
+            .unwrap_or(0)
+    }
+
+    fn alloc_staging(&mut self, va: usize, len: u64) -> Result<u64, ()> {
+        // SAFETY: the staging range is reserved for this and unmapped while no staging exists.
+        unsafe { yarm_user_rt::syscall::vm_anon_map_object(va, len as usize, 0x3) }
+            .map(|(_, _, cap)| cap)
+            .map_err(|_| ())
+    }
+
+    fn release_staging(&mut self, cap: u64, va: usize, len: u64) {
+        // SAFETY: the owner's own object, range and capability (NR 4 explicit form).
+        let r =
+            unsafe { yarm_user_rt::syscall::release_shared_region_range(cap, va, len as usize) };
+        yarm_user_rt::user_log!(
+            "BLKCACHE_ST_STAGING_RELEASE cap={} ok={}",
+            cap,
+            r.is_ok() as u8
+        );
+    }
+
+    fn send_region(&mut self, admin_send: u64, cap: u64, len: u64) -> Result<(), ()> {
+        // SAFETY: a SEND capability to the block service's admin endpoint; the whole object.
+        unsafe { yarm_user_rt::syscall::send_shared_region_large(admin_send, cap, 0, len as usize) }
+            .map_err(|_| ())
+    }
+
+    fn copy(&mut self, dst: usize, src: usize, len: usize) {
+        for i in 0..len {
+            // SAFETY: both ranges were resolved inside live mappings of this task.
+            unsafe {
+                let b = core::ptr::read_volatile((src + i) as *const u8);
+                core::ptr::write_volatile((dst + i) as *mut u8, b);
+            }
+        }
+    }
+
+    fn write_bytes(&mut self, dst: usize, data: &[u8]) {
+        for (i, b) in data.iter().enumerate() {
+            // SAFETY: as above.
+            unsafe { core::ptr::write_volatile((dst + i) as *mut u8, *b) };
+        }
+    }
+
+    fn read_bytes(&mut self, src: usize, out: &mut [u8]) {
+        for (i, b) in out.iter_mut().enumerate() {
+            // SAFETY: as above.
+            *b = unsafe { core::ptr::read_volatile((src + i) as *const u8) };
+        }
+    }
+
+    fn note(&mut self, event: Event) {
+        match event {
+            Event::LateDiscarded { request_id } => {
+                yarm_user_rt::user_log!("BLKCACHE_ST_LATE_DISCARDED request_id={:#x}", request_id)
+            }
+            Event::StrayDiscarded { len } => {
+                yarm_user_rt::user_log!("BLKCACHE_ST_STRAY_DISCARDED len={}", len)
+            }
+            Event::TimedOut { request_id, slot } => yarm_user_rt::user_log!(
+                "BLKCACHE_ST_TIMED_OUT request_id={:#x} slot={} quarantined=1",
+                request_id,
+                slot
+            ),
+            Event::QueueFull { request_id } => yarm_user_rt::user_log!(
+                "BLKCACHE_ST_QUEUE_FULL request_id={:#x} received=0",
+                request_id
+            ),
+            Event::StagingReady {
+                epoch,
+                reg_id,
+                generation,
+            } => yarm_user_rt::user_log!(
+                "BLKCACHE_ST_STAGING_READY backend_epoch={:#x} reg_id={} generation={}",
+                epoch,
+                reg_id,
+                generation
+            ),
+            Event::StagingReleased { reason } => {
+                yarm_user_rt::user_log!("BLKCACHE_ST_STAGING_RELEASED reason={}", reason)
+            }
+            Event::OwnersSwept { count } => {
+                yarm_user_rt::user_log!("BLKCACHE_ST_OWNERS_SWEPT count={}", count)
+            }
+            Event::QuarantineLifted { request_id } => yarm_user_rt::user_log!(
+                "BLKCACHE_ST_QUARANTINE_LIFTED request_id={:#x} by=later_completion",
+                request_id
+            ),
+        }
+    }
+}
+
+fn reply_bytes(reply_cap: Option<u64>, opcode: u16, bytes: &[u8]) {
+    if let Some(reply_cap) = reply_cap
+        && let Ok(message) = Message::with_header(0, opcode, 0, None, bytes)
+    {
+        // SAFETY: the one-shot reply capability of the request being answered.
+        if let Err(e) = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &message) } {
+            // The caller exited (or its own deadline settled the reply record) while its request
+            // was being served: the reply is refused, nothing is delivered.
+            yarm_user_rt::user_log!(
+                "BLKCACHE_REPLY_REFUSED opcode={} reply_cap={} err={:?}",
+                opcode,
+                reply_cap,
+                e
+            );
+        }
     }
 }
 
@@ -159,428 +229,250 @@ fn return_reply(reply_cap: u64, opcode: u16, request_id: u64, status: u32) {
         bytes_moved: 0,
         flags: 0,
     };
-    if let Ok(reply) = Message::with_header(0, opcode, 0, None, &response.encode()) {
-        let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) };
-    }
+    reply_bytes(Some(reply_cap), opcode, &response.encode());
 }
 
-fn find_backend(table: &[BackendRecord; MAX_BACKENDS], backend_id: u64) -> Option<BackendRecord> {
-    table
-        .iter()
-        .copied()
-        .find(|r| r.registered && r.backend_id == backend_id)
+fn caller_of(reply_cap: Option<u64>) -> Option<Owner> {
+    let (tgid, incarnation, _) = yarm_user_rt::syscall::ipc_caller_session(reply_cap?).ok()?;
+    Some(Owner { tgid, incarnation })
 }
 
-fn first_registered_backend(table: &[BackendRecord; MAX_BACKENDS]) -> Option<BackendRecord> {
-    table.iter().copied().find(|r| r.registered)
-}
-
-fn call_backend_get_info(
-    backend_send_cap: u64,
-    reply_recv_cap: u64,
-) -> Result<BlkGetInfoReply, ()> {
-    let req = BlkGetInfoRequest { device_id: 0 };
-    let Ok(msg) = Message::with_header(0, BLK_OP_GET_INFO, 0, None, &req.encode()) else {
-        return Err(());
-    };
-    unsafe { yarm_user_rt::syscall::ipc_call(backend_send_cap, reply_recv_cap, &msg) }
-        .map_err(|_| ())?;
-    let reply = unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(reply_recv_cap, 0) }
-        .map_err(|_| ())?;
-    match reply {
-        Some(reply_msg) => BlkGetInfoReply::decode(reply_msg.as_slice()).ok_or(()),
-        None => Err(()),
+fn reg_reply(request_id: u32, status: RegStatus, epoch: u64) -> RegReply {
+    RegReply {
+        request_id,
+        status: status as u32,
+        reg_id: 0,
+        generation: 0,
+        bytes: 0,
+        epoch,
     }
-}
-
-fn call_backend_write(
-    backend_send_cap: u64,
-    reply_recv_cap: u64,
-    request: &BlkWriteRequest,
-) -> Result<BlkWriteReply, ()> {
-    let payload = request.encode().map_err(|_| ())?;
-    let message = Message::with_header(0, BLK_OP_WRITE, 0, None, &payload).map_err(|_| ())?;
-    unsafe { yarm_user_rt::syscall::ipc_call(backend_send_cap, reply_recv_cap, &message) }
-        .map_err(|_| ())?;
-    let reply = unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(reply_recv_cap, 0) }
-        .map_err(|_| ())?;
-    reply
-        .and_then(|message| BlkWriteReply::decode(message.as_slice()))
-        .ok_or(())
-}
-
-fn probe_backend_query_state(backend_id: u64, backend_send_cap: u64, reply_recv_cap: u64) {
-    yarm_user_rt::user_log!(
-        "BLKCACHE_BACKEND_QUERY_STATE_BEGIN backend_id={}",
-        backend_id
-    );
-    let req = BlkBackendQueryRequest {
-        req_id: 0xB10C,
-        flags: 0,
-        device_id: backend_id,
-    };
-    let payload = req.encode();
-    let Ok(msg) = Message::with_header(0, BLK_BACKEND_OP_QUERY_STATE, 0, None, &payload) else {
-        yarm_user_rt::user_log!(
-            "BLKCACHE_BACKEND_QUERY_STATE_ERR backend_id={} err=BuildMessageFailed",
-            backend_id
-        );
-        return;
-    };
-    match unsafe { yarm_user_rt::syscall::ipc_call(backend_send_cap, reply_recv_cap, &msg) } {
-        Ok(()) => {}
-        Err(e) => {
-            yarm_user_rt::user_log!(
-                "BLKCACHE_BACKEND_QUERY_STATE_ERR backend_id={} err={:?}",
-                backend_id,
-                e
-            );
-            return;
-        }
-    }
-    match unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(reply_recv_cap, 0) } {
-        Ok(Some(reply_msg)) => {
-            if let Some(resp) = BlkBackendResponse::decode(reply_msg.as_slice()) {
-                yarm_user_rt::user_log!(
-                    "BLKCACHE_BACKEND_QUERY_STATE_RETURN backend_id={} status={} logical_block_size={} physical_block_size={}",
-                    backend_id,
-                    resp.status,
-                    resp.logical_block_size,
-                    resp.physical_block_size
-                );
-            }
-        }
-        Ok(None) => {
-            yarm_user_rt::user_log!(
-                "BLKCACHE_BACKEND_QUERY_STATE_ERR backend_id={} err=NoReply",
-                backend_id
-            );
-        }
-        Err(e) => {
-            yarm_user_rt::user_log!(
-                "BLKCACHE_BACKEND_QUERY_STATE_ERR backend_id={} err={:?}",
-                backend_id,
-                e
-            );
-        }
-    }
-}
-
-fn register_backend(
-    table: &mut [BackendRecord; MAX_BACKENDS],
-    args: RegisterBackendArgs,
-    transferred_backend_send_cap: u64,
-) -> u32 {
-    if args.backend_id == 0 || transferred_backend_send_cap == 0 || args.block_size == 0 {
-        return BLKCACHE_STATUS_ERR_BAD_REQUEST;
-    }
-    for rec in table.iter() {
-        if rec.registered && rec.backend_id == args.backend_id {
-            return BLKCACHE_STATUS_ERR_BUSY;
-        }
-    }
-    for rec in table.iter_mut() {
-        if !rec.registered {
-            *rec = BackendRecord {
-                backend_id: args.backend_id,
-                backend_send_cap: transferred_backend_send_cap,
-                block_size: args.block_size,
-                _flags: args.flags,
-                block_count: args.block_count,
-                registered: true,
-            };
-            yarm_user_rt::user_log!(
-                "BLKCACHE_BACKEND_REGISTERED backend_id={} block_size={}",
-                args.backend_id,
-                args.block_size
-            );
-            yarm_user_rt::user_log!(
-                "BLKCACHE_BACKEND_REGISTER_CAP_TRANSFER backend_id={} cap={}",
-                args.backend_id,
-                transferred_backend_send_cap
-            );
-            return BLKCACHE_STATUS_OK;
-        }
-    }
-    BLKCACHE_STATUS_ERR_NO_MEMORY
 }
 
 pub fn run() {
     yarm_user_rt::user_log!("BLKCACHE_SRV_ENTRY");
     let ctx = yarm_user_rt::runtime::startup_context();
-    let pm_reply_recv_cap = ctx.process_manager_reply_recv_cap;
-    if let Some(cap) = pm_reply_recv_cap {
-        yarm_user_rt::user_log!("BLKCACHE_BACKEND_REPLY_RECV_CAP cap={}", cap);
-    }
+    let Some(reply_recv) = ctx.process_manager_reply_recv_cap else {
+        yarm_user_rt::user_log!("BLKCACHE_NO_REPLY_RECV_CAP");
+        loop {
+            let _ = yarm_user_rt::syscall::yield_now();
+        }
+    };
     let Some(recv_cap) = ctx.process_manager_service_recv_ep else {
         yarm_user_rt::user_log!("BLKCACHE_NO_RECV_CAP");
         loop {
             let _ = yarm_user_rt::syscall::yield_now();
         }
     };
-    yarm_user_rt::user_log!("BLKCACHE_SRV_RECV_CAP cap={}", recv_cap);
-    let mut backends = [BackendRecord::empty(); MAX_BACKENDS];
-    let mut write_cache = WriteThroughCache::new();
-    yarm_user_rt::user_log!("BLKCACHE_SRV_READY");
-    yarm_user_rt::user_log!("BLKCACHE_BLOCKING_RECV_LOOP");
+    let epoch = instance_epoch(recv_cap ^ reply_recv.rotate_left(17));
+    let mut os = Sys {
+        reply_recv,
+        admin: ctx
+            .service_admin_recv_ep
+            .map(|admin_recv| SyscallRegOs { admin_recv }),
+    };
+    let mut cache = Cache::new(epoch);
+    yarm_user_rt::user_log!(
+        "BLKCACHE_SRV_READY epoch={:#x} admin={}",
+        epoch,
+        os.admin.is_some() as u8
+    );
 
     loop {
-        match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
-            Ok(Some(received)) => {
-                let msg = received.message;
-                let reply_cap = received.reply_cap;
-                yarm_user_rt::user_log!(
-                    "BLKCACHE_RECV_MSG opcode={} len={}",
-                    msg.opcode,
-                    msg.as_slice().len()
-                );
-                yarm_user_rt::user_log!(
-                    "BLKCACHE_RECV_CAPS reply_cap={:?} transferred_cap={:?}",
-                    reply_cap,
-                    received.transferred_cap
-                );
-                if msg.opcode == BLKCACHE_OP_WRITE_BLOCK {
-                    yarm_user_rt::user_log!("BLKCACHE_OP_WRITE_BLOCK");
-                    let reply = match BlkWriteRequest::decode(msg.as_slice()) {
-                        Ok(request) => {
-                            let backend = find_backend(&backends, request.device_id);
-                            match (backend, pm_reply_recv_cap) {
-                                (Some(backend), Some(reply_recv_cap)) => {
-                                    write_cache.write(backend, &request, |chunk| {
-                                        call_backend_write(
-                                            backend.backend_send_cap,
-                                            reply_recv_cap,
-                                            chunk,
-                                        )
-                                        .unwrap_or_else(
-                                            |_| block_reply(chunk, BlkStatus::IOError, 0, false),
-                                        )
-                                    })
-                                }
-                                (None, _) => {
-                                    block_reply(&request, BlkStatus::DeviceUnavailable, 0, false)
-                                }
-                                (_, None) => block_reply(&request, BlkStatus::NotReady, 0, false),
-                            }
-                        }
-                        Err(status) => BlkWriteReply {
-                            request_id: 0,
-                            status,
-                            bytes_accepted: 0,
-                            sector_committed: 0,
-                            lba: 0,
-                        },
-                    };
-                    if let Some(reply_cap) = reply_cap {
-                        if let Ok(message) = Message::with_header(
-                            0,
-                            BLKCACHE_OP_WRITE_BLOCK,
-                            0,
-                            None,
-                            &reply.encode(),
-                        ) {
-                            let _ =
-                                unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &message) };
-                        }
-                    }
-                    continue;
-                }
-                let (request_id, status) = match msg.opcode {
-                    BLK_OP_GET_INFO => {
-                        yarm_user_rt::user_log!("BLKCACHE_GET_INFO_CALL_BEGIN");
-                        let Some(reply_recv_cap) = pm_reply_recv_cap else {
-                            yarm_user_rt::user_log!(
-                                "BLKCACHE_GET_INFO_CALL_RETURN ok=0 status={}",
-                                BlkStatus::DeviceUnavailable as u32
-                            );
-                            if let Some(reply_cap) = reply_cap {
-                                let resp = BlkGetInfoReply {
-                                    status: BlkStatus::DeviceUnavailable,
-                                    _reserved0: 0,
-                                    logical_block_size: 512,
-                                    _reserved1: 0,
-                                    total_blocks: 0,
-                                    feature_flags: 0,
-                                };
-                                if let Ok(reply) = Message::with_header(
-                                    0,
-                                    BLK_OP_GET_INFO,
-                                    0,
-                                    None,
-                                    &resp.encode(),
-                                ) {
-                                    let _ = unsafe {
-                                        yarm_user_rt::syscall::ipc_reply(reply_cap, &reply)
-                                    };
-                                }
-                            }
-                            continue;
-                        };
-                        let backend = find_backend(&backends, 1)
-                            .or_else(|| first_registered_backend(&backends));
-                        let response = if let Some(rec) = backend {
-                            yarm_user_rt::user_log!(
-                                "BLKCACHE_FORWARD_GET_INFO backend_id={} send_cap={}",
-                                rec.backend_id,
-                                rec.backend_send_cap
-                            );
-                            match call_backend_get_info(rec.backend_send_cap, reply_recv_cap) {
-                                Ok(reply) => {
-                                    yarm_user_rt::user_log!(
-                                        "BLKCACHE_FORWARD_GET_INFO_REPLY ok=1 status={}",
-                                        reply.status as u32
-                                    );
-                                    Some(reply)
-                                }
-                                Err(()) => {
-                                    yarm_user_rt::user_log!(
-                                        "BLKCACHE_FORWARD_GET_INFO_REPLY ok=0 status={}",
-                                        BlkStatus::DeviceUnavailable as u32
-                                    );
-                                    None
-                                }
-                            }
-                        } else {
-                            yarm_user_rt::user_log!("BLKCACHE_NO_BACKEND_REGISTERED");
-                            None
-                        };
-                        let resp = response.unwrap_or(BlkGetInfoReply {
-                            status: BlkStatus::NotReady,
-                            _reserved0: 0,
-                            logical_block_size: 512,
-                            _reserved1: 0,
-                            total_blocks: 0,
-                            feature_flags: 0,
-                        });
-                        yarm_user_rt::user_log!(
-                            "BLKCACHE_GET_INFO_CALL_RETURN ok=1 status={}",
-                            resp.status as u32
-                        );
-                        if let Some(reply_cap) = reply_cap
-                            && let Ok(reply) =
-                                Message::with_header(0, BLK_OP_GET_INFO, 0, None, &resp.encode())
-                        {
-                            let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) };
-                        }
-                        continue;
-                    }
-                    BLKCACHE_OP_REGISTER_BACKEND => {
-                        match RegisterBackendArgs::decode(msg.as_slice()) {
-                            Some(args) => {
-                                yarm_user_rt::user_log!(
-                                    "BLKCACHE_OP_REGISTER_BACKEND backend_id={} payload_len={}",
-                                    args.backend_id,
-                                    msg.as_slice().len()
-                                );
-                                let tx_cap = received.transferred_cap.map(|c| c as u64);
-                                yarm_user_rt::user_log!(
-                                    "BLKCACHE_BACKEND_REGISTER_RECV transferred_cap={:?}",
-                                    tx_cap
-                                );
-                                let Some(tx_cap) = tx_cap else {
-                                    yarm_user_rt::user_log!(
-                                        "BLKCACHE_BACKEND_REGISTER_REJECT backend_id={} reason=MissingTransferredCap",
-                                        args.backend_id
-                                    );
-                                    continue;
-                                };
-                                {
-                                    let status = register_backend(&mut backends, args, tx_cap);
-                                    if status == BLKCACHE_STATUS_OK {
-                                        yarm_user_rt::user_log!(
-                                            "BLKCACHE_BACKEND_PROBE_AFTER_REGISTER backend_id={}",
-                                            args.backend_id
-                                        );
-                                        if let Some(reply_cap) = pm_reply_recv_cap {
-                                            if let Some(rec) =
-                                                find_backend(&backends, args.backend_id)
-                                            {
-                                                probe_backend_query_state(
-                                                    rec.backend_id,
-                                                    rec.backend_send_cap,
-                                                    reply_cap,
-                                                );
-                                            } else {
-                                                yarm_user_rt::user_log!(
-                                                    "BLKCACHE_BACKEND_QUERY_STATE_SKIP backend_id={} reason=BackendNotFoundAfterRegister",
-                                                    args.backend_id
-                                                );
-                                            }
-                                        } else {
-                                            yarm_user_rt::user_log!(
-                                                "BLKCACHE_BACKEND_QUERY_STATE_SKIP backend_id={} reason=NoReplyRecvCap",
-                                                args.backend_id
-                                            );
-                                        }
-                                    }
-                                    yarm_user_rt::user_log!(
-                                        "BLKCACHE_REGISTER_NO_REPLY_PATH backend_id={} status={}",
-                                        args.backend_id,
-                                        status
-                                    );
-                                    continue;
-                                }
-                            }
-                            None => {
-                                yarm_user_rt::user_log!(
-                                    "BLKCACHE_BACKEND_REGISTER_REJECT backend_id=0 reason=DecodeFailed payload_len={}",
-                                    msg.as_slice().len()
-                                );
-                                continue;
-                            }
-                        }
-                    }
-                    BLKCACHE_OP_REGISTER_BUFFER => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_REGISTER_BUFFER");
-                        RegisterBufferArgs::decode(msg.as_slice())
-                            .map(|a| (a.buffer_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    BLKCACHE_OP_UNREGISTER_BUFFER => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_UNREGISTER_BUFFER");
-                        UnregisterBufferArgs::decode(msg.as_slice())
-                            .map(|a| (a.buffer_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    BLKCACHE_OP_READ_BLOCK => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_READ_BLOCK");
-                        BlockIoRequest::decode(msg.as_slice())
-                            .map(|a| (a.request_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    BLKCACHE_OP_FLUSH => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_FLUSH");
-                        RangeRequest::decode(msg.as_slice())
-                            .map(|a| (a.request_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    BLKCACHE_OP_INVALIDATE => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_INVALIDATE");
-                        RangeRequest::decode(msg.as_slice())
-                            .map(|a| (a.request_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    BLKCACHE_OP_GET_STATS => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_GET_STATS");
-                        GetStatsRequest::decode(msg.as_slice())
-                            .map(|a| (a.request_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    BLKCACHE_OP_CANCEL => {
-                        yarm_user_rt::user_log!("BLKCACHE_OP_CANCEL");
-                        CancelRequest::decode(msg.as_slice())
-                            .map(|a| (a.request_id, BLKCACHE_STATUS_ERR_UNSUPPORTED))
-                            .unwrap_or((0, BLKCACHE_STATUS_ERR_BAD_REQUEST))
-                    }
-                    _ => (0, BLKCACHE_STATUS_ERR_BAD_REQUEST),
+        let received = match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
+            Ok(Some(received)) => received,
+            Ok(None) => continue,
+            Err(_) => {
+                let _ = yarm_user_rt::syscall::yield_now();
+                continue;
+            }
+        };
+        let msg = received.message;
+        let reply_cap = received.reply_cap;
+        let payload = msg.as_slice();
+        match msg.opcode {
+            BLKCACHE_OP_WRITE_BLOCK => {
+                let reply = match BlkWriteRequest::decode(payload) {
+                    Ok(request) => cache.inline_write(&mut os, &request),
+                    Err(status) => BlkWriteReply {
+                        request_id: 0,
+                        status,
+                        bytes_accepted: 0,
+                        sector_committed: 0,
+                        lba: 0,
+                        epoch,
+                    },
                 };
-                if let Some(reply_cap) = reply_cap {
-                    return_reply(reply_cap, msg.opcode, request_id, status);
+                reply_bytes(reply_cap, BLKCACHE_OP_WRITE_BLOCK, &reply.encode());
+            }
+            BLK_OP_GET_INFO => {
+                let client_id = BlkGetInfoRequest::decode(payload).map_or(0, |r| r.request_id);
+                let reply = cache.get_info(&mut os, client_id);
+                yarm_user_rt::user_log!(
+                    "BLKCACHE_GET_INFO_CALL_RETURN ok=1 status={}",
+                    reply.status as u32
+                );
+                reply_bytes(reply_cap, BLK_OP_GET_INFO, &reply.encode());
+            }
+            BLK_OP_READ => {
+                let reply = match BlkReadRequest::decode(payload) {
+                    Ok(request) => cache.inline_read(&mut os, &request),
+                    Err(status) => BlkReadReply {
+                        request_id: 0,
+                        status,
+                        lba: 0,
+                        sector_offset: 0,
+                        bytes_read: 0,
+                        data: [0; yarm_ipc_abi::block_abi::BLK_IPC_MAX_DATA_BYTES],
+                    },
+                };
+                let (bytes, len) = reply.encode();
+                reply_bytes(reply_cap, BLK_OP_READ, &bytes[..len]);
+            }
+            BLKCACHE_OP_REGISTER_BACKEND | BLKCACHE_OP_REPLACE_BACKEND => {
+                let (Some(args), Some(tx_cap)) = (
+                    RegisterBackendArgs::decode(payload),
+                    received.transferred_cap,
+                ) else {
+                    yarm_user_rt::user_log!(
+                        "BLKCACHE_BACKEND_REGISTER_REJECT opcode={} reason=DecodeOrCap",
+                        msg.opcode
+                    );
+                    continue;
+                };
+                let result = if msg.opcode == BLKCACHE_OP_REGISTER_BACKEND {
+                    register_backend(
+                        &mut cache.backends,
+                        args.backend_id,
+                        tx_cap,
+                        args.block_size,
+                        args.block_count,
+                    )
+                } else {
+                    cache.replace_backend(&mut os, args.backend_id, tx_cap, args.block_count)
+                };
+                yarm_user_rt::user_log!(
+                    "BLKCACHE_BACKEND_REGISTERED backend_id={} opcode={} status={}",
+                    args.backend_id,
+                    msg.opcode,
+                    result.err().unwrap_or(RegStatus::Ok) as u32
+                );
+                if result.is_ok() {
+                    let blocks = cache.refresh_geometry(&mut os, args.backend_id);
+                    yarm_user_rt::user_log!(
+                        "BLKCACHE_BACKEND_GEOMETRY backend_id={} ok={} blocks={}",
+                        args.backend_id,
+                        blocks.is_some() as u8,
+                        blocks.unwrap_or(0)
+                    );
+                }
+                if result.is_ok()
+                    && let Some(resp) = cache.probe_query_state(&mut os, args.backend_id)
+                {
+                    yarm_user_rt::user_log!(
+                        "BLKCACHE_BACKEND_QUERY_STATE_RETURN backend_id={} status={} backend_epoch={:#x}",
+                        args.backend_id,
+                        resp.status,
+                        resp.backend_generation
+                    );
                 }
             }
-            Ok(None) => {}
-            Err(_e) => {
-                let _ = yarm_user_rt::syscall::yield_now();
+            BLKCACHE_OP_SET_BACKEND_ADMIN => {
+                let result = match (
+                    SetBackendAdminArgs::decode(payload),
+                    received.transferred_cap,
+                ) {
+                    (Some(args), Some(cap)) => cache.set_backend_admin(args.backend_id, cap),
+                    _ => Err(RegStatus::BadRequest),
+                };
+                yarm_user_rt::user_log!(
+                    "BLKCACHE_BACKEND_ADMIN status={}",
+                    result.err().unwrap_or(RegStatus::Ok) as u32
+                );
+            }
+            BLKCACHE_OP_REG_BEGIN => {
+                let (request_id, result) = match RegBeginRequest::decode(payload) {
+                    None => (0, Err(RegStatus::BadRequest)),
+                    Some(req) => (
+                        req.request_id,
+                        match caller_of(reply_cap) {
+                            Some(owner) => {
+                                cache.sweep(&mut os);
+                                cache.clients.begin(owner, req.direction, req.len)
+                            }
+                            None => Err(RegStatus::Auth),
+                        },
+                    ),
+                };
+                let reply = RegBeginReply {
+                    request_id,
+                    status: result.err().unwrap_or(RegStatus::Ok) as u32,
+                    ticket: result.unwrap_or(0),
+                };
+                reply_bytes(reply_cap, BLKCACHE_OP_REG_BEGIN, &reply.encode());
+            }
+            BLKCACHE_OP_REG_COMMIT => {
+                let mut reply = reg_reply(0, RegStatus::BadRequest, epoch);
+                if let Some(req) = RegCommitRequest::decode(payload) {
+                    reply.request_id = req.request_id;
+                    let result = match (caller_of(reply_cap), os.admin.is_some()) {
+                        (Some(owner), true) => cache.clients.commit(&mut os, owner, req.ticket),
+                        (None, _) => Err(RegStatus::Auth),
+                        (_, false) => Err(RegStatus::Unavailable),
+                    };
+                    match result {
+                        Ok((reg_id, generation, len)) => {
+                            reply.status = RegStatus::Ok as u32;
+                            reply.reg_id = reg_id;
+                            reply.generation = generation;
+                            reply.bytes = len;
+                        }
+                        Err(status) => reply.status = status as u32,
+                    }
+                }
+                reply_bytes(reply_cap, BLKCACHE_OP_REG_COMMIT, &reply.encode());
+            }
+            BLKCACHE_OP_REG_UNREGISTER => {
+                let mut reply = reg_reply(0, RegStatus::BadRequest, epoch);
+                if let Some(req) = RegUnregisterRequest::decode(payload) {
+                    reply.request_id = req.request_id;
+                    reply.reg_id = req.reg_id;
+                    reply.generation = req.generation;
+                    let result = match caller_of(reply_cap) {
+                        Some(owner) => {
+                            cache
+                                .clients
+                                .unregister(&mut os, owner, req.reg_id, req.generation)
+                        }
+                        None => Err(RegStatus::Auth),
+                    };
+                    reply.status = result.err().unwrap_or(RegStatus::Ok) as u32;
+                }
+                reply_bytes(reply_cap, BLKCACHE_OP_REG_UNREGISTER, &reply.encode());
+            }
+            BLKCACHE_OP_READ_REG | BLKCACHE_OP_WRITE_REG => {
+                let read = msg.opcode == BLKCACHE_OP_READ_REG;
+                let reply = match (RegIoRequest::decode(payload), caller_of(reply_cap)) {
+                    (Some(req), Some(owner)) => cache.reg_io(&mut os, owner, read, &req),
+                    (Some(req), None) => reg_reply(req.request_id, RegStatus::Auth, epoch),
+                    (None, _) => reg_reply(0, RegStatus::BadRequest, epoch),
+                };
+                reply_bytes(reply_cap, msg.opcode, &reply.encode());
+            }
+            BLKCACHE_OP_REGISTER_BUFFER
+            | BLKCACHE_OP_UNREGISTER_BUFFER
+            | BLKCACHE_OP_READ_BLOCK
+            | BLKCACHE_OP_FLUSH
+            | BLKCACHE_OP_INVALIDATE
+            | BLKCACHE_OP_GET_STATS
+            | BLKCACHE_OP_CANCEL => {
+                if let Some(reply_cap) = reply_cap {
+                    return_reply(reply_cap, msg.opcode, 0, BLKCACHE_STATUS_ERR_UNSUPPORTED);
+                }
+            }
+            _ => {
+                if let Some(reply_cap) = reply_cap {
+                    return_reply(reply_cap, msg.opcode, 0, BLKCACHE_STATUS_ERR_BAD_REQUEST);
+                }
             }
         }
     }
@@ -589,69 +481,40 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use yarm_ipc_abi::block_abi::BlkStatus;
 
     #[test]
-    fn register_backend_happy_and_duplicate() {
+    fn register_backend_happy_duplicate_invalid_and_capacity() {
         let mut t = [BackendRecord::empty(); MAX_BACKENDS];
-        let a = RegisterBackendArgs {
-            backend_id: 1,
-            backend_send_cap: 9,
-            block_size: 512,
-            flags: 0,
-            block_count: 1,
-        };
-        assert_eq!(register_backend(&mut t, a, 9), BLKCACHE_STATUS_OK);
-        assert_eq!(register_backend(&mut t, a, 9), BLKCACHE_STATUS_ERR_BUSY);
-    }
-
-    #[test]
-    fn register_backend_invalid_and_capacity() {
-        let mut t = [BackendRecord::empty(); MAX_BACKENDS];
-        let bad = RegisterBackendArgs {
-            backend_id: 0,
-            backend_send_cap: 1,
-            block_size: 512,
-            flags: 0,
-            block_count: 1,
-        };
+        assert_eq!(register_backend(&mut t, 1, 9, 512, 1), Ok(()));
+        assert_eq!(register_backend(&mut t, 1, 9, 512, 1), Err(RegStatus::Busy));
         assert_eq!(
-            register_backend(&mut t, bad, 1),
-            BLKCACHE_STATUS_ERR_BAD_REQUEST
+            register_backend(&mut t, 0, 9, 512, 1),
+            Err(RegStatus::BadRequest)
         );
-        for i in 0..MAX_BACKENDS {
-            let ok = RegisterBackendArgs {
-                backend_id: (i + 1) as u64,
-                backend_send_cap: (i + 2) as u64,
-                block_size: 512,
-                flags: 0,
-                block_count: 1,
-            };
-            assert_eq!(
-                register_backend(&mut t, ok, (i + 2) as u64),
-                BLKCACHE_STATUS_OK
-            );
+        assert_eq!(
+            register_backend(&mut t, 2, 0, 512, 1),
+            Err(RegStatus::BadRequest)
+        );
+        for i in 2..=MAX_BACKENDS as u64 {
+            assert_eq!(register_backend(&mut t, i, i + 1, 512, 1), Ok(()));
         }
-        let extra = RegisterBackendArgs {
-            backend_id: 99,
-            backend_send_cap: 77,
-            block_size: 512,
-            flags: 0,
-            block_count: 1,
-        };
         assert_eq!(
-            register_backend(&mut t, extra, 77),
-            BLKCACHE_STATUS_ERR_NO_MEMORY
+            register_backend(&mut t, 99, 77, 512, 1),
+            Err(RegStatus::NoMemory)
         );
+        assert_eq!(t[0].incarnation, 1);
     }
 
     fn test_backend(block_count: u64) -> BackendRecord {
         BackendRecord {
             backend_id: 1,
             backend_send_cap: 9,
+            admin_send_cap: None,
             block_size: 512,
-            _flags: 0,
             block_count,
             registered: true,
+            incarnation: 1,
         }
     }
 
@@ -714,6 +577,8 @@ mod tests {
         );
         assert_eq!(cache.read_sector(1, 2), Some(second));
         assert_eq!(downstream.read_sector(2), Ok(second));
+        cache.invalidate(1, 2, 1);
+        assert_eq!(cache.read_sector(1, 2), None);
     }
 
     #[test]

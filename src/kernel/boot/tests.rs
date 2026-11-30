@@ -28218,7 +28218,7 @@ mod stage45 {
     const RECV_V3_VERSION: u32 = 3;
     // The NR 30 record reports the syscall ABI version: v12 since SCHED-TIME-FOUNDATION1, v13
     // since FUTEX-ABS-BITSET1 (NR 9/10's absolute deadline and wake-mask flags).
-    const RECV_V3_ABI_VERSION: u32 = 15;
+    const RECV_V3_ABI_VERSION: u32 = 16;
     const RECV_V3_STATUS_OK: u32 = 0;
     const RECV_V3_NO_TRANSFER_CAP: u64 = u64::MAX;
 
@@ -215751,7 +215751,7 @@ mod futex_requeue1 {
             SYSCALL_ABI_VERSION, SYSCALL_FUTEX_CMP_REQUEUE_NR, Syscall, SyscallError,
         };
         // SCHED-TIME-FOUNDATION1 moved the ABI to v12 (NR 18 / 19 assigned); NR 17 is unchanged.
-        assert_eq!(SYSCALL_ABI_VERSION, 15);
+        assert_eq!(SYSCALL_ABI_VERSION, 16);
         assert_eq!(
             Syscall::decode(SYSCALL_FUTEX_CMP_REQUEUE_NR),
             Ok(Syscall::FutexCmpRequeue)
@@ -217872,13 +217872,31 @@ mod futex_requeue1 {
             }
             // The fields agree (a same-task return reads them).
             assert_eq!((timed.error_code(), woke.ret0()), (Some(9), 1));
-            // A send completion is encoded exactly as before: the fields only.
+            // STORAGE-TRANSPORT1 (F17): a send completion reaches the registers too. Delivered:
+            // RAX = 0 and RCX clear. Timed out: Err(TimedOut) in RCX — before F17 the lanes kept
+            // the parked snapshot, and a snapshot with a clear RCX read as Ok(()).
             let mut send = parked();
             let mut s = ending(FutexWaitEnding::Woken);
             s.syscall_class = BlockedSyscallClass::IpcSend;
             encode_x86_blocked_completion(&mut send, &s);
-            assert_eq!(lanes(&send), lanes(&parked()));
+            assert_eq!(lanes(&send), (0, 0, 0, 0), "a delivered send: Ok(())");
             assert_eq!((send.error_code(), send.ret0()), (None, 0));
+            let mut send_timed = parked();
+            let mut st = ending(FutexWaitEnding::TimedOut);
+            st.syscall_class = BlockedSyscallClass::IpcSend;
+            encode_x86_blocked_completion(&mut send_timed, &st);
+            assert_eq!(
+                lanes(&send_timed),
+                (0, SyscallError::TimedOut.code(), 0, 0),
+                "a timed-out send: Err(TimedOut) in RCX"
+            );
+            for f in [&send, &send_timed] {
+                assert_eq!(
+                    (f.user_gpr(1), f.user_gpr(4), f.user_gpr(10)),
+                    (0xb1, 0x5a, 0x246),
+                    "only the return lanes change"
+                );
+            }
         }
 
         /// 39 — no duplicate enqueue or completion across every owner in one history: the

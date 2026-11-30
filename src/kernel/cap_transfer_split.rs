@@ -404,12 +404,14 @@ pub fn phase_b_prime_record_reply_cap(
             // live; the canonical record state is whatever the racing CPU
             // installed.
             let _ = kernel.rollback_materialized_recv_cap(snapshot.receiver_tid, minted, true);
+            // STORAGE-TRANSPORT1: names its receiver (appended; see the runtime twin).
             crate::yarm_log!(
-                "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index={} reply_gen={} cap={} reason={}",
+                "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index={} reply_gen={} cap={} reason={} receiver_tid={}",
                 snapshot.reply_index,
                 snapshot.reply_generation,
                 minted.0,
-                stale.stale_reason().unwrap_or("unknown")
+                stale.stale_reason().unwrap_or("unknown"),
+                snapshot.receiver_tid
             );
             Err(SyscallError::WrongObject)
         }

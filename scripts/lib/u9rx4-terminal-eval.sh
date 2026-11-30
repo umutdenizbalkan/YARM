@@ -161,11 +161,17 @@ u9rx4_eval_terminal() {
 
   local timeout_ok timeout_commit timeout_wake aliases late_ok
   local late_refused=0
-  timeout_ok="$(_u9_cre '^IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut')"
-  timeout_commit="$(_u9_c 'IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok')"
-  timeout_wake="$(_u9_field '^IPC_REPLY_TIMEOUT_OK ' 'caller_wakes')"
-  aliases="$(_u9_field '^IPC_REPLY_TIMEOUT_OK ' 'reply_aliases_invalid')"
-  late_ok="$(_u9_field '^IPC_REPLY_TIMEOUT_OK ' 'late_reply_successes')"
+  # The deadline's settlement lines name the terminal they settled (STORAGE-TRANSPORT1): only
+  # tid 2's witnessed record counts. Another caller's timeout in the same boot (the storage
+  # witness times out blkcache's calls) is neither a win nor a second settlement of this one.
+  local to_ok_re to_commit_re
+  to_ok_re="^IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut .* caller_tid=2 ${id}( |\$)"
+  to_commit_re="^IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok caller_tid=2 ${id}( |\$)"
+  timeout_ok="$(_u9_cre "$to_ok_re")"
+  timeout_commit="$(_u9_cre "$to_commit_re")"
+  timeout_wake="$(_u9_field "$to_ok_re" 'caller_wakes')"
+  aliases="$(_u9_field "$to_ok_re" 'reply_aliases_invalid')"
+  late_ok="$(_u9_field "$to_ok_re" 'late_reply_successes')"
   # A late reply is refused by ONE of TWO owners, and the evaluator must know both or it will
   # report a refusal that happened as a refusal that did not:
   #   * the LEGACY refusal, raised inside the broad handler after `resolve_reply_index` finds the

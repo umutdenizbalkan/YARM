@@ -5,7 +5,7 @@
 
 The RISC-V core smoke (scripts/qemu-riscv64-core-smoke.sh) grades every boot with one spawn census,
 one required-marker list and one split-dispatch census. Those were written for the ORDINARY core
-image. Two VFS witness images do more, or less, by design:
+image. These witness images do more, or less, by design:
 
   vfs-fd-witness     init (init/vfs_fd_witness.rs) spawns a SECOND ramfs (one more NR 29), forks
                      once (NR 12) and runs a second thread; the thread and the fork child exit
@@ -19,13 +19,21 @@ image. Two VFS witness images do more, or less, by design:
                      handoffs through PM's witness image 14, of which exactly ONE reaches NR 29 and is
                      refused there (`result=handled_err code=2`, InvalidArgs: the fixture is not an
                      ELF), and forks once (NR 12); the fork child exits (NR 16). Nothing else changes.
+  storage-transport-witness
+                     init (init/storage_transport_witness.rs, STORAGE-TRANSPORT1) launches one
+                     replacement block service (image 9) and one replacement blkcache (image 8)
+                     through PM (two more NR 29, `result=ok`), and forks once (NR 12) for the owner
+                     that exits with a request outstanding; the fork child exits (NR 16) and PM
+                     reaps it (one NR 31, `result=ok`). In its queue step blkcache's call parks on
+                     the block service's full endpoint (one NR 6 `result=post_work_committed`: NR 6
+                     has no send timeout, finding F18). Nothing else changes.
 
 The workload is never chosen by a caller. It is derived from the boot's verified ARTIFACT_BINDING
 line (scripts/artifact-provenance.py `verify`): the features the bound kernel and initramfs were
 built with. Any other image, the terminal-fault cell included, is graded exactly as before.
 
 Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherwise):
-  profile  --binding LINE   print `RISCV_WORKLOAD profile=<core|vfs-fd-witness|vfs-mount-witness>`
+  profile  --binding LINE   print `RISCV_WORKLOAD profile=<core|vfs-fd-witness|vfs-mount-witness|...>`
                             (refuses a failed binding, or a kernel and initramfs that disagree, or
                             both witness workloads in one image).
   fd LOG                    the fd witness's extra obligations, each tied to its own task:
@@ -57,6 +65,20 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             the smoke is what is running), IDENTITY (exactly one /ram publication,
                             the VFS-local capability VFS received, never the sender's number, every
                             /ram/ forward on it) and BYTES (the exact 192 bytes).
+  st1 LOG                   the storage transport witness's extra obligations: exactly seven
+                            SPAWN_FROM_MO_OK and seven NR 29 `result=ok` (the core five, the
+                            replacement block service ST1_BACKEND_REPLACE new_tid and the replacement
+                            blkcache ST1_CACHE_REPLACE new_tid, image 9 and image 8 respectively);
+                            FORK / EXIT as the lifetime witness's, for the owner child named by init's
+                            ST1_OWNER_EXIT child=C, which logged ST1_CHILD_EXIT; init's
+                            ST1_WITNESS_DONE ok=1; NR 6 dispatches only on two post-work routes:
+                            one `finalized=1` per IPCCALL_DELIVER_SPLIT_OK (a call delivered to a
+                            receiver blocked on another CPU), and exactly one parked call
+                            (`post_work_committed finalized=0`) of blkcache (init's
+                            INIT_BLKCACHE_SPAWN_V5_CALL_RETURN child_tid) inside the queue step
+                            (its one IPCCALL_PARK_SPLIT_PUBLISHED between ST1_QUEUE_BEGIN and
+                            ST1_QUEUE); exactly one NR 31 dispatch, `result=ok`, finalized once,
+                            and PM's one PM_ST1_REAP_EXITED_CHILD tid=C sender_tid=1 status=0.
   --self-test               the rules on synthetic boots.
 """
 import importlib.util
@@ -66,6 +88,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD, MOUNT, LIFE = "vfs-fd-witness", "vfs-mount-witness", "vfs-lifetime-witness"
+ST1 = "storage-transport-witness"
+WORKLOADS = (FD, MOUNT, LIFE, ST1)
 CORE_IMAGE_SPAWNS = 5          # the ordinary census: images 7, 8, 9, 11, 12
 MOUNT_RULES = ("CORE", "IDENTITY", "BYTES")
 DISPATCH = "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 "
@@ -87,11 +111,11 @@ def profile(binding):
     if f.get("arch") != "riscv64" or f.get("result") != "ok":
         return None, [f"the binding is not a verified riscv64 boot set ({f.get('arch')}, {f.get('result')})"]
     k, i = feats(f.get("kernel_features")), feats(f.get("initramfs_features"))
-    for w in (FD, MOUNT, LIFE):
+    for w in WORKLOADS:
         if (w in k) != (w in i):
             return None, [f"the bound kernel and initramfs disagree on {w} "
                           f"(kernel={f.get('kernel_features')} initramfs={f.get('initramfs_features')})"]
-    carried = [w for w in (FD, MOUNT, LIFE) if w in i]
+    carried = [w for w in WORKLOADS if w in i]
     if len(carried) > 1:
         return None, [f"one image carries {' and '.join(carried)}; no one workload's obligations apply"]
     return (carried[0] if carried else "core"), []
@@ -313,6 +337,73 @@ def life(lines):
     return fails, facts
 
 
+ST1_REPLACEMENTS = (("ST1_BACKEND_REPLACE", "9"), ("ST1_CACHE_REPLACE", "8"))
+
+
+def st1(lines):
+    fails, facts = [], {}
+    begin = one(user(lines, "ST1_BEGIN"), "ST1_BEGIN", fails)
+    done = one([r for r in user(lines, "ST1_WITNESS_DONE")], "ST1_WITNESS_DONE", fails)
+    owner = one(user(lines, "ST1_OWNER_EXIT"), "ST1_OWNER_EXIT", fails)
+    cex = one(user(lines, "ST1_CHILD_EXIT"), "ST1_CHILD_EXIT", fails)
+    reps = [one(user(lines, tag), tag, fails) for tag, _ in ST1_REPLACEMENTS]
+    if None in (begin, done, owner, cex) or None in reps:
+        return [f"WITNESS: {x}" for x in fails], facts
+    init, c = begin[0], owner[1].get("child")
+    facts.update(init=init, owner_child=c)
+    if done[0] != init or done[1].get("ok") != "1":
+        fails.append(f"WITNESS: ST1_WITNESS_DONE {done} is not init's ok=1")
+    if owner[0] != init or cex[0] != c:
+        fails.append(f"WITNESS: the owner parent {owner[0]} / child exit {cex[0]} are not init {init} / child {c}")
+    # SPAWN: the core five and the two replacements, each the image its step names.
+    oks = kernel(lines, "SPAWN_FROM_MO_OK ")
+    if len(oks) != CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS):
+        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected "
+                     f"{CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS)} (the core image's {CORE_IMAGE_SPAWNS} and the "
+                     f"witness's replacement block service and blkcache)")
+    for (tag, image), rec in zip(ST1_REPLACEMENTS, reps):
+        t = rec[1].get("new_tid")
+        if rec[0] != init or [o.get("image_id") for o in oks if o.get("spawned_tid") == t] != [image]:
+            fails.append(f"SPAWN: {tag} new_tid={t} is not one image-{image} NR 29 spawn by init's step")
+    d29 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=29 ")]
+    ok29 = [x for x in d29 if re.fullmatch(DISPATCH + r"nr=29 cpu=\d+ result=ok", x)]
+    if len(d29) != len(ok29) or len(ok29) != CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS):
+        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} total={len(d29)}, expected "
+                     f"{CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS)}, all ok")
+    n12, n16 = fork_exit(lines, init, c, fails)
+    # NR 6: blkcache's one parked call, in the queue step.
+    bc = next((f.get("child_tid") for t, f in user(lines, "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN") if t == init), None)
+    d6 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=6 ")]
+    qb = next((i for i, x in enumerate(lines) if "msg=ST1_QUEUE_BEGIN " in x), None)
+    qe = next((i for i, x in enumerate(lines) if "msg=ST1_QUEUE " in x), None)
+    parks = [i for i, x in enumerate(lines) if x.startswith("IPCCALL_PARK_SPLIT_PUBLISHED ")]
+    bc_parks = [i for i in parks if kv(lines[i]).get("tid") == bc]
+    # NR 6 prints a split dispatch on two post-work routes, each tied to its own route record:
+    # `finalized=0` is a call parked on a full endpoint (IPCCALL_PARK_SPLIT_PUBLISHED; exactly one,
+    # blkcache's), `finalized=1` a call delivered to a receiver blocked on another CPU
+    # (IPCCALL_DELIVER_SPLIT_OK; timing decides whether any call takes it). No other NR 6 line.
+    parked6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=0", x)]
+    deliv6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x)]
+    delivers = [x for x in lines if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
+    if len(parked6) != 1 or len(parked6) + len(deliv6) != len(d6) or len(deliv6) != len(delivers):
+        fails.append(f"PARK: NR 6 dispatches {d6}: expected exactly blkcache's one parked call and one "
+                     f"`finalized=1` line per IPCCALL_DELIVER_SPLIT_OK ({len(delivers)})")
+    if len(parks) != 1 or len(bc_parks) != 1 or qb is None or qe is None or not (qb < bc_parks[0] < qe):
+        fails.append(f"PARK: parked calls at {parks} (blkcache {bc}: {bc_parks}) are not one park of blkcache "
+                     f"inside the queue step ({qb}..{qe})")
+    # NR 31: PM's one reap of the owner child.
+    d31 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=31 ")]
+    fin31 = [x for x in lines if x.strip() == "RISCV_SPLIT_FINALIZE_OK nr=31 result=ok"]
+    reaps = [f for t, f in user(lines, "PM_ST1_REAP_EXITED_CHILD")]
+    if len(d31) != 1 or not re.fullmatch(DISPATCH + r"nr=31 cpu=\d+ result=ok", d31[0] if d31 else "") or len(fin31) != 1:
+        fails.append(f"REAP: NR 31 dispatches {d31} ({len(fin31)} finalized), expected exactly one `result=ok`")
+    if [(f.get("tid"), f.get("sender_tid"), f.get("status")) for f in reaps] != [(c, init, "0")]:
+        fails.append(f"REAP: PM reaps {[(f.get('tid'), f.get('status')) for f in reaps]}, expected exactly the owner "
+                     f"child {c} for init, status 0")
+    facts.update(nr12=n12, nr16=n16, nr29_ok=len(oks), nr6=len(d6), nr31=len(d31))
+    return fails, facts
+
+
 def mount_grader():
     spec = importlib.util.spec_from_file_location(
         "grade_vfs_mount_witness", os.path.join(HERE, "grade-vfs-mount-witness.py"))
@@ -409,6 +500,43 @@ def _life_synthetic():
     return L
 
 
+def _st1_synthetic():
+    D = DISPATCH
+    u = lambda tid, m: f"USER_LOG tid={tid} msg={m}"
+    L = []
+    for i, t in ((7, 10003), (8, 10004), (9, 10005), (11, 10006), (12, 10007)):
+        L += [f"SPAWN_FROM_MO_OK image_id={i} spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok"]
+    L += [u(1, "ST1_BEGIN blkcache_admin=1 virtio_admin=1"),
+          "SPAWN_FROM_MO_OK image_id=9 spawned_tid=10008", f"{D}nr=29 cpu=1 result=ok",
+          u(1, "ST1_BACKEND_REPLACE new_tid=10008 f_status=TimedOut replaced=1 admin=1 seeded=1 g_status=Ok "
+               "g_from_new_device=1 h_status=Ok h_from_new_device=1"),
+          "SPAWN_FROM_MO_OK image_id=8 spawned_tid=10009", f"{D}nr=29 cpu=0 result=ok",
+          u(1, "ST1_CACHE_REPLACE new_tid=10009 registered=1 admin=1 old_at_new=Stale epochs_differ=1 "
+               "new_status=Ok new_data_ok=1"),
+          u(1, "ST1_OWNER_EXIT_BEGIN"),
+          "FORK_TXN_COMMITTED parent_tid=1 child_tid=10010 parent_asid=1 child_asid=14 cpu=1 inherited_caps=20 wp_runs=2",
+          f"{D}nr=12 cpu=0 result=ok",
+          "RISCV_SPLIT_FINALIZE_OK nr=12 result=ok",
+          u(10010, "ST1_CHILD_EXIT registered=1 sent=1 request_outstanding=1"),
+          "EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10010 asid=14 target=self result=ok",
+          "EXIT_TASK_CLAIM_RETIRED tid=10010 asid=14 pid=10010 code=0 token=1 caller_records=1 replier_records=0 links=0 joiners=0 server_death=0",
+          "EXIT_TASK_LIFECYCLE_TRANSITION tid=10010 asid=14 syscall_returns=0 result=ok",
+          "QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10010 cpu=1",
+          f"{D}nr=16 cpu=1 result=queue_advance_committed outgoing=10010 captured=0 committed=0 a0=0",
+          f"{D}nr=31 cpu=0 result=ok", "RISCV_SPLIT_FINALIZE_OK nr=31 result=ok",
+          u(3, "PM_ST1_REAP_EXITED_CHILD tid=10010 sender_tid=1 status=0"),
+          u(1, "ST1_OWNER_EXIT child=10010 after_status=Ok reap_status=0"),
+          u(1, "ST1_WITNESS_DONE ok=1")]
+    q = L.index(u(1, "ST1_OWNER_EXIT_BEGIN"))
+    L[q:q] = [u(1, "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN ok=1 child_tid=10004"),
+              u(1, "ST1_QUEUE_BEGIN delay_ms=2520"),
+              "IPCCALL_PARK_SPLIT_PUBLISHED tid=10004 endpoint=18 endpoint_generation=1 reply_cap=9 record_index=4 "
+              "record_generation=1 result=blocking_publication_pending",
+              f"{D}nr=6 cpu=0 result=post_work_committed finalized=0",
+              u(1, "ST1_QUEUE c_status=TimedOut flood_sent=8 flood_err=TimedOut d_status=Ok d_data_ok=1 d_ms=1518")]
+    return L
+
+
 def self_test():
     n = 0
 
@@ -430,7 +558,9 @@ def self_test():
                           (wf + ",vfs-mount-witness", wf + ",vfs-mount-witness", "ok", None),
                           (wf, wf, "fail", None),
                           (LIFE, LIFE, "ok", LIFE), ("none", LIFE, "ok", None),
-                          (LIFE + ",vfs-fd-witness", LIFE + ",vfs-fd-witness", "ok", None)):
+                          (LIFE + ",vfs-fd-witness", LIFE + ",vfs-fd-witness", "ok", None),
+                          (ST1, ST1, "ok", ST1), (ST1, "none", "ok", None),
+                          (ST1 + "," + LIFE, ST1 + "," + LIFE, "ok", None)):
         p, f = profile(B.format(k=k, i=i, r=r))
         assert p == want and bool(f) == (want is None), (k, i, r, p, f)
         n += 1
@@ -518,6 +648,43 @@ def self_test():
         expect(False, life(lmut(fn)), why)
     expect(False, life(good), "an fd-witness boot graded as a lifetime boot")
     expect(False, fd(lg), "a lifetime boot graded as an fd boot")
+
+    sg = _st1_synthetic()
+    expect(True, st1(sg), "the storage transport witness's own obligations")
+
+    def smut(fn):
+        x = list(sg)
+        fn(x)
+        return x
+    for why, fn in (
+        ("a replacement that did not spawn", drop("spawned_tid=10009")),
+        ("an extra spawn", lambda x: x.append("SPAWN_FROM_MO_OK image_id=11 spawned_tid=10020")),
+        ("a replacement of the wrong image", sub("spawned_tid=10008", "image_id=9", "image_id=11")),
+        ("a refused NR 29", sub(DISPATCH + "nr=29 cpu=1", "result=ok", "result=handled_err code=2")),
+        ("no fork", drop(DISPATCH + "nr=12")),
+        ("the exit of another task", sub(DISPATCH + "nr=16", "outgoing=10010", "outgoing=10005")),
+        ("child exit logged by another task", sub("msg=ST1_CHILD_EXIT", "tid=10010", "tid=10011")),
+        ("witness failed", sub("ST1_WITNESS_DONE", "ok=1", "ok=0")),
+        ("a park by another task", sub("IPCCALL_PARK_SPLIT_PUBLISHED", "tid=10004", "tid=10006")),
+        ("a second NR 6", lambda x: x.append(f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=0")),
+        ("NR 6 with another disposition", sub(DISPATCH + "nr=6", "result=post_work_committed finalized=0", "result=ok")),
+        ("a delivery line without its route record", lambda x: x.append(
+            f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=1")),
+        ("a park outside the queue step", lambda x: x.append(
+            "IPCCALL_PARK_SPLIT_PUBLISHED tid=10004 endpoint=18 endpoint_generation=1 reply_cap=9 record_index=5 "
+            "record_generation=1 result=blocking_publication_pending")),
+        ("no reap", drop(DISPATCH + "nr=31")),
+        ("a reap of another task", sub("PM_ST1_REAP_EXITED_CHILD", "tid=10010", "tid=10011")),
+        ("a failed reap", sub("PM_ST1_REAP_EXITED_CHILD", "status=0", "status=3")),
+        ("not a storage boot", lambda x: x.__delitem__(slice(0, len(x)))),
+    ):
+        expect(False, st1(smut(fn)), why)
+    dl = list(sg) + ["IPCCALL_DELIVER_SPLIT_OK tid=10010 endpoint=15 waiter_tid=10004 reply_cap=65563 record_index=1 "
+                     "record_generation=339 len=50 result=ok",
+                     f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=1"]
+    expect(True, st1(dl), "a call delivered to a waiter on another CPU, with its route record")
+    expect(False, st1(lg), "a lifetime boot graded as a storage boot")
+    expect(False, life(sg), "a storage boot graded as a lifetime boot")
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")
 
 
@@ -539,6 +706,8 @@ def main(argv):
         return report(MOUNT, *mount(load(argv[1])))
     if argv[:1] == ["life"] and len(argv) == 2:
         return report(LIFE, *life(load(argv[1])))
+    if argv[:1] == ["st1"] and len(argv) == 2:
+        return report(ST1, *st1(load(argv[1])))
     print(__doc__)
     return 2
 

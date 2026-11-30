@@ -4562,6 +4562,12 @@ fn run_futex_sync_witness(s_tid: u64) {
 #[path = "vfs_correct_witness.rs"]
 mod vfs_correct_witness;
 // VFS-CORRECT1B — the live mount-authority witness (default off).
+/// STORAGE-TRANSPORT1 — the live registered sector transport witness
+/// (`storage_transport_witness.rs`), run after the whole boot chain, under
+/// `storage-transport-witness`.
+#[cfg(all(not(feature = "hosted-dev"), feature = "storage-transport-witness"))]
+#[path = "storage_transport_witness.rs"]
+mod storage_transport_witness;
 /// VFS-CORRECT1C — the live fd-namespace witness (`vfs_fd_witness.rs`), run after init's ordinary
 /// `/ram` registration: a second ramfs at `/ram/b`, then collision, canonical paths, the full
 /// table, the failed-reply rollback, a second thread and a fork child.
@@ -10704,8 +10710,10 @@ pub fn run() {
     // parent_pid=1 so PM delegates the blkcache service send cap into init's
     // CNode (caller-local namespace). PM lifecycle `pm_service_send_cap` stays
     // PM-local and must not be used by init for IPC.
-    let Some((blkcache_child_tid, init_blkcache_send_cap)) =
-        spawn_v5_cap(pm_send, pm_recv, 8, [0, 0, 0, 0], 1)
+    // STORAGE-TRANSPORT1: PM provisions blkcache's admin endpoint (NR 29 `arg5`); its SEND end
+    // arrives with the reply and is where a client sends the buffer it registers.
+    let Some((blkcache_child_tid, init_blkcache_send_cap, blkcache_admin_send)) =
+        spawn_v5_cap_with_grant(pm_send, pm_recv, 8, [0, 0, 0, 0], 1)
     else {
         yarm_user_rt::user_log!("INIT_BLKCACHE_SPAWN_V5_CALL_RETURN ok=0 child_tid=0");
         return;
@@ -10717,8 +10725,8 @@ pub fn run() {
 
     // --- Spawn virtio_blk_srv (image_id=9) ---
     yarm_user_rt::user_log!("INIT_VIRTIO_BLK_SPAWN_V5_CALL_BEGIN");
-    let Some((virtio_blk_child_tid, init_virtio_blk_send_cap)) =
-        spawn_v5_cap(pm_send, pm_recv, 9, [0, 0, 0, 0], 1)
+    let Some((virtio_blk_child_tid, init_virtio_blk_send_cap, virtio_blk_admin_send)) =
+        spawn_v5_cap_with_grant(pm_send, pm_recv, 9, [0, 0, 0, 0], 1)
     else {
         yarm_user_rt::user_log!("INIT_VIRTIO_BLK_SPAWN_V5_CALL_RETURN ok=0 child_tid=0");
         return;
@@ -10765,6 +10773,26 @@ pub fn run() {
     yarm_user_rt::user_log!("INIT_BLKCACHE_REGISTER_BACKEND_SEND_NO_REPLY");
     let _ =
         unsafe { yarm_user_rt::syscall::ipc_send(init_blkcache_send_cap, &register_backend_msg) };
+
+    // STORAGE-TRANSPORT1: blkcache registers its staging buffer at the block service's admin
+    // endpoint; it gets the SEND end from init (a copy: init keeps its own).
+    yarm_user_rt::user_log!(
+        "INIT_BLOCK_ADMIN_CAPS blkcache={} virtio_blk={}",
+        blkcache_admin_send.is_some() as u8,
+        virtio_blk_admin_send.is_some() as u8
+    );
+    if let Some(admin) = virtio_blk_admin_send
+        && let Ok(msg) = yarm_user_rt::ipc::Message::with_header(
+            0,
+            yarm_ipc_abi::blkcache_abi::BLKCACHE_OP_SET_BACKEND_ADMIN,
+            yarm_user_rt::ipc::Message::FLAG_CAP_TRANSFER,
+            Some(admin),
+            &yarm_ipc_abi::blkcache_abi::SetBackendAdminArgs { backend_id: 1 }.encode(),
+        )
+    {
+        // SAFETY: init's own blkcache SEND capability; the admin capability is delegated.
+        let _ = unsafe { yarm_user_rt::syscall::ipc_send(init_blkcache_send_cap, &msg) };
+    }
 
     // NOTE: Keep SpawnV5/PM reply traffic isolated until the full service spawn
     // chain is complete. Since ipc_call is now send-only and replies are consumed
@@ -10844,7 +10872,11 @@ pub fn run() {
     vfs_correct_witness::run(vfs_recv_cap, pm_recv);
 
     yarm_user_rt::user_log!("INIT_BLKCACHE_SMOKE_BEGIN");
-    let get_info_req = BlkGetInfoRequest { device_id: 0 };
+    let get_info_req = BlkGetInfoRequest {
+        device_id: 0,
+        request_id: 1,
+        _reserved0: 0,
+    };
     let get_info_payload = get_info_req.encode();
     let Ok(get_info_msg) =
         yarm_user_rt::ipc::Message::with_header(0, BLK_OP_GET_INFO, 0, None, &get_info_payload)
@@ -11069,6 +11101,16 @@ pub fn run() {
         yarm_user_rt::user_log!("INIT_FAT_SPAWN_SKIPPED reason=profile_disabled");
         yarm_user_rt::user_log!("INIT_EXT4_SPAWN_SKIPPED reason=profile_disabled");
     }
+
+    #[cfg(all(not(feature = "hosted-dev"), feature = "storage-transport-witness"))]
+    let _ = storage_transport_witness::run(
+        init_blkcache_send_cap,
+        blkcache_admin_send,
+        init_virtio_blk_send_cap,
+        virtio_blk_admin_send,
+        pm_send,
+        pm_recv,
+    );
 
     if supervisor_restart_test_build_gate_enabled() {
         yarm_user_rt::user_log!("INIT_SUPERVISOR_RESTART_TEST_GATE_ON");

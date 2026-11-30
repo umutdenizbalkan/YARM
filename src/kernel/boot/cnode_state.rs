@@ -509,10 +509,17 @@ impl Default for CspaceMemoryRefs {
     }
 }
 
-/// VFS-LIFETIME1 — rank 6: give back the references a reaped CNode's grant objects held, and
-/// reclaim each that nothing else references. Only BORROWED-backing objects (initramfs file
-/// slices: the backing is the boot initrd, so a reclaim removes the registry entry and touches no
-/// allocator) are released here. Allocator-owned objects keep the reap's earlier behaviour.
+/// VFS-LIFETIME1, STORAGE-TRANSPORT1 — rank 6: give back the capability references a reaped
+/// CNode's MemoryObjects held, and reclaim each that nothing else references.
+///
+/// VFS-LIFETIME1 released only BORROWED-backing objects (initramfs file slices). STORAGE-
+/// TRANSPORT1 releases ALLOCATOR-OWNED ones too (NR 13's anonymous objects, the registered-buffer
+/// objects among them), which is sound for the same reason: an object's frames are its own — the
+/// address-space teardown never frees a frame an object describes (`frame_described_by_object_
+/// locked`) — so the extent returns to the allocator exactly once, through the backing-aware
+/// release, when the last of its capability, mapping and pin references goes. The callers drain
+/// the dead process's address spaces before this, so its mapping references are already gone;
+/// a reference held elsewhere (a delegated copy, another mapping) keeps the object alive.
 /// Returns `(references released, objects reclaimed)`.
 pub(crate) fn release_reaped_grant_refs_locked(
     memory: &mut super::MemorySubsystem,
@@ -521,10 +528,7 @@ pub(crate) fn release_reaped_grant_refs_locked(
     let mut released = 0u32;
     let mut reclaimed = 0u32;
     for (id, count) in refs.iter() {
-        let borrowed = memory.memory_objects.iter().flatten().any(|object| {
-            object.id == id && object.kind.backing() == super::MemoryBacking::Borrowed
-        });
-        if !borrowed {
+        if !memory.memory_objects.iter().flatten().any(|o| o.id == id) {
             continue;
         }
         let object = CapObject::MemoryObject { id };

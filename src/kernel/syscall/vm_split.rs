@@ -107,6 +107,41 @@ impl crate::kernel::syscall::vm_txn::VmMapOwners for SplitVmOwners<'_> {
         })
     }
 
+    fn acquire_contiguous_object(
+        &mut self,
+        pages: usize,
+        flags: crate::kernel::vm::PageFlags,
+    ) -> Result<(u64, crate::kernel::vm::PhysAddr), KernelError> {
+        crate::kernel::syscall::vm::anonymous_rights_admit(flags)?;
+        let max_objects = self
+            .shared
+            .runtime_capacity_config_split_read()
+            .max_memory_objects;
+        // ONE rank-6 acquisition, the same body the broad adapter runs.
+        self.shared.with_memory_split_mut(|memory| {
+            KernelState::alloc_contiguous_anonymous_object_locked(memory, pages, max_objects)
+        })
+    }
+
+    fn zero_object_frames(&mut self, phys: crate::kernel::vm::PhysAddr, pages: usize) -> bool {
+        // No lock: the object is unreachable until phase M publishes its capability.
+        KernelState::zero_frames(phys, pages)
+    }
+
+    fn install_object_fresh(
+        &mut self,
+        asid: crate::kernel::vm::Asid,
+        flags: crate::kernel::vm::PageFlags,
+        records: &mut [crate::kernel::syscall::vm_txn::PageRecord],
+    ) -> Result<(), (usize, KernelError)> {
+        // ONE acquisition, VM rank 5 then memory rank 6, the same body the broad adapter runs.
+        self.shared.with_vm_then_memory_split_mut(|spaces, memory| {
+            crate::kernel::syscall::vm::install_object_fresh_locked(
+                spaces, memory, asid, flags, records,
+            )
+        })
+    }
+
     fn unpin_object(&mut self, object_id: u64) {
         self.shared.with_memory_split_mut(|memory| {
             crate::kernel::syscall::vm::unpin_object_locked(memory, object_id)

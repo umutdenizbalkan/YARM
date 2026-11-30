@@ -1,0 +1,556 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Umut Deniz Balkan
+
+//! STORAGE-TRANSPORT1 — NR 13 object mode (ABI v16) and the teardown of what it creates, driven
+//! through the production syscall handlers.
+//!
+//! Every test measures the same four quantities before and after: free frames, live
+//! MemoryObjects, the caller's occupied capability slots, and whether the range is mapped. Object
+//! mode must change them by exactly one object, its pages and one capability, and every refusal,
+//! release, cycle and reap must put them back.
+
+use super::{Bootstrap, KernelState};
+use crate::kernel::capabilities::{CapId, CapObject, CapRights};
+use crate::kernel::syscall::Syscall;
+use crate::kernel::syscall::vm_txn::{VM_ANON_F_OBJECT, VM_ANON_OBJECT_MAX_PAGES};
+use crate::kernel::trapframe::TrapFrame;
+use crate::kernel::vm::{PAGE_SIZE, VirtAddr};
+
+const RW: usize = 0x3;
+const OTHER: u64 = 7411;
+
+fn big_stack(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(f)
+        .expect("spawn")
+        .join()
+        .expect("join");
+}
+
+fn task0_with_asid() -> KernelState {
+    let mut state = Bootstrap::init().expect("init");
+    let (asid, _) = state.create_user_address_space().expect("asid");
+    state.bind_task_asid(0, asid).expect("bind asid");
+    state
+}
+
+fn anon(
+    state: &mut KernelState,
+    addr: usize,
+    len: usize,
+    prot: usize,
+    mode: usize,
+) -> (bool, TrapFrame) {
+    let mut frame = TrapFrame::new(Syscall::VmAnonMap as usize, [0, addr, len, prot, mode, 0]);
+    let r = state.handle_trap(super::Trap::Syscall, Some(&mut frame));
+    (r.is_ok() && frame.error_code().is_none(), frame)
+}
+
+fn release(state: &mut KernelState, cap: u64, base: usize, len: usize) -> bool {
+    let mut frame = TrapFrame::new(
+        Syscall::TransferRelease as usize,
+        [cap as usize, base, len, 0, 0, 0],
+    );
+    let r = state.handle_trap(super::Trap::Syscall, Some(&mut frame));
+    r.is_ok() && frame.error_code().is_none()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Snapshot {
+    free_frames: usize,
+    objects: usize,
+    task0_slots: usize,
+}
+
+fn snapshot(state: &KernelState) -> Snapshot {
+    Snapshot {
+        free_frames: state.with_memory_state(|m| m.frame_allocator.free_frames()),
+        objects: state.with_memory_state(|m| m.memory_objects.iter().flatten().count()),
+        task0_slots: occupied(state, 0),
+    }
+}
+
+fn occupied(state: &KernelState, tid: u64) -> usize {
+    let Some(cnode) = state.task_cnode(tid) else {
+        return 0;
+    };
+    state.with_capability_state(|capability| {
+        capability
+            .cnode_spaces
+            .iter()
+            .flatten()
+            .find(|space| space.id == cnode)
+            .map(|space| super::kernel_ref(&space.cspace).live_cap_ids().count())
+            .unwrap_or(0)
+    })
+}
+
+fn resolve(state: &KernelState, addr: usize) -> Option<crate::kernel::vm::Mapping> {
+    let asid = state.task_asid(0)?;
+    state.with_user_spaces(|spaces| {
+        spaces
+            .get(asid)
+            .and_then(|a| a.resolve(VirtAddr(addr as u64)))
+    })
+}
+
+fn mapped(state: &KernelState, addr: usize) -> bool {
+    resolve(state, addr).is_some()
+}
+
+fn object_of(state: &KernelState, tid: u64, cap: u64) -> Option<(u64, usize, u32, u32, u32)> {
+    let cnode = state.task_cnode(tid)?;
+    let held = state.with_capability_state(|capability| {
+        capability
+            .cnode_spaces
+            .iter()
+            .flatten()
+            .find(|space| space.id == cnode)
+            .and_then(|space| super::kernel_ref(&space.cspace).get(CapId(cap)))
+    })?;
+    let CapObject::MemoryObject { id } = held.object else {
+        return None;
+    };
+    state.with_memory_state(|m| {
+        m.memory_objects
+            .iter()
+            .flatten()
+            .find(|o| o.id == id)
+            .map(|o| (o.id, o.len, o.cap_refcount, o.map_refcount, o.pin_refcount))
+    })
+}
+
+fn object_alive(state: &KernelState, id: u64) -> bool {
+    state.with_memory_state(|m| m.memory_objects.iter().flatten().any(|o| o.id == id))
+}
+
+#[test]
+fn with_the_flag_clear_nr13_is_unchanged_and_ret2_stays_zero() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        let (ok, frame) = anon(&mut state, 0x40_0000, 2 * PAGE_SIZE, RW, 0);
+        assert!(ok);
+        assert_eq!(
+            (frame.ret0(), frame.ret1(), frame.ret2()),
+            (0x40_0000, 2 * PAGE_SIZE, 0)
+        );
+        // An undefined bit with bit 0 clear is ignored exactly as before.
+        let (ok, frame) = anon(&mut state, 0x50_0000, PAGE_SIZE, RW, 0x2);
+        assert!(ok);
+        assert_eq!(frame.ret2(), 0);
+    });
+}
+
+#[test]
+fn object_mode_maps_one_contiguous_object_and_returns_its_capability() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        let before = snapshot(&state);
+        let base = 0x60_0000;
+        let (ok, frame) = anon(&mut state, base, 3 * PAGE_SIZE - 7, RW, VM_ANON_F_OBJECT);
+        assert!(ok, "object mode succeeds");
+        assert_eq!(frame.ret0(), base);
+        assert_eq!(frame.ret1(), 3 * PAGE_SIZE, "rounded length");
+        let cap = frame.ret2() as u64;
+        assert_ne!(cap, 0, "the full-width capability is returned in ret2");
+        let (id, len, caps, maps, pins) = object_of(&state, 0, cap).expect("cap names an object");
+        assert_eq!((len, caps, maps, pins), (3 * PAGE_SIZE, 1, 3, 0));
+        let after = snapshot(&state);
+        assert_eq!(after.free_frames, before.free_frames - 3);
+        assert_eq!(after.objects, before.objects + 1);
+        assert_eq!(
+            after.task0_slots,
+            before.task0_slots + 1,
+            "exactly one capability"
+        );
+        // The three pages are the object's three frames, in order.
+        let phys0 = state
+            .with_memory_state(|m| {
+                m.memory_objects
+                    .iter()
+                    .flatten()
+                    .find(|o| o.id == id)
+                    .map(|o| o.phys)
+            })
+            .expect("phys");
+        for page in 0..3 {
+            let resolved = resolve(&state, base + page * PAGE_SIZE).expect("mapped");
+            assert_eq!(resolved.phys.0, phys0.0 + (page * PAGE_SIZE) as u64);
+        }
+    });
+}
+
+#[test]
+fn every_object_mode_refusal_changes_nothing() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        // A page that is already mapped, at the end of the range a request will name.
+        let (ok, _) = anon(&mut state, 0x70_0000 + 2 * PAGE_SIZE, PAGE_SIZE, RW, 0);
+        assert!(ok);
+        let before = snapshot(&state);
+        let cases: [(usize, usize, usize, usize, &str); 7] = [
+            (
+                0x70_0000,
+                3 * PAGE_SIZE,
+                RW,
+                VM_ANON_F_OBJECT,
+                "last page already mapped",
+            ),
+            (
+                0x80_0000,
+                PAGE_SIZE,
+                RW,
+                VM_ANON_F_OBJECT | 0x2,
+                "undefined bit with bit 0",
+            ),
+            (
+                0x80_0000,
+                PAGE_SIZE,
+                0x2,
+                VM_ANON_F_OBJECT,
+                "write without read",
+            ),
+            (0x80_0000, PAGE_SIZE, 0x5, VM_ANON_F_OBJECT, "execute"),
+            (
+                0x80_0000,
+                (VM_ANON_OBJECT_MAX_PAGES + 1) * PAGE_SIZE,
+                RW,
+                VM_ANON_F_OBJECT,
+                "over the page limit",
+            ),
+            (0x80_0000, 0, RW, VM_ANON_F_OBJECT, "zero length"),
+            (0x80_0001, PAGE_SIZE, RW, VM_ANON_F_OBJECT, "misaligned"),
+        ];
+        for (addr, len, prot, mode, why) in cases {
+            let (ok, _) = anon(&mut state, addr, len, prot, mode);
+            assert!(!ok, "{why} must be refused");
+            assert_eq!(snapshot(&state), before, "{why} changed nothing");
+        }
+        assert!(
+            !mapped(&state, 0x70_0000),
+            "the refused range stayed unmapped"
+        );
+        assert!(
+            mapped(&state, 0x70_0000 + 2 * PAGE_SIZE),
+            "the existing page was not displaced"
+        );
+    });
+}
+
+#[test]
+fn the_owner_release_returns_the_mapping_the_capability_and_the_frames() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        let before = snapshot(&state);
+        let base = 0x90_0000;
+        let (ok, frame) = anon(&mut state, base, 4 * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok);
+        let cap = frame.ret2() as u64;
+        let (id, ..) = object_of(&state, 0, cap).expect("object");
+        assert!(
+            release(&mut state, cap, base, 4 * PAGE_SIZE),
+            "NR 4 explicit range"
+        );
+        assert!(!object_alive(&state, id), "the object is reclaimed");
+        assert_eq!(
+            snapshot(&state),
+            before,
+            "frames, objects and slots are back"
+        );
+        for page in 0..4 {
+            assert!(!mapped(&state, base + page * PAGE_SIZE));
+        }
+        assert!(
+            !release(&mut state, cap, base, 4 * PAGE_SIZE),
+            "a second release is refused"
+        );
+    });
+}
+
+#[test]
+fn repeated_allocate_release_cycles_return_to_baseline_every_time() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        let before = snapshot(&state);
+        let base = 0xA0_0000;
+        let mut caps = alloc::vec::Vec::new();
+        for cycle in 1..=6usize {
+            let pages = 1 + cycle % 3;
+            let (ok, frame) = anon(&mut state, base, pages * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+            assert!(ok, "cycle {cycle}");
+            let cap = frame.ret2() as u64;
+            caps.push(cap);
+            assert!(
+                release(&mut state, cap, base, pages * PAGE_SIZE),
+                "cycle {cycle}"
+            );
+            assert_eq!(snapshot(&state), before, "cycle {cycle} back to baseline");
+        }
+        caps.sort_unstable();
+        caps.dedup();
+        assert_eq!(
+            caps.len(),
+            6,
+            "a reused slot never repeats a capability (generation)"
+        );
+    });
+}
+
+#[test]
+fn a_delegated_copy_keeps_the_object_and_the_owner_release_revokes_it() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        state.register_task(OTHER).expect("other");
+        let before = snapshot(&state);
+        let base = 0xB0_0000;
+        let (ok, frame) = anon(&mut state, base, 2 * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok);
+        let cap = frame.ret2() as u64;
+        let (id, ..) = object_of(&state, 0, cap).expect("object");
+        let copy = state
+            .grant_capability_task_to_task_with_rights(
+                0,
+                CapId(cap),
+                OTHER,
+                CapRights::READ | CapRights::MAP,
+            )
+            .expect("delegate a copy");
+        assert_eq!(object_of(&state, OTHER, copy.0).map(|o| o.2), Some(2));
+        assert!(release(&mut state, cap, base, 2 * PAGE_SIZE));
+        assert!(
+            object_of(&state, OTHER, copy.0).is_none(),
+            "the recursive revoke took the copy"
+        );
+        assert!(!object_alive(&state, id));
+        assert_eq!(snapshot(&state).free_frames, before.free_frames);
+        assert_eq!(snapshot(&state).objects, before.objects);
+    });
+}
+
+#[test]
+fn the_reap_releases_an_exited_owners_object() {
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        state.register_task(OTHER).expect("other");
+        let base = 0xC0_0000;
+        let (ok, frame) = anon(&mut state, base, 2 * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok);
+        let cap = frame.ret2() as u64;
+        let (id, ..) = object_of(&state, 0, cap).expect("object");
+        // Another process holds a copy, then exits holding it and is reaped: its reference goes,
+        // the owner's stays.
+        let copy = state
+            .grant_capability_task_to_task_with_rights(
+                0,
+                CapId(cap),
+                OTHER,
+                CapRights::READ | CapRights::MAP,
+            )
+            .expect("copy");
+        state.exit_task(OTHER, 0).expect("exit holding the copy");
+        assert_eq!(
+            object_of(&state, 0, cap).map(|o| o.2),
+            Some(2),
+            "the exited holder still holds it"
+        );
+        state
+            .reap_faulted_task_noalloc_cleanup(OTHER)
+            .expect("reap");
+        assert_eq!(
+            object_of(&state, 0, cap).map(|o| o.2),
+            Some(1),
+            "the reap released the copy"
+        );
+        let _ = copy;
+        assert!(
+            object_alive(&state, id),
+            "the owner's capability and mapping keep it"
+        );
+        assert!(release(&mut state, cap, base, 2 * PAGE_SIZE));
+        assert!(!object_alive(&state, id));
+    });
+}
+
+#[test]
+fn the_split_route_runs_the_same_object_transaction() {
+    big_stack(|| {
+        let state = task0_with_asid();
+        let before = snapshot(&state);
+        let shared = crate::runtime::SharedKernel::new(state);
+        let cpu = crate::kernel::scheduler::CpuId(0);
+        let base = 0xD0_0000;
+        let mut frame = TrapFrame::new(
+            Syscall::VmAnonMap as usize,
+            [0, base, 2 * PAGE_SIZE, RW, VM_ANON_F_OBJECT, 0],
+        );
+        let routed = crate::kernel::syscall_split::try_split_vm_anon_map_into_frame(
+            &shared, cpu, &mut frame,
+        )
+        .expect("the split route services object mode");
+        assert!(routed.is_ok());
+        assert_eq!(frame.ret1(), 2 * PAGE_SIZE);
+        let cap = frame.ret2() as u64;
+        assert_ne!(cap, 0);
+        let mut bad = TrapFrame::new(
+            Syscall::VmAnonMap as usize,
+            [
+                0,
+                base + 0x10_0000,
+                PAGE_SIZE,
+                RW,
+                VM_ANON_F_OBJECT | 0x4,
+                0,
+            ],
+        );
+        let refused =
+            crate::kernel::syscall_split::try_split_vm_anon_map_into_frame(&shared, cpu, &mut bad)
+                .expect("serviced");
+        assert!(
+            refused.is_err(),
+            "the same classifier refuses an undefined bit"
+        );
+        shared.with(|state| {
+            assert_eq!(
+                object_of(state, 0, cap).map(|o| (o.1, o.2, o.3)),
+                Some((2 * PAGE_SIZE, 1, 2))
+            );
+            assert!(release(state, cap, base, 2 * PAGE_SIZE));
+            assert_eq!(snapshot(state), before);
+        });
+    });
+}
+
+/// The owner itself maps an object, exits holding it (no release), and is reaped: the address
+/// space drain drops its mapping references, the reap gives back its capability reference, and the
+/// object's frames return to the allocator exactly once.
+#[test]
+fn reaping_an_exited_owner_returns_its_mapped_object_to_the_allocator() {
+    big_stack(|| {
+        use crate::kernel::scheduler::CpuId;
+        use crate::kernel::task::TaskClass;
+        const OWNER: u64 = 7421;
+        let mut state = Bootstrap::init().expect("init");
+        state
+            .register_task_with_class(OWNER, TaskClass::App)
+            .expect("owner");
+        // A spawned process's leader is its own thread group (`exec_state` publication); the reap
+        // drains the address spaces of the thread group it claims.
+        state.with_tcbs_mut(|tcbs| {
+            let tcb = tcbs
+                .iter_mut()
+                .flatten()
+                .find(|tcb| tcb.tid.0 == OWNER)
+                .expect("owner tcb");
+            tcb.thread_group_id = crate::kernel::task::ThreadGroupId(OWNER);
+        });
+        let (asid, _) = state.create_user_address_space().expect("asid");
+        state.bind_task_asid(OWNER, asid).expect("bind");
+        // The task that runs after the owner exits, in its own address space.
+        const NEXT: u64 = 7422;
+        state
+            .register_task_with_class(NEXT, TaskClass::App)
+            .expect("next");
+        let (next_asid, _) = state.create_user_address_space().expect("next asid");
+        state.bind_task_asid(NEXT, next_asid).expect("bind next");
+        let baseline_free = state.with_memory_state(|m| m.frame_allocator.free_frames());
+        let baseline_objects =
+            state.with_memory_state(|m| m.memory_objects.iter().flatten().count());
+        state.enqueue_on_cpu(CpuId(0), OWNER).expect("enqueue");
+        state.set_current_cpu(CpuId(0)).expect("cpu");
+        state.dispatch_next_task().expect("dispatch");
+        assert_eq!(state.current_tid_on_cpu(CpuId(0)), Some(OWNER));
+        let (ok, frame) = anon(&mut state, 0xE0_0000, 3 * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok, "the owner maps an object");
+        let cap = frame.ret2() as u64;
+        let (id, _, caps, maps, _) = object_of(&state, OWNER, cap).expect("object");
+        assert_eq!((caps, maps), (1, 3));
+        state
+            .exit_task(OWNER, 0)
+            .expect("the owner exits without releasing");
+        assert!(object_alive(&state, id), "exit does not release it");
+        // Let the exit finish leaving the CPU, as the scheduler would, before PM reaps: another
+        // task runs, so the dead owner's address space is no longer loaded anywhere.
+        state.enqueue_on_cpu(CpuId(0), NEXT).expect("enqueue next");
+        let _ = state.dispatch_next_task();
+        assert_eq!(state.current_tid_on_cpu(CpuId(0)), Some(NEXT));
+        state
+            .reap_faulted_task_noalloc_cleanup(OWNER)
+            .expect("PM's reap");
+        assert!(!object_alive(&state, id), "the reap reclaimed the object");
+        assert_eq!(
+            state.with_memory_state(|m| m.frame_allocator.free_frames()),
+            baseline_free,
+            "the object's three frames are back"
+        );
+        assert_eq!(
+            state.with_memory_state(|m| m.memory_objects.iter().flatten().count()),
+            baseline_objects
+        );
+    });
+}
+
+/// The storage ledger counts an object-mode object (by id), its pages and references, and gives
+/// all of it back after the owner's release.
+#[test]
+fn the_storage_ledger_counts_an_object_and_its_release() {
+    use crate::kernel::boot::storage_ledger::{objects_locked, transfer_mappings_locked};
+    big_stack(|| {
+        let mut state = task0_with_asid();
+        let base = 0xB0_0000;
+        let (ok, frame) = anon(&mut state, base, 3 * PAGE_SIZE, RW, VM_ANON_F_OBJECT);
+        assert!(ok);
+        let cap = frame.ret2() as u64;
+        let (id, ..) = object_of(&state, 0, cap).expect("object");
+        let (objects, pages, caps, maps, free) =
+            state.with_memory_state(|m| objects_locked(m, &[id, 0, 999_999]));
+        assert_eq!((objects, pages, caps), (1, 3, 1));
+        assert!(maps >= 1, "the owner's mapping is counted");
+        let mappings = state.with_ipc_state(transfer_mappings_locked);
+        assert!(release(&mut state, cap, base, 3 * PAGE_SIZE));
+        let (objects, pages, caps, maps, free_after) =
+            state.with_memory_state(|m| objects_locked(m, &[id]));
+        assert_eq!((objects, pages, caps, maps), (0, 0, 0, 0));
+        assert_eq!(free_after, free + 3);
+        assert_eq!(state.with_ipc_state(transfer_mappings_locked), mappings);
+    });
+}
+
+/// The object-mode transaction keeps `vm_txn`'s journal discipline in its own module: the journal
+/// is its ONLY allocation, reserved fallibly before any owner call that could mutate anything, and
+/// compensation never builds a second collection.
+#[test]
+fn object_transaction_allocates_only_its_journal() {
+    const TXN: &str = include_str!("../../syscall/vm_object_txn.rs");
+    assert_eq!(
+        TXN.matches("alloc::vec::Vec").count(),
+        2,
+        "the journal is the module's ONLY allocation — one type, one constructor"
+    );
+    assert!(!TXN.contains(".collect()"));
+    assert!(TXN.contains("records.try_reserve_exact(pages).is_err()"));
+    let body: alloc::string::String = TXN
+        .split("pub(crate) fn run_vm_anon_object_transaction<O: VmMapOwners>(")
+        .nth(1)
+        .expect("the transaction")
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<alloc::vec::Vec<_>>()
+        .join("\n");
+    let reserve = body.find("try_reserve_exact").expect("the reservation");
+    for mutating in [
+        "owners.acquire_contiguous_object(",
+        "owners.pin_object(",
+        "owners.zero_object_frames(",
+        "owners.mint_frame_cap(",
+        "owners.install_object_fresh(",
+    ] {
+        let at = body.find(mutating).unwrap_or_else(|| panic!("{mutating}"));
+        assert!(reserve < at, "the journal is reserved before `{mutating}`");
+    }
+    // And `vm_txn` re-exports it, so the adapters call one transaction by one name.
+    const VM_TXN: &str = include_str!("../../syscall/vm_txn.rs");
+    assert!(VM_TXN.contains(
+        "pub(crate) use crate::kernel::syscall::vm_object_txn::run_vm_anon_object_transaction;"
+    ));
+}

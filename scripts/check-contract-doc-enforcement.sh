@@ -101,6 +101,38 @@ if (( abi_code >= 15 )); then
   rg -q '^\| `22` \| `CapRelinquish` \| public' doc/SYSCALL_ABI.md
   rg -q 'v14 → v15 \(VFS-LIFETIME1\)' doc/SYSCALL_ABI.md
 fi
+# The v16 change (STORAGE-TRANSPORT1): NR 13 object mode, its flag and page bound identical in the
+# kernel and the user runtime; the argument contract; the change note.
+if (( abi_code >= 16 )); then
+  rg -q '^pub const VM_ANON_F_OBJECT: usize = 1;$' src/kernel/syscall.rs
+  rg -q '^pub const VM_ANON_OBJECT_MAX_PAGES: usize = 16;$' src/kernel/syscall.rs
+  rg -q '^    pub const VM_ANON_F_OBJECT: usize = 1;$' crates/yarm-user-rt/src/lib.rs
+  rg -q '^    pub const VM_ANON_OBJECT_MAX_PAGES: usize = 16;$' crates/yarm-user-rt/src/lib.rs
+  rg -q '^`VmAnonMap` object mode \(`args\[4\]` bit 0, STORAGE-TRANSPORT1, ABI v16\):$' doc/SYSCALL_ABI.md
+  rg -q 'v15 → v16 \(STORAGE-TRANSPORT1\)' doc/SYSCALL_ABI.md
+fi
+# STORAGE-TRANSPORT1: the user runtime's per-port scheduler tick (what one `timeout_ticks` of an
+# NR 1 / NR 5 deadline means; blkcache sizes its backend wait from it) equals the kernel's
+# SCHED_TICK_PERIOD_NS = BOOTSTRAP_TIMER_DEADLINE_TICKS * 1e9 / TIMER_COUNTER_HZ on every port.
+python3 -I - <<'TICKPY'
+import re, sys
+rt = open("crates/yarm-user-rt/src/lib.rs").read()
+user = {}
+for m in re.finditer(r'#\[cfg\(([^\n]*)\)\]\n    pub const SCHED_TICK_PERIOD_NS: u64 = ([0-9_]+);', rt):
+    cfg, v = m.group(1), int(m.group(2).replace("_", ""))
+    arch = "x86_64" if cfg.startswith("not(") else re.search(r'target_arch = "(\w+)"', cfg).group(1)
+    user[arch] = v
+bad = 0
+for arch in ("x86_64", "aarch64", "riscv64"):
+    pl = open(f"src/arch/{arch}/platform_layout.rs").read()
+    t = int(re.search(r'pub const BOOTSTRAP_TIMER_DEADLINE_TICKS: u64 = ([0-9_]+);', pl).group(1).replace("_", ""))
+    hz = int(re.search(r'pub const TIMER_COUNTER_HZ: u64 = ([0-9_]+);', pl).group(1).replace("_", ""))
+    kernel = t * 1_000_000_000 // hz
+    if user.get(arch) != kernel:
+        print(f"[gate] user-rt SCHED_TICK_PERIOD_NS for {arch} is {user.get(arch)}, the kernel's is {kernel}")
+        bad = 1
+sys.exit(bad)
+TICKPY
 # VFS-CORRECT1B (within v13, privileged extensions): NR 23 / NR 29 return unpacked full-width
 # lanes and take the admin-endpoint out-address; slot 17 is kernel-owned; the change note.
 rg -q 'Within v13 \(VFS-CORRECT1B\), privileged extensions only' doc/SYSCALL_ABI.md

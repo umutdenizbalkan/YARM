@@ -471,8 +471,15 @@ pub(crate) fn x86_post_lock_resume_marked_incoming(
 /// A timed `FutexWait` completion is also written into the continuation's return-lane REGISTERS
 /// ([`TrapFrame::commit_x86_syscall_returns`]): these consumers resume a task on another task's
 /// trap, where the epilogue restores the continuation's registers rather than the fields, and the
-/// timed wait's parked snapshot holds a provisional, never its result. (An `IpcSend` completion is
-/// encoded exactly as before.)
+/// timed wait's parked snapshot holds a provisional, never its result.
+///
+/// STORAGE-TRANSPORT1 (F17): an `IpcSend` completion is committed to the registers too. The live
+/// storage witness showed a timed NR 1 to a full endpoint whose deadline expired
+/// (`U7_SEND_TIMEOUT_SETTLED`, completion `result=9` consumed here) return `Ok(())` in ring 3: the
+/// timer boundary resumed the sender on another trap, the epilogue loaded the parked snapshot's
+/// clear error lane, and the `TimedOut` written to the fields never arrived. A send completed by a
+/// receiver's drain is `set_ok(0, 0, 0)` and commits the same zeros the snapshot happened to hold.
+/// A blocked receive installs its result into the saved frame when it completes and is untouched.
 pub(crate) fn encode_x86_blocked_completion(
     frame: &mut TrapFrame,
     done: &crate::kernel::task::BlockedSyscallCompletion,
@@ -483,11 +490,13 @@ pub(crate) fn encode_x86_blocked_completion(
         frame.set_err(done.result as usize);
     }
     // SCHED-TIME-FOUNDATION1 C: a sleep completion resumes on the same boundaries, from the
-    // same provisional snapshot, so its result goes into the registers too.
+    // same provisional snapshot, so its result goes into the registers too. STORAGE-TRANSPORT1
+    // (F17): so does a send's (above).
     if matches!(
         done.syscall_class,
         crate::kernel::task::BlockedSyscallClass::FutexWait
             | crate::kernel::task::BlockedSyscallClass::Sleep
+            | crate::kernel::task::BlockedSyscallClass::IpcSend
     ) {
         frame.commit_x86_syscall_returns();
     }

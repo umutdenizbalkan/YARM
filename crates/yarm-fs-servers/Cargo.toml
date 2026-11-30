@@ -78,6 +78,14 @@ vfs-fd-witness = []
 vfs-lifetime-witness = []
 vfs-lifetime-nc-keep-relay = ["vfs-lifetime-witness"]
 vfs-lifetime-nc-revoke = ["vfs-lifetime-witness"]
+# STORAGE-TRANSPORT1 — the registered sector transport witness (default off) and its three negative
+# controls; the block service's delay knob, blkcache's controls and the registration table live in
+# yarm-driver-servers, init's witness and PM's reap op in yarm-control-plane-servers, the ledger in
+# the kernel. Accepted in every package so one feature list builds every image.
+storage-transport-witness = []
+storage-transport-nc-poll-once = ["storage-transport-witness"]
+storage-transport-nc-cache-echo = ["storage-transport-witness"]
+storage-transport-nc-no-generation = ["storage-transport-witness"]
 # FUTEX-SEAL1: accepted and inert here (init's cell; the kernel side is the root crate's feature).
 futex-seal-witness = []
 # FUTEX-SEAL1: init's per-sequence cell selectors; accepted and inert here.

@@ -97,11 +97,24 @@ def reply_win(r, g, cap, alias=65541, route="queued"):
     return out
 
 
-TIMEOUT = [
-    "IPC_REPLY_TIMEOUT_DEFERRED arch=aarch64 published=1 drained=1 result=ok",
-    "IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok",
-    "IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok",
-]
+def timeout(r, g, tid=2):
+    """A settled reply deadline. Since STORAGE-TRANSPORT1 both settlement lines name the terminal
+    they settled (`caller_tid`, record), appended after `result=ok`."""
+    who = f"caller_tid={tid} {rec(r, g)}"
+    return [
+        "IPC_REPLY_TIMEOUT_DEFERRED arch=aarch64 published=1 drained=1 result=ok",
+        f"IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok {who}",
+        f"IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok {who}",
+    ]
+
+
+# Another caller's deadline settling in the same boot (the storage witness times out blkcache's
+# calls to the block service): never tid 2's terminal.
+def unrelated_timeouts(n=3):
+    out = []
+    for i in range(n):
+        out += timeout(1, 31 + i, tid=10004)[1:]
+    return out
 
 
 def prelock_refusal(r, g):
@@ -125,13 +138,13 @@ def _():
 @case("fresh_timeout_win_prelock", "accept")
 def _():
     # A real AArch64 boot (blr1 lock2): the deadline wins; the late reply is refused pre-lock.
-    return (queued_request(0, 1, 65538) + TIMEOUT + queued_receive(0, 1, 65538) + PM
+    return (queued_request(0, 1, 65538) + timeout(0, 1) + queued_receive(0, 1, 65538) + PM
             + prelock_refusal(0, 1) + init_call(1, 1, 65539))
 
 
 @case("fresh_timeout_win_legacy", "accept")
 def _():
-    return (queued_request(0, 1, 65538) + TIMEOUT + queued_receive(0, 1, 65538) + PM
+    return (queued_request(0, 1, 65538) + timeout(0, 1) + queued_receive(0, 1, 65538) + PM
             + ["IPC_REPLY_FAIL tid=3 reply_cap=65538 err=WrongObject"])
 
 
@@ -148,7 +161,7 @@ def _():
 
 @case("reuse_timeout_win", "accept")
 def _():
-    return (PRIOR + queued_request(0, 3, 196610) + TIMEOUT + queued_receive(0, 3, 196610) + PM
+    return (PRIOR + queued_request(0, 3, 196610) + timeout(0, 3) + queued_receive(0, 3, 196610) + PM
             + prelock_refusal(0, 3))
 
 
@@ -213,7 +226,7 @@ def _():
 
 @case("duplicate_completion_both_winners", "reject", "exactly one claimant must win")
 def _():
-    return PRIOR + fresh_queued_reply(0, 3, 196610) + TIMEOUT
+    return PRIOR + fresh_queued_reply(0, 3, 196610) + timeout(0, 3)
 
 
 @case("duplicate_resolution", "reject", "resolved more than once")
@@ -247,7 +260,7 @@ def _():
 
 @case("reuse_timeout_win_prelock_refusal_on_stale_generation", "reject", "must be refused")
 def _():
-    return (PRIOR + queued_request(0, 3, 196610) + TIMEOUT + queued_receive(0, 3, 196610) + PM
+    return (PRIOR + queued_request(0, 3, 196610) + timeout(0, 3) + queued_receive(0, 3, 196610) + PM
             + prelock_refusal(0, 1))
 
 
@@ -276,7 +289,7 @@ def _():
 # ── the evaluator's original self-test cases (U9-RX4 / BL4b / DIRECT3-CAP-FINAL), kept ──────
 
 def fresh_timeout(*late):
-    return queued_request(0, 1, 65538) + TIMEOUT + queued_receive(0, 1, 65538) + PM + list(late)
+    return queued_request(0, 1, 65538) + timeout(0, 1) + queued_receive(0, 1, 65538) + PM + list(late)
 
 
 @case("selftest_winner_without_its_attributed_wake", "reject", "the caller must wake exactly once")
@@ -342,6 +355,23 @@ def _():
     lines.remove(mint)
     at = next(i for i, l in enumerate(lines) if "PM_RECV_GOT_MSG" in l)
     return lines[:at + 1] + [mint] + lines[at + 1:]
+
+
+# ── STORAGE-TRANSPORT1: other callers' reply timeouts in the same boot ─────────────────────
+
+@case("reply_win_beside_unrelated_timeouts", "accept")
+def _():
+    return fresh_queued_reply() + unrelated_timeouts()
+
+
+@case("timeout_win_beside_unrelated_timeouts", "accept")
+def _():
+    return fresh_timeout(prelock_refusal(0, 1)[0]) + unrelated_timeouts()
+
+
+@case("timeout_on_the_witnessed_record_twice", "reject", "the terminal must settle exactly once")
+def _():
+    return fresh_timeout(prelock_refusal(0, 1)[0]) + timeout(0, 1)[2:]
 
 
 def main():

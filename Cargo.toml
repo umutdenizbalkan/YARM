@@ -284,6 +284,15 @@ vfs-lifetime-witness = ["printk-witness-ring"]
 # holder downstream — the recipient-use check must fail.
 vfs-lifetime-nc-keep-relay = ["vfs-lifetime-witness"]
 vfs-lifetime-nc-revoke = ["vfs-lifetime-witness"]
+# STORAGE-TRANSPORT1 — the registered sector transport witness (default off) and its three negative
+# controls; the block service's delay knob, blkcache's controls and the registration table live in
+# yarm-driver-servers, init's witness and PM's reap op in yarm-control-plane-servers, the ledger in
+# the kernel. Accepted in every package so one feature list builds every image.
+# Kernel half: the storage ledger printed at every refused NR 22 (cap 0) checkpoint.
+storage-transport-witness = ["printk-witness-ring"]
+storage-transport-nc-poll-once = ["storage-transport-witness"]
+storage-transport-nc-cache-echo = ["storage-transport-witness"]
+storage-transport-nc-no-generation = ["storage-transport-witness"]
 # FUTEX-SEAL1 — the live futex seal witness (default off): the kernel half `kernel::seal_witness`
 # (the budget sequence's one induced exhaustion and its record) on top of the FUTEX-TIME1 markers;
 # init's cell is the same-named feature of yarm-control-plane-servers.
