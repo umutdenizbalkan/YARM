@@ -1,0 +1,22 @@
+Diff in /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vl1-wt/tests/riscv_split_census.rs:710:
+ 
+ // ── VFS-LIFETIME1: the lifetime witness's census ─────────────────────────────────────────────
+ 
+[31m-const NR29_REFUSED: &str = "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=handled_err code=2";
+[m[32m+const NR29_REFUSED: &str =
+[m[32m+    "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=handled_err code=2";
+[m 
+ #[test]
+ fn vl1_the_lifetime_image_passes_its_own_obligations() {
+Diff in /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vl1-wt/tests/riscv_split_census.rs:720:
+         out.contains("RISCV-STRICT1: workload=vfs-lifetime-witness nr29_owed=10 nr12=1 nr16=1"),
+         "{out}"
+     );
+[31m-    assert!(out.contains("nr29_refused=1") && out.contains("fork_child="), "{out}");
+[m[32m+    assert!(
+[m[32m+        out.contains("nr29_refused=1") && out.contains("fork_child="),
+[m[32m+        "{out}"
+[m[32m+    );
+[m }
+ 
+ #[test]

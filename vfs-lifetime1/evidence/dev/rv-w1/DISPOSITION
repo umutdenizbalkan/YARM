@@ -1,0 +1,1 @@
+rv-w1: dev boot, superseded design (release after reply); halted at first grant: RISC-V split-complete post-work not drained, NR 22 released source before VFS copy minted. Kept as evidence of the defect that motivated the RISC-V drain + hold-until-close.

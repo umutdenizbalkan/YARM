@@ -1,0 +1,21 @@
+[fact] holders: initramfs=10000 vfs=10002 pm=3 init=1
+[fact] warm: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=34
+[fact] warm_occupied: initramfs=2 vfs=6 pm=40
+[fact] holder_pid: 10010
+[fact] cp_success_1: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=37 pm_occupied=45
+[fact] cp_success_2: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=40 pm_occupied=50
+[fact] cp_success_3: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=43 pm_occupied=55
+[fact] cp_hop1_undelivered: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=43 pm_occupied=55
+[fact] cp_hop1_rejected: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=43 pm_occupied=55
+[fact] cp_hop2_undelivered: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=43 pm_occupied=55
+[fact] cp_hop2_rejected: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=43 pm_occupied=55
+[fact] cp_nr29_refused: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=43 pm_occupied=55
+[fact] cp_holder_exit: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=63 pm_occupied=55
+[fact] retained_holder_exit: one grant in exited holder pid=10010 (released at reap)
+[fact] cp_after: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=66 pm_occupied=60
+[fact] retained_after: one grant in exited holder pid=10010 (released at reap)
+[fact] survival_uses: 9
+[fact] failpaths_live: hop1_undelivered,hop1_rejected,hop2_undelivered,hop2_rejected,nr29_refused
+[fact] injected: stale_reply_refusals=2 vfs_refused=1 pm_image14=5 zc_fail_image14=5
+[fail] CORE: core smoke rc=1
+VFS_LIFETIME_WITNESS_SEAL arch=riscv64 smp=2 result=fail failures=1

@@ -1,0 +1,4 @@
+a7b9ce9d03c1ae70402785e24809780c115c21576bb3ab794067f510c3b06693  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vl1-evidence/vl1_qual.sh
+c5ca77de29c5a5239684c12a1e255245c6b88cad673509df597da772ebb1704c  scripts/grade-vfs-lifetime-witness.py
+8988fc8fce91bcd2e5baa1140077608eea736e9c5a5a7eeff9c76d23f4bafb7b  scripts/qemu-vfs-lifetime-witness-smoke.sh
+0722d87f252a046f09a89325afb8926cb6b2e70d9fe501ae55acce243170a1b0  scripts/riscv64-workload-obligations.py

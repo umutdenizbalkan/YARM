@@ -1,0 +1,1 @@
+a64-w1: dev boot; grader rules all ok, core smoke rc=1 on one blocker: VFS_CLIENT_REPLY_REFUSED (the deliberate hop-2 stale reply), not yet excused. Exclusion list then tightened to the 4 measured shapes, grader INJECTED rule added; rescan of this log: 0 blockers.

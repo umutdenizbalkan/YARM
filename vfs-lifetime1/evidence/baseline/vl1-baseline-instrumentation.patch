@@ -1,0 +1,353 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 8f72ca87..f52d8d21 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -273,6 +273,9 @@ vfs-mount-witness = []
+ # VFS-CORRECT1C — init's fd-namespace witness, VFS's fail-reply injection and ramfs_srv's seed
+ # files; accepted and inert in this package.
+ vfs-fd-witness = []
++# VFS-LIFETIME1 BASELINE INSTRUMENTATION (measurement only, not a deliverable): the grant ledger
++# at NR 28 and NR 29; init's three-launch driver is the server packages' same-named feature.
++vfs-lifetime-witness = ["printk-witness-ring"]
+ # FUTEX-SEAL1 — the live futex seal witness (default off): the kernel half `kernel::seal_witness`
+ # (the budget sequence's one induced exhaustion and its record) on top of the FUTEX-TIME1 markers;
+ # init's cell is the same-named feature of yarm-control-plane-servers.
+diff --git a/crates/yarm-control-plane-servers/Cargo.toml b/crates/yarm-control-plane-servers/Cargo.toml
+index 7d096d61..1497b5ce 100644
+--- a/crates/yarm-control-plane-servers/Cargo.toml
++++ b/crates/yarm-control-plane-servers/Cargo.toml
+@@ -98,6 +98,8 @@ vfs-mount-witness = []
+ # /ram/vc1c-failreply is answered first through a stale reply capability, so the client reply
+ # really fails and the open is rolled back.
+ vfs-fd-witness = []
++# VFS-LIFETIME1 BASELINE INSTRUMENTATION (measurement only): init's three-launch driver.
++vfs-lifetime-witness = []
+ # FUTEX-SEAL1 — with futex-seal-witness, the sequence cells to run, in this order, one file each:
+ # selective-wake order (futex_seal_os.rs), NR 17 (futex_seal_nr17.rs), the late sole-wake
+ # handoff (futex_seal_lh.rs), the paired broadcast (futex_seal_witness.rs), and last the RT-budget
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/service.rs b/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+index 77a0c205..472edb27 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+@@ -4568,6 +4568,9 @@ mod vfs_correct_witness;
+ #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-fd-witness"))]
+ #[path = "vfs_fd_witness.rs"]
+ mod vfs_fd_witness;
++#[cfg(all(not(feature = "hosted-dev"), feature = "vfs-lifetime-witness"))]
++#[path = "vfs_lifetime_baseline.rs"]
++mod vfs_lifetime_baseline;
+ #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-mount-witness"))]
+ #[path = "vfs_mount_witness.rs"]
+ mod vfs_mount_witness;
+@@ -10988,6 +10991,8 @@ pub fn run() {
+                     pm_recv,
+                     ramfs_child_tid,
+                 );
++                #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-lifetime-witness"))]
++                let _ = vfs_lifetime_baseline::run(pm_send, pm_recv);
+             } else {
+                 yarm_user_rt::user_log!("INIT_RAMFS_SPAWN_FAIL ok=0 child_tid=0");
+             }
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/vfs_lifetime_baseline.rs b/crates/yarm-control-plane-servers/src/control_plane/init/vfs_lifetime_baseline.rs
+new file mode 100644
+index 00000000..9ffb86e8
+--- /dev/null
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/vfs_lifetime_baseline.rs
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: Apache-2.0
++// Copyright 2026 Umut Deniz Balkan
++//! VFS-LIFETIME1 BASELINE INSTRUMENTATION (measurement only): three ordinary grant launches of
++//! ramfs_srv through PM at the unrepaired base. The kernel's ledger (`VL1_LEDGER`) is printed at
++//! every NR 28 create and every NR 29 use, so the log shows what each launch leaves behind.
++
++pub(super) fn run(pm_send: u64, pm_recv: u64) -> bool {
++    yarm_user_rt::user_log!("VL1_BASELINE_BEGIN launches=3");
++    let mut ok = true;
++    for n in 1..=3u32 {
++        let r = super::spawn_v5_cap(pm_send, pm_recv, 11, [0, 0, 0, 0], 1);
++        let tid = r.map(|(t, _)| t).unwrap_or(0);
++        yarm_user_rt::user_log!("VL1_CYCLE label=baseline_{} image_id=11 spawned={} tid={}", n, (tid != 0) as u8, tid);
++        ok &= tid != 0;
++    }
++    yarm_user_rt::user_log!("VL1_WITNESS_DONE driver_ok={}", ok as u8);
++    ok
++}
+diff --git a/crates/yarm-driver-servers/Cargo.toml b/crates/yarm-driver-servers/Cargo.toml
+index fbd8bbe5..b12620c3 100644
+--- a/crates/yarm-driver-servers/Cargo.toml
++++ b/crates/yarm-driver-servers/Cargo.toml
+@@ -69,6 +69,8 @@ cap-gen-witness = []
+ vfs-mount-witness = []
+ # VFS-CORRECT1C: init's, VFS's and ramfs_srv's fd witness; accepted and inert in this package.
+ vfs-fd-witness = []
++# VFS-LIFETIME1 BASELINE INSTRUMENTATION (measurement only): init's three-launch driver.
++vfs-lifetime-witness = []
+ # FUTEX-SEAL1: accepted and inert here (init's cell; the kernel side is the root crate's feature).
+ futex-seal-witness = []
+ # FUTEX-SEAL1: init's per-sequence cell selectors; accepted and inert here.
+diff --git a/crates/yarm-fs-servers/Cargo.toml b/crates/yarm-fs-servers/Cargo.toml
+index cf7c9fdd..64a59f94 100644
+--- a/crates/yarm-fs-servers/Cargo.toml
++++ b/crates/yarm-fs-servers/Cargo.toml
+@@ -71,6 +71,8 @@ vfs-mount-witness = []
+ # VFS-CORRECT1C — ramfs_srv seeds /ram/vc1c-file, /ram/b/vc1c-file and /ram/vc1c-failreply
+ # (bytes from its own TID) and logs its open-handle count after each OPENAT and CLOSE.
+ vfs-fd-witness = []
++# VFS-LIFETIME1 BASELINE INSTRUMENTATION (measurement only): init's three-launch driver.
++vfs-lifetime-witness = []
+ # FUTEX-SEAL1: accepted and inert here (init's cell; the kernel side is the root crate's feature).
+ futex-seal-witness = []
+ # FUTEX-SEAL1: init's per-sequence cell selectors; accepted and inert here.
+diff --git a/src/kernel/boot/grant_ledger.rs b/src/kernel/boot/grant_ledger.rs
+new file mode 100644
+index 00000000..967b1899
+--- /dev/null
++++ b/src/kernel/boot/grant_ledger.rs
+@@ -0,0 +1,207 @@
++// SPDX-License-Identifier: Apache-2.0
++// Copyright 2026 Umut Deniz Balkan
++
++//! VFS-LIFETIME1 — the file-grant ledger: what the file-grant path (NR 28 → FILE_GRANT_RO →
++//! NR 29) currently holds, counted from the kernel's own tables.
++//!
++//! * `live_slice_objects` — `InitramfsFileSlice` MemoryObjects still in the registry (one per
++//!   FILE_GRANT_RO that was never fully released);
++//! * `slice_cap_refs` — the sum of their capability reference counts;
++//! * per process CNode: how many occupied slots name such an object (`slice`), next to the
++//!   CNode's total occupancy (`occupied`, which also counts spawn outputs, endpoints and every
++//!   other permanent capability — the grant-related share is `slice`);
++//! * `links` — live delegation links (every IPC capability transfer records one).
++//!
++//! The counting is unconditional and hosted-tested. Printing it is the default-off
++//! `vfs-lifetime-witness` feature: after every NR 22 (including a refused one — `CapRelinquish(0)`
++//! is init's checkpoint probe), after every NR 28 and at every NR 29 use. The two reads are taken
++//! one after the other, rank 6 (memory) then rank 4 (capability), never nested, so the ledger is a
++//! checkpoint, not an atomic snapshot: the witness takes it at points where the grant path is
++//! quiescent.
++
++use super::*;
++
++/// One process CNode's share.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++pub(crate) struct LedgerCnode {
++    pub(crate) pid: u64,
++    pub(crate) occupied: usize,
++    pub(crate) slice: usize,
++}
++
++pub(crate) const LEDGER_MAX_OBJECTS: usize = 64;
++pub(crate) const LEDGER_MAX_CNODES: usize = 32;
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub(crate) struct GrantLedger {
++    pub(crate) live_slice_objects: usize,
++    pub(crate) slice_cap_refs: u64,
++    pub(crate) slice_slots: usize,
++    pub(crate) links: usize,
++    pub(crate) cnodes: [LedgerCnode; LEDGER_MAX_CNODES],
++    pub(crate) cnode_count: usize,
++    /// Objects or CNodes beyond the fixed arrays (the counts above stay exact for objects; a
++    /// CNode past the array is still counted in `slice_slots`).
++    pub(crate) truncated: bool,
++}
++
++/// Rank 6: the live slice objects' ids and their capability reference total.
++pub(crate) fn slice_objects_locked(
++    memory: &MemorySubsystem,
++) -> ([u64; LEDGER_MAX_OBJECTS], usize, usize, u64) {
++    let mut ids = [0u64; LEDGER_MAX_OBJECTS];
++    let mut kept = 0usize;
++    let mut live = 0usize;
++    let mut refs = 0u64;
++    for object in memory.memory_objects.iter().flatten() {
++        if matches!(object.kind, MemoryObjectKind::InitramfsFileSlice { .. }) {
++            live += 1;
++            refs += u64::from(object.cap_refcount);
++            if kept < ids.len() {
++                ids[kept] = object.id;
++                kept += 1;
++            }
++        }
++    }
++    (ids, kept, live, refs)
++}
++
++/// Rank 4: every process CNode's occupancy and slice slots, and the live link count.
++pub(crate) fn ledger_from_capability_locked(
++    capability: &CapabilitySubsystem,
++    objects: ([u64; LEDGER_MAX_OBJECTS], usize, usize, u64),
++) -> GrantLedger {
++    let (ids, kept, live, refs) = objects;
++    let ids = &ids[..kept];
++    let mut ledger = GrantLedger {
++        live_slice_objects: live,
++        slice_cap_refs: refs,
++        slice_slots: 0,
++        links: kernel_ref(&capability.delegated_capability_links)
++            .iter()
++            .flatten()
++            .count(),
++        cnodes: [LedgerCnode::default(); LEDGER_MAX_CNODES],
++        cnode_count: 0,
++        truncated: kept < live,
++    };
++    for record in capability.process_cnodes.iter().flatten() {
++        let Some(space) = capability
++            .cnode_spaces
++            .iter()
++            .flatten()
++            .find(|space| space.id == record.cnode)
++        else {
++            continue;
++        };
++        let cspace = kernel_ref(&space.cspace);
++        let slice: usize = ids
++            .iter()
++            .map(|id| cspace.memory_object_id_refcount(*id))
++            .sum();
++        ledger.slice_slots += slice;
++        if ledger.cnode_count < LEDGER_MAX_CNODES {
++            ledger.cnodes[ledger.cnode_count] = LedgerCnode {
++                pid: record.pid,
++                occupied: cspace.occupied_slots(),
++                slice,
++            };
++            ledger.cnode_count += 1;
++        } else {
++            ledger.truncated = true;
++        }
++    }
++    ledger
++}
++
++impl GrantLedger {
++    pub(crate) fn cnode(&self, pid: u64) -> Option<LedgerCnode> {
++        self.cnodes[..self.cnode_count]
++            .iter()
++            .copied()
++            .find(|c| c.pid == pid)
++    }
++}
++
++/// The ledger through the split accessors (rank 6, released, then rank 4).
++#[cfg_attr(
++    not(all(feature = "vfs-lifetime-witness", not(feature = "hosted-dev"))),
++    allow(dead_code)
++)]
++pub(crate) fn ledger_split(shared: &crate::runtime::SharedKernel) -> GrantLedger {
++    let objects = shared.with_memory_split_mut(|memory| slice_objects_locked(memory));
++    shared.with_capability_state_split_mut(|capability| {
++        ledger_from_capability_locked(capability, objects)
++    })
++}
++
++/// `vfs-lifetime-witness`: print the ledger after `event` by `tid` (`mo` = the object concerned,
++/// 0 when none).
++#[cfg(all(feature = "vfs-lifetime-witness", not(feature = "hosted-dev")))]
++pub(crate) fn print_ledger_split(
++    shared: &crate::runtime::SharedKernel,
++    event: &str,
++    tid: u64,
++    mo: u64,
++) {
++    let ledger = ledger_split(shared);
++    print_ledger(&ledger, event, tid, mo);
++}
++
++#[cfg_attr(
++    not(all(feature = "vfs-lifetime-witness", not(feature = "hosted-dev"))),
++    allow(dead_code)
++)]
++pub(crate) fn print_ledger(ledger: &GrantLedger, event: &str, tid: u64, mo: u64) {
++    crate::yarm_log!(
++        "VL1_LEDGER event={} tid={} mo_id={} live_slice_mo={} slice_cap_refs={} slice_slots={} links={} cnodes={} truncated={}",
++        event,
++        tid,
++        mo,
++        ledger.live_slice_objects,
++        ledger.slice_cap_refs,
++        ledger.slice_slots,
++        ledger.links,
++        ledger.cnode_count,
++        u8::from(ledger.truncated)
++    );
++    for c in &ledger.cnodes[..ledger.cnode_count] {
++        crate::yarm_log!(
++            "VL1_LEDGER_CNODE event={} pid={} occupied={} slice={}",
++            event,
++            c.pid,
++            c.occupied,
++            c.slice
++        );
++    }
++}
++
++/// `vfs-lifetime-witness`: at NR 29's use of `mo`, how many capabilities and mappings name it.
++#[cfg(all(feature = "vfs-lifetime-witness", not(feature = "hosted-dev")))]
++pub(crate) fn print_grant_use_split(
++    shared: &crate::runtime::SharedKernel,
++    tid: u64,
++    image_id: u64,
++    cap: u64,
++    mo: u64,
++) {
++    let refs = shared.with_memory_split_mut(|memory| {
++        memory
++            .memory_objects
++            .iter()
++            .flatten()
++            .find(|object| object.id == mo)
++            .map(|object| (object.cap_refcount, object.map_refcount))
++    });
++    let (cap_refs, map_refs) = refs.unwrap_or((0, 0));
++    crate::yarm_log!(
++        "VL1_GRANT_USE tid={} image_id={} cap={} mo_id={} cap_refcount={} map_refcount={}",
++        tid,
++        image_id,
++        cap,
++        mo,
++        cap_refs,
++        map_refs
++    );
++    print_ledger_split(shared, "nr29_use", tid, mo);
++}
+diff --git a/src/kernel/boot/mod.rs b/src/kernel/boot/mod.rs
+index 0997e923..dce0eed6 100644
+--- a/src/kernel/boot/mod.rs
++++ b/src/kernel/boot/mod.rs
+@@ -75,6 +75,7 @@ pub(crate) use ipc_state::{
+     publish_recv_waiter_locked, reclaim_reply_authority_with, release_reply_terminal_locked,
+     reserve_direct_reply_record_locked, take_claimable_server_death_locked,
+ };
++pub(crate) mod grant_ledger;
+ pub(crate) mod cleared_current;
+ pub(crate) mod exit_claim;
+ pub(crate) mod memory_lifecycle_state;
+diff --git a/src/kernel/syscall_split.rs b/src/kernel/syscall_split.rs
+index 6f22c7e7..a1101b02 100644
+--- a/src/kernel/syscall_split.rs
++++ b/src/kernel/syscall_split.rs
+@@ -10302,6 +10302,8 @@ fn try_split_create_initramfs_mo_into_frame(
+                 file_data_offset,
+                 file_len
+             );
++            #[cfg(feature = "vfs-lifetime-witness")]
++            crate::kernel::boot::grant_ledger::print_ledger_split(shared, "nr28_create", tid, mo_id);
+             frame.set_ok(0, cap_id.0 as usize, file_len);
+             Some(Ok(()))
+         }
+@@ -10945,6 +10947,14 @@ fn try_split_spawn_from_mo_into_frame(
+     }) else {
+         return fail(SyscallError::WrongObject);
+     };
++    #[cfg(feature = "vfs-lifetime-witness")]
++    crate::kernel::boot::grant_ledger::print_grant_use_split(
++        shared,
++        caller_tid,
++        image_id,
++        mo_cap_raw,
++        mo_id,
++    );
+     let Some(initrd) = crate::kernel::boot::Bootstrap::boot_initrd_bytes() else {
+         return fail(SyscallError::InvalidArgs);
+     };

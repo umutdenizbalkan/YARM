@@ -1,0 +1,11 @@
+baseline start 2026-11-25T23:33:06Z head=1664436582f926d97cdaa5e9f7950826123699a3 patch=41d0842e0cb720a27e8395f823aaa5a77f10ad6c7cb16dcd492149ada20dcd2d
+riscv64 build rc=0
+riscv64 smoke rc=0
+x86_64 build rc=0
+riscv64 baseline done (smoke rc=0); runner killed by a worker restart after the x86_64 build; restarted for x86_64 and aarch64 as run2.sh
+baseline start 2026-11-26T05:31:02Z head=1664436582f926d97cdaa5e9f7950826123699a3 patch=41d0842e0cb720a27e8395f823aaa5a77f10ad6c7cb16dcd492149ada20dcd2d
+x86_64 build rc=0
+x86_64 smoke rc=0
+aarch64 build rc=0
+aarch64 smoke rc=0
+baseline done 2026-11-26T05:43:03Z

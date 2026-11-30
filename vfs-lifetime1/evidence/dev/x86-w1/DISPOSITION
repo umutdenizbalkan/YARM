@@ -1,0 +1,1 @@
+x86-w1: dev boot complete (VL1_WITNESS_DONE driver_ok=1); the smoke script was killed by a worker restart before its own verdict (core_rc unbound) -> printed result=fail. Graded afterwards from the saved boot: VFS_LIFETIME_WITNESS_SEAL result=ok. Disposition: inconclusive smoke verdict, witness ok.

@@ -1,0 +1,8 @@
+vl1 qual qual-1 start 2026-11-26T05:31:02Z C=9b652a74 BASE=1664436582f926d97cdaa5e9f7950826123699a3 FROM=X ONLY_ARCH=all runner=a7b9ce9d03c1ae70
+candidate tree b6d0570ead86e1b8fed123bde790e3fe2ddb2372 parent 1664436582f926d97cdaa5e9f7950826123699a3
+=== X_scope [9b652a741b1b porcelain=0]: bash -c git diff --stat 1664436582f926d97cdaa5e9f7950826123699a3 9b652a74 | tail -3; git diff --name-only 1664436582f926d97cdaa5e9f7950826123699a3 9b652a74 (start 05:31:02)
+X_scope rc=0 secs=0 free=11G
+=== H1_fmt [9b652a741b1b porcelain=0]: cargo fmt --all -- --check (start 05:31:02)
+H1_fmt rc=1 secs=24 free=11G
+=== H2_hosted_lib [9b652a741b1b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 (start 05:31:26)
+qual-1 STOPPED by hand at 05:31:45 during H2: H1_fmt rc=1 on 9b652a74 (tests/riscv_split_census.rs: two lines rustfmt wraps; edited after the last fmt run). Disposition: candidate fails H1; superseded by a formatting-only commit; nothing after H1 is a result.

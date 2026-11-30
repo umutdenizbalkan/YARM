@@ -1,0 +1,50 @@
+[fact] holders: initramfs=10000 vfs=10002 pm=3 init=1
+[fact] warm: live_slice_mo=4 slice_cap_refs=4 slice_slots=4 links=34
+[fact] warm_occupied: initramfs=2 vfs=10 pm=39
+[fact] holder_pid: 10010
+[fact] cp_success_1: live_slice_mo=5 slice_cap_refs=5 slice_slots=5 links=37 pm_occupied=44
+[fact] cp_success_2: live_slice_mo=6 slice_cap_refs=6 slice_slots=6 links=40 pm_occupied=49
+[fact] cp_success_3: live_slice_mo=7 slice_cap_refs=7 slice_slots=7 links=43 pm_occupied=54
+[fact] cp_hop1_undelivered: live_slice_mo=7 slice_cap_refs=7 slice_slots=7 links=43 pm_occupied=54
+[fact] cp_hop1_rejected: live_slice_mo=7 slice_cap_refs=7 slice_slots=7 links=43 pm_occupied=54
+[fact] cp_hop2_undelivered: live_slice_mo=7 slice_cap_refs=7 slice_slots=7 links=43 pm_occupied=54
+[fact] cp_hop2_rejected: live_slice_mo=8 slice_cap_refs=8 slice_slots=8 links=43 pm_occupied=54
+[fact] cp_nr29_refused: live_slice_mo=9 slice_cap_refs=9 slice_slots=9 links=43 pm_occupied=54
+[fact] cp_holder_exit: live_slice_mo=10 slice_cap_refs=11 slice_slots=11 links=64 pm_occupied=54
+[fact] cp_after: live_slice_mo=11 slice_cap_refs=12 slice_slots=12 links=67 pm_occupied=59
+[fact] survival_uses: 9
+[fact] failpaths_live: hop1_undelivered,hop1_rejected,hop2_undelivered,hop2_rejected,nr29_refused
+[fact] injected: stale_reply_refusals=2 vfs_refused=1 pm_image14=5 zc_fail_image14=5
+[fail] BASELINE: warm holds grant resources (4, 4, 4, [('10002', 4)])
+[fail] RECLAIM: success_1 not at baseline: (5, 5, 5, [('10002', 5)])
+[fail] RECLAIM: success_1 vfs occupied 11 != warm 10
+[fail] RECLAIM: success_2 not at baseline: (6, 6, 6, [('10002', 6)])
+[fail] RECLAIM: success_2 vfs occupied 12 != warm 10
+[fail] RECLAIM: success_3 not at baseline: (7, 7, 7, [('10002', 7)])
+[fail] RECLAIM: success_3 vfs occupied 13 != warm 10
+[fail] RECLAIM: hop1_undelivered not at baseline: (7, 7, 7, [('10002', 7)])
+[fail] RECLAIM: hop1_undelivered vfs occupied 13 != warm 10
+[fail] RECLAIM: hop1_rejected not at baseline: (7, 7, 7, [('10002', 7)])
+[fail] RECLAIM: hop1_rejected vfs occupied 13 != warm 10
+[fail] RECLAIM: hop2_undelivered not at baseline: (7, 7, 7, [('10002', 7)])
+[fail] RECLAIM: hop2_undelivered vfs occupied 13 != warm 10
+[fail] RECLAIM: hop2_rejected not at baseline: (8, 8, 8, [('10002', 8)])
+[fail] RECLAIM: hop2_rejected vfs occupied 14 != warm 10
+[fail] RECLAIM: nr29_refused not at baseline: (9, 9, 9, [('10002', 9)])
+[fail] RECLAIM: nr29_refused vfs occupied 15 != warm 10
+[fail] RECLAIM: holder_exit not at baseline: (10, 11, 11, [('10002', 10), ('10010', 1)])
+[fail] RECLAIM: holder_exit vfs occupied 16 != warm 10
+[fail] RECLAIM: after not at baseline: (11, 12, 12, [('10002', 11), ('10010', 1)])
+[fail] RECLAIM: after vfs occupied 17 != warm 10
+[fail] SURVIVAL: image 7 mo 10 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 8 mo 11 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 9 mo 12 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 11 mo 13 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 11 mo 14 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 11 mo 15 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 11 mo 16 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 11 mo 25 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 12 mo 26 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] FAILPATHS: nr29_refused: its cleanup is not in the log
+[fail] HOLDER: holds=1 exits=[{'holding': '1'}] held_alone=False
+VFS_LIFETIME_WITNESS_SEAL arch=aarch64 smp=2 result=fail failures=32

@@ -1,0 +1,25 @@
+[fact] holders: initramfs=10000 vfs=10002 pm=3 init=None
+[fact] survival_uses: 0
+[fact] failpaths_live: hop1_undelivered,hop1_rejected,hop2_undelivered,hop2_rejected,nr29_refused
+[fact] injected: stale_reply_refusals=0 vfs_refused=0 pm_image14=1 zc_fail_image14=1
+[fail] DRIVER: begin=0 done=[]
+[fail] DRIVER: checkpoints []
+[fail] DRIVER: BOOT_FATAL
+[fail] DRIVER: holders not identified initramfs=10000 vfs=10002 init=None
+[fail] BASELINE: no warm checkpoint ledger
+[fail] SURVIVAL: success_1 did not spawn
+[fail] SURVIVAL: success_2 did not spawn
+[fail] SURVIVAL: success_3 did not spawn
+[fail] SURVIVAL: after did not spawn
+[fail] SURVIVAL: only 0 successful grant uses
+[fail] FAILPATHS: hop1_undelivered has no segment
+[fail] FAILPATHS: hop1_rejected has no segment
+[fail] FAILPATHS: hop2_undelivered has no segment
+[fail] FAILPATHS: hop2_rejected has no segment
+[fail] FAILPATHS: nr29_refused has no segment
+[fail] HOLDER: no holder segment
+[fail] INJECTED: stale-reply refusals 0 (want 2), VFS refused replies 0 (want 1)
+[fail] INJECTED: PM refusals [('7', 'Malformed')] / expected []
+[fail] INJECTED: PM_ELF_ZC_FAIL lines ['PM_ELF_ZC_FAIL image_id=7 reason=spawn_from_mo_err err=InvalidCapability'] (want the five image-14 handoffs)
+[fail] CORE: core smoke rc=1
+VFS_LIFETIME_WITNESS_SEAL arch=x86_64 smp=2 result=fail failures=20

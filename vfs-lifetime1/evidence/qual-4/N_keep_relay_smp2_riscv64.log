@@ -1,0 +1,2 @@
+[vfs-lifetime-witness] building riscv64 artifacts with vfs-lifetime-witness,vfs-lifetime-nc-keep-relay
+[vfs-lifetime-witness] booting QEMU -smp 2

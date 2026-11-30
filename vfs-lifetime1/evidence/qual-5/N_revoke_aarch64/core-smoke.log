@@ -1,0 +1,27 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=e3ef2628fbccc0f91ce9d6c5b74dbcbb7b5e7564890bfaf949268d703752ce0e kernel_features=vfs-lifetime-nc-revoke,vfs-lifetime-witness kernel_resolved_features=printk-witness-ring,vfs-lifetime-nc-revoke,vfs-lifetime-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vl1-wt/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=0 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=be8ae4d08f3b56a109774259878689c53a7ac33cc01fe2830d976999bb310921 initramfs_features=vfs-lifetime-nc-revoke,vfs-lifetime-witness initramfs_compile_env=none source=clean:32fb97d0307bceabdabc5683988f5337f67c878a required=kernel=vfs-lifetime-witness,vfs-lifetime-nc-revoke,initramfs=vfs-lifetime-witness,vfs-lifetime-nc-revoke result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[err] aarch64 core: terminal idle marker never observed within 180s (hang?)
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (8 accepted, 27 rejected)
+[ok] U9-RX4: REPLY won the terminal of record_index=0 record_generation=1 (queued route, cap 65538) — commit=1 resume=1 one-shot revoked, no timeout win
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=1804)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=5361)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=28)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: AArch64 queued-plain reply-cap + framing witness chain complete
+D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+[error] BAD / BOOT BLOCKERS found:
+10473:USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=7 cap=65556 why=spawn_refused result=Err(InvalidCapability)
+10493:USER_LOG tid=3 msg=PM_ELF_ZC_FAIL image_id=7 reason=spawn_from_mo_err err=InvalidCapability
+10513:USER_LOG tid=3 msg=PM_VFS_SPAWN_FAIL_DETAIL image_id=7 site=spawn_from_mo err=InvalidCapability
+10533:USER_LOG tid=3 msg=PM_ELF_ZC_REQUIRED_FAIL image_id=7 err=Malformed
+10553:USER_LOG tid=3 msg=BOOT_FATAL_ZC_ELF_LOAD_FAILED image_id=7 err=Malformed
+10573:USER_LOG tid=3 msg=PM_VFS_SPAWN_FAIL image_id=7 err=Malformed

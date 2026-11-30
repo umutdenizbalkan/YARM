@@ -1,0 +1,1 @@
+rv-w2: dev boot (hold-until-close + RISC-V split-complete drain; reap grant-ref release NOT in this image). Grader sealed ok (holder retention graded as zombie retention). Core smoke stopped by hand after VL1_WITNESS_DONE: no RISC-V workload profile for this image yet.

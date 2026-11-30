@@ -1,0 +1,2 @@
+[vfs-lifetime-witness] building x86_64 artifacts with vfs-lifetime-witness,vfs-lifetime-nc-keep-relay,timer-contract-witness
+[vfs-lifetime-witness] booting QEMU -smp 2

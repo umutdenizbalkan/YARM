@@ -1,0 +1,4 @@
+895f603381b87a9f7fb112a2abe879f7893817483f2f0ca84a58e65a5b995498  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vl1-evidence/qual-5/N_keep_relay_aarch64/boot.log
+f71ca8d374213393567ec0b24a904ccb3ed7ef030993e47acf100099444740c6  build-aarch64/yarm-aarch64.bin
+145d93e5fd1960c1de7e3fbce91a261639f780e88255bdea1d412c0baf620ab2  build-aarch64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
