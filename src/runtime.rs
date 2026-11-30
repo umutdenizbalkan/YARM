@@ -18660,9 +18660,15 @@ impl SharedKernel {
                     // — the storage witness times out three of blkcache's calls — could not
                     // otherwise attribute a settlement to its call (the AArch64 U9-RX4 evaluator
                     // counted them all against tid 2's PM query).
+                    //
+                    // The OK line's fixed text already takes 136 of a printk record's 192 bytes
+                    // (`PRB_MSG_MAX`), so its identity is the compact `rec=<index>/<generation>`:
+                    // the long key names were truncated mid-field on a live AArch64 boot. A tid
+                    // and generation below 10^10 with any record index fit (pinned by a hosted
+                    // test); a wider line is cut, and the evaluator refuses an incomplete identity.
                     let tid_ = work.handle.identity().terminal_identity;
                     crate::yarm_log!(
-                        "IPC_REPLY_TIMEOUT_OK arch={} terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok caller_tid={} record_index={} record_generation={}",
+                        "IPC_REPLY_TIMEOUT_OK arch={} terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok caller_tid={} rec={}/{}",
                         crate::kernel::boot::REPLY_TIMEOUT_ARCH,
                         tid_.caller_tid.0,
                         tid_.reply_record_index,

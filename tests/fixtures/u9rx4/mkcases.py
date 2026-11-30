@@ -99,11 +99,12 @@ def reply_win(r, g, cap, alias=65541, route="queued"):
 
 def timeout(r, g, tid=2):
     """A settled reply deadline. Since STORAGE-TRANSPORT1 both settlement lines name the terminal
-    they settled (`caller_tid`, record), appended after `result=ok`."""
+    they settled, appended after `result=ok`: the OK line in the compact `rec=<index>/<gen>` (its
+    fixed text leaves 56 of a printk record's 192 bytes), the commit line in the long form."""
     who = f"caller_tid={tid} {rec(r, g)}"
     return [
         "IPC_REPLY_TIMEOUT_DEFERRED arch=aarch64 published=1 drained=1 result=ok",
-        f"IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok {who}",
+        f"IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut caller_wakes=1 reply_aliases_invalid=1 late_reply_successes=0 result=ok caller_tid={tid} rec={r}/{g}",
         f"IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok {who}",
     ]
 
@@ -372,6 +373,33 @@ def _():
 @case("timeout_on_the_witnessed_record_twice", "reject", "the terminal must settle exactly once")
 def _():
     return fresh_timeout(prelock_refusal(0, 1)[0]) + timeout(0, 1)[2:]
+
+
+# A timeout line that names no terminal could be the witnessed record's own second settlement,
+# so scoping must not count it as nobody's (a log from before the identity, or a kernel that
+# dropped it): refused by name, beside either winner.
+def anonymous_timeout_commit():
+    return ["IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok"]
+
+
+@case("reply_win_beside_an_unidentified_timeout", "reject", "every reply-timeout line must name its terminal")
+def _():
+    return fresh_queued_reply() + anonymous_timeout_commit()
+
+
+@case("timeout_win_beside_an_unidentified_timeout", "reject", "every reply-timeout line must name its terminal")
+def _():
+    return fresh_timeout(prelock_refusal(0, 1)[0]) + anonymous_timeout_commit()
+
+
+# The witnessed record's OK line cut by the printk bound inside its identity (as the long form
+# was on a live AArch64 boot): incomplete, so refused rather than read as another record's.
+@case("timeout_win_with_a_truncated_identity", "reject", "every reply-timeout line must name its terminal")
+def _():
+    lines = fresh_timeout(prelock_refusal(0, 1)[0])
+    at = next(i for i, l in enumerate(lines) if l.startswith("IPC_REPLY_TIMEOUT_OK "))
+    lines[at] = lines[at][: lines[at].rindex("/") + 1]
+    return lines
 
 
 def main():

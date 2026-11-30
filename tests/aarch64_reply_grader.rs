@@ -123,13 +123,13 @@ fn the_grader_judges_every_fixture_case_for_its_reason() {
         assert!(cases.iter().any(|(n, _, _)| n == name), "case {name}");
     }
     assert_eq!(accepted, 10);
-    assert_eq!(cases.len(), 38);
+    assert_eq!(cases.len(), 41);
     // The smoke's own self-test entry point agrees on the whole corpus.
     let (ok, out) = with_lib(&lib, "u9rx4_selftest \"$1\"", &[t.0.to_str().unwrap()]);
     assert!(ok, "{out}");
     assert!(
         out.contains(
-            "[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 28 rejected)"
+            "[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected)"
         ),
         "{out}"
     );

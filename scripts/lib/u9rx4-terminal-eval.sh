@@ -165,7 +165,20 @@ u9rx4_eval_terminal() {
   # tid 2's witnessed record counts. Another caller's timeout in the same boot (the storage
   # witness times out blkcache's calls) is neither a win nor a second settlement of this one.
   local to_ok_re to_commit_re
-  to_ok_re="^IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut .* caller_tid=2 ${id}( |\$)"
+  # Scoping is sound only while EVERY such line names its terminal, completely: a timeout line
+  # without the identity (a log from before it, a kernel that dropped it, or a printk record cut
+  # at its 192-byte bound) could be this record's, and counting it as nobody's would hide a
+  # double settlement. Refused by name. The OK line carries the compact `rec=<index>/<gen>`
+  # (its fixed text leaves 56 bytes); the commit line the long form.
+  local to_anon
+  to_anon=$(( $(_u9_cre '^IPC_REPLY_TIMEOUT_(OK|COMPLETION_COMMITTED) ') \
+    - $(_u9_cre '^IPC_REPLY_TIMEOUT_OK .* caller_tid=[0-9]+ rec=[0-9]+/[0-9]+$') \
+    - $(_u9_cre '^IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED .* caller_tid=[0-9]+ record_index=[0-9]+ record_generation=[0-9]+$') ))
+  if (( to_anon != 0 )); then
+    echo "[error] $tag: every reply-timeout line must name its terminal (caller_tid and record, complete) -- ${to_anon} do not"
+    return 1
+  fi
+  to_ok_re="^IPC_REPLY_TIMEOUT_OK arch=aarch64 terminal=Timeout timeout_result=TimedOut .* caller_tid=2 rec=${rec}/${gen}\$"
   to_commit_re="^IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch=aarch64 terminal=Timeout result=ok caller_tid=2 ${id}( |\$)"
   timeout_ok="$(_u9_cre "$to_ok_re")"
   timeout_commit="$(_u9_cre "$to_commit_re")"

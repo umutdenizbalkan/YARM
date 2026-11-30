@@ -554,3 +554,49 @@ fn object_transaction_allocates_only_its_journal() {
         "pub(crate) use crate::kernel::syscall::vm_object_txn::run_vm_anon_object_transaction;"
     ));
 }
+
+/// The reply-timeout settlement lines name their terminal, and each must fit ONE printk record:
+/// a live AArch64 boot cut the OK line's long-form identity at `PRB_MSG_MAX`
+/// (`... record_genera`), which would have made tid 2's own timeout unattributable. With a tid
+/// and a generation below 10^10 and any record index of the table (`MAX_REPLY_CAPS`), on every
+/// architecture name, both lines fit whole; anything wider is cut, and the AArch64 evaluator
+/// refuses a line whose identity is incomplete.
+#[test]
+fn reply_timeout_settlement_lines_fit_one_printk_record_with_their_identity() {
+    const RUNTIME: &str = include_str!("../../../runtime.rs");
+    let format_of = |marker: &str| -> alloc::string::String {
+        let at = RUNTIME
+            .find(&alloc::format!("\"{marker} arch={{}}"))
+            .unwrap_or_else(|| panic!("{marker}"));
+        let rest = &RUNTIME[at + 1..];
+        rest[..rest.find('"').expect("closing quote")].into()
+    };
+    let ok = format_of("IPC_REPLY_TIMEOUT_OK");
+    let commit = format_of("IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED");
+    assert!(ok.ends_with(" result=ok caller_tid={} rec={}/{}"), "{ok}");
+    assert!(
+        commit.ends_with(" result=ok caller_tid={} record_index={} record_generation={}"),
+        "{commit}"
+    );
+    let widest = 9_999_999_999u64;
+    for arch in ["x86_64", "aarch64", "riscv64"] {
+        for fmt in [&ok, &commit] {
+            let mut line = alloc::string::String::new();
+            let mut parts = fmt.split("{}");
+            line.push_str(parts.next().unwrap());
+            line.push_str(arch);
+            line.push_str(parts.next().unwrap());
+            // caller_tid, record index, record generation, in that order on both lines.
+            let index = (crate::kernel::boot::MAX_REPLY_CAPS - 1) as u64;
+            for (value, part) in [widest, index, widest].into_iter().zip(parts) {
+                line.push_str(&alloc::format!("{value}"));
+                line.push_str(part);
+            }
+            assert!(
+                line.len() < crate::kernel::printk::PRB_MSG_MAX,
+                "{} bytes: {line}",
+                line.len()
+            );
+        }
+    }
+}
