@@ -38461,3 +38461,226 @@ joined to it, so a `^\[fail\]` grep can miss it. The failure is still counted. I
 smoke does the same.
 
 **Left outside.** VFS-LIFETIME1, which is queued: grant reclamation.
+
+#### VFS-LIFETIME1 (from `16644365`; tested candidate `9220bb1e`)
+
+This pass closes audit finding F08: file-grant capabilities accumulated across initramfs, VFS and PM.
+Each holder now gives up exactly its own copy. The recipient still uses the exact grant after the
+intermediaries release theirs, and grant slots and live slice objects return to their warm
+baseline after every launch and every failed handoff. Contract: `doc/VFS.md` §3.4; ABI v15 NR 22:
+`doc/SYSCALL_ABI.md`.
+
+**Baseline** (`16644365` plus measurement-only instrumentation, patch sha256 `41d0842e…`,
+evidence `baseline/`). The ordinary boot plus three extra ramfs launches through PM, one
+non-strict SMP2 boot per port, every core smoke rc 0. The three ports are identical:
+
+| # | image | cap_refcount at NR 29 use | live slice objects | slice cap refs | initramfs slots | VFS slots | PM slots | links |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 7 | 3 | 1 | 3 | 1 | 1 | 1 | 23 |
+| 2 | 8 | 3 | 2 | 6 | 2 | 2 | 2 | 27 |
+| 3 | 9 | 3 | 3 | 9 | 3 | 3 | 3 | 32 |
+| 4 | 11 | 3 | 4 | 12 | 4 | 4 | 4 | 38 |
+| 5–7 | 11 | 3 | 5–7 | 15–21 | 5–7 | 5–7 | 5–7 | 44–54 |
+| 8 | 12 | 3 | 8 | 24 | 8 | 8 | 8 | 59 |
+
+Every grant left one live object, three references (one slot in each of initramfs, VFS and PM)
+and its delegation links. Nothing was ever reclaimed.
+
+**Mechanism.**
+- **NR 22 `CapRelinquish` (ABI v15)** gives up exactly one MemoryObject slot of the caller's
+  CNode (`src/kernel/boot/cap_relinquish.rs`).
+  - Copies delivered from the slot survive. They are re-parented to the slot's own delegation
+    parent, or made roots.
+  - Rights, mappings and the remaining ancestors' revoke authority are unchanged.
+  - The object leaves the registry with its last reference.
+  - Refusals change nothing:
+    - `InvalidCapability`: the slot is stale or gone, which is final;
+    - `WrongObject`: not a MemoryObject, local children, or an active mapping;
+    - `WouldBlock`: a pending transfer names the slot, or the link table moved;
+    - `QueueFull`.
+  - It has a split route on every port, and the broad adapter serves hosted builds. The ABI doc,
+    its gate block and the RISC-V whitelist moved together.
+- **Commit points**, shown in the §3.4 table:
+  - initramfs and VFS hold a delivered grant until the descriptor it was made for closes. A
+    delivered reply is not enough, because the receiver's copy is minted by post-work and can
+    still be in flight.
+  - An undelivered reply or a rejected completion releases at once.
+  - PM releases after NR 29, whether it succeeded or not, and on a rejected completion.
+  - `vfs_client::vfs_file_grant_ro` releases a rejected completion's capability.
+  - `WouldBlock` parks a release for retry. A full held table (16 per relay) releases at once.
+  - A CapId carries its slot's generation, so a retry never reaches a reused slot.
+- **RISC-V drain.** A split route's Complete now drains the dispatch-return channel before it
+  returns, as the shared bridge already does. Before, a capability reply was minted only by a
+  later trap on that CPU, after the replier's next syscall. Dev boot `rv-w1` shows the result: an
+  early design that released right after the reply halted at the first grant, because the source
+  was gone before VFS's copy was minted. The U6 one-drain guards now name RISC-V's second drain
+  point of the same channel.
+- **Reap.** The process CNode teardown now gives back its file-slice MemoryObject references at
+  rank 6 (`CspaceMemoryRefs`), as it already did for Notification references. An exited holder's
+  grant is released when PM reaps it.
+
+**Survival and reclamation, live** (`scripts/qemu-vfs-lifetime-witness-smoke.sh`, default-off
+`vfs-lifetime-witness`). init drives, through the production PM/VFS/initramfs paths:
+- warm;
+- three image-11 launches;
+- five failed handoffs, each on image 14 (the fixture `/initramfs/etc/vfs-fixture`):
+  - `hop1_undelivered`: initramfs replies on a stale reply cap;
+  - `hop1_rejected`: initramfs echoes the wrong fd, so VFS rejects the completion;
+  - `hop2_undelivered`: VFS replies to PM on a stale reply cap;
+  - `hop2_rejected`: PM rejects a completion whose cap the kernel installed;
+  - `nr29_refused`: PM's NR 29 refuses the 300-byte fixture;
+- a holder exit: a fork child takes a grant and exits holding it;
+- one more launch.
+
+The kernel ledger is checkpointed after each step. The grader (`scripts/grade-vfs-lifetime-witness.py`)
+requires:
+- **SURVIVAL:** every NR 29 use sees `cap_refcount=1`. Only the recipient holds the exact grant,
+  and it still works after both intermediaries released theirs.
+- **RECLAIM:** every checkpoint returns to warm (0 live slice objects, 0 references, 0 slice
+  slots). The one exception is the exited holder's retained grant.
+- **FAILPATHS:** each failed handoff shows its owner's release.
+- **HOLDER**, **NOREFUSAL** and **INJECTED**: every deliberate failure line appears exactly as
+  often as it is caused.
+
+Two negative controls:
+- `vfs-lifetime-nc-keep-relay`: VFS keeps its copies. It must fail RECLAIM.
+- `vfs-lifetime-nc-revoke`: NR 22 revokes recursively, invalidating too early. It must fail
+  SURVIVAL.
+
+| checkpoint | live slice objects | slice cap refs | slice slots |
+|---|---|---|---|
+| warm | 0 | 0 | 0 |
+| success_1 | 0 | 0 | 0 |
+| success_2 | 0 | 0 | 0 |
+| success_3 | 0 | 0 | 0 |
+| hop1_undelivered | 0 | 0 | 0 |
+| hop1_rejected | 0 | 0 | 0 |
+| hop2_undelivered | 0 | 0 | 0 |
+| hop2_rejected | 0 | 0 | 0 |
+| nr29_refused | 0 | 0 | 0 |
+| holder_exit | 1 | 1 | 1 |
+| after | 1 | 1 | 1 |
+
+The table is run 5. The three ports give the same values; the AArch64 and RISC-V ledgers equal
+x86_64's in every column shown. initramfs and VFS hold no slice slot at any checkpoint. PM's
+occupancy rises by 5 per successful launch and not at all on a failed one; its slice count stays
+0, so none of that is a grant. Every NR 29 use, the refused one included, sees `cap_refcount=1`:
+10 uses per boot, 9 of them successful launches.
+
+**Coverage.**
+- **Live on all three ports:** successful transfer (×9 uses), `hop1_undelivered`,
+  `hop1_rejected`, `hop2_undelivered`, `hop2_rejected`, `nr29_refused`, and holder exit
+  (retention until reap).
+- **Hosted only:**
+  - the reap's release (`an_exited_holder_keeps_its_grant_until_the_reap_reclaims_it`);
+  - `WouldBlock` parking and retry;
+  - retries after slot reuse;
+  - a full held table;
+  - every NR 22 refusal;
+  - session reclaim closing held grants.
+
+**Tests.**
+- `cap_relinquish_tests`: 11 cases (re-parenting, retries and slot reuse, every refusal, the
+  split adapter, holder exit and reap, the ledger).
+- The router's commit points (7 `vl1_` cases).
+- The grant client, and the held-grants and pending-release tables.
+- `tests/riscv_split_census.rs`: the `vfs-lifetime-witness` RISC-V workload profile, with 3 cases
+  and a dev-boot fixture.
+- The grader self-test, including both controls, an extra excused line, another image's refusal
+  and another image's loader failure.
+
+**Strict-smoke exclusions.** The witness's failures produce lines the core smokes otherwise
+reject. The lifetime smoke excuses exactly those lines, and INJECTED counts them:
+- through `WITNESS_BLOCKER_EXCLUDE_REGEX` (the AArch64 blocker scan): two pre-lock stale-reply
+  refusals, one `VFS_CLIENT_REPLY_REFUSED`, and five `PM_VFS_SPAWN_FAIL` / five
+  `VL1_PM_SPAWN_REFUSED_EXPECTED`, all for image 14;
+- through the new `WITNESS_ZC_FAIL_EXCLUDE_REGEX` (x86_64 and AArch64 Phase 3B): five
+  `PM_ELF_ZC_FAIL image_id=14`.
+
+Only x86_64 reaches this check live. The AArch64 smoke settles its verdict through its
+boot-completion or terminal-idle branch before the Phase 3B block, and none of the AArch64 logs
+here prints a Phase 3B line. The AArch64 edit keeps the two scripts the same, and it was run only
+offline. Both edited blocks were run under `set -euo pipefail` against four logs:
+
+| log | count | verdict |
+|---|---|---|
+| ordinary boot | 0 | pass |
+| witness boot, no exclusion | 5 | fail |
+| witness boot, exclusion | 0, 5 excused | pass |
+| witness boot plus one image-7 line | 1 | fail |
+
+The first version (`c610c2df`) did not tolerate a boot with no match, which stopped qualification
+run 3. `491af1d5` fixes it.
+
+**D2 checker: a capability-bearing reply commits in its settle.** A strict RISC-V SMP2 lifetime
+boot (qualification run 4) failed one stop-ship, the D2 publish-race check, while every lifetime
+rule passed.
+- **What happened.** VFS raced its receive publication. The recovered delivery was the holder
+  child's FILE_GRANT_RO call (record 1/24), and VFS answered it with a capability-bearing direct
+  reply.
+- **Why the checker failed it.** That reply commits its terminal in the post-work settle, once
+  its copy is delivered (`IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1`, DIRECT3-CAP-FINAL).
+  It goes through the same `commit_direct_reply_terminal_split` as a payload reply. S6 knew only
+  the payload reply's `IPCREPLY_DIRECT_TERMINAL_CLAIM`, so it reported a call that "owes a reply
+  and none was committed". The kernel committed the reply exactly once. The interrupted
+  keep-relay boot on that port shows the same race on the same record.
+- **What changed.**
+  - S6 counts either marker once.
+  - A settle with `terminal_committed=0` is no commit.
+  - A payload commit plus a capability settle for one record is a duplicate commit.
+  - Four new synthetic controls.
+  - A fourth fixture, `riscv64-cap-reply.txt`, is the race window verbatim. The previous checker
+    fails it and the new one passes it, and the 11 retained controls run on it too.
+  - `doc/AI_AGENT_RULES.md` §14.3 names both markers.
+- **Replay.** Of the 29 saved boots of this pass, only the two RISC-V run-4 boots with this race
+  change verdict, from defect to ok. The gap predates this pass. This pass is the first to race a
+  call that is answered with a capability.
+
+**Qualification** (evidence `wip/vfs-lifetime1-evidence`).
+| run | candidate | result | disposition |
+|---|---|---|---|
+| 1 | `9b652a74` | H1 fmt failed | stopped; superseded by the rustfmt commit `07b2ff69` |
+| 2 | `07b2ff69` | hosted, gates and the strict x86_64 core boot passed; the strict x86_64 lifetime boot failed Phase 3B (`PM_ELF_ZC_FAIL count=5`, the witness's own image-14 failures) | stopped; superseded by `c610c2df` |
+| 3 | `c610c2df` | the strict x86_64 core boot failed: the new count stopped the smoke on a boot with no match | stopped; superseded by `491af1d5` |
+| 4 | `491af1d5` | x86_64 and AArch64 passed in full, RISC-V core passed; the strict RISC-V lifetime boot failed the D2 check (above) | stopped; superseded by `9220bb1e` |
+| 5 | `9220bb1e` (tree `32fb97d0`) | every step ran | **qualified** |
+
+Run 5:
+
+| step | result |
+|---|---|
+| scope | from `16644365`: 46 files, the kernel, the three server crates, user-rt, scripts, fixtures, tests and docs named above |
+| hosted (serial) | fmt; lib 6,803 passed, 0 failed, 3 ignored; `--tests` 44 binaries, 7,217 passed, 0 failed, 3 ignored; crates: user-rt 159, fs-servers 600, ipc-abi 221, control-plane 280 passed and 2 failed (inherited, below) |
+| focused | `cap_relinquish_tests` 11; router `vl1_` 7; grant runtime 4; the U6, stage196a, r04, stage199d, reap, stage29 and ABI guards 146; lock order 4; `riscv_split_census` 18; `broad_lock_census_guard` 17 |
+| self-tests | lifetime grader (both controls, extra excused line, another image's refusal and loader failure); D2 checker 80 cases (24 synthetic, 4 fixtures); RISC-V workload helper 58; fd, mount (24 mutants) and correct (19 mutants) graders; dev RISC-V lifetime boot replayed `ok` |
+| gates | contract, doc enforcement (ABI v15), proc/VFS codec freeze, service arch boundary, service domain ownership, kernel arch boundary, TID allocation policy, shell syntax |
+| live, strict, SMP2 | below; every image built from `9220bb1e` by the step that boots it, its binding and hashes beside its logs |
+
+| port | core | lifetime witness | keep-relay control | revoke control | fd witness (300-byte read, fd isolation) | 1B (192-byte mount read) |
+|---|---|---|---|---|---|---|
+| x86_64 | rc 0 | sealed, 0 failures | detected: RECLAIM | detected: SURVIVAL | ok | ok |
+| AArch64 | rc 0 | sealed, 0 failures | detected: RECLAIM | detected: SURVIVAL | ok | ok |
+| RISC-V | rc 0 | sealed, 0 failures | detected: RECLAIM | detected: SURVIVAL | ok | ok |
+
+The D2 verdict is `ok` on every boot, races recovered: RISC-V lifetime 2 (records 1/24 and 1/25,
+both capability-bearing replies), RISC-V keep-relay 1, RISC-V fd 3, AArch64 fd 1, none elsewhere.
+Every lifetime boot carries exactly the 5 image-14 loader lines, with no other `PM_ELF_ZC_FAIL`,
+and INJECTED graded each of them. On x86_64, the one port whose smoke reaches the check, the core
+smoke prints `[info] … excused by the witness: 5` and `[ok] … count=0`.
+
+**Verdict: QUALIFIED** on `9220bb1e`.
+
+**Inherited, unchanged.**
+- `yarm-control-plane-servers --lib` has two failing source guards, `sup_l5b` and `sup_l6b`. They
+  fail identically on a clean `16644365`: 273 passed, 2 failed there; 280 passed, 2 failed here.
+- The x86_64 quiescent seal counts the nr7 preflight decline twice (`failed=2 preflight=2`). The
+  archived IPC-D2-RULE1 fd witness shows the same, and it does not gate.
+
+**Limits.**
+- An exited holder keeps its grant until reaped, and nothing reaps an unsupervised fork child.
+  This is general zombie retention.
+- The reap releases only borrowed-backing references.
+- Releasing in the window between a receiver taking its envelope and minting its copy cancels
+  that delivery. The relays never do this, because they release only after the client's CLOSE.
+
+**Left outside.** Storage transport and VFS performance work.
