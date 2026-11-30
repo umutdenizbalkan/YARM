@@ -50,8 +50,9 @@ use yarm_ipc_abi::block_backend_abi::{
     BLK_BACKEND_OP_QUERY_STATE, BlkBackendQueryRequest, BlkBackendResponse,
 };
 use yarm_ipc_abi::regio_abi::{
-    REG_DIR_BOTH, REG_DIR_READ_INTO, REG_DIR_WRITE_FROM, REG_IO_F_WITNESS_MASK, RegBeginReply,
-    RegBeginRequest, RegCommitRequest, RegIoRequest, RegReply, RegStatus,
+    REG_DIR_BOTH, REG_DIR_READ_INTO, REG_DIR_WRITE_FROM, REG_IO_F_WITNESS_MASK,
+    REG_IO_F_WITNESS_STAMP_FORWARDED, RegBeginReply, RegBeginRequest, RegCommitRequest,
+    RegIoRequest, RegReply, RegStatus,
 };
 
 use crate::drivers::regio::{Owner, RegOs, RegTable};
@@ -418,6 +419,9 @@ pub struct Cache {
     next_seq: u64,
     last_seq: u64,
     counters: CacheCounters,
+    /// `REG_IO_F_WITNESS_STAMP_FORWARDED` (witness builds only): `(client address, request id)`
+    /// to write once the next backend send has succeeded. Taken by every `call`.
+    forwarded_stamp: Option<(usize, u64)>,
 }
 
 impl Cache {
@@ -434,6 +438,7 @@ impl Cache {
             next_seq: 1,
             last_seq: 0,
             counters: CacheCounters::default(),
+            forwarded_stamp: None,
         }
     }
 
@@ -493,11 +498,13 @@ impl Cache {
         payload: &[u8],
         is_mine: impl Fn(&[u8]) -> bool,
     ) -> Result<Reply, CallError> {
+        let stamp = self.forwarded_stamp.take();
         match os.send(send_cap, opcode, payload) {
             Ok(()) => {}
             Err(SendError::QueueFull) => return Err(CallError::QueueFull),
             Err(SendError::Failed) => return Err(CallError::SendFailed),
         }
+        Self::write_forwarded_stamp(os, stamp);
         let seq = self.note_sent();
         let deadline = os.now_ns().saturating_add(self.deadline_ns);
         for _ in 0..STRAY_LIMIT {
@@ -525,16 +532,26 @@ impl Cache {
         payload: &[u8],
         _is_mine: impl Fn(&[u8]) -> bool,
     ) -> Result<Reply, CallError> {
+        let stamp = self.forwarded_stamp.take();
         match os.send(send_cap, opcode, payload) {
             Ok(()) => {}
             Err(SendError::QueueFull) => return Err(CallError::QueueFull),
             Err(SendError::Failed) => return Err(CallError::SendFailed),
         }
+        Self::write_forwarded_stamp(os, stamp);
         let _ = self.note_sent();
         match os.recv_until(None) {
             Ok(Some(reply)) => Ok(reply),
             Ok(None) => Err(CallError::TimedOut),
             Err(()) => Err(CallError::Recv),
+        }
+    }
+
+    /// The witness's ordering signal: the request is now in the block service's hands. Written
+    /// into the client's own (read-into) buffer, which the completion would overwrite anyway.
+    fn write_forwarded_stamp<O: CacheOs>(os: &mut O, stamp: Option<(usize, u64)>) {
+        if let Some((addr, request_id)) = stamp {
+            os.write_bytes(addr, &request_id.to_le_bytes());
         }
     }
 
@@ -777,6 +794,11 @@ impl Cache {
         {
             return reply(RegStatus::BadRequest, 0);
         }
+        // The stamp is a write into the client's buffer: reads only, and at least 8 bytes long.
+        let stamp = request.flags & REG_IO_F_WITNESS_STAMP_FORWARDED != 0;
+        if stamp && !read {
+            return reply(RegStatus::BadRequest, 0);
+        }
         let Some(len) = request.byte_len() else {
             return reply(RegStatus::OutOfRange, 0);
         };
@@ -834,7 +856,7 @@ impl Cache {
             lba: request.lba,
             buf_offset: slot as u64 * STAGING_SLOT_BYTES,
             device_id: backend.backend_id,
-            flags: request.flags,
+            flags: request.flags & !REG_IO_F_WITNESS_STAMP_FORWARDED,
             delay_ms: request.delay_ms,
         };
         let opcode = if read {
@@ -843,6 +865,7 @@ impl Cache {
             BLK_OP_WRITE_REG
         };
         let backend_epoch = staging.epoch;
+        self.forwarded_stamp = stamp.then_some((client.addr, u64::from(request.request_id)));
         match self.call(
             os,
             backend.backend_send_cap,

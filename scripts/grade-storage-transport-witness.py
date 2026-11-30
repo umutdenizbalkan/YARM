@@ -37,7 +37,9 @@ runs init (client) -> blkcache -> the memory-backed block service. Rules:
             late reply as a stray, and read the NEW device; the new blkcache refused the old
             instance's registration with a different epoch and served its own.
   OWNER     a fork child registered a buffer, sent a request the block service holds for 2 s,
-            and exited while it was in flight; blkcache's reply to it was refused (the ORIGINAL
+            waited for blkcache's forwarded stamp in its buffer (forwarded=1: blkcache had SENT the
+            request to the block service; an ordering signal, not a timer) and exited while it was
+            in flight; blkcache's reply to it was refused (the ORIGINAL
             blkcache, INIT_BLKCACHE_SPAWN's child_tid, which the child called and the witness keeps
             through this step, logged BLKCACHE_REPLY_REFUSED for READ_REG inside the step: the
             request outlived its owner), blkcache swept the dead owner's
@@ -225,7 +227,8 @@ def grade(text, core_rc):
     oe, ox = first(lines, "ST1_OWNER_EXIT ")
     _, child = first(lines, "ST1_CHILD_EXIT")
     k = kv(ox or "")
-    if not child or "registered=1" not in child or "sent=1" not in child:
+    ck = kv(child or "")
+    if not child or ck.get("registered") != "1" or ck.get("sent") != "1" or ck.get("forwarded") != "1":
         fail("OWNER", child or "no child exit")
     if not ox or k.get("after_status") != "Ok" or k.get("reap_status") != "0":
         fail("OWNER", ox or "missing")
@@ -388,7 +391,7 @@ def _fixture():
           "BLKCACHE_ST_STAGING_READY backend_epoch=0xb reg_id=2 generation=1",
           "ST1_CACHE_REPLACE new_tid=21 registered=1 admin=1 old_at_new=Stale epochs_differ=1 new_status=Ok new_data_ok=1"]
     cp("cache_replaced", 2)
-    L += ["ST1_OWNER_EXIT_BEGIN", "ST1_CHILD_EXIT registered=1 sent=1 request_outstanding=1",
+    L += ["ST1_OWNER_EXIT_BEGIN", "ST1_CHILD_EXIT registered=1 sent=1 forwarded=1 request_outstanding=1",
           "IPCCALL_DIRECT_SPLIT_OK caller_tid=22 server_tid=8 endpoint=15 endpoint_generation=1 server_reply_cap=5 "
           "record_index=0 record_generation=338 len=50 result=ok",
           "USER_LOG tid=20 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=9 err=WrongObject",
@@ -418,6 +421,7 @@ def self_test():
         "PARTIAL": ("overlap_refused=1", "overlap_refused=0", 0),
         "RESTART": ("USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=8", "", 0),
         "OWNER": ("BLKCACHE_ST_OWNERS_SWEPT count=1", "", 0),
+        "OWNER  ": ("sent=1 forwarded=1", "sent=1 forwarded=0", 0),
         "OWNER ": ("USER_LOG tid=8 msg=BLKCACHE_REPLY_REFUSED", "USER_LOG tid=7 msg=BLKCACHE_REPLY_REFUSED", 0),
         "INJECTED": ("replier_tid=8 terminal=IdentityMismatch", "replier_tid=9 terminal=IdentityMismatch", 0),
         "INJECTED ": ("USER_LOG tid=20 msg=VIRTIO_BLK_REPLY_REFUSED", "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED", 0),

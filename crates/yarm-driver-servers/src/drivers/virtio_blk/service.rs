@@ -10,8 +10,9 @@ use yarm_ipc_abi::block_abi::{
 use yarm_ipc_abi::block_backend_abi::*;
 use yarm_ipc_abi::regio_abi::{
     REG_DIR_READ_INTO, REG_DIR_WRITE_FROM, REG_IO_F_WITNESS_DELAY_AFTER,
-    REG_IO_F_WITNESS_DELAY_BEFORE, REG_IO_F_WITNESS_MASK, REG_SECTOR_BYTES, RegBeginReply,
-    RegBeginRequest, RegCommitRequest, RegIoRequest, RegReply, RegStatus, RegUnregisterRequest,
+    REG_IO_F_WITNESS_DELAY_BEFORE, REG_IO_F_WITNESS_MASK, REG_IO_F_WITNESS_STAMP_FORWARDED,
+    REG_SECTOR_BYTES, RegBeginReply, RegBeginRequest, RegCommitRequest, RegIoRequest, RegReply,
+    RegStatus, RegUnregisterRequest,
 };
 use yarm_user_rt::ipc::Message;
 
@@ -191,7 +192,8 @@ impl<D: BlockDeviceOps> BlockWriteService<D> {
             bytes,
             epoch: self.epoch,
         };
-        if request.flags & !REG_IO_F_WITNESS_MASK != 0
+        // The forwarded stamp is blkcache's (it strips the bit): never the block service's.
+        if request.flags & !(REG_IO_F_WITNESS_MASK & !REG_IO_F_WITNESS_STAMP_FORWARDED) != 0
             || (request.flags != 0 && !witness_flags_allowed())
         {
             return reply(RegStatus::BadRequest, 0);
@@ -891,6 +893,10 @@ mod tests {
         };
         assert_eq!(r.status, want as u32);
         flagged.flags = 1 << 7;
+        let r = service.handle_reg_io(&mut table, &mut os, &mut mem, Some(A), true, &flagged);
+        assert_eq!(r.status, RegStatus::BadRequest as u32);
+        // blkcache's stamp bit is refused here in every build.
+        flagged.flags = yarm_ipc_abi::regio_abi::REG_IO_F_WITNESS_STAMP_FORWARDED;
         let r = service.handle_reg_io(&mut table, &mut os, &mut mem, Some(A), true, &flagged);
         assert_eq!(r.status, RegStatus::BadRequest as u32);
         assert_eq!(service.device.storage, before);

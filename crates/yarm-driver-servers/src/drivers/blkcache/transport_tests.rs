@@ -1094,3 +1094,77 @@ fn windows_fit_the_largest_registration() {
     assert!(REG_WINDOW_STRIDE as u64 >= REG_MAX_PAGES * REG_PAGE_BYTES);
     assert!(STAGING_LEN <= REG_MAX_PAGES * REG_PAGE_BYTES);
 }
+
+// ── the witness's forwarded stamp ───────────────────────────────────────────────────────────
+
+/// Without the witness feature the stamp flag is refused like any other witness flag, before any
+/// backend traffic and without touching the buffer.
+#[cfg(not(feature = "storage-transport-witness"))]
+#[test]
+fn the_forwarded_stamp_is_refused_outside_witness_builds() {
+    use yarm_ipc_abi::regio_abi::REG_IO_F_WITNESS_STAMP_FORWARDED;
+    let mut w = World::new();
+    let mut cache = cache_with_backend(&mut w);
+    let (id, g, obj) = w.register_client(&mut cache, CLIENT, REG_DIR_READ_INTO, 1);
+    w.fill_client(obj, |_| GUARD);
+    let req = RegIoRequest {
+        flags: REG_IO_F_WITNESS_STAMP_FORWARDED,
+        ..io((id, g), 1, 0, 0)
+    };
+    let r = cache.reg_io(&mut w, CLIENT, true, &req);
+    assert_eq!(RegStatus::from_u32(r.status), Some(RegStatus::BadRequest));
+    assert_eq!(w.sends, 0);
+    assert!(w.client_bytes(obj).iter().all(|&b| b == GUARD));
+}
+
+/// The stamp is written only after the request has been sent to the block service: never on a
+/// refused send, never for a write (the client's buffer is not the server's to write), and the
+/// block service never sees the bit. A request that then times out leaves exactly the stamp.
+#[cfg(feature = "storage-transport-witness")]
+#[test]
+fn the_forwarded_stamp_follows_a_successful_send_only() {
+    use yarm_ipc_abi::regio_abi::REG_IO_F_WITNESS_STAMP_FORWARDED;
+    let mut w = World::new();
+    let mut cache = cache_with_backend(&mut w);
+    let (id, g, obj) = w.register_client(&mut cache, CLIENT, REG_DIR_READ_INTO, 1);
+    let (wid, wg, wobj) = w.register_client(&mut cache, CLIENT, REG_DIR_WRITE_FROM, 1);
+    ok(cache.reg_io(&mut w, CLIENT, true, &io((id, g), 1, 1, 0)));
+    let stamped = |reg, request_id| RegIoRequest {
+        request_id,
+        flags: REG_IO_F_WITNESS_STAMP_FORWARDED,
+        ..io(reg, 1, 3, 512)
+    };
+    // A write may not carry it.
+    w.fill_client(wobj, |_| GUARD);
+    let sends = w.sends;
+    let r = cache.reg_io(&mut w, CLIENT, false, &stamped((wid, wg), 0x4A01));
+    assert_eq!(RegStatus::from_u32(r.status), Some(RegStatus::BadRequest));
+    assert_eq!(w.sends, sends);
+    assert!(w.client_bytes(wobj).iter().all(|&b| b == GUARD));
+    // A refused send: no stamp, and nothing left armed for the next exchange.
+    w.fill_client(obj, |_| GUARD);
+    w.knobs.queue_full_next = true;
+    let r = cache.reg_io(&mut w, CLIENT, true, &stamped((id, g), 0x4A02));
+    assert_eq!(RegStatus::from_u32(r.status), Some(RegStatus::QueueFull));
+    assert!(w.client_bytes(obj).iter().all(|&b| b == GUARD));
+    ok(cache.reg_io(&mut w, CLIENT, true, &io((id, g), 1, 4, 0)));
+    assert!(w.client_bytes(obj)[512..].iter().all(|&b| b == GUARD));
+    // Sent, then held past the deadline: the stamp and nothing else, at the request's offset.
+    w.fill_client(obj, |_| GUARD);
+    w.knobs.delay_next = Some(1_000);
+    let r = cache.reg_io(&mut w, CLIENT, true, &stamped((id, g), 0x4A03));
+    assert_eq!(RegStatus::from_u32(r.status), Some(RegStatus::TimedOut));
+    let buf = w.client_bytes(obj);
+    assert_eq!(&buf[512..520], &0x4A03u64.to_le_bytes());
+    assert!(buf[..512].iter().chain(&buf[520..]).all(|&b| b == GUARD));
+    let (_, _, held) = w.held.back().expect("the held request");
+    let fwd = RegIoRequest::decode(held).expect("a forwarded request");
+    assert_eq!(fwd.flags & REG_IO_F_WITNESS_STAMP_FORWARDED, 0);
+    // Answered: the completion's data replaces the stamp.
+    w.held_until = 0;
+    ok(cache.reg_io(&mut w, CLIENT, true, &stamped((id, g), 0x4A04)));
+    assert_eq!(
+        &w.client_bytes(obj)[512..1024],
+        &w.backends[0].sector(3)[..]
+    );
+}

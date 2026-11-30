@@ -30,8 +30,8 @@ use yarm_ipc_abi::block_abi::{
 };
 use yarm_ipc_abi::regio_abi::{
     REG_DIR_READ_INTO, REG_DIR_WRITE_FROM, REG_IO_F_WITNESS_DELAY_AFTER,
-    REG_IO_F_WITNESS_DELAY_BEFORE, RegBeginReply, RegBeginRequest, RegCommitRequest, RegIoRequest,
-    RegReply, RegStatus, RegUnregisterRequest,
+    REG_IO_F_WITNESS_DELAY_BEFORE, REG_IO_F_WITNESS_STAMP_FORWARDED, RegBeginReply,
+    RegBeginRequest, RegCommitRequest, RegIoRequest, RegReply, RegStatus, RegUnregisterRequest,
 };
 use yarm_user_rt::ipc::Message;
 use yarm_user_rt::syscall as sys;
@@ -58,9 +58,12 @@ const DELAY_MS: u32 = WINDOW_MS + 1000;
 const QUEUE_DELAY_MS: u32 = WINDOW_MS + TICK_MS + 2000;
 const GEN_WINDOW: u64 = 64;
 /// The owner-exit step: the block service holds the child's request this long before touching
-/// staging; the child exits OWNER_SETTLE_MS after sending, inside both that and blkcache's budget.
+/// staging. The child exits as soon as blkcache stamps its buffer (the request has been sent to
+/// the block service), which is inside both that delay and blkcache's own budget.
 const OWNER_DELAY_MS: u32 = 2000;
-const OWNER_SETTLE_MS: u32 = 200;
+/// A bound, not a schedule: if no stamp arrives in this long the child exits anyway and says so
+/// (`forwarded=0`), and the grader refuses the run.
+const OWNER_STAMP_WAIT_MS: u64 = 10_000;
 
 struct Buf {
     va: usize,
@@ -131,9 +134,21 @@ fn sleep_ms(ms: u64) {
 }
 
 /// Wait `ms` by the monotonic clock, yielding: unlike `nanosleep`, not rounded to a tick.
-fn spin_ms(ms: u64) {
+/// Wait (yielding) until the 8 bytes at `va` read `want`, at most `bound_ms`.
+fn wait_for_stamp(va: usize, want: u64, bound_ms: u64) -> bool {
     let t0 = now_ms();
-    while now_ms().saturating_sub(t0) < ms {
+    loop {
+        let mut b = [0u8; 8];
+        for (i, x) in b.iter_mut().enumerate() {
+            // SAFETY: `va` is the start of this process's own registered buffer.
+            *x = unsafe { core::ptr::read_volatile((va + i) as *const u8) };
+        }
+        if u64::from_le_bytes(b) == want {
+            return true;
+        }
+        if now_ms().saturating_sub(t0) >= bound_ms {
+            return false;
+        }
         let _ = sys::yield_now();
     }
 }
@@ -1102,24 +1117,26 @@ fn owner_exit(w: &mut W, pm_send: u64, pm_recv: u64) {
             lba: 9,
             buf_offset: 0,
             device_id: DEVICE,
-            flags: REG_IO_F_WITNESS_DELAY_BEFORE,
+            flags: REG_IO_F_WITNESS_DELAY_BEFORE | REG_IO_F_WITNESS_STAMP_FORWARDED,
             delay_ms: OWNER_DELAY_MS,
         };
         let sent = Message::with_header(0, BLKCACHE_OP_READ_REG, 0, None, &req.encode())
             .ok()
             // SAFETY: the child's copies of init's blkcache SEND capability and reply endpoint.
             .is_some_and(|m| unsafe { sys::ipc_call(bc, reply, &m) }.is_ok());
-        // Long enough for blkcache to take the request and forward it (the block service then
-        // sleeps OWNER_DELAY_MS before touching staging), and shorter than blkcache's earliest
-        // timeout (its 500 ms budget): the request is in flight in both servers when this owner
-        // exits, and blkcache's answer to it is refused (`BLKCACHE_REPLY_REFUSED`), which the
-        // grader requires. A clock-checked spin, not `nanosleep`: a sleep ends on a scheduler
-        // tick (800 ms on x86_64), the same boundary blkcache's receive deadline ends on, and the
-        // exit then raced blkcache's answer (dev5-x86_64-strict).
-        spin_ms(u64::from(OWNER_SETTLE_MS));
+        // Exit only once blkcache has SENT the request to the block service, which it signals by
+        // writing the request id into this buffer (`REG_IO_F_WITNESS_STAMP_FORWARDED`). From
+        // then on the block service holds it for OWNER_DELAY_MS and blkcache waits on its budget,
+        // so the request is in flight in both servers when this owner exits, and blkcache's
+        // answer is refused (`BLKCACHE_REPLY_REFUSED`), which the grader requires.
+        // A fixed wait cannot promise this order: qual-3's RISC-V boot spent a 200 ms wait while
+        // blkcache, preempted, had not yet taken the request; blkcache then found the owner dead
+        // and never forwarded it. A sleep is no better (dev5-x86_64-strict).
+        let forwarded = sent && wait_for_stamp(b.va, u64::from(id), OWNER_STAMP_WAIT_MS);
         yarm_user_rt::user_log!(
-            "ST1_CHILD_EXIT registered=1 sent={} request_outstanding=1",
-            sent as u8
+            "ST1_CHILD_EXIT registered=1 sent={} forwarded={} request_outstanding=1",
+            sent as u8,
+            forwarded as u8
         );
         exit_now();
     }

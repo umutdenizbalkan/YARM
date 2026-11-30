@@ -517,7 +517,7 @@ def _st1_synthetic():
           "FORK_TXN_COMMITTED parent_tid=1 child_tid=10010 parent_asid=1 child_asid=14 cpu=1 inherited_caps=20 wp_runs=2",
           f"{D}nr=12 cpu=0 result=ok",
           "RISCV_SPLIT_FINALIZE_OK nr=12 result=ok",
-          u(10010, "ST1_CHILD_EXIT registered=1 sent=1 request_outstanding=1"),
+          u(10010, "ST1_CHILD_EXIT registered=1 sent=1 forwarded=1 request_outstanding=1"),
           "EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10010 asid=14 target=self result=ok",
           "EXIT_TASK_CLAIM_RETIRED tid=10010 asid=14 pid=10010 code=0 token=1 caller_records=1 replier_records=0 links=0 joiners=0 server_death=0",
           "EXIT_TASK_LIFECYCLE_TRANSITION tid=10010 asid=14 syscall_returns=0 result=ok",

@@ -49,7 +49,13 @@ pub const REG_SECTOR_BYTES: u64 = 512;
 pub const REG_IO_F_WITNESS_DELAY_BEFORE: u32 = 1 << 0;
 /// Do the I/O at once, then delay the reply `delay_ms`.
 pub const REG_IO_F_WITNESS_DELAY_AFTER: u32 = 1 << 1;
-pub const REG_IO_F_WITNESS_MASK: u32 = REG_IO_F_WITNESS_DELAY_BEFORE | REG_IO_F_WITNESS_DELAY_AFTER;
+/// blkcache only, reads only: once the request has been SENT to the block service, write its
+/// `request_id` (little-endian, 8 bytes) at the client's `buf_offset`. A client that watches its
+/// buffer then knows its request is in flight in both servers — an ordering signal, not a timer.
+/// blkcache strips the bit before forwarding.
+pub const REG_IO_F_WITNESS_STAMP_FORWARDED: u32 = 1 << 2;
+pub const REG_IO_F_WITNESS_MASK: u32 =
+    REG_IO_F_WITNESS_DELAY_BEFORE | REG_IO_F_WITNESS_DELAY_AFTER | REG_IO_F_WITNESS_STAMP_FORWARDED;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
