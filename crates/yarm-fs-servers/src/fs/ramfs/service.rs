@@ -351,14 +351,32 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
             live
         );
     }
+    #[cfg(feature = "vfs-perf-witness")]
+    {
+        let r = super::perf_witness::seed_perf_files(svc);
+        yarm_user_rt::user_log!(
+            "RAMFS_PERF_SEEDED ok={} files={} len={}",
+            r.is_ok() as u8,
+            super::perf_witness::VP1_FILES + 1,
+            super::perf_witness::VP1_FILE_LEN
+        );
+    }
     let ctx = yarm_user_rt::runtime::startup_context();
     if let Some(recv_cap) = ctx.process_manager_service_recv_ep {
         yarm_user_rt::user_log!("RAMFS_SRV_RECV_CAP cap={}", recv_cap);
         yarm_user_rt::user_log!("RAMFS_SRV_BLOCKING_RECV_LOOP");
+        #[cfg(feature = "vfs-perf-witness")]
+        let mut perf = super::perf_witness::PerfState::new(recv_cap);
         loop {
             // SAFETY: ramfs_srv owns its startup-provided service recv endpoint.
             match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
                 Ok(Some(received)) => {
+                    // VFS-PERF1: init's benchmark commands and the held STATX, before the
+                    // reply-capability check (a release or a client setup is a plain NR 1).
+                    #[cfg(feature = "vfs-perf-witness")]
+                    if perf.on_message(&received) {
+                        continue;
+                    }
                     let msg = received.message;
                     let Some(reply_cap) = received.reply_cap else {
                         continue;
@@ -394,6 +412,8 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
                             live
                         );
                     }
+                    #[cfg(feature = "vfs-perf-witness")]
+                    let response = perf.outgoing(msg.opcode, response);
                     let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &response) };
                 }
                 _ => {

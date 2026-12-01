@@ -27,6 +27,12 @@ image. These witness images do more, or less, by design:
                      reaps it (one NR 31, `result=ok`). In its queue step blkcache's call parks on
                      the block service's full endpoint (one NR 6 `result=post_work_committed`: NR 6
                      has no send timeout, finding F18). Nothing else changes.
+  vfs-perf-witness   init (init/vfs_perf_witness.rs, VFS-PERF1) launches ramfs_srv four more times
+                     through PM (four more NR 29, `result=ok`): the healthy mount B and three
+                     benchmark clients. Its clients' calls may reach VFS blocked on another CPU and
+                     take the NR 6 deliver route (`finalized=1`, each with its
+                     IPCCALL_DELIVER_SPLIT_OK). No fork, no exit, no parked call. Nothing else
+                     changes.
 
 The workload is never chosen by a caller. It is derived from the boot's verified ARTIFACT_BINDING
 line (scripts/artifact-provenance.py `verify`): the features the bound kernel and initramfs were
@@ -79,6 +85,12 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             (its one IPCCALL_PARK_SPLIT_PUBLISHED between ST1_QUEUE_BEGIN and
                             ST1_QUEUE); exactly one NR 31 dispatch, `result=ok`, finalized once,
                             and PM's one PM_ST1_REAP_EXITED_CHILD tid=C sender_tid=1 status=0.
+  perf LOG                  the VFS benchmark's extra obligations: exactly nine SPAWN_FROM_MO_OK and
+                            nine NR 29 `result=ok` (the core five, mount B named by init's VP1_MOUNT_B
+                            tid status=0 and the three clients named by its VP1_CLIENT tid, each one
+                            image-11 spawn); init's VP1_SEAL result=ok; NR 6 dispatches only on the
+                            deliver route, one `finalized=1` per IPCCALL_DELIVER_SPLIT_OK, and no
+                            parked call; no NR 12 or NR 16 dispatch.
   --self-test               the rules on synthetic boots.
 """
 import importlib.util
@@ -89,7 +101,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 FD, MOUNT, LIFE = "vfs-fd-witness", "vfs-mount-witness", "vfs-lifetime-witness"
 ST1 = "storage-transport-witness"
-WORKLOADS = (FD, MOUNT, LIFE, ST1)
+PERF = "vfs-perf-witness"
+WORKLOADS = (FD, MOUNT, LIFE, ST1, PERF)
+PERF_SPAWNS = 4                # VFS-PERF1: mount B and three clients, all image 11
 CORE_IMAGE_SPAWNS = 5          # the ordinary census: images 7, 8, 9, 11, 12
 MOUNT_RULES = ("CORE", "IDENTITY", "BYTES")
 DISPATCH = "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 "
@@ -404,6 +418,50 @@ def st1(lines):
     return fails, facts
 
 
+def perf(lines):
+    fails, facts = [], {}
+    begin = one(user(lines, "VP1_BEGIN"), "VP1_BEGIN", fails)
+    seal = one(user(lines, "VP1_SEAL"), "VP1_SEAL", fails)
+    mb = one(user(lines, "VP1_MOUNT_B"), "VP1_MOUNT_B", fails)
+    clients = user(lines, "VP1_CLIENT")
+    if None in (begin, seal, mb):
+        return [f"WITNESS: {x}" for x in fails], facts
+    init = begin[0]
+    if seal[0] != init or seal[1].get("result") != "ok":
+        fails.append(f"WITNESS: VP1_SEAL {seal} is not init's result=ok")
+    if mb[0] != init or mb[1].get("status") != "0":
+        fails.append(f"WITNESS: VP1_MOUNT_B {mb} is not init's status=0")
+    tids = [mb[1].get("tid")] + [f.get("tid") for t, f in clients if t == init]
+    facts.update(init=init, spawned=",".join(str(x) for x in tids))
+    if len(tids) != PERF_SPAWNS or len(set(tids)) != PERF_SPAWNS:
+        fails.append(f"SPAWN: init named {tids}, expected mount B and three distinct clients")
+    oks = kernel(lines, "SPAWN_FROM_MO_OK ")
+    if len(oks) != CORE_IMAGE_SPAWNS + PERF_SPAWNS:
+        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected {CORE_IMAGE_SPAWNS + PERF_SPAWNS} "
+                     f"(the core image's {CORE_IMAGE_SPAWNS}, mount B and three clients)")
+    for t in tids:
+        if [o.get("image_id") for o in oks if o.get("spawned_tid") == t] != ["11"]:
+            fails.append(f"SPAWN: {t} is not exactly one image-11 NR 29 spawn")
+    d29 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=29 ")]
+    ok29 = [x for x in d29 if re.fullmatch(DISPATCH + r"nr=29 cpu=\d+ result=ok", x)]
+    if len(d29) != len(ok29) or len(ok29) != CORE_IMAGE_SPAWNS + PERF_SPAWNS:
+        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} total={len(d29)}, expected "
+                     f"{CORE_IMAGE_SPAWNS + PERF_SPAWNS}, all ok")
+    d6 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=6 ")]
+    deliv6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x)]
+    delivers = [x for x in lines if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
+    parks = [x for x in lines if x.startswith("IPCCALL_PARK_SPLIT_PUBLISHED ")]
+    if len(deliv6) != len(d6) or len(deliv6) != len(delivers) or parks:
+        fails.append(f"DELIVER: NR 6 dispatches {len(d6)} ({len(deliv6)} `finalized=1`) for "
+                     f"{len(delivers)} IPCCALL_DELIVER_SPLIT_OK and {len(parks)} parked calls: expected "
+                     f"one `finalized=1` per delivery and no park")
+    for nr in ("12", "16"):
+        if any(x.startswith(DISPATCH + f"nr={nr} ") for x in lines):
+            fails.append(f"FORK/EXIT: an NR {nr} dispatch in a benchmark boot, which neither forks nor exits")
+    facts.update(nr29_ok=len(oks), nr6=len(d6))
+    return fails, facts
+
+
 def mount_grader():
     spec = importlib.util.spec_from_file_location(
         "grade_vfs_mount_witness", os.path.join(HERE, "grade-vfs-mount-witness.py"))
@@ -534,6 +592,24 @@ def _st1_synthetic():
               "record_generation=1 result=blocking_publication_pending",
               f"{D}nr=6 cpu=0 result=post_work_committed finalized=0",
               u(1, "ST1_QUEUE c_status=TimedOut flood_sent=8 flood_err=TimedOut d_status=Ok d_data_ok=1 d_ms=1518")]
+    return L
+
+
+def _perf_synthetic():
+    D = DISPATCH
+    u = lambda tid, m: f"USER_LOG tid={tid} msg={m}"
+    L = []
+    for i, t in ((7, 10003), (8, 10004), (9, 10005), (11, 10006), (12, 10007)):
+        L += [f"SPAWN_FROM_MO_OK image_id={i} spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok"]
+    L += [u(1, "VP1_BEGIN a_tid=10006 clients=3"),
+          "SPAWN_FROM_MO_OK image_id=11 spawned_tid=10008", f"{D}nr=29 cpu=1 result=ok",
+          u(1, "VP1_MOUNT_B tid=10008 status=0 reason=reply")]
+    for i, t in enumerate((10009, 10010, 10011)):
+        L += [f"SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok",
+              u(1, f"VP1_CLIENT idx={i} tid={t} send_cap=6555{i} setup_sent=1")]
+    L += ["IPCCALL_DELIVER_SPLIT_OK tid=10009 endpoint=4 waiter_tid=10002 reply_cap=65563 record_index=1 "
+          "record_generation=9 len=50 result=ok", f"{D}nr=6 cpu=0 result=post_work_committed finalized=1",
+          u(1, "VP1_SEAL result=ok fails=0 b_tid=10008 a_tid=10006")]
     return L
 
 
@@ -685,6 +761,31 @@ def self_test():
     expect(True, st1(dl), "a call delivered to a waiter on another CPU, with its route record")
     expect(False, st1(lg), "a lifetime boot graded as a storage boot")
     expect(False, life(sg), "a storage boot graded as a lifetime boot")
+    pg = _perf_synthetic()
+    expect(True, perf(pg), "the benchmark's own obligations")
+    psub = lambda pat, a, b: (lambda x: [x.__setitem__(i, y.replace(a, b)) for i, y in enumerate(x) if pat in y])
+    pdrop = lambda pat: (lambda x: [x.remove(y) for y in [y for y in x if pat in y]])
+
+    def pmut(fn):
+        x = list(pg)
+        fn(x)
+        return x
+    for why, fn in (
+        ("a client that was not spawned", pdrop("spawned_tid=10010")),
+        ("a client spawned from another image", psub("spawned_tid=10011", "image_id=11", "image_id=8")),
+        ("mount B not mounted", psub("VP1_MOUNT_B", "status=0", "status=2")),
+        ("the benchmark failed", psub("VP1_SEAL", "result=ok", "result=fail")),
+        ("an extra spawn", lambda x: x.append(f"{DISPATCH}nr=29 cpu=0 result=ok")),
+        ("a delivery line without its route record", pdrop("IPCCALL_DELIVER_SPLIT_OK")),
+        ("a parked call", lambda x: x.append(
+            "IPCCALL_PARK_SPLIT_PUBLISHED tid=10009 endpoint=4 endpoint_generation=1 reply_cap=9 record_index=4 "
+            "record_generation=1 result=blocking_publication_pending")),
+        ("a fork", lambda x: x.append(f"{DISPATCH}nr=12 cpu=0 result=ok")),
+        ("not a benchmark boot", lambda x: x.__delitem__(slice(0, len(x)))),
+    ):
+        expect(False, perf(pmut(fn)), why)
+    expect(False, perf(sg), "a storage boot graded as a benchmark boot")
+    expect(False, st1(pg), "a benchmark boot graded as a storage boot")
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")
 
 
@@ -708,6 +809,8 @@ def main(argv):
         return report(LIFE, *life(load(argv[1])))
     if argv[:1] == ["st1"] and len(argv) == 2:
         return report(ST1, *st1(load(argv[1])))
+    if argv[:1] == ["perf"] and len(argv) == 2:
+        return report(PERF, *perf(load(argv[1])))
     print(__doc__)
     return 2
 

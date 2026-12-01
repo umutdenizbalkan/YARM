@@ -4582,6 +4582,17 @@ mod vfs_lifetime_witness;
 #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-mount-witness"))]
 #[path = "vfs_mount_witness.rs"]
 mod vfs_mount_witness;
+/// VFS-PERF1 — the VFS benchmark driver (`vfs_perf_witness.rs`), run after the whole boot chain,
+/// under `vfs-perf-witness`.
+#[cfg(all(not(feature = "hosted-dev"), feature = "vfs-perf-witness"))]
+#[path = "vfs_perf_witness.rs"]
+mod vfs_perf_witness;
+/// VFS-PERF1: the ordinary `/ram` ramfs (TID, init's SEND capability), the benchmark's backend A.
+#[cfg(all(not(feature = "hosted-dev"), feature = "vfs-perf-witness"))]
+static VP1_RAMFS: [core::sync::atomic::AtomicU64; 2] = [
+    core::sync::atomic::AtomicU64::new(0),
+    core::sync::atomic::AtomicU64::new(0),
+];
 
 /// FUTEX-SEAL1 — the live futex seal cell (`futex_seal_witness.rs`), selector 18 when init is built
 /// with `futex-seal-witness`; it takes precedence over the futex-sync and futex-time cells.
@@ -11017,6 +11028,11 @@ pub fn run() {
                     init_ramfs_send_cap,
                     ramfs_mount_config,
                 );
+                #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-perf-witness"))]
+                {
+                    VP1_RAMFS[0].store(ramfs_child_tid, core::sync::atomic::Ordering::SeqCst);
+                    VP1_RAMFS[1].store(init_ramfs_send_cap, core::sync::atomic::Ordering::SeqCst);
+                }
                 #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-fd-witness"))]
                 let _ = vfs_fd_witness::run(
                     vfs_recv_cap,
@@ -11102,6 +11118,15 @@ pub fn run() {
         yarm_user_rt::user_log!("INIT_EXT4_SPAWN_SKIPPED reason=profile_disabled");
     }
 
+    #[cfg(all(not(feature = "hosted-dev"), feature = "vfs-perf-witness"))]
+    let _ = vfs_perf_witness::run(
+        vfs_recv_cap,
+        vfs_admin_send,
+        pm_send,
+        pm_recv,
+        VP1_RAMFS[0].load(core::sync::atomic::Ordering::SeqCst),
+        VP1_RAMFS[1].load(core::sync::atomic::Ordering::SeqCst),
+    );
     #[cfg(all(not(feature = "hosted-dev"), feature = "storage-transport-witness"))]
     let _ = storage_transport_witness::run(
         init_blkcache_send_cap,

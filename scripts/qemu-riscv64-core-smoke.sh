@@ -1002,6 +1002,8 @@ case "${RISCV_WORKLOAD:-core}" in
   vfs-lifetime-witness) rv_workload_nr29=5 ;;
   # STORAGE-TRANSPORT1: the replacement block service (image 9) and blkcache (image 8).
   storage-transport-witness) rv_workload_nr29=2 ;;
+  # VFS-PERF1: mount B and three benchmark clients (image 11).
+  vfs-perf-witness) rv_workload_nr29=4 ;;
   *)
     echo "[fail] RISCV-STRICT1: unknown workload '${RISCV_WORKLOAD}'"
     failures=$((failures + 1))
@@ -1134,7 +1136,21 @@ if [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]]; then
     failures=$((failures + 1))
   fi
 fi
-echo "[info] RISCV-STRICT1: workload=${RISCV_WORKLOAD:-core} nr29_owed=${rv_nr29_owed} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16}$( [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]] && echo " nr6=${riscv_split_nr6} nr31=${riscv_split_nr31}")"
+# VFS-PERF1: the benchmark clients' calls that take the NR 6 deliver route (`finalized=1`, a call
+# delivered to VFS blocked on another CPU), joined to the sum only once the `perf` obligations tie
+# each to its IPCCALL_DELIVER_SPLIT_OK (and the four extra NR 29 to mount B and the clients).
+if [[ "${RISCV_WORKLOAD:-core}" == "vfs-perf-witness" ]]; then
+  riscv_split_nr6=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 " "$LOGFILE" 2>/dev/null || echo 0)
+  riscv_split_nr6=${riscv_split_nr6:-0}
+  rv_perf_rc=0
+  rv_perf_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" perf "$LOGFILE")" || rv_perf_rc=$?
+  printf '%s\n' "$rv_perf_out"
+  if (( rv_perf_rc != 0 )); then
+    echo "[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns and deliveries are not each its own (nr29=${riscv_split_nr29} nr6=${riscv_split_nr6})"
+    failures=$((failures + 1))
+  fi
+fi
+echo "[info] RISCV-STRICT1: workload=${RISCV_WORKLOAD:-core} nr29_owed=${rv_nr29_owed} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16}$( [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]] && echo " nr6=${riscv_split_nr6} nr31=${riscv_split_nr31}")$( [[ "${RISCV_WORKLOAD:-core}" == "vfs-perf-witness" ]] && echo " nr6=${riscv_split_nr6}")"
 if (( riscv_split_total != riscv_split_nr15 + riscv_split_nr10 + riscv_split_nr9 + riscv_split_nr20 + riscv_split_nr5 + riscv_split_nr2 + riscv_split_nr1 + riscv_split_nr23 + riscv_split_nr29 + riscv_split_nr0 + riscv_split_nr12 + riscv_split_nr16 + riscv_split_nr6 + riscv_split_nr31 )); then
   echo "[fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=${riscv_split_total} nr15=${riscv_split_nr15} nr10=${riscv_split_nr10} nr9=${riscv_split_nr9} nr20=${riscv_split_nr20} nr5=${riscv_split_nr5} nr2=${riscv_split_nr2} nr1=${riscv_split_nr1} nr23=${riscv_split_nr23} nr29=${riscv_split_nr29} nr0=${riscv_split_nr0} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16} nr6=${riscv_split_nr6} nr31=${riscv_split_nr31} workload=${RISCV_WORKLOAD:-core})"
   failures=$((failures + 1))

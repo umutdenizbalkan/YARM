@@ -305,6 +305,63 @@ pub fn run_with_kernel_ipc(
     run_request_loop_over_kernel_ipc(runtime, &mut vfs, path_id)
 }
 
+/// VFS-PERF1 (`vfs-perf-witness`, default off) — what VFS did, counted where it does it, so the
+/// benchmark reads measured numbers instead of counting log lines: client requests received (the
+/// counter query itself excluded), NR 6 backend calls, backend reply receives, NR 7 client
+/// replies, NR 21 caller-session and liveness queries, and this process's NR 15 calls
+/// (`yarm_user_rt::syscall::debug_log_calls`). Init reads them with
+/// `VP1_OP_VFS_COUNTERS`, answered before anything is logged or counted for that query.
+#[cfg(feature = "vfs-perf-witness")]
+mod vp1 {
+    use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    pub static REQUESTS: AtomicU64 = AtomicU64::new(0);
+    pub static BACKEND_CALLS: AtomicU64 = AtomicU64::new(0);
+    pub static BACKEND_RECVS: AtomicU64 = AtomicU64::new(0);
+    pub static CLIENT_REPLIES: AtomicU64 = AtomicU64::new(0);
+    pub static SESSION_QUERIES: AtomicU64 = AtomicU64::new(0);
+    pub static LIVENESS_QUERIES: AtomicU64 = AtomicU64::new(0);
+    pub fn bump(c: &AtomicU64) {
+        c.fetch_add(1, Relaxed);
+    }
+    pub fn snapshot() -> [u64; 7] {
+        [
+            REQUESTS.load(Relaxed),
+            yarm_user_rt::syscall::debug_log_calls(),
+            BACKEND_CALLS.load(Relaxed),
+            BACKEND_RECVS.load(Relaxed),
+            CLIENT_REPLIES.load(Relaxed),
+            SESSION_QUERIES.load(Relaxed),
+            LIVENESS_QUERIES.load(Relaxed),
+        ]
+    }
+    /// Answer init's counter query on its reply capability; `true` if it was one.
+    pub fn answer(msg: &yarm_user_rt::ipc::Message, reply_cap: u64) -> bool {
+        if msg.opcode != yarm_fs_servers::ramfs::perf_witness::VP1_OP_VFS_COUNTERS
+            || msg.sender_tid.0 != 1
+        {
+            return false;
+        }
+        let s = snapshot();
+        let mut buf = [0u8; 56];
+        for (i, v) in s.iter().enumerate() {
+            buf[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
+        }
+        if let Ok(m) = yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &buf) {
+            // SAFETY: the one-shot reply capability of init's query.
+            let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &m) };
+        }
+        true
+    }
+}
+
+/// Count one VFS-PERF1 event (nothing without `vfs-perf-witness`).
+macro_rules! vp1_count {
+    ($c:ident) => {
+        #[cfg(feature = "vfs-perf-witness")]
+        vp1::bump(&vp1::$c);
+    };
+}
+
 /// VFS-CORRECT1B — the 4-byte mount-administration status reply. It carries no capability: a
 /// refused commit's capability stays in VFS's retained record (a transfer would only add a copy at
 /// the caller; VFS's own would remain).
@@ -410,6 +467,7 @@ impl super::router::RouterIo for KernelRouterIo {
         request: &yarm_user_rt::ipc::Message,
     ) -> super::router::CallResult {
         use super::router::CallResult;
+        vp1_count!(BACKEND_CALLS);
         yarm_user_rt::user_log!(
             "VFS_FORWARD_CALL op={} target={} send_cap={} reply_cap={} instance={}",
             request.opcode,
@@ -426,6 +484,7 @@ impl super::router::RouterIo for KernelRouterIo {
             yarm_user_rt::user_log!("VFS_FORWARD_CALL_FAIL op={} err={:?}", request.opcode, err);
             return CallResult::NotDelivered;
         }
+        vp1_count!(BACKEND_RECVS);
         // SAFETY: VFS's own backend reply endpoint.
         match unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.backend_reply_recv_cap) } {
             Ok(Some(received)) => {
@@ -462,6 +521,7 @@ impl super::router::RouterIo for KernelRouterIo {
     }
 
     fn reply_client(&mut self, reply_cap: u64, reply: &yarm_user_rt::ipc::Message) -> bool {
+        vp1_count!(CLIENT_REPLIES);
         // SAFETY: the one-shot reply capability of the request being answered.
         match unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, reply) } {
             Ok(()) => true,
@@ -480,6 +540,7 @@ impl super::router::RouterIo for KernelRouterIo {
         &mut self,
         reply_cap: u64,
     ) -> Option<(yarm_fs_servers::common::fd_space::SessionId, u64)> {
+        vp1_count!(SESSION_QUERIES);
         match yarm_user_rt::syscall::ipc_caller_session(reply_cap) {
             Ok((thread_group_id, incarnation, tid)) => Some((
                 yarm_fs_servers::common::fd_space::SessionId {
@@ -500,6 +561,7 @@ impl super::router::RouterIo for KernelRouterIo {
     }
 
     fn session_alive(&mut self, s: yarm_fs_servers::common::fd_space::SessionId) -> Option<bool> {
+        vp1_count!(LIVENESS_QUERIES);
         match yarm_user_rt::syscall::ipc_session_live_threads(s.thread_group_id, s.incarnation) {
             Ok(n) => Some(n > 0),
             Err(err) => {
@@ -614,6 +676,11 @@ pub fn run() {
                 continue;
             }
         };
+        #[cfg(feature = "vfs-perf-witness")]
+        if vp1::answer(&msg, client_reply_cap) {
+            continue;
+        }
+        vp1_count!(REQUESTS);
 
         yarm_user_rt::user_log!(
             "VFS_RECV_GOT_MSG opcode={} reply_cap={}",

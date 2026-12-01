@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Umut Deniz Balkan
 
+/// VFS-PERF1 — the benchmark fixture, hold backend and client roles (wired into the service loop
+/// only under `vfs-perf-witness`).
+pub mod perf_witness;
 pub mod service;
 pub mod tree;
 

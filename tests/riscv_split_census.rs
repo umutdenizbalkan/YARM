@@ -224,6 +224,7 @@ const FIX_MOUNT: &str = include_str!("../scripts/fixtures/riscv-workload/mount-w
 const FIX_LIFE: &str = include_str!("../scripts/fixtures/riscv-workload/lifetime-witness.txt");
 const FIX_ST1: &str =
     include_str!("../scripts/fixtures/riscv-workload/storage-transport-witness.txt");
+const FIX_PERF: &str = include_str!("../scripts/fixtures/riscv-workload/vfs-perf-witness.txt");
 const HELPER: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/scripts/riscv64-workload-obligations.py"
@@ -872,4 +873,81 @@ fn st1_an_nr6_or_nr31_dispatch_in_another_image_still_fails() {
             assert!(n > 0, "an NR {nr} dispatch passed in the {w} image:\n{out}");
         }
     }
+}
+
+// ── VFS-PERF1: the VFS benchmark's census ─────────────────────────────────────────────────────
+
+const PERF: &str = "vfs-perf-witness";
+
+#[test]
+fn vp1_the_benchmark_image_passes_its_own_obligations() {
+    let (n, out) = smoke_of(FIX_PERF, PERF);
+    assert_eq!(n, 0, "{out}");
+    assert!(
+        out.contains("RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=9 nr12=0 nr16=0 nr6=3"),
+        "{out}"
+    );
+    assert!(
+        out.contains("RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok"),
+        "{out}"
+    );
+}
+
+#[test]
+fn vp1_the_benchmark_image_fails_as_any_other_image() {
+    for w in [
+        "core",
+        "vfs-fd-witness",
+        "vfs-mount-witness",
+        "vfs-lifetime-witness",
+        "storage-transport-witness",
+    ] {
+        let (n, out) = census_of(FIX_PERF, w);
+        assert!(n > 0, "the benchmark boot passed as {w}:\n{out}");
+    }
+    for (log, w) in [(FIX_CORE, "core"), (FIX_ST1, "storage-transport-witness")] {
+        let (n, out) = census_of(log, PERF);
+        assert!(n > 0, "the {w} boot passed as the benchmark image:\n{out}");
+    }
+}
+
+#[test]
+fn vp1_each_spawn_and_delivery_is_owed_exactly() {
+    // A client spawned from another image, an extra spawn, a delivery line without its route
+    // record and a parked call each fail, even where a total still adds up.
+    let wrong_image = edit(FIX_PERF, |v| {
+        let t = v[at(v, "msg=VP1_CLIENT idx=2 ")]
+            .split("tid=")
+            .nth(2)
+            .and_then(|x| x.split_whitespace().next())
+            .expect("the client's tid")
+            .to_owned();
+        let i = at(v, &format!("SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}"));
+        v[i] = v[i].replace("image_id=11", "image_id=8");
+    });
+    assert!(census_of(&wrong_image, PERF).0 > 0);
+    let extra = edit(FIX_PERF, |v| {
+        let i = at(v, "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 ");
+        let line = v[i].clone();
+        v.insert(i, line);
+    });
+    assert!(census_of(&extra, PERF).0 > 0);
+    let orphan = edit(FIX_PERF, |v| {
+        let i = at(v, "IPCCALL_DELIVER_SPLIT_OK ");
+        v.remove(i);
+    });
+    assert!(census_of(&orphan, PERF).0 > 0);
+    let parked = edit(FIX_PERF, |v| {
+        v.push(
+            "IPCCALL_PARK_SPLIT_PUBLISHED tid=10009 endpoint=4 endpoint_generation=1 reply_cap=9 \
+             record_index=4 record_generation=1 result=blocking_publication_pending"
+                .to_owned(),
+        );
+    });
+    assert!(census_of(&parked, PERF).0 > 0);
+    let failed = edit(FIX_PERF, |v| {
+        let i = at(v, "msg=VP1_SEAL result=ok");
+        v[i] = v[i].replace("result=ok", "result=fail");
+    });
+    assert!(census_of(&failed, PERF).0 > 0);
 }

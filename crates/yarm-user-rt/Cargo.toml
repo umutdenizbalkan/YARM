@@ -17,3 +17,6 @@ pagefault1-demand-witness = []
 # QEMU-BASELINE1 §3: gates the timer-contract witness, a bounded userspace spin the timer must
 # interrupt. Default-off — it spends seconds of the calling task's time.
 timer-contract-witness = []
+# VFS-PERF1: count this process's NR 15 (DebugLog) calls (`debug_log_calls`). Default-off; the
+# benchmark image enables it in every process it measures, in both trace modes.
+debug-log-count = []

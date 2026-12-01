@@ -257,6 +257,22 @@ pub mod syscall {
         }
     }
 
+    /// VFS-PERF1 (`debug-log-count`): NR 15 calls this process has made through [`debug_log`].
+    #[cfg(feature = "debug-log-count")]
+    static DEBUG_LOG_CALLS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+    /// VFS-PERF1: this process's NR 15 calls so far (`debug-log-count`; 0 without it).
+    pub fn debug_log_calls() -> u64 {
+        #[cfg(feature = "debug-log-count")]
+        {
+            DEBUG_LOG_CALLS.load(core::sync::atomic::Ordering::Relaxed)
+        }
+        #[cfg(not(feature = "debug-log-count"))]
+        {
+            0
+        }
+    }
+
     #[inline]
     pub fn debug_log(args: core::fmt::Arguments<'_>) {
         #[cfg(target_os = "none")]
@@ -287,6 +303,8 @@ pub mod syscall {
             };
             let _ = core::fmt::write(&mut buf, args);
             if buf.len > 0 {
+                #[cfg(feature = "debug-log-count")]
+                DEBUG_LOG_CALLS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
                 let sysargs = [buf.buf.as_ptr() as usize, buf.len, 0, 0, 0, 0];
                 // SAFETY: kernel validates ptr/len from current user task's memory.
                 unsafe { crate::arch::raw_syscall(SYSCALL_DEBUG_LOG_NR, sysargs) };
