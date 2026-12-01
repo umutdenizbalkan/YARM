@@ -1,0 +1,1 @@
+devnc-nc-wrong-bytes-x86_64: working tree = commit B, not strict. Every client reported ok=128 bad=0 and init sealed ok, but BYTES failed for every read phase: the digests are not the fixture's. Disposition: control detected (dry run, not qualification).

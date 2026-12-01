@@ -1,0 +1,1 @@
+dev1-aarch64: working tree before commit A, not strict. Grade ok, core smoke rc 0; B blocked 3/3. Hosted cargo tests ran concurrently with this boot, so its numbers are not comparable. Disposition: passing dev run, numbers discarded.

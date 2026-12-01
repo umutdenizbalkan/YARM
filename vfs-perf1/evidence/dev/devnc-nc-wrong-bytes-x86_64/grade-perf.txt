@@ -1,0 +1,21 @@
+VFS_PERF trace_mode=off lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=64.0 bytes/s=0 p50=14892927 p99=29019933 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=278.5 user_log_lines/op=0.03
+  statx n=3 samples=1152 ops/s=61.5 bytes/s=0 p50=45870967 p99=81543058 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=268.0 user_log_lines/op=0.05
+  read  n=1 samples=384 ops/s=58.6 bytes/s=3753 p50=15132097 p99=39140652 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=282.8 user_log_lines/op=1.04
+  read  n=3 samples=1152 ops/s=60.5 bytes/s=3872 p50=46201421 p99=85624324 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=276.0 user_log_lines/op=1.04
+  block rep=0 b_after_release=1 b_wait=383889758 b_done-release=27624215 unloaded=14586111
+  block rep=1 b_after_release=1 b_wait=761186777 b_done-release=31629275 unloaded=13457505
+  block rep=2 b_after_release=1 b_wait=743859854 b_done-release=39708980 unloaded=17030704
+[fail] BYTES: r=0 k=read n=1 c=0: digest 8bab826508e0911a is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=0 k=read n=3 c=0: digest 55c9e69cc7895a1a is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=0 k=read n=3 c=1: digest fa2e0aaec18c6e1a is not the fixture's feecba92d5c64d25
+[fail] BYTES: r=0 k=read n=3 c=2: digest fdc3718c973ee6e5 is not the fixture's e913624e719d4125
+[fail] BYTES: r=1 k=read n=1 c=0: digest b8e3f7a55bc7871a is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=1 k=read n=3 c=0: digest bd2f2f39765480e5 is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=1 k=read n=3 c=1: digest aca66d2a26981e1a is not the fixture's feecba92d5c64d25
+[fail] BYTES: r=1 k=read n=3 c=2: digest 7a7e38bb3b960965 is not the fixture's e913624e719d4125
+[fail] BYTES: r=2 k=read n=1 c=0: digest bd2f2f39765480e5 is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=2 k=read n=3 c=0: digest cd87dfbd7c2f21e5 is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=2 k=read n=3 c=1: digest 762324d61382efda is not the fixture's feecba92d5c64d25
+[fail] BYTES: r=2 k=read n=3 c=2: digest 0e39aa7db2b1f7da is not the fixture's e913624e719d4125
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=off result=fail failures=12

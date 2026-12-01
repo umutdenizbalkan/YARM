@@ -1,0 +1,27 @@
+VFS-PERF1: record
+
+The paired measurement and qualification of 931a71d1 (doc/KERNEL_UNLOCKING.md,
+VFS-PERF1; doc/VFS.md 3.5 points to it).
+
+- Qualification run 1 passed: 73 steps, the one nonzero exit the inherited
+  control-plane guards; every boot strict SMP2 on x86_64, AArch64 and RISC-V
+  (core, four interleaved off/on benchmark boots, both controls detected,
+  storage, lifetime, fd and mount regressions), D2 ok in all 33.
+- F12 logging closed: with the trace off VFS makes 0 NR 15 calls per
+  operation (4.000 per STATX and 3.034 per READ with it on or before the
+  gate) and carries no trace strings. In interleaved boots every off boot beat
+  every on boot on x86_64 (9-13%) and AArch64 (4-13%); on RISC-V the
+  difference is within the spread. The kernel console (268-764 lines per
+  operation) sets QEMU's latency floor.
+- F12 blocking recorded for VFS-SESSION1: a request to a healthy mount
+  completed after an unrelated held backend's release in 45 of 45
+  repetitions (and 12 of 12 in the supplementary run).
+- Accounting: four message transfers per operation, VFS's legs measured,
+  the client's and backend's from source; 11 copy sites for a 64-byte READ,
+  4 of them in VFS; no mapping; context switches and CPU time not measured.
+- A post-hoc x86_64 run (A, off, on, A back to back) showed the same image
+  varying 25% between consecutive boots, so only interleaved boots are
+  compared.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

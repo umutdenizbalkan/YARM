@@ -1,0 +1,13 @@
+[vfs-perf] building riscv64 artifacts with vfs-perf-witness
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=19167 30s after VP1_SEAL at 2026-12-01T15:53:24Z
+VFS_PERF trace_mode=off lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=5.0 bytes/s=0 p50=189776500 p99=354405200 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=748.0 user_log_lines/op=9.02
+  statx n=3 samples=1152 ops/s=5.8 bytes/s=0 p50=514417800 p99=889625000 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=660.5 user_log_lines/op=6.61
+  read  n=1 samples=384 ops/s=5.0 bytes/s=320 p50=194784200 p99=367222600 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=757.0 user_log_lines/op=10.18
+  read  n=3 samples=1152 ops/s=5.7 bytes/s=363 p50=527885500 p99=900148100 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=667.6 user_log_lines/op=7.68
+  block rep=0 b_after_release=1 b_wait=746556300 b_done-release=389671800 unloaded=112398200
+  block rep=1 b_after_release=1 b_wait=764616000 b_done-release=415789300 unloaded=180553200
+  block rep=2 b_after_release=1 b_wait=707993800 b_done-release=391024100 unloaded=273445500
+VFS_PERF_GRADE arch=riscv64 smp=2 trace=off result=ok failures=0
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=off result=ok

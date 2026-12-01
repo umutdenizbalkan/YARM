@@ -1,0 +1,1 @@
+dev2-x86_64-on: working tree before commit B, not strict, profile on. Grade ok: 4.0 NR 15/STATX, 3.03/READ, 5 trace format strings in vfs_server; STATX single 57.4 ops/s. Disposition: passing dev run, not qualification.

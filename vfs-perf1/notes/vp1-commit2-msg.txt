@@ -1,0 +1,31 @@
+VFS-PERF1: make VFS's per-request trace opt-in (F12, logging)
+
+Every routine success-path marker VFS printed per request (receipt,
+routing, backend forward and reply, descriptor open/close/state, grant
+relay and hold, dirfd notice) entered the kernel through NR 15 after
+formatting: about 4 calls per STATX and 3 per READ. They now go through
+vfs_trace!, which is yarm_user_rt::log_if!(REQUEST_TRACE, ...): with the
+new feature vfs-request-trace off (the default) the call is a dead branch,
+so its arguments are not evaluated, nothing is formatted and NR 15 is not
+entered. Errors, refusals, lifecycle and recovery events, mount
+administration and startup lines stay always logged, and VFS prints
+VFS_REQUEST_TRACE mode=on|off once at startup.
+
+- yarm-user-rt: log_if!, with hosted tests that a disabled trace neither
+  evaluates its arguments nor reaches the formatter.
+- The witnesses whose graders read the gated markers (fd, mount,
+  lifetime) build vfs-request-trace in every profile; the core smokes,
+  the D2 checker, the storage and read-path witnesses read none of them.
+- The benchmark smoke's profiles: off (default), on (the same image plus
+  vfs-request-trace), nc-trace-leak (the traced image graded as off) and
+  nc-wrong-bytes. Each run proves its mode four ways: the mode line, VFS's
+  own NR 15 counter over every phase, the per-request markers inside each
+  phase, and the trace format strings in the built vfs_server binary.
+  The grader also reports console lines per operation (measured).
+- scripts/vfs-perf-report.py pools graded boots into the paired
+  comparison, for VFS-SESSION1 to repeat.
+- doc/VFS.md 3.5: the gate, the marker inventory and its consumers, and
+  the synchronous loop.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

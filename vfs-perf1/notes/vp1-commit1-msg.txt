@@ -1,0 +1,36 @@
+VFS-PERF1: a reproducible VFS benchmark and cross-mount blocking witness
+
+Measure what an ordinary client pays to use the resident synchronous VFS,
+through the production path (client -> VFS -> ramfs and back, the
+vfs_client wrappers), and whether a held backend delays a healthy mount
+(finding F12, part 2). Default off (vfs-perf-witness); VFS's request path
+is unchanged by this commit.
+
+- ramfs (perf_witness.rs): every instance seeds a fixture (three 9216-byte
+  files and /ram/b/vp1-f0, byte(off) a fixed function of file and offset)
+  and answers init directly on its own endpoint: a hold backend (a STATX
+  of .../vp1-hold is acknowledged to init and its reply held until init's
+  release, which reaches the instance while VFS waits) and a client role
+  (init transfers its VFS SEND capability; RUN runs one timed phase,
+  DUMP logs the raw samples afterwards). Each client is its own process
+  with its own endpoint, so clients call VFS concurrently.
+- init (vfs_perf_witness.rs): mounts a second ramfs at /ram/b, spawns
+  three clients, runs the pre-declared workload (3 rounds; STATX, then
+  byte-checked 64-byte READs; 16 warm-up and 128 timed operations per
+  client; one client, then three released together) and three blocking
+  repetitions, reading VFS's own counters around every phase.
+- VFS (feature-gated counters only): requests, NR 6 backend calls,
+  backend receives, NR 7 replies, NR 21 queries and its NR 15 calls
+  (user-rt debug-log-count), answered to init's counter query before
+  anything is logged or counted for it.
+- scripts/qemu-vfs-perf-smoke.sh and scripts/grade-vfs-perf.py (rules
+  CORE PARAMS SEAL COUNTS BYTES SAMPLES VFS TRACE BLOCK LOST, 20-case
+  self-test; the grader recomputes every digest from the fixture). NC
+  wrong-bytes: ramfs corrupts every 37th READ completion and the clients
+  stop checking, so only the digest catches it.
+- RISC-V: the vfs-perf-witness workload owes four more image-11 spawns
+  and one NR 6 delivery line per IPCCALL_DELIVER_SPLIT_OK (obligations,
+  census case, fixture, census tests).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

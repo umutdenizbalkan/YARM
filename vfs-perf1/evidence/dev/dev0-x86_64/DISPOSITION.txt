@@ -1,0 +1,1 @@
+dev0-x86_64: first benchmark boot (working tree before commit A; not strict). Benchmark and blocking ran to VP1_SEAL ok, core smoke rc 0. No grader existed yet; VP1_BLOCK overran the 192-byte record (truncated) and VP1_S used 12 values per line. Disposition: superseded; VP1_BLOCK split into VP1_BLOCK_T/_D, 10 samples per line, grader written.

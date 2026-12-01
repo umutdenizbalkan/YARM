@@ -1,0 +1,10 @@
+VFS_PERF trace_mode=ungated lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=51.2 bytes/s=0 p50=18675216 p99=30014448 vfs_nr15/op=4.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=559.1 user_log_lines/op=4.89
+  statx n=3 samples=1152 ops/s=58.8 bytes/s=0 p50=46241776 p99=82799328 vfs_nr15/op=4.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=545.8 user_log_lines/op=4.74
+  read  n=1 samples=384 ops/s=56.0 bytes/s=3587 p50=15166896 p99=31608208 vfs_nr15/op=3.034 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=554.6 user_log_lines/op=4.82
+  read  n=3 samples=1152 ops/s=53.8 bytes/s=3446 p50=51354032 p99=84175200 vfs_nr15/op=3.034 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=585.6 user_log_lines/op=4.86
+  block rep=0 b_after_release=1 b_wait=364365920 b_done-release=31513920 unloaded=17353968
+  block rep=1 b_after_release=1 b_wait=337720160 b_done-release=28127920 unloaded=24485600
+  block rep=2 b_after_release=1 b_wait=354071456 b_done-release=28171120 unloaded=19653824
+[fail] TRACE: the boot's VFS trace mode is ungated, expected on
+VFS_PERF_GRADE arch=aarch64 smp=2 trace=ungated result=fail failures=1

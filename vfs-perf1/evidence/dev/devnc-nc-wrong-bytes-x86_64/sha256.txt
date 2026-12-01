@@ -1,0 +1,3 @@
+af2f765ad45bed2d0f3c0b9ec10e4ef2af7d4a3cc41c65d6e53fe742e0e91372  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-wt/../vp1-runs/devnc-nc-wrong-bytes-x86_64/boot.log
+6d28c5bcc6bc3fd7f79445a085161bed298f8cf2f14d531dbe6777eacd98e1c2  build-x86_64/kernel_boot.elf
+1e25d1dfba4053e1ecbb19825406b8e8cf4a21d904c1fa2df35b36205587f583  build-x86_64/initramfs-core.cpio

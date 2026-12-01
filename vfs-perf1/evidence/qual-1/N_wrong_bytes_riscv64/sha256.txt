@@ -1,0 +1,3 @@
+10b204dbdbed267dd4ead491dfde9a901a93268dce49fd669147d9ce2e81d028  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-evidence/qual-1/N_wrong_bytes_riscv64/boot.log
+c31950a22345dd53295cc181ed1128feadda5c9a64e5e38fa776488903280848  build-riscv64/yarm-riscv64.bin
+5da32d1ddc8b6fab3731bc278ef0ecac2a986bdf2e7c5dcca61f50724f8d936c  build-riscv64/initramfs-core.cpio

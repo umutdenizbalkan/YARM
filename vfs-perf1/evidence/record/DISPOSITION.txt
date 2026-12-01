@@ -1,0 +1,3 @@
+record (commit 34522275 on wip/vfs-perf1, docs only on top of 931a71d1): contract gates, doc
+enforcement, codec freeze, fmt, the doc-reading guards and vfs_perf_scope, hosted lib (6818 passed)
+and integration (7246 passed, 0 failed), all rc 0.

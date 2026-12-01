@@ -1,0 +1,9 @@
+VFS_PERF trace_mode=ungated lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=67.1 bytes/s=0 p50=13968350 p99=30800022 vfs_nr15/op=4.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000
+  statx n=3 samples=1152 ops/s=70.7 bytes/s=0 p50=39026174 p99=71808716 vfs_nr15/op=4.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000
+  read  n=1 samples=384 ops/s=70.7 bytes/s=4526 p50=13231908 p99=30786997 vfs_nr15/op=3.034 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000
+  read  n=3 samples=1152 ops/s=69.0 bytes/s=4414 p50=40035691 p99=80091404 vfs_nr15/op=3.034 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986
+  block rep=0 b_after_release=1 b_wait=468801457 b_done-release=34602576 unloaded=11540305
+  block rep=1 b_after_release=1 b_wait=736236678 b_done-release=29329297 unloaded=20868897
+  block rep=2 b_after_release=1 b_wait=341425653 b_done-release=26240366 unloaded=17635166
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=ungated result=ok failures=0

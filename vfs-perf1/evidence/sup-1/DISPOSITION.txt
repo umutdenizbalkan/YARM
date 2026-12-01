@@ -1,0 +1,6 @@
+sup-1: SUPPLEMENTARY, post hoc (outside the pre-declared plan), run after base-2 because base-2's
+x86_64 boot ran faster than qual-1's off boots. x86_64 only, strict SMP2, back to back:
+S1 A(bench), S2 C(off), S3 C(on), S4 A(bench); runner vp1_sup.sh. Each grade 0 failures, core smoke
+rc 0, D2 ok; blocking 12/12. STATX one client: 52.4, 69.0, 59.7, 65.6 ops/s: the same image varies
+~25% between consecutive boots, and off beat on (and both A boots) in every kind. A check on the
+comparison only; not pooled into the record's results.

@@ -1,0 +1,20 @@
+# VFS-PERF1 pre-declared before any qualification or baseline measurement (2026-12-01T13:02:08Z)
+candidate C=931a71d12068f4b5da53f5facd641946866e2f9f tree=4944d6054dcb52e65203e8cdc9f0e7198973cc4f; baseline commit A=9d31d82f2adff5d790d79af965edfecf4b2a5df4; base c9355188
+runner fc558ecd433c410d770d5881f95eb99110cd1677412edbbe74375c02abd92279  vp1_qual.sh
+50fa77f9aace1935d742fbb8a7ed16fe296395bbb28b91d7d66ec39c04e46f45  scripts/qemu-vfs-perf-smoke.sh (at C)
+7236e1d652f7a374c9a94ddc3ff6daa6e57d39723e8a3fc4b442a8f6fb9ea981  scripts/grade-vfs-perf.py (at C)
+c24cb58852e1219bd0d723aeae576a0be55ea2582c47bf00c66c1a51b8e9c5c3  scripts/vfs-perf-report.py (at C)
+4672bd8a2a5a7f9fbaf23776477207d31214abbc582eb4a3fb7afdffe1488891  crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs (at C)
+cc7b7dd21e55d2b5ca0aab380c288e58a98e3dcc8d05bfc55a053669d985e9ca  crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs (at C)
+workload (constants in perf_witness.rs / vfs_perf_witness.rs, mirrored in grade-vfs-perf.py WORKLOAD and pinned by tests/vfs_perf_scope.rs):
+  clients=3 (separate ramfs_srv processes, each its own endpoint), rounds=3 per boot
+  per round, per kind: single (client 0) then concurrent (3 clients released together at start_at = now + 20 ms)
+  kinds: STATX of /ram/vp1-f<c> (metadata), READ of 64 bytes from /ram/vp1-f<c> (byte-checked; digest recomputed by the grader)
+  per client per phase: 16 warm-up operations (untimed), 128 timed operations
+  blocking: 3 repetitions per boot; unloaded B (STATX /ram/b/vp1-f0) first, then A (STATX /ram/vp1-hold) held at backend /ram/, B issued, release after 300 ms
+  clock: CLOCK_MONOTONIC via NR 18, nanoseconds, read by the client around each operation
+sample plan:
+  baseline (commit A, pre-gate VFS): 1 strict SMP2 boot per port (P_base)
+  qualification (C): per port 4 strict SMP2 benchmark boots interleaved off, on, off, on (P1..P4) + 2 controls (nc-trace-leak, nc-wrong-bytes)
+  => per port and mode: 2 boots x 3 rounds x 128 = 768 single-client samples and 2304 concurrent samples per kind
+  every QEMU step runs alone; no build or test runs concurrently with a measurement boot

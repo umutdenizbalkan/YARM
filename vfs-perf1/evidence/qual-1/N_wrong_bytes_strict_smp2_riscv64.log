@@ -1,0 +1,25 @@
+[vfs-perf] building riscv64 artifacts with vfs-perf-witness,vfs-perf-nc-wrong-bytes
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=27913 30s after VP1_SEAL at 2026-12-01T16:55:07Z
+VFS_PERF trace_mode=off lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=5.2 bytes/s=0 p50=189941500 p99=331854400 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=748.5 user_log_lines/op=9.09
+  statx n=3 samples=1152 ops/s=5.6 bytes/s=0 p50=526543200 p99=871516600 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=664.4 user_log_lines/op=6.71
+  read  n=1 samples=384 ops/s=5.4 bytes/s=346 p50=177237400 p99=356965200 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=748.3 user_log_lines/op=10.03
+  read  n=3 samples=1152 ops/s=5.7 bytes/s=367 p50=516341000 p99=830672400 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=665.5 user_log_lines/op=7.70
+  block rep=0 b_after_release=1 b_wait=760532200 b_done-release=392251900 unloaded=221976900
+  block rep=1 b_after_release=1 b_wait=676258300 b_done-release=335727500 unloaded=223821800
+  block rep=2 b_after_release=1 b_wait=690496100 b_done-release=296811100 unloaded=207262200
+[fail] BYTES: r=0 k=read n=1 c=0: digest 8bab826508e0911a is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=0 k=read n=3 c=0: digest 55c9e69cc7895a1a is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=0 k=read n=3 c=1: digest fa2e0aaec18c6e1a is not the fixture's feecba92d5c64d25
+[fail] BYTES: r=0 k=read n=3 c=2: digest fdc3718c973ee6e5 is not the fixture's e913624e719d4125
+[fail] BYTES: r=1 k=read n=1 c=0: digest b8e3f7a55bc7871a is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=1 k=read n=3 c=0: digest bd2f2f39765480e5 is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=1 k=read n=3 c=1: digest aca66d2a26981e1a is not the fixture's feecba92d5c64d25
+[fail] BYTES: r=1 k=read n=3 c=2: digest 7a7e38bb3b960965 is not the fixture's e913624e719d4125
+[fail] BYTES: r=2 k=read n=1 c=0: digest bd2f2f39765480e5 is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=2 k=read n=3 c=0: digest cd87dfbd7c2f21e5 is not the fixture's 3dc57e15d3d6d725
+[fail] BYTES: r=2 k=read n=3 c=1: digest 809780bee53aa11a is not the fixture's feecba92d5c64d25
+[fail] BYTES: r=2 k=read n=3 c=2: digest 191dac68010ed95a is not the fixture's e913624e719d4125
+VFS_PERF_GRADE arch=riscv64 smp=2 trace=off result=fail failures=12
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=nc-wrong-bytes result=ok control_detected=1 rule=BYTES

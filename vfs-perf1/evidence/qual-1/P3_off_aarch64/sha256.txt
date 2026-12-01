@@ -1,0 +1,3 @@
+4ecf5d364da5c34455618e8a395de6769fa29d077555b2a90e288d038adccfae  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-evidence/qual-1/P3_off_aarch64/boot.log
+4d1be21bf4c0e2c2d0902d892307bd30f46d295da40053d09d281cbfe7440ffe  build-aarch64/yarm-aarch64.bin
+5a4ec83befb703abaa2e9c36f599520ecd325617b235383c8ec9ef1e29548ce4  build-aarch64/initramfs-core.cpio

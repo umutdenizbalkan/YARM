@@ -1,0 +1,1 @@
+devnc-nc-trace-leak-x86_64: working tree = commit B, not strict. The traced image graded as off: TRACE failed on the mode line, the binary strings, VFS's NR 15 counter and the markers in every phase. Disposition: control detected (dry run, not qualification).

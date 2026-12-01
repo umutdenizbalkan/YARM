@@ -1,0 +1,3 @@
+f32d5554da2c28d4f23ce71b760aeaa4b30bc5714d56334f89975d2d5136c2db  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-evidence/sup-1/S3_on_x86_64/boot.log
+42cf78c58d20fbda50133a8076640a96b9b97323954ee3aa2549992ed7c6d68d  build-x86_64/kernel_boot.elf
+fe5f6c085563c3d0a9da11da18211a2e2cbb03a81778f057bb1c47ae73984061  build-x86_64/initramfs-core.cpio

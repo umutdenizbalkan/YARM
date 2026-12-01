@@ -1,0 +1,9 @@
+vp1 qual base-2 mode=baseline start 2026-12-01T18:22:41Z C=9d31d82f2adff5d790d79af965edfecf4b2a5df4 BASE=c9355188f5b0d54e1e29842313aa36baa2bf13d3 FROM=P_base ONLY_ARCH=all runner=fc558ecd433c410d
+candidate tree 7943985cecb5416b4f113a56278b7c8a3bbabd15 parent c9355188f5b0d54e1e29842313aa36baa2bf13d3
+=== P_base_strict_smp2_x86_64 [9d31d82f2adf porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-evidence/base-2/P_base_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 bench (start 18:22:41)
+P_base_strict_smp2_x86_64 rc=0 secs=171 free=9.6G
+=== P_base_strict_smp2_aarch64 [9d31d82f2adf porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-evidence/base-2/P_base_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 bench (start 18:25:38)
+P_base_strict_smp2_aarch64 rc=0 secs=197 free=11G
+=== P_base_strict_smp2_riscv64 [9d31d82f2adf porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-evidence/base-2/P_base_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 bench (start 18:28:56)
+P_base_strict_smp2_riscv64 rc=0 secs=730 free=11G
+vp1 qual base-2 done 2026-12-01T18:41:07Z

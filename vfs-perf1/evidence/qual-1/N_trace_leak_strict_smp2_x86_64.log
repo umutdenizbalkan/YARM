@@ -1,0 +1,27 @@
+[vfs-perf] building x86_64 artifacts with vfs-perf-witness,vfs-request-trace,timer-contract-witness
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=2713 30s after VP1_SEAL at 2026-12-01T13:40:10Z
+VFS_PERF trace_mode=on lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=54.4 bytes/s=0 p50=18040770 p99=36402012 vfs_nr15/op=4.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=295.1 user_log_lines/op=4.05
+  statx n=3 samples=1152 ops/s=52.0 bytes/s=0 p50=56562958 p99=98916447 vfs_nr15/op=4.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=284.1 user_log_lines/op=4.06
+  read  n=1 samples=384 ops/s=54.6 bytes/s=3494 p50=17309332 p99=41472805 vfs_nr15/op=3.034 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=295.3 user_log_lines/op=4.09
+  read  n=3 samples=1152 ops/s=55.8 bytes/s=3571 p50=50421810 p99=93293430 vfs_nr15/op=3.034 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=287.8 user_log_lines/op=4.07
+  block rep=0 b_after_release=1 b_wait=427241754 b_done-release=28906962 unloaded=18160827
+  block rep=1 b_after_release=1 b_wait=569510813 b_done-release=26602784 unloaded=14712364
+  block rep=2 b_after_release=1 b_wait=775501927 b_done-release=42464784 unloaded=10970783
+[fail] TRACE: the boot's VFS trace mode is on, expected off
+[fail] TRACE: trace off, but the built vfs_server carries 5 trace format strings
+[fail] TRACE: r=0 k=statx n=1: trace off, but VFS made 576 NR 15 calls and 576 per-request markers are in the phase
+[fail] TRACE: r=0 k=statx n=3: trace off, but VFS made 1728 NR 15 calls and 1728 per-request markers are in the phase
+[fail] TRACE: r=0 k=read n=1: trace off, but VFS made 443 NR 15 calls and 443 per-request markers are in the phase
+[fail] TRACE: r=0 k=read n=3: trace off, but VFS made 1329 NR 15 calls and 1329 per-request markers are in the phase
+[fail] TRACE: r=1 k=statx n=1: trace off, but VFS made 576 NR 15 calls and 576 per-request markers are in the phase
+[fail] TRACE: r=1 k=statx n=3: trace off, but VFS made 1728 NR 15 calls and 1728 per-request markers are in the phase
+[fail] TRACE: r=1 k=read n=1: trace off, but VFS made 443 NR 15 calls and 443 per-request markers are in the phase
+[fail] TRACE: r=1 k=read n=3: trace off, but VFS made 1329 NR 15 calls and 1329 per-request markers are in the phase
+[fail] TRACE: r=2 k=statx n=1: trace off, but VFS made 576 NR 15 calls and 576 per-request markers are in the phase
+[fail] TRACE: r=2 k=statx n=3: trace off, but VFS made 1728 NR 15 calls and 1728 per-request markers are in the phase
+[fail] TRACE: r=2 k=read n=1: trace off, but VFS made 443 NR 15 calls and 443 per-request markers are in the phase
+[fail] TRACE: r=2 k=read n=3: trace off, but VFS made 1329 NR 15 calls and 1329 per-request markers are in the phase
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=on result=fail failures=14
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=nc-trace-leak result=ok control_detected=1 rule=TRACE

@@ -1,0 +1,1 @@
+dev1-x86_64: working tree before commit A, not strict, pre-gate VFS. Grade ok (ungated): STATX single 49.5 ops/s, VFS 4.0 NR 15/STATX, 3.03/READ; B completed after A's release in 3/3 repetitions. Disposition: passing dev run, not qualification.

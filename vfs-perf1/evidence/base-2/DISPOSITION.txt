@@ -1,0 +1,6 @@
+base-2 (commit A 9d31d82f, the pre-gate VFS): the baseline. One strict SMP2 benchmark boot per port
+(profile bench), each grade 0 failures, strict core smoke rc 0, D2 ok. trace_mode=ungated (no mode
+line): 4.000 NR 15 per STATX and 3.034 per READ. regrade-C.* in each boot directory: the same boot
+log graded afterwards by the candidate's grader (--trace-expect on) only to obtain console lines per
+operation (A's grader predates that count); its one failure is TRACE on the missing mode line,
+expected for a pre-gate image. Not used for anything else.

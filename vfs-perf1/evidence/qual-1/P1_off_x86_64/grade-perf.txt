@@ -1,0 +1,9 @@
+VFS_PERF trace_mode=off lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=56.1 bytes/s=0 p50=17177128 p99=34660571 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=279.1 user_log_lines/op=0.05
+  statx n=3 samples=1152 ops/s=58.3 bytes/s=0 p50=49866562 p99=86387474 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=268.0 user_log_lines/op=0.05
+  read  n=1 samples=384 ops/s=52.9 bytes/s=3387 p50=18030640 p99=44621627 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=283.2 user_log_lines/op=1.05
+  read  n=3 samples=1152 ops/s=57.1 bytes/s=3651 p50=50892916 p99=83865506 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=275.9 user_log_lines/op=1.04
+  block rep=0 b_after_release=1 b_wait=649558299 b_done-release=43729610 unloaded=21064764
+  block rep=1 b_after_release=1 b_wait=714862216 b_done-release=33758872 unloaded=18790569
+  block rep=2 b_after_release=1 b_wait=752766057 b_done-release=45453559 unloaded=16449355
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=off result=ok failures=0

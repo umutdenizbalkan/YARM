@@ -1,0 +1,29 @@
+ tests/riscv_split_census.rs                        |  78 +++
+ tests/vfs_perf_scope.rs                            | 299 ++++++++++++
+ 26 files changed, 2654 insertions(+), 21 deletions(-)
+Cargo.toml
+crates/yarm-control-plane-servers/Cargo.toml
+crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs
+crates/yarm-control-plane-servers/src/control_plane/vfs/mod.rs
+crates/yarm-control-plane-servers/src/control_plane/vfs/router.rs
+crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs
+crates/yarm-driver-servers/Cargo.toml
+crates/yarm-fs-servers/Cargo.toml
+crates/yarm-fs-servers/src/fs/ramfs/mod.rs
+crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs
+crates/yarm-fs-servers/src/fs/ramfs/service.rs
+crates/yarm-user-rt/Cargo.toml
+crates/yarm-user-rt/src/lib.rs
+doc/VFS.md
+scripts/fixtures/riscv-workload/vfs-perf-witness.txt
+scripts/grade-vfs-perf.py
+scripts/qemu-riscv64-core-smoke.sh
+scripts/qemu-vfs-fd-witness-smoke.sh
+scripts/qemu-vfs-lifetime-witness-smoke.sh
+scripts/qemu-vfs-mount-witness-smoke.sh
+scripts/qemu-vfs-perf-smoke.sh
+scripts/riscv64-workload-obligations.py
+scripts/vfs-perf-report.py
+tests/riscv_split_census.rs
+tests/vfs_perf_scope.rs

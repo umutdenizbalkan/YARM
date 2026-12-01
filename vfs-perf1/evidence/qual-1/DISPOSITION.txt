@@ -1,0 +1,9 @@
+qual-1 (candidate 931a71d1): PASSED, the qualifying run. 73 steps; the one nonzero exit is
+H4_crate_control_plane (rc 101: sup_l5b and sup_l6b, inherited, fail identically on c9355188).
+Every live step strict SMP2 on x86_64, AArch64, RISC-V: core boot (VFS_REQUEST_TRACE mode=off),
+P1_off/P2_on/P3_off/P4_on benchmark boots (grade 0 failures), N_trace_leak (TRACE detected),
+N_wrong_bytes (BYTES detected), W_st1, W_life, W_fd, W_1b regressions. D2 ok in all 33 boots
+(7 races, all recovered). Its P1-P4 samples are the pooled results in the record.
+The first two background waiters on this run stopped at their 2 h limit (re-armed); the second
+reported DONE early because its completion pattern matched "; done" in a logged command (fixed
+by anchoring the pattern); the run itself was never interrupted.

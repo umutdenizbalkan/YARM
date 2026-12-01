@@ -1,0 +1,3 @@
+05429c91aa42f695c9030c2d1d1473fa35c42dfdc674d4b2cc7268b75be5b84e  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vp1-wt/../vp1-runs/dev2-x86_64-on/boot.log
+bbd3e43b91982b081719c6cd01383878cdd4cfd1cde10776cea0af90a0d8916f  build-x86_64/kernel_boot.elf
+c2a43d21a828e0619ac9a61cb6b8f275e28456563079f7b0c614e220bbdadc65  build-x86_64/initramfs-core.cpio

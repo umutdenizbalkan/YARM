@@ -1,0 +1,10 @@
+vp1 sup sup-1 start 2026-12-01T18:42:31Z A=9d31d82f2adff5d790d79af965edfecf4b2a5df4 C=931a71d12068f4b5da53f5facd641946866e2f9f runner=bfd6774d9e91891a
+=== S1_base_x86_64 [9d31d82f2adf porcelain=0] profile=bench (start 18:42:31)
+S1_base_x86_64 rc=0 secs=169 free=9.5G
+=== S2_off_x86_64 [931a71d12068 porcelain=0] profile=off (start 18:45:25)
+S2_off_x86_64 rc=0 secs=169 free=9.5G
+=== S3_on_x86_64 [931a71d12068 porcelain=0] profile=on (start 18:48:20)
+S3_on_x86_64 rc=0 secs=156 free=9.4G
+=== S4_base_x86_64 [9d31d82f2adf porcelain=0] profile=bench (start 18:51:01)
+S4_base_x86_64 rc=0 secs=175 free=9.3G
+vp1 sup sup-1 done 2026-12-01T18:54:01Z

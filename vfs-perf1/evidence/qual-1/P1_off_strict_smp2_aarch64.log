@@ -1,0 +1,12 @@
+[vfs-perf] building aarch64 artifacts with vfs-perf-witness
+[vfs-perf] booting QEMU -smp 2
+VFS_PERF trace_mode=off lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=67.5 bytes/s=0 p50=13093392 p99=27943136 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=468.7 user_log_lines/op=0.66
+  statx n=3 samples=1152 ops/s=62.8 bytes/s=0 p50=45962816 p99=69455200 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=464.4 user_log_lines/op=0.72
+  read  n=1 samples=384 ops/s=58.8 bytes/s=3762 p50=15606480 p99=27479056 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=492.0 user_log_lines/op=1.73
+  read  n=3 samples=1152 ops/s=58.0 bytes/s=3715 p50=49030736 p99=75084176 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=522.4 user_log_lines/op=1.77
+  block rep=0 b_after_release=1 b_wait=338922944 b_done-release=22895872 unloaded=12353888
+  block rep=1 b_after_release=1 b_wait=348700608 b_done-release=23669120 unloaded=11880768
+  block rep=2 b_after_release=1 b_wait=356114928 b_done-release=24027184 unloaded=12830064
+VFS_PERF_GRADE arch=aarch64 smp=2 trace=off result=ok failures=0
+VFS_PERF_SMOKE arch=aarch64 smp=2 profile=off result=ok

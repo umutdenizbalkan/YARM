@@ -1,0 +1,1 @@
+dev2-x86_64-off: working tree before commit B (trace gate), not strict, profile off. Grade ok: VFS made 0 NR 15 calls in every phase, vfs_server carries 0 trace format strings; STATX single 59.6 ops/s. Revealed ~280 console lines per operation from the kernel, which led to the console_lines/op measurement. Disposition: passing dev run, not qualification.
