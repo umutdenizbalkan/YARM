@@ -1609,6 +1609,42 @@ fn handle_ipc_recv_result_with_empty_error(
     received: Option<Message>,
     empty_error: SyscallError,
 ) -> Result<(), SyscallError> {
+    // STORAGE-TRANSPORT1 (D2 rule Q): the message is consumed on every path below, so the
+    // outcome of the body is exactly whether it reached the receiver.
+    let receiver = received.map(|msg| (current_tid(kernel).unwrap_or(0), msg));
+    let result = handle_ipc_recv_result_body(
+        kernel,
+        frame,
+        endpoint,
+        user_ptr,
+        user_len,
+        meta_ptr,
+        meta_len,
+        received,
+        empty_error,
+    );
+    if let Some((tid, msg)) = receiver {
+        if result.is_ok() {
+            crate::kernel::ipc::note_queued_delivery(tid, &msg, "broad");
+        } else {
+            crate::kernel::ipc::note_queued_take_rolled_back(tid, &msg, "broad");
+        }
+    }
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+fn handle_ipc_recv_result_body(
+    kernel: &mut KernelState,
+    frame: &mut TrapFrame,
+    endpoint: CapObject,
+    user_ptr: usize,
+    user_len: usize,
+    meta_ptr: usize,
+    meta_len: usize,
+    received: Option<Message>,
+    empty_error: SyscallError,
+) -> Result<(), SyscallError> {
     match received {
         Some(msg) => {
             let recv_meta_flags = if (msg.flags & Message::FLAG_REPLY_CAP) != 0 {

@@ -189,8 +189,10 @@ pub(crate) fn provision_service_endpoint_locked(
     if generation == 0 {
         generation = 1;
     }
-    let endpoint = Endpoint::new_with_mode(request.max_depth, request.mode)
+    let mut endpoint = Endpoint::new_with_mode(request.max_depth, request.mode)
         .map_err(|_| KernelError::WrongObject)?;
+    // STORAGE-TRANSPORT1 (D2 rule Q): the incarnation names its queue identities.
+    endpoint.set_trace_identity(slot, generation);
     ipc.endpoint_generations[slot] = generation;
     ipc.endpoints[slot] = Some(store_kernel_value(endpoint));
 

@@ -10401,6 +10401,7 @@ impl SharedKernel {
             frame.set_arg(SYSCALL_ARG_INLINE_PAYLOAD0, words[0]);
             frame.set_arg(SYSCALL_ARG_INLINE_PAYLOAD1, words[1]);
             crate::yarm_log!("YARM_RECV_CORE_LIVE kind=kernel_plain");
+            crate::kernel::ipc::note_queued_delivery(receiver_tid, &delivery.msg, "kernel_plain");
             return RecvQueuedSplitPhaseA::Completed(Ok(()));
         }
 
@@ -10496,6 +10497,11 @@ impl SharedKernel {
                 frame.set_arg(SYSCALL_ARG_INLINE_PAYLOAD0, words[0]);
                 frame.set_arg(SYSCALL_ARG_INLINE_PAYLOAD1, words[1]);
                 crate::yarm_log!("YARM_RECV_CORE_LIVE kind=kernel_plain");
+                crate::kernel::ipc::note_queued_delivery(
+                    receiver_tid,
+                    &delivery.msg,
+                    "kernel_plain",
+                );
                 RecvQueuedSplitPhaseA::Completed(Ok(()))
             }
             RecvWritebackPlan::UserMemory { .. } | RecvWritebackPlan::UserMemoryV2 { .. } => {
@@ -12149,17 +12155,32 @@ impl SharedKernel {
                         crate::yarm_log!("IPC_RECV_BOUNDARY_USER_COPY_SEAM_OK kind=user_plain");
                         crate::yarm_log!("YARM_RECV_CORE_LIVE kind=user_plain");
                         crate::yarm_log!("IPC_RECV_BOUNDARY_SPLIT_DONE result=ok");
+                        crate::kernel::ipc::note_queued_delivery(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain",
+                        );
                         Ok(())
                     }
                     RecvUserWritebackOutcome::UndersizedBuffer => {
                         // §58: rollback materialized cap (matches legacy in-lock arm).
                         let _ = rollback_cap(self, frame);
+                        crate::kernel::ipc::note_queued_take_rolled_back(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain_undersize",
+                        );
                         Err(TrapHandleError::Syscall(SyscallError::InvalidArgs))
                     }
                     RecvUserWritebackOutcome::CopyFault { user_ptr } => {
                         // No rollback on payload copy fault (§54/§58) — fault record + frame
                         // error. U3 (203C): the rank-1 -> rank-8 transaction below replaces the
                         // broad re-entry; same record, same frame encoding, same ignored result.
+                        crate::kernel::ipc::note_queued_take_rolled_back(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain_copy_fault",
+                        );
                         let _ = self.record_recv_boundary_user_fault_split(cpu, frame, user_ptr);
                         Ok(())
                     }
@@ -12184,10 +12205,20 @@ impl SharedKernel {
                         // same live path, same meaning).
                         crate::yarm_log!("IPC_RECV_V2_META_QUEUED_SPLIT_OK len=40");
                         crate::yarm_log!("IPC_RECV_BOUNDARY_SPLIT_DONE result=ok");
+                        crate::kernel::ipc::note_queued_delivery(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain_v2",
+                        );
                         Ok(())
                     }
                     RecvV2WritebackOutcome::PayloadUndersized => {
                         crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=payload_undersized");
+                        crate::kernel::ipc::note_queued_take_rolled_back(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain_v2_undersize",
+                        );
                         if rollback_cap(self, frame) {
                             // Stage 156 IPC oracle: rollback on queued-split undersize.
                             crate::yarm_log!(
@@ -12199,6 +12230,11 @@ impl SharedKernel {
                     }
                     RecvV2WritebackOutcome::MetaCopyFault { .. } => {
                         crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=meta_fault");
+                        crate::kernel::ipc::note_queued_take_rolled_back(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain_v2_meta_fault",
+                        );
                         if rollback_cap(self, frame) {
                             // Stage 156 IPC oracle: rollback on queued-split meta fault.
                             crate::yarm_log!(
@@ -12213,6 +12249,11 @@ impl SharedKernel {
                         // class-neutral transaction the plain arm uses — the two fault records
                         // were byte-identical and now share one implementation.
                         crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=payload_fault");
+                        crate::kernel::ipc::note_queued_take_rolled_back(
+                            pending.receiver_tid,
+                            &pending.msg,
+                            "user_plain_v2_payload_fault",
+                        );
                         let _ = self.record_recv_boundary_user_fault_split(cpu, frame, user_ptr);
                         Ok(())
                     }
@@ -12407,6 +12448,14 @@ impl SharedKernel {
             "CAP_TRANSFER_BOUNDARY_SEAM_BEGIN kind=ordinary receiver_tid={}",
             pending.receiver_tid
         );
+        // D2 rule Q: every failure below consumed the taken message without delivering it.
+        let rolled = |site: &str| {
+            crate::kernel::ipc::note_queued_take_rolled_back(
+                pending.receiver_tid,
+                &pending.msg,
+                site,
+            )
+        };
 
         let snap = TransferCapSnapshot {
             receiver_cnode: pending.receiver_cnode,
@@ -12457,6 +12506,7 @@ impl SharedKernel {
                 crate::yarm_log!(
                     "CAP_TRANSFER_BOUNDARY_SEAM_DEFERRED reason=unexpected_reply_object"
                 );
+                rolled("reply_object");
                 return Err(TrapHandleError::Syscall(Self::queued_reply_cap_refusal(
                     pending.source_cap.0,
                     pending.receiver_tid,
@@ -12467,6 +12517,7 @@ impl SharedKernel {
                 // WrongObject, StaleCapability, MissingRight, …). The envelope was
                 // already consumed in Phase A — identical to the legacy arm, whose
                 // materialize failure also leaves the envelope consumed.
+                rolled("ordinary_cap_materialize");
                 return Err(TrapHandleError::Syscall(SyscallError::from(e)));
             }
         };
@@ -12485,6 +12536,7 @@ impl SharedKernel {
                 pending.receiver_tid,
                 crate::kernel::capabilities::CapId(local_cap),
             );
+            rolled("ordinary_cap_ret_lane");
             return Err(TrapHandleError::Syscall(SyscallError::Internal));
         }
 
@@ -21458,6 +21510,156 @@ mod tests {
                 "the raced message must still be there for the fallback to take"
             );
         });
+    }
+
+    /// STORAGE-TRANSPORT1 (D2 rule Q) — **the qual-4b race, with its identity.**
+    ///
+    /// A receiver blocks; before it publishes, the replier's QUEUED REPLY lands on its endpoint
+    /// (`enqueue_reply_into_endpoint_locked`, the enqueue every queued reply ends in) — and, as the
+    /// control, a second reply byte-identical to the first: same sender, same receiver, same
+    /// endpoint, same kind. The publish loses, the unwind restores, and the restored receive takes
+    /// through the split take. What the D2 checker needs is that each take carries the identity
+    /// the endpoint stamped at ITS enqueue:
+    ///
+    /// * both identities name this endpoint's index and generation;
+    /// * they differ, and the take order is the enqueue order (FIFO);
+    /// * the two messages are still EQUAL as messages (the identity is not part of equality);
+    /// * a refused enqueue (full queue) assigns no identity.
+    #[test]
+    fn st1_q_raced_queued_replies_carry_their_own_endpoint_identity() {
+        use crate::kernel::boot::{
+            EndpointWaiterRecord, IpcEndpointRecvResult, ReceiverWaiterIdentity,
+        };
+        use crate::kernel::ipc::{Message, ThreadId, queue_tag_parts};
+        use crate::kernel::recv_waiter_split::PublishWaiterOutcome;
+        use crate::kernel::task::{BlockedRecvState, RecvAbiVariant};
+
+        let kernel = SharedKernel::new(Bootstrap::init().expect("init"));
+        let cpu = CpuId(0);
+        let (endpoint_idx, generation, recv_cap) = kernel.with(|state| {
+            state.register_task(1).expect("replier task");
+            let (_eid, _send_cap, recv_cap) = state.create_endpoint(4).expect("endpoint");
+            let object = state
+                .current_task_capability(recv_cap)
+                .expect("recv cap")
+                .object;
+            let crate::kernel::capabilities::CapObject::Endpoint { index, generation } = object
+            else {
+                panic!("recv cap must name an endpoint")
+            };
+            (index, generation, recv_cap)
+        });
+        let (receiver_asid, victim_priority, _) =
+            kernel.recv_block_phase_a_split(cpu, 0).expect("phase A");
+        let wait_generation = kernel
+            .recv_block_phase_b_split(
+                0,
+                receiver_asid,
+                recv_cap,
+                None,
+                Some(BlockedRecvState {
+                    recv_cap,
+                    payload_user_ptr: 0x1000,
+                    payload_user_len: 128,
+                    meta_user_ptr: 0x2000,
+                    meta_user_len: 40,
+                    recv_abi: RecvAbiVariant::RecvV2,
+                }),
+            )
+            .expect("phase B");
+
+        // THE RACE: two identical queued replies from tid 1, after the block, before the publish.
+        let reply = Message::new(1, b"reg-begin-reply").expect("reply");
+        for _ in 0..2 {
+            kernel
+                .with_ipc_split_mut(|ipc| {
+                    crate::kernel::boot::enqueue_reply_into_endpoint_locked(
+                        ipc,
+                        endpoint_idx,
+                        reply,
+                    )
+                })
+                .expect("queued reply");
+        }
+        let (outcome, _reserved) = kernel.recv_block_phase_c_split(
+            endpoint_idx,
+            EndpointWaiterRecord::new(
+                ReceiverWaiterIdentity::new(ThreadId(0), receiver_asid),
+                wait_generation,
+            ),
+            recv_cap,
+            false,
+        );
+        assert_eq!(outcome, PublishWaiterOutcome::QueueNonEmpty);
+        assert_eq!(
+            kernel.recv_block_unwind_exact_split(
+                cpu,
+                crate::kernel::recv_waiter_split::RecvBlockIdentity {
+                    tid: 0,
+                    asid: receiver_asid,
+                    priority: victim_priority,
+                    wait_generation,
+                    stamp: 0,
+                },
+            ),
+            crate::kernel::recv_waiter_split::RecvUnwindOutcome::Restored
+        );
+
+        // The restored receive's take, twice.
+        let take = || match kernel.with_ipc_split_mut(|ipc| {
+            crate::kernel::boot::ipc_try_recv_queued_admitted_locked(ipc, endpoint_idx)
+        }) {
+            IpcEndpointRecvResult::Received(m) => m,
+            other => panic!("expected a queued delivery, got {other:?}"),
+        };
+        let (first, second) = (take(), take());
+        assert_eq!(
+            first, reply,
+            "the identity is not part of a message's equality"
+        );
+        assert_eq!(second, reply);
+        let (i1, g1, s1) = queue_tag_parts(first.queue_tag());
+        let (i2, g2, s2) = queue_tag_parts(second.queue_tag());
+        assert_eq!((i1, g1), (endpoint_idx as u64, generation & 0xff_ffff));
+        assert_eq!((i2, g2), (i1, g1), "one endpoint incarnation");
+        assert!(s1 >= 1, "an installed endpoint's sequences start at 1");
+        assert_eq!(s2, s1 + 1, "FIFO: the first enqueued is the first taken");
+        assert_eq!(
+            reply.queue_tag(),
+            0,
+            "a message that was never queued carries no identity"
+        );
+
+        // A refused enqueue assigns nothing: fill the queue, overflow once, drain, enqueue again.
+        let full = kernel.with_ipc_split_mut(|ipc| {
+            let mut last = 0;
+            loop {
+                match crate::kernel::boot::enqueue_reply_into_endpoint_locked(
+                    ipc,
+                    endpoint_idx,
+                    reply,
+                ) {
+                    Ok(_) => last += 1,
+                    Err(_) => break last,
+                }
+            }
+        });
+        assert_eq!(full, 4, "depth 4");
+        let mut seen = [0u64; 4];
+        for slot in seen.iter_mut() {
+            *slot = queue_tag_parts(take().queue_tag()).2;
+        }
+        assert_eq!(seen, [s2 + 1, s2 + 2, s2 + 3, s2 + 4]);
+        kernel
+            .with_ipc_split_mut(|ipc| {
+                crate::kernel::boot::enqueue_reply_into_endpoint_locked(ipc, endpoint_idx, reply)
+            })
+            .expect("room again");
+        assert_eq!(
+            queue_tag_parts(take().queue_tag()).2,
+            s2 + 5,
+            "the refused enqueue consumed no sequence"
+        );
     }
 
     /// U9-RECV-BLOCK1 §3 — **the unwind refuses a replacement incarnation.**

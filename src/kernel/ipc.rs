@@ -98,6 +98,67 @@ pub struct Endpoint {
     len: usize,
     max_depth: usize,
     mode: EndpointMode,
+    /// STORAGE-TRANSPORT1 (D2 rule Q): this incarnation's `(index, generation)`, set once by the
+    /// one owner that installs an endpoint (`spawn_ipc_cap_txn`), and the last sequence it
+    /// assigned. Every enqueue stamps `queue_tag(index, generation, seq)` on the entry, under the
+    /// IPC lock the queue is already mutated under.
+    trace_index: u64,
+    trace_generation: u64,
+    last_seq: u64,
+}
+
+/// STORAGE-TRANSPORT1 (D2 rule Q): the queue identity's layout. The index fits in 8 bits
+/// (`MAX_ENDPOINTS` is 256), the generation keeps its low 24 bits, the sequence its low 32.
+/// A generation of 0 means the endpoint was never installed through `spawn_ipc_cap_txn` (a
+/// hosted test's endpoint); installed generations start at 1.
+pub const QUEUE_TAG_GENERATION_BITS: u32 = 24;
+
+pub const fn queue_tag(index: u64, generation: u64, seq: u64) -> u64 {
+    ((index & 0xff) << 56)
+        | ((generation & ((1 << QUEUE_TAG_GENERATION_BITS) - 1)) << 32)
+        | (seq & 0xffff_ffff)
+}
+
+/// `(index, generation mod 2^24, seq)` of a queue identity.
+pub const fn queue_tag_parts(tag: u64) -> (u64, u64, u64) {
+    (
+        tag >> 56,
+        (tag >> 32) & ((1 << QUEUE_TAG_GENERATION_BITS) - 1),
+        tag & 0xffff_ffff,
+    )
+}
+
+/// The receiver side of rule Q: a queued message reached `receiver_tid`'s user memory. Called
+/// only once the delivery's writeback has succeeded; a message that never passed through an
+/// endpoint queue (tag 0) prints nothing.
+pub fn note_queued_delivery(receiver_tid: u64, msg: &Message, route: &str) {
+    if msg.queue_tag() != 0 {
+        let (i, g, q) = queue_tag_parts(msg.queue_tag());
+        crate::yarm_log!(
+            "IPC_RECV_QUEUED_DELIVERED tid={} q={}/{}/{} route={}",
+            receiver_tid,
+            i,
+            g,
+            q,
+            route
+        );
+    }
+}
+
+/// A take whose delivery failed after the dequeue (the message is consumed, nothing reached the
+/// receiver). Never a delivery.
+pub fn note_queued_take_rolled_back(receiver_tid: u64, msg: &Message, site: &str) {
+    if msg.queue_tag() != 0 {
+        let (i, g, q) = queue_tag_parts(msg.queue_tag());
+        crate::yarm_log!(
+            "IPC_RECV_QUEUED_TAKE_ROLLED_BACK tid={} q={}/{}/{} site={}",
+            receiver_tid,
+            i,
+            g,
+            q,
+            site
+        );
+    }
 }
 
 impl Endpoint {
@@ -116,22 +177,49 @@ impl Endpoint {
             len: 0,
             max_depth,
             mode,
+            trace_index: 0,
+            trace_generation: 0,
+            last_seq: 0,
         })
+    }
+
+    /// Name this incarnation for its queue identities. Called once, by the installing owner.
+    pub fn set_trace_identity(&mut self, index: usize, generation: u64) {
+        self.trace_index = index as u64;
+        self.trace_generation = generation;
     }
 
     pub fn mode(&self) -> EndpointMode {
         self.mode
     }
 
-    pub fn send(&mut self, msg: Message) -> Result<(), IpcError> {
+    /// Enqueue `msg`, stamping it with this endpoint's next queue identity, which is returned
+    /// (and printed: `IPC_EP_ENQ`). A refused enqueue assigns nothing.
+    pub fn send(&mut self, mut msg: Message) -> Result<u64, IpcError> {
         if self.len >= self.max_depth {
             return Err(IpcError::EndpointFull);
         }
 
+        self.last_seq = self.last_seq.wrapping_add(1);
+        let tag = queue_tag(self.trace_index, self.trace_generation, self.last_seq);
+        msg.set_queue_tag(tag);
         let tail = (self.head + self.len) & (MAX_ENDPOINT_DEPTH - 1);
         self.queue[tail] = Some(msg);
         self.len += 1;
-        Ok(())
+        let (i, g, q) = queue_tag_parts(tag);
+        crate::yarm_log!(
+            "IPC_EP_ENQ q={}/{}/{} sender={} kind={}",
+            i,
+            g,
+            q,
+            msg.sender_tid.0,
+            if msg.flags & Message::FLAG_REPLY_CAP != 0 {
+                "call"
+            } else {
+                "msg"
+            }
+        );
+        Ok(tag)
     }
 
     pub fn recv(&mut self) -> Option<Message> {

@@ -74,7 +74,7 @@ impl SharedMemoryRegion {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct Message {
     pub sender_tid: ThreadId,
     pub opcode: u16,
@@ -82,7 +82,27 @@ pub struct Message {
     transferred_cap: u64,
     pub len: u8,
     pub payload: [u8; Self::MAX_PAYLOAD],
+    /// STORAGE-TRANSPORT1 (D2 rule Q): the identity the kernel endpoint stamped on this message
+    /// when it enqueued it — endpoint index, endpoint generation and the endpoint-local sequence
+    /// the endpoint assigned under the IPC lock — or 0 for a message that never passed through
+    /// an endpoint queue. Kernel bookkeeping only: never copied to user space, and not part of
+    /// a message's equality (two byte-identical messages stay interchangeable wherever they
+    /// were before).
+    queue_tag: u64,
 }
+
+impl PartialEq for Message {
+    fn eq(&self, other: &Self) -> bool {
+        self.sender_tid == other.sender_tid
+            && self.opcode == other.opcode
+            && self.flags == other.flags
+            && self.transferred_cap == other.transferred_cap
+            && self.len == other.len
+            && self.payload == other.payload
+    }
+}
+
+impl Eq for Message {}
 
 const _: () = assert!(Message::MAX_PAYLOAD <= (u8::MAX as usize));
 
@@ -144,7 +164,18 @@ impl Message {
             transferred_cap: transferred_cap.unwrap_or(Self::NO_TRANSFER_CAP),
             len: bytes.len() as u8,
             payload,
+            queue_tag: 0,
         })
+    }
+
+    /// The endpoint-queue identity (see the field), or 0 if this message was never queued.
+    pub const fn queue_tag(&self) -> u64 {
+        self.queue_tag
+    }
+
+    /// Stamp the endpoint-queue identity. Only an endpoint's enqueue calls this.
+    pub fn set_queue_tag(&mut self, tag: u64) {
+        self.queue_tag = tag;
     }
 
     pub const fn transferred_cap(&self) -> Option<TransferCapId> {

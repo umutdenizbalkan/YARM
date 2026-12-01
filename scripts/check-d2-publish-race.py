@@ -23,7 +23,10 @@ order. The checker therefore uses
     `D2_RECV_SPLIT_UNWIND_OK`, `IPC_RECV_BLOCK_SPLIT_SETTLED`), and
   * identity across CPUs: a queued call's reply record (index, generation) links the sender's
     `IPCCALL_QUEUED_SPLIT_OK`, the receiver's `IPC_RECV_REPLY_CAP_RESPONDER_BOUND` and the replier's
-    terminal commit (S6).
+    terminal commit (S6); and a queued message's endpoint-local queue identity `q=I/G/S` (endpoint
+    index, endpoint generation, the sequence the endpoint assigned under the IPC lock when it
+    enqueued the entry; STORAGE-TRANSPORT1) links the one `IPC_EP_ENQ` that queued it to the one
+    successful `IPC_RECV_QUEUED_DELIVERED` that delivered it (Q).
 Proximity and cross-CPU print order are never used to identify a wait or a message.
 
 Why the recovery delivery is the receiver's FIRST `RESPONDER_BOUND` after the restored settle and
@@ -68,13 +71,25 @@ THE RULE.
       receive, is the race's delivery: (i, g) must have exactly one `IPCCALL_QUEUED_SPLIT_OK`
       naming E, no `RESPONDER_BOUND` and no commit anywhere in the boot, exactly one rollback, and
       its caller C one `EXIT_TASK_CLAIM_RETIRED tid=C` with `caller_records` >= 1.
+  Q   Queued, owing no reply (STORAGE-TRANSPORT1). When no record is bound in the delivery window,
+      the delivery is R's first `IPC_RECV_QUEUED_DELIVERED tid=R q=I/G/S` after the settle and
+      before R's next wait or receive (R's own program order; the kernel prints it only after the
+      user writeback succeeded). Then: (I, G) is the receive's endpoint (G is the generation's low
+      24 bits); that q has exactly one
+      `IPC_EP_ENQ` in the boot, of kind `msg` (a send or a reply: a `call` carries a reply
+      capability and is S5's), and exactly one `IPC_RECV_QUEUED_DELIVERED`; no
+      `IPC_RECV_QUEUED_TAKE_ROLLED_BACK` names it; and no other race is attributed to it. A
+      delivered send or reply owes nothing further. A take of R's that rolled back is not a
+      delivery: a window whose only take rolled back has no delivery (S5).
   O   Orphans, both directions: a companion with no race, and a `queue_non_empty` settle with no
       race, are defects.
   U   Unverified rather than defect, because the trace cannot decide:
       * the delivered record has no `IPCCALL_QUEUED_SPLIT_OK` (queued by a route that does not
         name it);
       * no record was bound in the delivery window, but a message that owes no reply (a queued
-        send or reply) was enqueued on E: its delivery carries no identity on the receiving side;
+        send or reply) was enqueued on E, and the delivery carries no queue identity (a trace from
+        before Q's markers existed, or a route that does not print one);
+      * the delivered q has no `IPC_EP_ENQ` (an enqueue the trace does not show);
       * a call's only terminal evidence is not a commit;
       * printk reported lost records (`PRINTK_RECORDS_LOST`), and an obligation is missing
         rather than contradicted.
@@ -134,9 +149,21 @@ def check_lines(lines):
     noreply_enq = {}  # endpoint -> lines (queued sends / replies: owe no reply)
     exits = {}        # tid -> [(line, caller_records)] (STORAGE-TRANSPORT1)
     rollbacks = {}    # record -> [(line, receiver_tid)]
+    qenq = {}         # q -> [(line, kind, sender)]   (Q)
+    qdel = {}         # q -> [(line, receiver)]
+    qroll = {}        # q -> [(line, receiver)]
     for n, l in enumerate(lines, 1):
         s = l.strip()
-        if s.startswith("EXIT_TASK_CLAIM_RETIRED"):
+        if s.startswith("IPC_EP_ENQ "):
+            d = kv(s)
+            qenq.setdefault(d.get("q"), []).append((n, d.get("kind"), d.get("sender")))
+        elif s.startswith("IPC_RECV_QUEUED_DELIVERED "):
+            d = kv(s)
+            qdel.setdefault(d.get("q"), []).append((n, d.get("tid")))
+        elif s.startswith("IPC_RECV_QUEUED_TAKE_ROLLED_BACK "):
+            d = kv(s)
+            qroll.setdefault(d.get("q"), []).append((n, d.get("tid")))
+        elif s.startswith("EXIT_TASK_CLAIM_RETIRED"):
             d = kv(s)
             exits.setdefault(d.get("tid"), []).append((n, d.get("caller_records")))
         elif s.startswith("YARM_D5_SPLIT_RECORD_ROLLBACK"):
@@ -189,6 +216,7 @@ def check_lines(lines):
             rep.events.append({"line": n, "receiver": d.get("tid"), "route": d.get("endpoint"), "verdict": "defect"})
 
     attributed = {}  # record -> race line
+    Q = {"enq": qenq, "del": qdel, "roll": qroll, "attributed": {}}
     for r in sorted(receivers, key=lambda x: int(x) if x and x.isdigit() else 0):
         own = []
         for n, l in enumerate(lines, 1):
@@ -210,6 +238,10 @@ def check_lines(lines):
                 own.append(("bound", n, s))
             elif s.startswith("YARM_D5_SPLIT_RECORD_ROLLBACK") and kv(s).get("receiver_tid") == r:
                 own.append(("withdrawn", n, s))
+            elif s.startswith("IPC_RECV_QUEUED_DELIVERED ") and kv(s).get("tid") == r:
+                own.append(("qdeliv", n, s))
+            elif s.startswith("IPC_RECV_QUEUED_TAKE_ROLLED_BACK ") and kv(s).get("tid") == r:
+                own.append(("qroll", n, s))
         recv_ep = None          # (index, generation) of the current receive
         wait = None             # (line, gen, consumed)
         race = None             # open race context
@@ -218,7 +250,7 @@ def check_lines(lines):
         for kind, n, s in own:
             if pending_delivery is not None and kind in ("entry", "wait", "race"):
                 _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases,
-                                noreply_enq, attributed, defect, exits, rollbacks)
+                                noreply_enq, attributed, defect, exits, rollbacks, Q)
                 pending_delivery = None
             if kind == "entry":
                 m = re.search(r"index: (\d+), generation: (\d+)", s)
@@ -290,18 +322,27 @@ def check_lines(lines):
                     d = kv(s)
                     _close_delivery(rep, pending_delivery, (d.get("reply_index"), d.get("reply_gen"), n),
                                     enq, bound, commits, releases, noreply_enq, attributed, defect, exits,
-                                    rollbacks)
+                                    rollbacks, Q)
+                    pending_delivery = None
+            elif kind == "qroll":
+                if pending_delivery is not None:
+                    pending_delivery.setdefault("rolled_back", []).append((kv(s).get("q"), n))
+            elif kind == "qdeliv":
+                if pending_delivery is not None:
+                    _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases,
+                                    noreply_enq, attributed, defect, exits, rollbacks, Q,
+                                    queued=(kv(s).get("q"), n))
                     pending_delivery = None
             elif kind == "withdrawn":
                 if pending_delivery is not None:
                     d = kv(s)
                     _close_delivery(rep, pending_delivery, (d.get("reply_index"), d.get("reply_gen"), n),
                                     enq, bound, commits, releases, noreply_enq, attributed, defect, exits,
-                                    rollbacks, withdrawn=True)
+                                    rollbacks, Q, withdrawn=True)
                     pending_delivery = None
         if pending_delivery is not None:
             _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases, noreply_enq,
-                            attributed, defect, exits, rollbacks)
+                            attributed, defect, exits, rollbacks, Q)
         if race is not None:
             defect(f"S4: line {race['line']} tid={r}: race never settled", missing=True)
     return rep
@@ -312,9 +353,58 @@ def _caller_retired(exits, c):
     return [n for n, k in exits.get(c, []) if k is not None and k.isdigit() and int(k) >= 1]
 
 
-def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, attributed, defect,
-                    exits, rollbacks, withdrawn=False):
+def _close_q(rep, ev, q, n, Q):
+    """Q: the race's delivery is the queued message `q` (owing no reply), delivered at line n."""
     r, ep = ev["receiver"], ev.get("endpoint")
+    ev["queued"] = q
+    parts = (q or "").split("/")
+    if len(parts) != 3 or not all(x.isdigit() for x in parts):
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: malformed queue identity {q!r} (line {n})")
+        return
+    # The identity keeps the generation's low 24 bits (QUEUE_TAG_GENERATION_BITS).
+    if ep is not None and (parts[0], int(parts[1])) != (ep[0], int(ep[1]) % (1 << 24)):
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: delivered {q} (line {n}) from endpoint {parts[0]}/{parts[1]}, "
+                           f"the receive was on {ep[0]}/{ep[1]}")
+    if q in Q["attributed"]:
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: {q} already attributed to the race at line "
+                           f"{Q['attributed'][q]}")
+    Q["attributed"][q] = ev["line"]
+    dels = Q["del"].get(q, [])
+    if len(dels) != 1:
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: {q} delivered {len(dels)} times (lines {[x[0] for x in dels]})")
+    rolls = Q["roll"].get(q, [])
+    if rolls:
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: {q} counted as delivered, yet its take rolled back "
+                           f"(lines {[x[0] for x in rolls]})")
+    e = Q["enq"].get(q, [])
+    if not e:
+        rep.unverified.append(f"U: line {ev['line']} tid={r}: delivered {q} has no IPC_EP_ENQ; the message on the "
+                              "endpoint cannot be identified")
+        return
+    if len(e) != 1:
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: {q} enqueued {len(e)} times (lines {[x[0] for x in e]})")
+        return
+    if e[0][1] != "msg":
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: {q} was queued as kind={e[0][1]} (line {e[0][0]}); a call "
+                           "is delivered with its reply capability bound (S5)")
+        return
+    ev["sender"] = e[0][2]
+    if len(dels) == 1 and not rolls and not [m for m in rep.defects if m.startswith(f"Q: line {ev['line']} ")]:
+        ev["recovered"] = True
+        ev["terminal"] = "queued_message_delivered"
+
+
+def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, attributed, defect,
+                    exits, rollbacks, Q, withdrawn=False, queued=None):
+    r, ep = ev["receiver"], ev.get("endpoint")
+    if rec is None and queued is not None:
+        _close_q(rep, ev, queued[0], queued[1], Q)
+        return
+    if rec is None and ev.get("rolled_back"):
+        rb = ev["rolled_back"]
+        rep.defects.append(f"Q: line {ev['line']} tid={r}: the only take in the delivery window rolled back "
+                           f"({rb[0][0]}, line {rb[0][1]}): a rolled-back take is not a delivery")
+        return
     if rec is None:
         others = noreply_enq.get(ep[0] if ep else None, [])
         if others:
@@ -516,6 +606,52 @@ def self_test(fixtures):
     expect(unans[:c1] + unans[c1 + 1:] + [exit2.replace("tid=202", "tid=201").replace("pid=202", "pid=201")],
            "ok", None, "each call's own caller exit terminates only that call")
     expect(unans[:c1] + unans[c1 + 1:], "defect", "S6", "call 1's caller did not exit: call 2's exit does not answer it")
+    # STORAGE-TRANSPORT1 (Q): a queued REPLY races the receiver's publication (qual-4b's RISC-V
+    # witness, tid 10010). Two otherwise identical replies from one replier on one endpoint: only
+    # the endpoint-local queue identity tells them apart.
+    qr = [
+        "IPC_RECV_AFTER_CAP_OK tid=100 cap=7 endpoint=Endpoint { index: 4, generation: 2 }",
+        "IPC_REPLY_QUEUED_SPLIT_OK record_index=1 record_generation=271 replier_tid=300 endpoint=4 endpoint_generation=2 len=16 woken=0 result=ok",
+        "IPC_EP_ENQ q=4/2/7 sender=300 kind=msg",
+        "D2_RECV_WAITER_TASK_BLOCKED tid=100 wait_gen=1",
+        "IPC_REPLY_QUEUED_SPLIT_OK record_index=1 record_generation=272 replier_tid=300 endpoint=4 endpoint_generation=2 len=16 woken=0 result=ok",
+        "IPC_EP_ENQ q=4/2/8 sender=300 kind=msg",
+        "D2_PUBLISH_RACE_UNWIND endpoint=split tid=100",
+        "D2_RECV_WAITER_RACE_UNWIND tid=100",
+        "D2_RECV_SPLIT_UNWIND_OK cpu=1 tid=100 asid=3 via=exact transition=dispatch_incoming from=Runnable status=running placement=current priority=exact",
+        "IPC_RECV_BLOCK_SPLIT_SETTLED cpu=1 tid=100 endpoint=4 reason=queue_non_empty outcome=restored",
+        "IPC_RECV_QUEUED_DELIVERED tid=100 q=4/2/7 route=user_plain_v2",
+        "IPC_RECV_AFTER_CAP_OK tid=100 cap=7 endpoint=Endpoint { index: 4, generation: 2 }",
+        "IPC_RECV_QUEUED_DELIVERED tid=100 q=4/2/8 route=user_plain_v2",
+    ]
+    expect(qr, "ok", None, "Q: a raced queued reply, matched to its one enqueue and its one delivery")
+    rep = check_lines(qr)
+    assert rep.events[0].get("queued") == "4/2/7" and rep.events[0].get("terminal") == "queued_message_delivered" \
+        and rep.events[0].get("sender") == "300", rep.events
+    qi = lambda p: next(i for i, x in enumerate(qr) if p(x))
+    d1 = qi(lambda x: "q=4/2/7 route" in x)
+    d2 = qi(lambda x: "q=4/2/8 route" in x)
+    e1 = qi(lambda x: x == "IPC_EP_ENQ q=4/2/7 sender=300 kind=msg")
+    swap = list(qr)
+    swap[d1], swap[d2] = qr[d1].replace("4/2/7", "4/2/8"), qr[d2].replace("4/2/8", "4/2/7")
+    expect(swap, "ok", None, "Q: either identical reply may be the raced one; each still has one delivery")
+    expect(qr[:d2] + [qr[d2].replace("4/2/8", "4/2/7")], "defect", "Q", "Q: duplicate delivery of one queued reply")
+    expect(qr[:d1] + [qr[d1].replace("q=4/2/7", "q=9/2/7")] + qr[d1 + 1:] + ["IPC_EP_ENQ q=9/2/7 sender=300 kind=msg"],
+           "defect", "Q", "Q: wrong match, a message queued on another endpoint")
+    expect(qr[:d1] + [qr[d1].replace("q=4/2/7", "q=4/1/7")] + qr[d1 + 1:] + ["IPC_EP_ENQ q=4/1/7 sender=300 kind=msg"],
+           "defect", "Q", "Q: wrong match, an earlier incarnation of the endpoint")
+    expect(qr[:e1] + ["IPC_EP_ENQ q=4/2/7 sender=300 kind=call"] + qr[e1 + 1:], "defect", "Q",
+           "Q: wrong match, the delivered entry was a call")
+    expect(qr + ["IPC_EP_ENQ q=4/2/7 sender=301 kind=msg"], "defect", "Q", "Q: one identity enqueued twice")
+    roll = "IPC_RECV_QUEUED_TAKE_ROLLED_BACK tid=100 q=4/2/7 site=user_plain_v2_undersize"
+    expect(qr[:d1] + [roll] + qr[d1 + 1:], "defect", "Q", "Q: the window's only take rolled back")
+    expect(qr[:d1] + [roll] + qr[d1:], "defect", "Q", "Q: a rolled-back take counted as the delivery")
+    expect(qr[:d1] + qr[d1 + 1:], "unverified", "U", "Q: no queue identity at delivery (a pre-Q trace): unverified")
+    expect(qr[:e1] + qr[e1 + 1:], "unverified", "U", "Q: the delivered identity has no enqueue: unverified")
+    lossyq = ["PRINTK_RECORDS_LOST first_seq=5 count=2 total_dropped=2"] + qr[:d1] + qr[d1 + 1:]
+    expect(lossyq, "unverified", "U", "Q: lossy trace without the delivery: unverified")
+    expect(qr[:d1] + [qr[d1].replace("tid=100", "tid=101")] + qr[d1 + 1:], "unverified", "U",
+           "Q: another receiver's delivery is not this race's")
     n_syn = count
 
     # (3) the 11 retained controls of the IPC-D2-PUBLISH1 prototype, on each archived fixture

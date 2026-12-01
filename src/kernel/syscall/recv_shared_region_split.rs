@@ -108,12 +108,22 @@ impl crate::runtime::SharedKernel {
             // A shared-region message with no transfer envelope never reaches the broad arm's
             // mapping either: `frame.ret2()` stays the no-transfer sentinel and the arm answers
             // `InvalidArgs`. Same answer, one step earlier, nothing consumed but the message.
+            crate::kernel::ipc::note_queued_take_rolled_back(
+                receiver_tid,
+                &pending.msg,
+                "shared_region_no_envelope",
+            );
             self.settle_shared_region_sender(cpu, pending);
             return Err(TrapHandleError::Syscall(SyscallError::InvalidArgs));
         };
         let endpoint_idx = match pending.endpoint {
             CapObject::Endpoint { index, .. } => index,
             _ => {
+                crate::kernel::ipc::note_queued_take_rolled_back(
+                    receiver_tid,
+                    &pending.msg,
+                    "shared_region_wrong_object",
+                );
                 self.settle_shared_region_sender(cpu, pending);
                 return Err(TrapHandleError::Syscall(SyscallError::WrongObject));
             }
@@ -130,6 +140,11 @@ impl crate::runtime::SharedKernel {
                     raw_handle,
                     e
                 );
+                crate::kernel::ipc::note_queued_take_rolled_back(
+                    receiver_tid,
+                    &pending.msg,
+                    "shared_region_materialize",
+                );
                 self.settle_shared_region_sender(cpu, pending);
                 return Err(TrapHandleError::Syscall(e));
             }
@@ -143,6 +158,11 @@ impl crate::runtime::SharedKernel {
 
         // ── step 2: publish the receiver-local CapId in the return lane ─────────────────────
         if recv_boundary_encode_transfer_cap_ret(frame, Some(transfer_cap.0)).is_err() {
+            crate::kernel::ipc::note_queued_take_rolled_back(
+                receiver_tid,
+                &pending.msg,
+                "shared_region_ret_lane",
+            );
             self.revoke_shared_region_transfer_cap(cpu, receiver_tid, transfer_cap);
             self.settle_shared_region_sender(cpu, pending);
             return Err(TrapHandleError::Syscall(SyscallError::Internal));
@@ -160,6 +180,11 @@ impl crate::runtime::SharedKernel {
                 Ok(s) => s,
                 Err(_) => {
                     self.revoke_shared_region_transfer_cap(cpu, receiver_tid, transfer_cap);
+                    crate::kernel::ipc::note_queued_take_rolled_back(
+                        receiver_tid,
+                        &pending.msg,
+                        "shared_region_meta",
+                    );
                     self.settle_shared_region_sender(cpu, pending);
                     return Err(TrapHandleError::Syscall(SyscallError::Internal));
                 }
@@ -177,6 +202,11 @@ impl crate::runtime::SharedKernel {
             );
             let Some(asid) = pending.asid else {
                 self.revoke_shared_region_transfer_cap(cpu, receiver_tid, transfer_cap);
+                crate::kernel::ipc::note_queued_take_rolled_back(
+                    receiver_tid,
+                    &pending.msg,
+                    "shared_region_meta",
+                );
                 self.settle_shared_region_sender(cpu, pending);
                 return Err(TrapHandleError::Syscall(SyscallError::from(
                     crate::kernel::boot::KernelError::UserMemoryFault,
@@ -186,6 +216,11 @@ impl crate::runtime::SharedKernel {
                 self.revoke_shared_region_transfer_cap(cpu, receiver_tid, transfer_cap);
                 let _ = recv_boundary_encode_transfer_cap_ret(frame, None);
                 crate::yarm_log!("IPC_RECV_V2_ROLLBACK_OK site=immediate_meta reply=false");
+                crate::kernel::ipc::note_queued_take_rolled_back(
+                    receiver_tid,
+                    &pending.msg,
+                    "shared_region_meta",
+                );
                 self.settle_shared_region_sender(cpu, pending);
                 return Err(TrapHandleError::Syscall(SyscallError::from(copy_err)));
             }
@@ -203,6 +238,11 @@ impl crate::runtime::SharedKernel {
                     cpu.0,
                     receiver_tid
                 );
+                crate::kernel::ipc::note_queued_delivery(
+                    receiver_tid,
+                    &pending.msg,
+                    "shared_region",
+                );
                 Ok(())
             }
             Err(e) => {
@@ -211,6 +251,11 @@ impl crate::runtime::SharedKernel {
                     cpu.0,
                     receiver_tid,
                     e
+                );
+                crate::kernel::ipc::note_queued_take_rolled_back(
+                    receiver_tid,
+                    &pending.msg,
+                    "shared_region_install",
                 );
                 Err(TrapHandleError::Syscall(e))
             }

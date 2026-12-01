@@ -186,8 +186,13 @@ impl RecvV3Owners for SplitRecvV3Owners<'_> {
             .shared
             .commit_peeked_recv_with_cap_transfer_split(head.endpoint_idx, &head.msg)
         {
-            IpcEndpointRecvResult::Received(_) => V3CommitOutcome::Consumed { wake: None },
-            IpcEndpointRecvResult::ReceivedWithSenderWake(_, wake) => {
+            // NR 30 does every fallible step before this commit, so the commit IS the delivery.
+            IpcEndpointRecvResult::Received(msg) => {
+                crate::kernel::ipc::note_queued_delivery(self.tid, &msg, "nr30_split");
+                V3CommitOutcome::Consumed { wake: None }
+            }
+            IpcEndpointRecvResult::ReceivedWithSenderWake(msg, wake) => {
+                crate::kernel::ipc::note_queued_delivery(self.tid, &msg, "nr30_split");
                 V3CommitOutcome::Consumed { wake: Some(wake) }
             }
             IpcEndpointRecvResult::Ineligible(_) => V3CommitOutcome::LostRace,

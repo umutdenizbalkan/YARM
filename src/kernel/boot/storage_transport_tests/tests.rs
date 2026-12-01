@@ -834,3 +834,52 @@ fn object_mode_rolls_back_completely_from_every_failure_after_acquisition() {
         assert_eq!(snapshot(&state), before);
     });
 }
+
+/// D2 rule Q's evidence is three kernel lines and one install site. The checker parses exactly
+/// what the kernel prints, the identity is assigned in the one enqueue every queued message goes
+/// through, the only installer names the incarnation, and every delivery helper call is paired
+/// with a rolled-back twin on the routes that can fail after the take.
+#[test]
+fn queue_identity_trace_matches_its_checker_and_has_one_assigner() {
+    const IPC: &str = include_str!("../../ipc.rs");
+    const INSTALL: &str = include_str!("../spawn_ipc_cap_txn.rs");
+    const CHECKER: &str = include_str!("../../../../scripts/check-d2-publish-race.py");
+    const RUNTIME: &str = include_str!("../../../runtime.rs");
+    const SHARED: &str = include_str!("../../syscall/recv_shared_region_split.rs");
+    const BROAD: &str = include_str!("../../syscall/ipc.rs");
+    for (kernel_fmt, checker_prefix) in [
+        (
+            "\"IPC_EP_ENQ q={}/{}/{} sender={} kind={}\"",
+            "\"IPC_EP_ENQ \"",
+        ),
+        (
+            "\"IPC_RECV_QUEUED_DELIVERED tid={} q={}/{}/{} route={}\"",
+            "\"IPC_RECV_QUEUED_DELIVERED \"",
+        ),
+        (
+            "\"IPC_RECV_QUEUED_TAKE_ROLLED_BACK tid={} q={}/{}/{} site={}\"",
+            "\"IPC_RECV_QUEUED_TAKE_ROLLED_BACK \"",
+        ),
+    ] {
+        assert!(IPC.contains(kernel_fmt), "the kernel prints {kernel_fmt}");
+        assert!(
+            CHECKER.contains(checker_prefix),
+            "the checker parses {checker_prefix}"
+        );
+    }
+    // One assigner: the stamp happens only in Endpoint::send.
+    assert_eq!(IPC.matches("msg.set_queue_tag(").count(), 1);
+    // One installer, and it names the incarnation it installs.
+    assert!(INSTALL.contains("endpoint.set_trace_identity(slot, generation);"));
+    // Every route that can fail after its take reports the failure as a rolled-back take.
+    for (src, name) in [
+        (RUNTIME, "runtime"),
+        (SHARED, "shared region"),
+        (BROAD, "broad"),
+    ] {
+        assert!(
+            src.contains("note_queued_delivery(") && src.contains("note_queued_take_rolled_back("),
+            "{name}: delivery and rolled-back take are both reported"
+        );
+    }
+}

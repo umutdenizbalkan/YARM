@@ -1785,6 +1785,19 @@ smoke and witness grader runs `scripts/check-d2-publish-race.py`:
   identity only.
 - **Orphans, duplicates and fail-closed receives** are defects. A race the trace cannot attribute
   is `unverified`, and also fails. The rule is `doc/AI_AGENT_RULES.md` §14.3.
+- **A queued message that owes no reply (STORAGE-TRANSPORT1, checker rule Q).** A send or a
+  queued reply carries no call record, so the trace needs another identity. Every endpoint
+  enqueue (`Endpoint::send`, the one queue every enqueue route ends in) stamps the entry with
+  `q=index/generation/seq` under the IPC lock and prints `IPC_EP_ENQ q=… sender=… kind=call|msg`.
+  - The identity travels with the entry and is never copied to user space or compared by
+    message equality.
+  - A receive route prints `IPC_RECV_QUEUED_DELIVERED tid=R q=… route=…` only after its user
+    writeback succeeded, and `IPC_RECV_QUEUED_TAKE_ROLLED_BACK` when the taken message was
+    consumed without reaching the receiver.
+  - The checker accepts such a race only with exactly one enqueue and one delivery of that
+    identity, on the receive's endpoint, and no rolled-back take of it. A take that rolled back
+    is never a delivery. Without the identity (any trace from before it existed) the race stays
+    `unverified`.
 
 **Live witness.** `scripts/qemu-ipc-displace1-witness-smoke.sh <arch> <smp>` boots the
 shared-region oracle kernel and an `ipc-displace1-witness` initramfs with

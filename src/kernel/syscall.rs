@@ -2304,6 +2304,11 @@ pub(crate) fn try_split_recv_queued_plain_with_snapshot_locked(
                     frame.set_arg(SYSCALL_ARG_INLINE_PAYLOAD0, words[0]);
                     frame.set_arg(SYSCALL_ARG_INLINE_PAYLOAD1, words[1]);
                     crate::yarm_log!("YARM_RECV_CORE_LIVE kind=kernel_plain");
+                    crate::kernel::ipc::note_queued_delivery(
+                        receiver_tid,
+                        &delivery.msg,
+                        "kernel_plain",
+                    );
                     RecvQueuedSplitPhaseA::Completed(Ok(()))
                 }
                 RecvWritebackPlan::UserMemory { .. } | RecvWritebackPlan::UserMemoryV2 { .. } => {
