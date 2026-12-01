@@ -42,10 +42,12 @@ case "$ARCH" in
   *) echo "[vfs-lifetime-witness][fail] unknown arch: $ARCH"; exit 1 ;;
 esac
 
+# VFS-PERF1: this witness's grader reads VFS's per-request markers (VFS_FORWARD_CALL, VFS_FD_*,
+# VFS_ROUTE_LOOKUP, VFS_GRANT_*), which are opt-in since then: every profile builds them in.
 case "$PROFILE" in
-  witness)       FEATURES=vfs-lifetime-witness; EXPECT_RULE= ;;
-  nc-keep-relay) FEATURES=vfs-lifetime-witness,vfs-lifetime-nc-keep-relay; EXPECT_RULE=RECLAIM ;;
-  nc-revoke)     FEATURES=vfs-lifetime-witness,vfs-lifetime-nc-revoke; EXPECT_RULE=SURVIVAL ;;
+  witness)       FEATURES=vfs-lifetime-witness,vfs-request-trace; EXPECT_RULE= ;;
+  nc-keep-relay) FEATURES=vfs-lifetime-witness,vfs-lifetime-nc-keep-relay,vfs-request-trace; EXPECT_RULE=RECLAIM ;;
+  nc-revoke)     FEATURES=vfs-lifetime-witness,vfs-lifetime-nc-revoke,vfs-request-trace; EXPECT_RULE=SURVIVAL ;;
   *) echo "[vfs-lifetime-witness][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # IPC-D2-RULE1: a strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64

@@ -23,6 +23,8 @@ Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
            (its own counter), and no per-request VFS marker lies inside a phase;
            `on`: `VFS_REQUEST_TRACE mode=on`, NR 15 calls and per-request markers in every phase;
            `ungated`: no mode line (a VFS from before the gate), and as `on` otherwise.
+           With --binary-trace-strings N (the smoke counts the trace format strings in the built
+           vfs_server): `off` requires N == 0, `on` requires N > 0.
   BLOCK    each of the 3 repetitions is well-formed: the held request reached backend A before
            client B issued, B issued before the release, A completed with the hold value after the
            release, and B completed with status 0. Whether B completed after the release (blocked)
@@ -102,7 +104,7 @@ class Boot:
         return [(i, f) for i, t, g, f in self.user if g == name and (tid is None or t == tid)]
 
 
-def grade(lines, core_rc=None, trace_expect="ungated"):
+def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
     fails = []
     fail = lambda rule, why: fails.append((rule, why))
     b = Boot(lines)
@@ -128,6 +130,12 @@ def grade(lines, core_rc=None, trace_expect="ungated"):
     out["trace_mode"] = mode
     if mode != trace_expect:
         fail("TRACE", f"the boot's VFS trace mode is {mode}, expected {trace_expect}")
+    out["binary_trace_strings"] = binary_strings
+    if binary_strings is not None and binary_strings >= 0:
+        if trace_expect == "off" and binary_strings != 0:
+            fail("TRACE", f"trace off, but the built vfs_server carries {binary_strings} trace format strings")
+        if trace_expect == "on" and binary_strings == 0:
+            fail("TRACE", "trace on, but the built vfs_server carries no trace format string")
 
     begins = {(f.get("r"), f.get("k"), f.get("n")): i for i, f in b.tag("VP1_PHASE_BEGIN", "1")}
     ends = {(f.get("r"), f.get("k"), f.get("n")): (i, f) for i, f in b.tag("VP1_PHASE_END", "1")}
@@ -207,13 +215,17 @@ def grade(lines, core_rc=None, trace_expect="ungated"):
                 elif nr15 < vreq or not markers:
                     fail("TRACE", f"{where}: trace {trace_expect}, but VFS made {nr15} NR 15 calls "
                                   f"for {vreq} requests ({markers} markers)")
+                # Console records inside the phase (measured from the log): the kernel's own lines
+                # and every USER_LOG line, VFS's among them.
+                inside = lines[lo + 1:hi]
+                user_lines = sum(1 for x in inside if "USER_LOG tid=" in x)
                 window = (max(t1) - min(t0)) if t0 else 0
                 ops = len(lat)
                 out["phases"].append(dict(
                     r=r, k=k, n=n, ops=ops, window_ns=window, samples_ns=lat,
                     bytes=nbytes, requests=req, vfs=dict((x, int(end.get(x, -1))) for x in
                     ("vfs_req", "vfs_nr15", "vfs_nr6", "vfs_recv", "vfs_nr7", "vfs_sess", "vfs_live")),
-                    markers=markers))
+                    markers=markers, console_lines=len(inside), user_lines=user_lines))
     out["lost_in_phases"] = in_phase_lost
     # blocking
     bt = {f.get("rep"): (i, f) for i, f in b.tag("VP1_BLOCK_T", "1")}
@@ -261,7 +273,9 @@ def summarize(out):
                              bytes_per_s=(sum(p["bytes"] for p in ph) / (win / 1e9)) if win else 0,
                              p50_ns=pct(lat, 50), p99_ns=pct(lat, 99), nr15_per_op=per("vfs_nr15"),
                              nr6_per_op=per("vfs_nr6"), nr7_per_op=per("vfs_nr7"),
-                             sess_per_op=per("vfs_sess"), live_per_op=per("vfs_live")))
+                             sess_per_op=per("vfs_sess"), live_per_op=per("vfs_live"),
+                             console_lines_per_op=sum(p["console_lines"] for p in ph) / req if req else 0,
+                             user_lines_per_op=sum(p["user_lines"] for p in ph) / req if req else 0))
     return rows
 
 
@@ -272,7 +286,8 @@ def report(rows, out):
               f"bytes/s={r['bytes_per_s']:.0f} p50={r['p50_ns']} p99={r['p99_ns']} "
               f"vfs_nr15/op={r['nr15_per_op']:.3f} nr6/op={r['nr6_per_op']:.3f} "
               f"nr7/op={r['nr7_per_op']:.3f} nr21_session/op={r['sess_per_op']:.3f} "
-              f"nr21_liveness/op={r['live_per_op']:.3f}")
+              f"nr21_liveness/op={r['live_per_op']:.3f} console_lines/op={r['console_lines_per_op']:.1f} "
+              f"user_log_lines/op={r['user_lines_per_op']:.2f}")
     for bl in out["blocks"]:
         print(f"  block rep={bl['rep']} b_after_release={bl['b_after_release']} "
               f"b_wait={bl['b_wait_ns']} b_done-release={bl['b_done_minus_release_ns']} "
@@ -373,6 +388,13 @@ def self_test():
     expect(False, [x.replace("vfs_nr15=0 ", "vfs_nr15=1 ", 1) for x in quiet], "TRACE",
            "one NR 15 call inside an off phase", trace="off")
     expect(False, synthetic("off"), "TRACE", "an off boot graded as ungated")
+    f, _ = grade(synthetic("off"), 0, "off", 5)
+    assert any(r == "TRACE" for r, _ in f), "an off binary with trace strings"
+    f, _ = grade(synthetic("on"), 0, "on", 0)
+    assert any(r == "TRACE" for r, _ in f), "an on binary without trace strings"
+    f, _ = grade(synthetic("off"), 0, "off", 0)
+    assert not f, f
+    n += 3
     bo = next(i for i, x in enumerate(good) if "VP1_BLOCK_T rep=1" in x)
     swapped = [re.sub(r"b_issue=(\d+)", lambda m: f"b_issue={int(m.group(1)) + 10**6}", x) if i == bo else x
                for i, x in enumerate(good)]
@@ -394,13 +416,14 @@ def main(argv):
     ap.add_argument("--core-rc", type=int)
     ap.add_argument("--trace-expect", choices=("on", "off", "ungated"), default="ungated")
     ap.add_argument("--features", default="")
+    ap.add_argument("--binary-trace-strings", type=int)
     ap.add_argument("--samples-out")
     ap.add_argument("log", nargs="?")
     a = ap.parse_args(argv)
     if a.self_test:
         self_test()
         return 0
-    fails, out = grade(load(a.log), a.core_rc, a.trace_expect)
+    fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings)
     rows = summarize(out)
     report(rows, out)
     if a.samples_out:

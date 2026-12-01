@@ -176,7 +176,7 @@ impl Router {
 
     fn log_state(&self, why: &str) {
         let c = self.fds.counts();
-        yarm_user_rt::user_log!(
+        vfs_trace!(
             "VFS_FD_STATE why={} descriptors={} ofds={} sessions={} pending_retry={} quarantined={} pending_overflow={} unknown_backend_opens={}",
             why,
             c.descriptors,
@@ -255,7 +255,7 @@ impl Router {
                 && let Some(key) = grant_key
                 && self.held_grants.hold(key, cap.0)
             {
-                yarm_user_rt::user_log!(
+                vfs_trace!(
                     "VFS_GRANT_HELD cap={} instance={} backend_handle={} held={}",
                     cap.0,
                     key.0,
@@ -291,7 +291,7 @@ impl Router {
     /// VFS-LIFETIME1 — release VFS's copy of a grant, parking it if a queued transfer defers it.
     fn release_grant<I: RouterIo>(&mut self, io: &mut I, cap: u64, why: &str) {
         let step = self.grant_releases.release(cap, |c| io.relinquish(c));
-        yarm_user_rt::user_log!(
+        vfs_trace!(
             "VFS_GRANT_RELEASE cap={} why={} step={:?} parked={}",
             cap,
             why,
@@ -429,6 +429,7 @@ impl Router {
     fn release_rejected<I: RouterIo>(io: &mut I, cap: Option<u64>, why: &str) {
         if let Some(cap) = cap {
             let result = io.relinquish(cap);
+            // Always logged: a rejected completion is not the routine path (VFS-PERF1).
             yarm_user_rt::user_log!(
                 "VFS_GRANT_RELEASE cap={} why=rejected_{} result={:?}",
                 cap,
@@ -566,7 +567,7 @@ impl Router {
             yarm_user_rt::user_log!("VFS_ROUTE_NO_MOUNT path={}", path_str(norm.as_bytes()));
             return Err(error(op, VFS_STATUS_ERR_NO_MOUNT, 0));
         };
-        yarm_user_rt::user_log!(
+        vfs_trace!(
             "VFS_ROUTE_LOOKUP path={} target={} instance={} canonical={}",
             path_str(norm.as_bytes()),
             label.as_str(),
@@ -585,7 +586,7 @@ impl Router {
             };
         let args = args.expect("decoded above");
         if args.dirfd != 0 {
-            yarm_user_rt::user_log!("VFS_DIRFD_IGNORED op={} dirfd={}", VFS_OP_STATX, args.dirfd);
+            vfs_trace!("VFS_DIRFD_IGNORED op={} dirfd={}", VFS_OP_STATX, args.dirfd);
         }
         // The path is absolute, so the dirfd does not take part; a client fd means nothing to a
         // backend, so it is not forwarded. The flags and mask go as sent.
@@ -640,7 +641,7 @@ impl Router {
             };
         let args = args.expect("decoded above");
         if args.dirfd != 0 {
-            yarm_user_rt::user_log!(
+            vfs_trace!(
                 "VFS_DIRFD_IGNORED op={} dirfd={}",
                 VFS_OP_OPENAT,
                 args.dirfd
@@ -714,7 +715,7 @@ impl Router {
             }
         };
         let fd = self.fds.commit(r, handle);
-        yarm_user_rt::user_log!(
+        vfs_trace!(
             "VFS_FD_OPEN tgid={} incarnation={} tid={} client_fd={} instance={} target={} backend_handle={}",
             session.thread_group_id,
             session.incarnation,
@@ -830,7 +831,7 @@ impl Router {
                 if cap.is_some() {
                     self.grant_key = Some((backend.instance, handle));
                 }
-                yarm_user_rt::user_log!(
+                vfs_trace!(
                     "VFS_FILE_GRANT_RO_RELAY client_fd={} backend_handle={} has_cap={}",
                     args.fd,
                     handle,
@@ -898,7 +899,7 @@ impl Router {
             Ok(Some(c)) => {
                 let r = self.backend_close(io, mounts, c);
                 self.fds.close_settled(c, r.outcome);
-                yarm_user_rt::user_log!(
+                vfs_trace!(
                     "VFS_FD_CLOSE tgid={} tid={} client_fd={} instance={} backend_handle={} outcome={:?}",
                     session.thread_group_id,
                     caller_tid,

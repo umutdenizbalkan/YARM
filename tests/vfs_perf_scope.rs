@@ -3,7 +3,10 @@
 
 //! VFS-PERF1 — the benchmark's pre-declared workload is one workload: the constants init and
 //! ramfs run with are the ones `scripts/grade-vfs-perf.py` grades against, the grader's controls
-//! hold, and the smoke's profiles build images that differ only by the profile's own feature.
+//! hold, and the smoke's profiles build images that differ only by the profile's own feature. And
+//! VFS's per-request trace is opt-in: every routine marker goes through `vfs_trace!`, with no
+//! effect in its arguments; the witnesses that grade those markers build the trace in, and no
+//! default feature list or core smoke depends on it.
 
 use std::process::Command;
 
@@ -100,20 +103,184 @@ fn nothing_is_logged_while_a_phase_runs() {
     );
 }
 
+fn profile_features(name: &str) -> String {
+    let line = SMOKE
+        .lines()
+        .find(|l| l.trim_start().starts_with(&format!("{name})")))
+        .unwrap_or_else(|| panic!("profile {name}"));
+    let at = line.find("FEATURES=").expect("FEATURES=") + "FEATURES=".len();
+    line[at..]
+        .split(';')
+        .next()
+        .expect("a list")
+        .trim()
+        .to_owned()
+}
+
 #[test]
 fn the_profiles_differ_only_by_their_own_feature() {
-    let profiles: Vec<&str> = SMOKE
-        .lines()
-        .filter(|l| l.trim_start().starts_with("bench)") || l.trim_start().starts_with("nc-"))
+    let off = profile_features("off");
+    assert_eq!(off, "vfs-perf-witness");
+    assert_eq!(profile_features("on"), format!("{off},vfs-request-trace"));
+    // The leak control is the traced image graded as untraced.
+    assert_eq!(profile_features("nc-trace-leak"), profile_features("on"));
+    assert!(SMOKE.contains(
+        "nc-trace-leak)  FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=off; EXPECT_RULE=TRACE"
+    ));
+    assert_eq!(
+        profile_features("nc-wrong-bytes"),
+        format!("{off},vfs-perf-nc-wrong-bytes")
+    );
+    assert!(SMOKE.contains("WITNESS_EXTRA_INSTANCES=\"11=4\""));
+    assert!(SMOKE.contains("--trace-expect \"$TRACE\""));
+}
+
+const VFS_SERVICE: &str =
+    include_str!("../crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs");
+const VFS_ROUTER: &str =
+    include_str!("../crates/yarm-control-plane-servers/src/control_plane/vfs/router.rs");
+const VFS_MOD: &str =
+    include_str!("../crates/yarm-control-plane-servers/src/control_plane/vfs/mod.rs");
+/// The routine success-path markers the trace gate covers (the grader's ROUTINE set).
+const ROUTINE: [&str; 11] = [
+    "VFS_RECV_GOT_MSG opcode=",
+    "VFS_FORWARD_CALL op=",
+    "VFS_BACKEND_REPLY op=",
+    "VFS_ROUTE_LOOKUP path=",
+    "VFS_FD_OPEN tgid=",
+    "VFS_FD_CLOSE tgid=",
+    "VFS_FD_STATE why=",
+    "VFS_FILE_GRANT_RO_RELAY client_fd=",
+    "VFS_GRANT_HELD cap=",
+    "VFS_GRANT_RELEASE cap={} why={}",
+    "VFS_DIRFD_IGNORED op=",
+];
+
+/// Every `macro!(` invocation of `name` in `src`, as the text up to its closing `);`.
+fn invocations<'a>(src: &'a str, name: &str) -> Vec<&'a str> {
+    src.match_indices(&format!("{name}!("))
+        .map(|(i, _)| {
+            let rest = &src[i..];
+            &rest[..rest.find(");").expect("closed") + 2]
+        })
+        .collect()
+}
+
+#[test]
+fn every_routine_marker_is_behind_the_gate_and_nothing_else_is() {
+    for src in [VFS_SERVICE, VFS_ROUTER] {
+        for call in invocations(src, "user_log") {
+            for m in ROUTINE {
+                assert!(
+                    !call.contains(m),
+                    "a routine marker is always logged: {call}"
+                );
+            }
+        }
+        // Nothing with an effect is an argument of a trace line: when the trace is off, the
+        // arguments are not evaluated.
+        for call in invocations(src, "vfs_trace") {
+            for effect in [
+                "io.",
+                "relinquish",
+                "release(",
+                "reply_client",
+                ".take()",
+                "+= ",
+            ] {
+                assert!(
+                    !call.contains(effect),
+                    "a trace argument has an effect: {call}"
+                );
+            }
+        }
+    }
+    let gated: String = [VFS_SERVICE, VFS_ROUTER]
+        .iter()
+        .flat_map(|s| invocations(s, "vfs_trace"))
         .collect();
-    assert!(!profiles.is_empty());
-    for p in profiles {
+    for m in ROUTINE {
+        assert!(gated.contains(m), "{m} is not emitted through vfs_trace!");
+    }
+    assert!(GRADER.contains("ROUTINE = (\"VFS_RECV_GOT_MSG\""));
+    // The switch is the feature, the line is printed once per boot either way, and the macro is
+    // the user-rt gate.
+    assert!(
+        VFS_MOD.contains("pub const REQUEST_TRACE: bool = cfg!(feature = \"vfs-request-trace\");")
+    );
+    assert!(VFS_MOD.contains("yarm_user_rt::log_if!($crate::control_plane::vfs::REQUEST_TRACE"));
+    assert!(VFS_SERVICE.contains("\"VFS_REQUEST_TRACE mode={}\""));
+}
+
+#[test]
+fn the_witnesses_that_read_trace_markers_build_the_trace_and_nothing_else_does() {
+    for (name, smoke) in [
+        (
+            "fd",
+            include_str!("../scripts/qemu-vfs-fd-witness-smoke.sh"),
+        ),
+        (
+            "mount",
+            include_str!("../scripts/qemu-vfs-mount-witness-smoke.sh"),
+        ),
+        (
+            "lifetime",
+            include_str!("../scripts/qemu-vfs-lifetime-witness-smoke.sh"),
+        ),
+    ] {
+        let lists: Vec<&str> = smoke
+            .lines()
+            .filter(|l| l.contains(") ") && l.contains("FEATURES=") && !l.contains("$FEATURES"))
+            .collect();
+        assert!(!lists.is_empty(), "{name}");
+        for l in lists {
+            assert!(
+                l.contains("vfs-request-trace"),
+                "the {name} witness profile lacks the trace: {l}"
+            );
+        }
+    }
+    for (name, toml) in [
+        ("root", include_str!("../Cargo.toml")),
+        (
+            "control plane",
+            include_str!("../crates/yarm-control-plane-servers/Cargo.toml"),
+        ),
+    ] {
+        let default = toml
+            .lines()
+            .find(|l| l.starts_with("default = "))
+            .unwrap_or("default = []");
         assert!(
-            p.contains("FEATURES=vfs-perf-witness"),
-            "every profile builds the benchmark: {p}"
+            !default.contains("vfs-request-trace"),
+            "{name} enables the trace by default"
         );
     }
-    assert!(SMOKE.contains("WITNESS_EXTRA_INSTANCES=\"11=4\""));
+    for core in [
+        include_str!("../scripts/qemu-x86_64-core-smoke.sh"),
+        include_str!("../scripts/qemu-aarch64-core-smoke.sh"),
+        include_str!("../scripts/qemu-riscv64-core-smoke.sh"),
+    ] {
+        for m in ROUTINE {
+            let tag = m.split(' ').next().expect("tag");
+            assert!(!core.contains(tag), "a core smoke reads {tag}");
+        }
+    }
+}
+
+#[test]
+fn the_report_pools_boots_as_documented() {
+    let out = Command::new("python3")
+        .arg("-I")
+        .arg(format!("{ROOT}/scripts/vfs-perf-report.py"))
+        .arg("--self-test")
+        .output()
+        .expect("python3");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]

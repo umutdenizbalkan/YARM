@@ -44,9 +44,11 @@ case "$ARCH" in
   *) echo "[vfs-mount-witness][fail] unknown arch: $ARCH"; exit 1 ;;
 esac
 
+# VFS-PERF1: this witness's grader reads VFS's per-request markers (VFS_FORWARD_CALL, VFS_FD_*,
+# VFS_ROUTE_LOOKUP, VFS_GRANT_*), which are opt-in since then: every profile builds them in.
 case "$PROFILE" in
-  wide)   FEATURES=cap-gen-witness,vfs-correct-witness,vfs-mount-witness; WIDE_ARG=--wide ;;
-  narrow) FEATURES=vfs-correct-witness,vfs-mount-witness; WIDE_ARG= ;;
+  wide)   FEATURES=cap-gen-witness,vfs-correct-witness,vfs-mount-witness,vfs-request-trace; WIDE_ARG=--wide ;;
+  narrow) FEATURES=vfs-correct-witness,vfs-mount-witness,vfs-request-trace; WIDE_ARG= ;;
   *) echo "[vfs-mount-witness][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # IPC-D2-RULE1: a strict x86_64 core smoke grades the timer-contract witness, so it refuses any

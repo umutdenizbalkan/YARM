@@ -21,6 +21,18 @@ macro_rules! user_log {
     }};
 }
 
+/// VFS-PERF1 — [`user_log!`] only when `$on` is true. The call sits inside `if $on { … }`, so
+/// when `$on` is a constant `false` (an opt-in trace compiled out) neither the arguments are
+/// evaluated nor the message formatted, and NR 15 is never entered: the branch is dead code.
+#[macro_export]
+macro_rules! log_if {
+    ($on:expr, $($arg:tt)*) => {{
+        if $on {
+            $crate::user_log!($($arg)*);
+        }
+    }};
+}
+
 #[doc(hidden)]
 pub fn __user_log_emit(args: core::fmt::Arguments<'_>) {
     syscall::debug_log(args);
@@ -3954,6 +3966,70 @@ mod tests {
             original.initrd_len.unwrap_or(0),
             original.pm_request_recv_cap.map(u64::from).unwrap_or(0),
         ]);
+    }
+}
+/// VFS-PERF1 — `log_if!` with the switch off evaluates nothing it was given.
+#[cfg(test)]
+mod log_if_tests {
+    use core::sync::atomic::{AtomicU32, Ordering::SeqCst};
+
+    static EVALUATED: AtomicU32 = AtomicU32::new(0);
+    static FORMATTED: AtomicU32 = AtomicU32::new(0);
+
+    fn argument() -> u32 {
+        EVALUATED.fetch_add(1, SeqCst);
+        7
+    }
+
+    struct Counted;
+    impl core::fmt::Display for Counted {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            FORMATTED.fetch_add(1, SeqCst);
+            f.write_str("counted")
+        }
+    }
+
+    const OFF: bool = false;
+    const ON: bool = true;
+
+    #[test]
+    fn a_disabled_trace_neither_evaluates_nor_formats_its_arguments() {
+        let before = EVALUATED.load(SeqCst);
+        crate::log_if!(OFF, "VFS_X a={} b={}", argument(), argument());
+        assert_eq!(
+            EVALUATED.load(SeqCst),
+            before,
+            "an argument was evaluated with the trace off"
+        );
+        crate::log_if!(ON, "VFS_X a={}", argument());
+        assert_eq!(
+            EVALUATED.load(SeqCst),
+            before + 1,
+            "the enabled trace evaluates its argument"
+        );
+    }
+
+    #[test]
+    fn a_disabled_trace_never_reaches_the_formatter() {
+        // Formatting happens inside `user_log!`; with the switch off the call is a dead branch,
+        // so a `Display` implementation (or the formatter at all) is never entered. The enabled
+        // case is checked through `format_args!` + `core::fmt::write`, what `debug_log` does on
+        // a target.
+        crate::log_if!(OFF, "VFS_X v={}", Counted);
+        assert_eq!(FORMATTED.load(SeqCst), 0);
+        let mut s = alloc_free::Sink(0);
+        let _ = core::fmt::write(&mut s, format_args!("VFS_X v={}", Counted));
+        assert_eq!(FORMATTED.load(SeqCst), 1);
+    }
+
+    mod alloc_free {
+        pub struct Sink(pub usize);
+        impl core::fmt::Write for Sink {
+            fn write_str(&mut self, s: &str) -> core::fmt::Result {
+                self.0 += s.len();
+                Ok(())
+            }
+        }
     }
 }
 

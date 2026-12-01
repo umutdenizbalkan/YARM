@@ -277,6 +277,10 @@ vfs-fd-witness = []
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ
 # completion and the clients stop checking bytes, so only the grader's digest can catch it.
 # Accepted in every package so one feature list builds every image.
+# VFS-PERF1 — VFS's per-request trace (default off): receipt, routing, backend forwarding and
+# reply, descriptor open/close/state and grant relay lines. The fd, mount, lifetime and read-path
+# witnesses grade those lines and build with it; production and the core smokes do not.
+vfs-request-trace = []
 vfs-perf-witness = []
 vfs-perf-nc-wrong-bytes = ["vfs-perf-witness"]
 # VFS-LIFETIME1 — the file-grant lifetime witness (default off). Kernel half: the grant ledger

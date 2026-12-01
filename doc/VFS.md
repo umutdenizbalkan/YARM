@@ -378,6 +378,32 @@ AArch64 blocker scan flags. The smoke excuses exactly those lines, through
 `WITNESS_ZC_FAIL_EXCLUDE_REGEX` and `WITNESS_BLOCKER_EXCLUDE_REGEX`. The grader's `INJECTED` rule
 requires each excused line to appear exactly as often as the witness causes it, and nowhere else.
 
+### 3.5 Request trace and the synchronous loop (VFS-PERF1, audit finding F12)
+
+**Trace.** VFS's per-request trace is opt-in: the feature `vfs-request-trace` (default off). The
+routine success-path markers go through `vfs_trace!` (`control_plane/vfs/mod.rs`), which is
+`yarm_user_rt::log_if!(REQUEST_TRACE, …)`; with the feature off the call is a dead branch, so its
+arguments are not evaluated, nothing is formatted and NR 15 is not entered:
+
+| gated (routine, per request) | always logged |
+|---|---|
+| `VFS_RECV_GOT_MSG`, `VFS_FORWARD_CALL`, `VFS_BACKEND_REPLY`, `VFS_ROUTE_LOOKUP`, `VFS_FD_OPEN`, `VFS_FD_CLOSE`, `VFS_FD_STATE`, `VFS_FILE_GRANT_RO_RELAY`, `VFS_GRANT_HELD`, `VFS_GRANT_RELEASE` (a delivered grant's release), `VFS_DIRFD_IGNORED` | startup and mount administration (`VFS_SRV_*`, `VFS_MOUNT_*`, `VFS_ROUTE_INIT`, `VFS_FD_SPACE_READY`, `VFS_BACKEND_REPLY_CAP`); every failure, refusal and rejection (`*_FAIL`, `*_REFUSED`, `*_REJECT`, `VFS_BACKEND_STATUS`, `VFS_BACKEND_COMPLETION_MALFORMED`, `VFS_FD_BAD`, `VFS_FD_NO_FREE`, `VFS_ROUTE_NO_MOUNT`, `VFS_ROUTE_UNKNOWN_OP`, `VFS_ROUTE_UNSUPPORTED`, `VFS_SESSION_UNKNOWN`, the rejected-completion `VFS_GRANT_RELEASE`); lifecycle and recovery (`VFS_OPEN_ROLLBACK`, `VFS_OPEN_BACKEND_STATE_UNKNOWN`, `VFS_SESSION_RECLAIM`, `VFS_CLOSE_RETRY`, `VFS_GRANT_RELEASE_RETRY`); witness injections |
+
+VFS prints `VFS_REQUEST_TRACE mode=on|off` once at startup. Consumers of the gated markers are the
+fd witness grader (`VFS_FORWARD_CALL`, `VFS_ROUTE_LOOKUP`, `VFS_FD_*`), the mount witness grader
+and the RISC-V `mount` obligation (`VFS_FORWARD_CALL`), and the lifetime witness grader
+(`VFS_GRANT_*`): their smokes build `vfs-request-trace` in every profile, so their evidence is
+unchanged. The core smokes, the D2 checker, the storage witness and the read-path witness read none
+of them (the D2 fixtures contain VFS lines only as surrounding context).
+
+**Synchronous loop.** VFS handles one client request at a time: a forwarded request is an NR 6 to
+the backend followed by a blocking receive on VFS's backend reply endpoint, and VFS receives its
+next client request only after that reply (or its failure). A backend that holds its reply
+therefore holds every other client, whatever mount it uses. VFS-PERF1 measures it live
+(`scripts/qemu-vfs-perf-smoke.sh`, `VP1_BLOCK_*`): a client of the healthy mount `/ram/b/` issued
+while backend `/ram/` holds a request completes only after that request is released. This is the
+baseline VFS-SESSION1 is compared against.
+
 ---
 
 ## 4. Fd / mount table semantics

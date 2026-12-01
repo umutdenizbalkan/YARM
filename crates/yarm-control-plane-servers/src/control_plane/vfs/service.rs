@@ -468,7 +468,7 @@ impl super::router::RouterIo for KernelRouterIo {
     ) -> super::router::CallResult {
         use super::router::CallResult;
         vp1_count!(BACKEND_CALLS);
-        yarm_user_rt::user_log!(
+        vfs_trace!(
             "VFS_FORWARD_CALL op={} target={} send_cap={} reply_cap={} instance={}",
             request.opcode,
             label,
@@ -488,7 +488,7 @@ impl super::router::RouterIo for KernelRouterIo {
         // SAFETY: VFS's own backend reply endpoint.
         match unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.backend_reply_recv_cap) } {
             Ok(Some(received)) => {
-                yarm_user_rt::user_log!(
+                vfs_trace!(
                     "VFS_BACKEND_REPLY op={} len={} sender_tid={} transferred_cap={}",
                     request.opcode,
                     received.message.len,
@@ -579,6 +579,11 @@ impl super::router::RouterIo for KernelRouterIo {
 
 pub fn run() {
     yarm_user_rt::user_log!("VFS_SRV_ENTRY");
+    // VFS-PERF1: which trace this image carries, proven once per boot.
+    yarm_user_rt::user_log!(
+        "VFS_REQUEST_TRACE mode={}",
+        if super::REQUEST_TRACE { "on" } else { "off" }
+    );
     let mut vfs = FsService::with_backend(InMemoryBackend::new());
     let summary = run_request_loop(&mut vfs, b"/control-plane/vfs-probe").expect("vfs loop");
 
@@ -682,7 +687,7 @@ pub fn run() {
         }
         vp1_count!(REQUESTS);
 
-        yarm_user_rt::user_log!(
+        vfs_trace!(
             "VFS_RECV_GOT_MSG opcode={} reply_cap={}",
             msg.opcode,
             client_reply_cap

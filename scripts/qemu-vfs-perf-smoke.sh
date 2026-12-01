@@ -5,10 +5,19 @@
 # resident synchronous VFS, and whether a held backend blocks a healthy mount (finding F12).
 #
 # Usage: scripts/qemu-vfs-perf-smoke.sh [x86_64|aarch64|riscv64] [smp] [profile]
-#   profile  bench             (default) graded by scripts/grade-vfs-perf.py
-#            nc-wrong-bytes    ramfs corrupts every 37th READ completion and the clients stop
-#                              checking bytes, so they report success; the grader's BYTES rule
-#                              must fail
+#   profile  off               (default) VFS's per-request trace compiled out; graded by
+#                              scripts/grade-vfs-perf.py with --trace-expect off
+#            on                the same image plus `vfs-request-trace`; --trace-expect on
+#            nc-trace-leak     the `on` image graded as `off` (a trace accidentally enabled in an
+#                              image meant to measure without it); the grader's TRACE rule must fail
+#            nc-wrong-bytes    the `off` image plus `vfs-perf-nc-wrong-bytes`: ramfs corrupts every
+#                              37th READ completion and the clients stop checking bytes, so they
+#                              report success; the grader's BYTES rule must fail
+#
+# Trace mode, proven per run: VFS's `VFS_REQUEST_TRACE mode=` line, VFS's own NR 15 counter over
+# every phase, the per-request markers inside each phase, and the trace format strings present in
+# the built vfs_server binary (trace-binary.txt). The paired off/on images differ only by
+# `vfs-request-trace`: same kernel, fixture, workload and CPU count.
 #
 # One clean boot with every package built with `vfs-perf-witness` (and the control's feature).
 # init (init/vfs_perf_witness.rs) spawns a second ramfs (mount B, /ram/b/) and three client
@@ -20,7 +29,7 @@ cd "$(dirname "$0")/.."
 
 ARCH=${1:-x86_64}
 SMP=${2:-${QEMU_SMP:-2}}
-PROFILE=${3:-bench}
+PROFILE=${3:-off}
 case "$ARCH" in
   x86_64)
     BUILD_SCRIPT=scripts/build-qemu-x86_64-artifacts.sh
@@ -44,8 +53,10 @@ case "$ARCH" in
 esac
 
 case "$PROFILE" in
-  bench)          FEATURES=vfs-perf-witness; EXPECT_RULE= ;;
-  nc-wrong-bytes) FEATURES=vfs-perf-witness,vfs-perf-nc-wrong-bytes; EXPECT_RULE=BYTES ;;
+  off)            FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
+  on)             FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=on; EXPECT_RULE= ;;
+  nc-trace-leak)  FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=off; EXPECT_RULE=TRACE ;;
+  nc-wrong-bytes) FEATURES=vfs-perf-witness,vfs-perf-nc-wrong-bytes; TRACE=off; EXPECT_RULE=BYTES ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it
@@ -72,7 +83,16 @@ if (( fail )); then
   echo "$SEAL result=fail reason=build"
   exit 1
 fi
-echo "features=$FEATURES" >"$LOGDIR/features.txt"
+echo "features=$FEATURES trace_expect=$TRACE" >"$LOGDIR/features.txt"
+# The built VFS binary's own evidence: how many per-request trace format strings it carries (0 when
+# the trace is compiled out).
+VFS_BIN="build-$ARCH/rootfs/sbin/vfs_server"
+if [[ -f "$VFS_BIN" ]]; then
+  trace_strings=$(grep -a -o -E 'VFS_(FORWARD_CALL op=|BACKEND_REPLY op=|RECV_GOT_MSG opcode=|ROUTE_LOOKUP path=|FD_OPEN tgid=)' "$VFS_BIN" | wc -l)
+else
+  trace_strings=-1
+fi
+echo "vfs_server=$VFS_BIN trace_format_strings=$trace_strings sha256=$(sha256sum "$VFS_BIN" 2>/dev/null | cut -c1-64)" >"$LOGDIR/trace-binary.txt"
 
 # The x86_64 and RISC-V core smokes run QEMU to TIMEOUT_SECS; a watcher stops this boot's QEMU
 # VP1_STOP_AFTER_SEAL_SECS after VP1_SEAL reaches the log, and says so in stop.txt. AArch64 stops
@@ -118,7 +138,8 @@ sha256sum "$BOOT_LOG" "$DEST" "$INITRAMFS_IMAGE" >"$LOGDIR/sha256.txt" 2>/dev/nu
 python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
   || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
 python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" --core-rc "$core_rc" \
-  --features "$FEATURES" --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
+  --features "$FEATURES" --trace-expect "$TRACE" --binary-trace-strings "$trace_strings" \
+  --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
 rc=${PIPESTATUS[0]}
 if [[ -z "$EXPECT_RULE" ]]; then
   if (( rc == 0 )); then
