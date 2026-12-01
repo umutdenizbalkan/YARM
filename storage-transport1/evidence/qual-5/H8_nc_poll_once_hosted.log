@@ -1,0 +1,179 @@
+warning: unused attribute
+    --> crates/yarm-user-rt/src/lib.rs:1839:5
+     |
+1839 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:1838:5
+     |
+1838 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `fence` is never used
+   --> crates/yarm-driver-servers/src/drivers/blkcache/cache.rs:571:8
+    |
+427 | impl Cache {
+    | ---------- method in this implementation
+...
+571 |     fn fence<O: CacheOs>(&mut self, os: &mut O, send_cap: u64, seq: u64) {
+    |        ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+
+running 103 tests
+........... 11/103
+drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request --- FAILED
+drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving --- FAILED
+drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly --- FAILED
+drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies --- FAILED
+.... 19/103
+drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot --- FAILED
+...................................................................................
+failures:
+
+---- drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request stdout ----
+
+thread 'drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request' (4105) panicked at crates/yarm-driver-servers/src/drivers/blkcache/transport_tests.rs:514:5:
+assertion `left == right` failed: RegReply { request_id: 70, status: 10, reg_id: 1, generation: 1, bytes: 0, epoch: 202 }
+  left: Some(Io)
+ right: Some(Ok)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:447:23
+   3: core::panicking::assert_failed::<core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>, core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::blkcache::transport_tests::ok
+             at ./src/drivers/blkcache/transport_tests.rs:514:5
+   5: yarm_driver_servers::drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request
+             at ./src/drivers/blkcache/transport_tests.rs:741:5
+   6: yarm_driver_servers::drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request::{closure#0}
+             at ./src/drivers/blkcache/transport_tests.rs:725:51
+   7: <yarm_driver_servers::drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   8: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving stdout ----
+
+thread 'drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving' (4108) panicked at crates/yarm-driver-servers/src/drivers/blkcache/transport_tests.rs:514:5:
+assertion `left == right` failed: RegReply { request_id: 70, status: 10, reg_id: 1, generation: 1, bytes: 0, epoch: 202 }
+  left: Some(Io)
+ right: Some(Ok)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:447:23
+   3: core::panicking::assert_failed::<core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>, core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::blkcache::transport_tests::ok
+             at ./src/drivers/blkcache/transport_tests.rs:514:5
+   5: yarm_driver_servers::drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving
+             at ./src/drivers/blkcache/transport_tests.rs:870:5
+   6: yarm_driver_servers::drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving::{closure#0}
+             at ./src/drivers/blkcache/transport_tests.rs:850:50
+   7: <yarm_driver_servers::drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   8: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly stdout ----
+
+thread 'drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly' (4114) panicked at crates/yarm-driver-servers/src/drivers/blkcache/transport_tests.rs:893:5:
+assertion `left == right` failed
+  left: (Success, 5, 999)
+ right: (Success, 5, 32)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:452:17
+   3: core::panicking::assert_failed::<(yarm_ipc_abi::block_abi::BlkStatus, u32, u64), (yarm_ipc_abi::block_abi::BlkStatus, u32, u64)>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly
+             at ./src/drivers/blkcache/transport_tests.rs:893:5
+   5: yarm_driver_servers::drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly::{closure#0}
+             at ./src/drivers/blkcache/transport_tests.rs:878:55
+   6: <yarm_driver_servers::drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies stdout ----
+
+thread 'drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies' (4113) panicked at crates/yarm-driver-servers/src/drivers/blkcache/transport_tests.rs:514:5:
+assertion `left == right` failed: RegReply { request_id: 70, status: 4, reg_id: 1, generation: 1, bytes: 0, epoch: 202 }
+  left: Some(Stale)
+ right: Some(Ok)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:447:23
+   3: core::panicking::assert_failed::<core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>, core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::blkcache::transport_tests::ok
+             at ./src/drivers/blkcache/transport_tests.rs:514:5
+   5: yarm_driver_servers::drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies
+             at ./src/drivers/blkcache/transport_tests.rs:993:5
+   6: yarm_driver_servers::drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies::{closure#0}
+             at ./src/drivers/blkcache/transport_tests.rs:964:83
+   7: <yarm_driver_servers::drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   8: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot stdout ----
+
+thread 'drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot' (4120) panicked at crates/yarm-driver-servers/src/drivers/blkcache/transport_tests.rs:784:5:
+assertion `left == right` failed: B's completion fenced A's slot
+  left: 1
+ right: 0
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:447:23
+   3: core::panicking::assert_failed::<usize, usize>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot
+             at ./src/drivers/blkcache/transport_tests.rs:784:5
+   5: yarm_driver_servers::drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot::{closure#0}
+             at ./src/drivers/blkcache/transport_tests.rs:767:74
+   6: <yarm_driver_servers::drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    drivers::blkcache::transport_tests::a_late_reply_cannot_complete_the_next_request
+    drivers::blkcache::transport_tests::a_refused_send_is_answered_without_receiving
+    drivers::blkcache::transport_tests::backend_replacement_revokes_old_staging_and_rejects_the_old_instances_replies
+    drivers::blkcache::transport_tests::inline_exchanges_skip_strays_and_time_out_cleanly
+    drivers::blkcache::transport_tests::without_a_late_reply_the_next_completion_fences_the_quarantined_slot
+
+test result: FAILED. 98 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p yarm-driver-servers --lib`

@@ -1,0 +1,21 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=211eac29238836a76f7cc9db68f86ec4e6c301f8e8f2b545f76c7b2bfc3cdebb kernel_features=storage-transport-witness kernel_resolved_features=printk-witness-ring,storage-transport-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-wt/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=0 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=f1c6e5765153254db5ccb3a557ce02d694b100891a20674aeb24820b8b17688d initramfs_features=storage-transport-witness initramfs_compile_env=none source=dirty:08fb995b2b5919e56471b6dd9817c7f20ec3190a:82400cae80d9869eaa5b2e2f required=kernel=storage-transport-witness,initramfs=storage-transport-witness result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[ok] aarch64 core: terminal idle (ST1_WITNESS_DONE) reached — QEMU stopped intentionally
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (8 accepted, 27 rejected)
+[error] U9-RX4: the terminal must settle exactly once -- reply_commit=1 timeout_commit=3 (record_index=0 record_generation=1)
+[error] U9-RX4: the caller must wake exactly once -- reply_resume=1 timeout_wake=1
+[error] U9-RX4: reply won yet the timeout also woke the caller (timeout_wake=1)
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=1065)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=1425)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=911)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[error] U9-RX4 AArch64 reply-cap witness FAILED

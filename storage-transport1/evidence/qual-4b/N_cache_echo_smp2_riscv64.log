@@ -1,0 +1,24 @@
+[storage-transport-witness] building riscv64 artifacts with storage-transport-witness,storage-transport-nc-cache-echo
+[storage-transport-witness] booting QEMU -smp 2
+[storage-transport-witness] stopped qemu pid=15628 30s after ST1_WITNESS_DONE at 2026-12-01T05:41:58Z
+[fail] CORE: core smoke rc=1
+[fail] DONE: ST1_WITNESS_DONE lines=['USER_LOG tid=1 msg=ST1_WITNESS_DONE ok=0']
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=late what=f11
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=queue what=queue_full
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=backend_replace what=restart
+[fail] WRITES: writes=[{'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '1', 'lba': '7', 'off': '512', 'status': 'Ok', 'bytes': '512', 'device_ok': '0', 'neighbours_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '3', 'lba': '13', 'off': '1024', 'status': 'Ok', 'bytes': '1536', 'device_ok': '0', 'neighbours_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '8', 'lba': '19', 'off': '1536', 'status': 'Ok', 'bytes': '4096', 'device_ok': '0', 'neighbours_ok': '1'}]
+[fail] F11: USER_LOG tid=1 msg=ST1_LATE a_status=TimedOut a_wrote_nothing=1 b_status=Ok b_data_ok=0 a_data_absent=1
+[fail] F11: late completion neither discarded nor refused-and-fenced (discarded=0 refused=1 lifted=0)
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE c_status=TimedOut flood_sent=8 flood_err=TimedOut d_status=Busy d_data_ok=0 d_ms=102
+[fail] QUEUE: no kernel record of blkcache (tid 10004) parking its send on the full endpoint
+[fail] QUEUE: C's quarantined staging slot was not freed by D's completion
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE_AFTER e_status=Busy e_data_ok=0
+[fail] RESTART: USER_LOG tid=1 msg=ST1_BACKEND_REPLACE new_tid=10008 f_status=Busy replaced=1 admin=1 seeded=1 g_status=Ok g_from_new_device=1 h_status=Ok h_from_new_device=1
+[fail] INJECTED: block-service refused replies [('10005', '0x213'), ('10005', '0x213'), ('10008', '0x213')] (want 3 from 10005, 1 from 10008, all 0x213)
+[fail] LEDGER: queue: cnode pid=10005 occupied=6 expected=5
+[fail] LEDGER: partial: cnode pid=10005 occupied=6 expected=5
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=fail failures=19
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=riscv64 smp=2 profile=nc-cache-echo result=ok control_detected=1 rule=WRITES

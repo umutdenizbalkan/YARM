@@ -1,0 +1,14 @@
+[fail] DONE: ST1_WITNESS_DONE lines=['USER_LOG tid=1 msg=ST1_WITNESS_DONE ok=0']
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=queue what=queue_full
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=backend_replace what=restart
+[fail] REFUSE: missing
+[fail] F11: late completion neither discarded nor refused-and-fenced (discarded=0 refused=0 lifted=0)
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE c_status=TimedOut flood_sent=256 flood_err=none d_status=Busy
+[fail] QUEUE: blkcache did not log a refused send without a receive
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE_AFTER e_status=Busy e_data_ok=0
+[fail] RESTART: USER_LOG tid=1 msg=ST1_BACKEND_REPLACE new_tid=10008 f_status=Busy replaced=1 admin=1 seeded=1 g_status=Ok g_from_new_device=1 h_status=Ok h_from_new_device=1
+[fail] RESTART: the old instance's late reply was neither refused nor discarded
+[fail] LEDGER: late: cnode pid=10005 occupied=5 expected=4
+[fail] LEDGER: queue: cnode pid=10005 occupied=6 expected=4
+[fail] LEDGER: partial: cnode pid=10005 occupied=6 expected=4
+STORAGE_TRANSPORT_GRADE arch=x86_64 smp=2 result=fail failures=13

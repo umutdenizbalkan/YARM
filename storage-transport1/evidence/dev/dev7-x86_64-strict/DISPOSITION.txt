@@ -1,0 +1,1 @@
+dev7-x86_64-strict: strict dev boot of committed candidate ded6ad60 (forwarded stamp). Core smoke rc 0; grade 0 failures; ST1_CHILD_EXIT forwarded=1; four VIRTIO_BLK_REPLY_REFUSED (3 from the first block service, 1 from the replacement). Disposition: passing dev run before qual-4.

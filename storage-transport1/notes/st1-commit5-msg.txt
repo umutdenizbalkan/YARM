@@ -1,0 +1,56 @@
+IPC: endpoint-local queue identity, and D2 rule Q that uses it
+
+qual-4b's strict RISC-V witness boot stopped on the D2 publish-race
+checker with verdict unverified (rule U): the owner child published its
+receive just as blkcache's REG_BEGIN reply was queued on its endpoint;
+the kernel unwound, restored the receive, and the child took the queued
+reply. A queued reply owes no reply, carries no call record, and nothing
+on the receiving side said which queued message a receive took, so no
+rule could attribute the race. Two replies with the same sender,
+receiver, endpoint and kind are indistinguishable without more.
+
+Kernel (all ports; shared code):
+- Endpoint::send, the one enqueue every route ends in, assigns an
+  endpoint-local sequence under the IPC lock the queue is mutated
+  under, and stamps the entry with q = (endpoint index, generation mod
+  2^24, sequence). The one installer (spawn_ipc_cap_txn) names the
+  incarnation. It prints IPC_EP_ENQ q=I/G/S sender=T kind=call|msg. A
+  refused enqueue assigns nothing.
+- The identity is a kernel-private Message field: never copied to user
+  space, and not part of message equality (NR 30's peek/commit and
+  every comparison keep their semantics).
+- Each receive route prints IPC_RECV_QUEUED_DELIVERED tid=R q=... only
+  once its user writeback has succeeded (user plain and v2, kernel
+  plain, shared region, NR 30 at its commit, the broad handler), and
+  IPC_RECV_QUEUED_TAKE_ROLLED_BACK where a taken message was consumed
+  without reaching the receiver.
+
+Checker (scripts/check-d2-publish-race.py), rule Q: when no record is
+bound in a race's delivery window, the delivery is the receiver's first
+IPC_RECV_QUEUED_DELIVERED after the restored settle (its own program
+order). It must name the receive's endpoint and generation, have
+exactly one IPC_EP_ENQ (kind msg) and exactly one delivery in the boot,
+no rolled-back take, and no other race attributed to it. A delivered
+send or reply owes nothing further. A window whose only take rolled
+back has no delivery. Evidence without the identity (every earlier
+trace) stays unverified. doc/AI_AGENT_RULES.md section 14.3 is
+unchanged; doc/IPC.md describes the evidence.
+
+Tests:
+- hosted: the qual-4b race through the real block/publish/unwind
+  phases, with two byte-identical queued replies from one replier on
+  one endpoint: distinct identities on this endpoint and generation,
+  FIFO, equal as messages, and a refused enqueue consumes no sequence.
+  Four kernel mutants (no stamp, no advance, a refused enqueue that
+  consumes a sequence, equality that includes the identity) each fail
+  it. A source guard ties the three formats to the checker, the single
+  assigner and the single installer.
+- checker self-test, 105 cases (13 new): the race matched; either of
+  two identical replies; a duplicate delivery, another endpoint,
+  another incarnation, a call, one identity enqueued twice, a
+  rolled-back take alone and alongside a delivery are defects; no
+  identity at delivery, a delivered identity with no enqueue, a lossy
+  trace, and another receiver's delivery stay unverified.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

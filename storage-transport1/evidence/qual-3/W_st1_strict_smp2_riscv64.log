@@ -1,0 +1,6 @@
+[storage-transport-witness] building riscv64 artifacts with storage-transport-witness
+[storage-transport-witness] booting QEMU -smp 2
+[storage-transport-witness] stopped qemu pid=26684 30s after ST1_WITNESS_DONE at 2026-11-30T19:56:55Z
+[fail] INJECTED: block-service refused replies [('10005', '0x213'), ('10005', '0x213'), ('10005', '0x213')] (want 3 from 10005, 1 from 10008, all 0x213)
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=fail failures=1
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=riscv64 smp=2 profile=witness result=fail grade_rc=1

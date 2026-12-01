@@ -1,0 +1,57 @@
+STORAGE-TRANSPORT1: registered-buffer sector transport (F09, F10, F11, F15; ABI v16)
+
+Sectors now move client -> blkcache -> resident block service through
+registered system-RAM buffers over the memory-backed device. This is a
+memory-backed cross-process transport: no hardware virtio, DMA, VFS
+direct session, ring or throughput claim. Contract:
+doc/FILESYSTEM_AND_STORAGE_CONTRACTS.md section 9A.
+
+ABI v16 (approved): NR 13 args[4] bit 0 allocates and maps one zeroed
+system-RAM MemoryObject (at most 16 pages) and returns its full-width
+capability in ret2, all or nothing; with the flag clear NR 13 is
+unchanged (ret2 = 0). The owner releases with NR 4 (cap, va, len); the
+reap now releases capability references of every MemoryObject kind.
+
+- F15: registration is authenticated (NR 21 op 0 at REG_BEGIN, a
+  single-use ticket inside the region sent to the server's admin
+  endpoint, REG_COMMIT) and bound to owner, generation, direction and
+  range; unregister, owner release, owner exit and service replacement
+  each end it (Stale, swept, staging released). The client owns its
+  buffer; blkcache owns a separate staging object registered with the
+  block service, and copies through it once per direction.
+- F11: every backend exchange sends first, then receives until the reply
+  carrying this request id (and backend epoch) or the deadline; one
+  receive covers the whole remaining budget, rounded up to whole ticks.
+  A timed-out slot is quarantined until a later completion from the
+  same single-threaded instance fences it, so a late reply cannot
+  complete the next request or touch a reused buffer.
+- F09/F10: inline read requests and replies have explicit sizes; the
+  largest write frame is the 128-byte NR 6 bound, and ipc_call refuses
+  a larger one locally.
+
+Found and repaired on the way:
+- F17 (x86_64 kernel): an IpcSend blocked completion was not committed
+  to the resumed sender's registers, so a timed-out NR 1 returned Ok.
+  encode_x86_blocked_completion now commits it; t42 covers both
+  endings. Answers the FUTEX-TIME1 open question.
+- The AArch64 U9-RX4 evaluator counted every reply timeout of the boot
+  against tid 2's PM query; both timeout lines now name their record
+  and the evaluator is scoped to it (corpus +3 cases).
+- The D2 publish-race checker gained rule W (a raced call withdrawn by
+  its caller's exit; the rollback line now names its receiver) and a
+  caller-exit terminal for a delivered call (rule doc section 14.3).
+- The RISC-V census owes the storage workload's two replacement spawns,
+  owner fork, exit and reap, and each NR 6 post-work line, each tied to
+  its own task and route.
+
+Recorded, not repaired: F16 (a refused reply leaves its dead reply
+capability in the server's CNode) and F18 (NR 6 has no send timeout, so
+a call to a full endpoint parks until it drains).
+
+Witness: scripts/qemu-storage-transport-witness-smoke.sh (default-off
+storage-transport-witness), graded by
+scripts/grade-storage-transport-witness.py with three negative controls
+(nc-poll-once, nc-cache-echo, nc-no-generation).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

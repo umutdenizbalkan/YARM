@@ -1,0 +1,4 @@
+[fail] OWNER: no refused READ_REG reply from blkcache (tid 10004): the request did not outlive its owner
+[fail] INJECTED: blkcache refused replies [] (want one READ_REG from 10004)
+[fail] INJECTED: identity-mismatch refusals [] (want one by 10004 of the owner's call record [('0', '335'), ('0', '336'), ('0', '337')])
+STORAGE_TRANSPORT_GRADE arch=x86_64 smp=2 result=fail failures=3

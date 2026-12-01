@@ -1,0 +1,49 @@
+st1 qual qual-4b start 2026-12-01T05:11:27Z C=ded6ad606a6125141f60fd3233ab9e4f55f0045f BASE=bae150bedfb4f1be1c9a2c481df425a42933cae2 FROM=W_st1_strict_smp2_aarch64 ONLY_ARCH=all runner=e9602f62ec669b71
+candidate tree 2044a401b22539c00b1dcf53a2b084126a1d2a54 parent 580de8444a719be8dfd43ddee1d226b35ca2d228
+=== W_st1_strict_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=900 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_st1_aarch64 scripts/qemu-storage-transport-witness-smoke.sh aarch64 2 witness (start 05:11:30)
+W_st1_strict_smp2_aarch64 rc=0 secs=149 free=3.0G
+=== N_poll_once_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=900 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/N_poll_once_aarch64 scripts/qemu-storage-transport-witness-smoke.sh aarch64 2 nc-poll-once (start 05:13:59)
+N_poll_once_smp2_aarch64 rc=0 secs=70 free=2.9G
+=== N_cache_echo_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=900 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/N_cache_echo_aarch64 scripts/qemu-storage-transport-witness-smoke.sh aarch64 2 nc-cache-echo (start 05:15:09)
+N_cache_echo_smp2_aarch64 rc=0 secs=64 free=2.9G
+=== N_no_generation_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=900 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/N_no_generation_aarch64 scripts/qemu-storage-transport-witness-smoke.sh aarch64 2 nc-no-generation (start 05:16:13)
+N_no_generation_smp2_aarch64 rc=0 secs=65 free=2.9G
+=== W_life_strict_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=900 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_life_aarch64 scripts/qemu-vfs-lifetime-witness-smoke.sh aarch64 2 witness (start 05:17:18)
+W_life_strict_smp2_aarch64 rc=0 secs=51 free=2.8G
+=== W_fd_strict_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_fd_aarch64 scripts/qemu-vfs-fd-witness-smoke.sh aarch64 2 wide (start 05:18:09)
+W_fd_strict_smp2_aarch64 rc=0 secs=59 free=2.8G
+=== W_1b_strict_smp2_aarch64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_1b_aarch64 scripts/qemu-vfs-mount-witness-smoke.sh aarch64 2 wide (start 05:19:08)
+W_1b_strict_smp2_aarch64 rc=0 secs=47 free=2.7G
+=== B_core_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-riscv64-artifacts.sh (start 05:19:55)
+B_core_riscv64 rc=0 secs=60 free=3.0G
+=== S_core_strict_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-riscv64/yarm-riscv64.bin INITRAMFS_IMAGE=build-riscv64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/S_core_riscv64.boot.log SMOKE_LOG=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/S_core_riscv64.smoke.log TIMEOUT_SECS=900 scripts/qemu-riscv64-core-smoke.sh (start 05:20:55)
+S_core_strict_smp2_riscv64 rc=0 secs=905 free=2.9G
+=== S_core_identity_riscv64 [ded6ad606a61 porcelain=0]: bash -c sha256sum build-riscv64/yarm-riscv64.bin build-riscv64/initramfs-core.cpio /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/S_core_riscv64.boot.log (start 05:36:00)
+S_core_identity_riscv64 rc=0 secs=0 free=2.9G
+=== W_st1_strict_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_st1_riscv64 scripts/qemu-storage-transport-witness-smoke.sh riscv64 2 witness (start 05:36:00)
+W_st1_strict_smp2_riscv64 rc=1 secs=122 free=2.8G
+=== N_poll_once_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/N_poll_once_riscv64 scripts/qemu-storage-transport-witness-smoke.sh riscv64 2 nc-poll-once (start 05:38:02)
+N_poll_once_smp2_riscv64 rc=0 secs=120 free=2.8G
+=== N_cache_echo_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/N_cache_echo_riscv64 scripts/qemu-storage-transport-witness-smoke.sh riscv64 2 nc-cache-echo (start 05:40:02)
+N_cache_echo_smp2_riscv64 rc=0 secs=118 free=2.7G
+=== N_no_generation_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/N_no_generation_riscv64 scripts/qemu-storage-transport-witness-smoke.sh riscv64 2 nc-no-generation (start 05:42:00)
+N_no_generation_smp2_riscv64 rc=0 secs=127 free=2.7G
+=== W_life_strict_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_life_riscv64 scripts/qemu-vfs-lifetime-witness-smoke.sh riscv64 2 witness (start 05:44:07)
+W_life_strict_smp2_riscv64 rc=0 secs=1255 free=2.3G
+=== W_fd_strict_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_fd_riscv64 scripts/qemu-vfs-fd-witness-smoke.sh riscv64 2 wide (start 06:05:02)
+W_fd_strict_smp2_riscv64 rc=0 secs=1712 free=2.0G
+=== W_1b_strict_smp2_riscv64 [ded6ad606a61 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4b/W_1b_riscv64 scripts/qemu-vfs-mount-witness-smoke.sh riscv64 2 wide (start 06:33:34)
+W_1b_strict_smp2_riscv64 rc=0 secs=1383 free=1.6G
+st1 qual qual-4b done 2026-12-01T06:56:38Z
+FINISHED 2026-12-01T06:57:05Z. Original strict verdict: FAILED at W_st1_strict_smp2_riscv64 (rc=1).
+Every storage-transport rule passed (grade: only CORE failed); the strict RISC-V core smoke stopped on
+the D2 publish-race checker: verdict=unverified (rule U) for a split race of tid 10010 (the owner
+child) at normalized line 214625: blkcache's REG_BEGIN reply (record 1/335) was queued on endpoint 1
+(the reply endpoint the child shares with init) as the child published its receive; the kernel
+unwound and restored the receive and the child took the queued reply. The trace carries no identity
+for which queued message a receive took, so rule U cannot decide it. The missing identity cannot be
+recovered from this log. Every other qual-4b step (AArch64 witness, controls, lifetime, fd, mount;
+RISC-V core, controls, lifetime, fd, mount) passed (rc 0).
+Disposition: failed qualification run, verdict retained. With the owner's approval the queue gets an
+endpoint-local identity trace and the D2 checker a rule (Q) that uses it; a new candidate is qualified
+as qual-5.

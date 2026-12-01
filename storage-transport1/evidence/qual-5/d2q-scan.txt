@@ -1,0 +1,81 @@
+st1-evidence/qual-5/S_core_aarch64.boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=4 deliv=4 roll=0 races=[]
+st1-evidence/qual-5/S_core_riscv64.boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=4 deliv=4 roll=0 races=[]
+st1-evidence/qual-5/S_core_x86_64.boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=4 deliv=4 roll=0 races=[]
+st1-evidence/qual-5/N_cache_echo_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=52 deliv=44 roll=0 races=[]
+st1-evidence/qual-5/N_cache_echo_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=2 split=2 broad=0 recovered=2 defects=0 unverified=0 lost_records=0
+  enq=57 deliv=49 roll=0 races=[(136379, 'split', 'caller_exit', None), (135795, 'split', 'queued_message_delivered', '1/1/2')]
+st1-evidence/qual-5/N_cache_echo_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=46 deliv=38 roll=0 races=[]
+st1-evidence/qual-5/N_no_generation_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=56 deliv=48 roll=0 races=[]
+st1-evidence/qual-5/N_no_generation_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=58 deliv=50 roll=0 races=[]
+st1-evidence/qual-5/N_no_generation_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=47 deliv=39 roll=0 races=[]
+st1-evidence/qual-5/N_poll_once_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=224 deliv=209 roll=0 races=[]
+st1-evidence/qual-5/N_poll_once_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=91 deliv=76 roll=0 races=[]
+st1-evidence/qual-5/N_poll_once_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=288 deliv=273 roll=0 races=[]
+st1-evidence/qual-5/W_1b_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=7 deliv=7 roll=0 races=[]
+st1-evidence/qual-5/W_1b_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=10 deliv=10 roll=0 races=[]
+st1-evidence/qual-5/W_1b_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=7 deliv=7 roll=0 races=[]
+st1-evidence/qual-5/W_fd_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=1 split=1 broad=0 recovered=1 defects=0 unverified=0 lost_records=0
+  enq=10 deliv=8 roll=0 races=[(53089, 'split', None, None)]
+st1-evidence/qual-5/W_fd_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=4 split=4 broad=0 recovered=4 defects=0 unverified=0 lost_records=0
+  enq=32 deliv=30 roll=0 races=[(85885, 'split', None, None), (92039, 'split', None, None), (92633, 'split', None, None), (93545, 'split', None, None)]
+st1-evidence/qual-5/W_fd_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=8 deliv=6 roll=0 races=[]
+st1-evidence/qual-5/W_life_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=7 deliv=6 roll=0 races=[]
+st1-evidence/qual-5/W_life_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=11 deliv=10 roll=0 races=[]
+st1-evidence/qual-5/W_life_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=6 deliv=5 roll=0 races=[]
+st1-evidence/qual-5/W_st1_aarch64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=51 deliv=43 roll=0 races=[]
+st1-evidence/qual-5/W_st1_riscv64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=67 deliv=59 roll=0 races=[]
+st1-evidence/qual-5/W_st1_x86_64/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=49 deliv=41 roll=0 races=[]
+st1-runs/dev8-aarch64-strict/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=50 deliv=42 roll=0 races=[]
+st1-runs/dev8-riscv64-strict/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=1 split=1 broad=0 recovered=1 defects=0 unverified=0 lost_records=0
+  enq=63 deliv=55 roll=0 races=[(144621, 'split', 'caller_exit', None)]
+st1-runs/dev8-x86_64-strict/boot.log
+  D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+  enq=47 deliv=39 roll=0 races=[]

@@ -1,0 +1,25 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=6bd5d64e0a804a0ea398edac3ea2a09714538e3cfd8af47c76b52ef79eb123a1 kernel_features=storage-transport-witness kernel_resolved_features=printk-witness-ring,storage-transport-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-wt/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=0 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=f1c6e5765153254db5ccb3a557ce02d694b100891a20674aeb24820b8b17688d initramfs_features=storage-transport-witness initramfs_compile_env=none source=dirty:08fb995b2b5919e56471b6dd9817c7f20ec3190a:6386be3390dc5c810205261d required=kernel=storage-transport-witness,initramfs=storage-transport-witness result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[ok] aarch64 core: terminal idle (ST1_WITNESS_DONE) reached — QEMU stopped intentionally
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 28 rejected)
+[ok] U9-RX4: REPLY won the terminal of record_index=0 record_generation=1 (queued route, cap 65538) — commit=1 resume=1 one-shot revoked, no timeout win
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=1065)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=1418)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=902)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: AArch64 queued-plain reply-cap + framing witness chain complete
+D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+[error] BAD / BOOT BLOCKERS found:
+100227:USER_LOG tid=10005 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=15532035 err=WrongObject
+112965:USER_LOG tid=10005 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=786437 err=WrongObject
+124761:USER_LOG tid=10005 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=196614 err=WrongObject
+144519:IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=0 record_generation=338 replier_tid=10004 terminal=IdentityMismatch reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok

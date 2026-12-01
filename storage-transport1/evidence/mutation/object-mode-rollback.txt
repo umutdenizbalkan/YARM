@@ -1,0 +1,10 @@
+Mutation check of object_mode_rolls_back_completely_from_every_failure_after_acquisition
+(src/kernel/boot/storage_transport_tests/tests.rs), each mutant applied to
+src/kernel/syscall/vm_object_txn.rs alone, then restored (git diff empty afterwards).
+1. drop release_unminted_object after a zeroing failure: SURVIVES. Equivalent mutant: the
+   preceding unpin_object already reclaims the unreferenced object (unpin_object_locked runs
+   reclaim_memory_object_if_unreferenced_locked), so the release is a no-op there.
+2. drop release_unminted_object after a refused pin: KILLED ("Pin: frames, objects and capability
+   slots are back": objects 1 left behind).
+3. skip release_provisional_cap after a phase-I install refusal: KILLED ("ConcurrentMap rolls back
+   at its own phase and retains nothing": released 0, retained 1).

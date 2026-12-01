@@ -1,0 +1,3 @@
+a8d809eabd6d28218cebc20d757af94be90b3588122d67970ff74f4bfa8d146e  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-runs/devnc-nc-cache-echo-x86_64/boot.log
+bb9b06e929758223282320ec482b8c6f7a9af65b9873d6ea184de18ad7dea5ba  build-x86_64/kernel_boot.elf
+7ca301cf214f3ebefbde790eaff5651acc1006a3dd1f432e680ac478fb9c5dd2  build-x86_64/initramfs-core.cpio

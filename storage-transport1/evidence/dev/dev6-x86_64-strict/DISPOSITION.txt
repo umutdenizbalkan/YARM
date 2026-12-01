@@ -1,0 +1,1 @@
+dev6-x86_64-strict: strict dev boot; core smoke rc 0; grade 0 failures. Disposition: passing dev run (uncommitted tree).

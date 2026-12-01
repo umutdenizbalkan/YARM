@@ -1,0 +1,4 @@
+ok scripts/qemu-riscv64-core-smoke.sh
+ok scripts/qemu-storage-transport-witness-smoke.sh
+ok scripts/lib/u9rx4-terminal-eval.sh
+ok scripts/check-contract-doc-enforcement.sh

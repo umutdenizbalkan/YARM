@@ -1,0 +1,4 @@
+fe9e831f1ac796b0f85a91b3600e61291dc5c6dd41105d364d303c210d79438f  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-4/W_life_x86_64/boot.log
+cbfac92daaf9192b7c6d4eb48726b62f77c1023fe5146aee64f9476ff71af79d  build-x86_64/kernel_boot.elf
+6cd6d8d74643d6a56a348ccaee1fc93c89e60c88c9b170e0ffcc4eca03cf2b27  build-x86_64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin

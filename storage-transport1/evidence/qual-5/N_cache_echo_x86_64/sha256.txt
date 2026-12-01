@@ -1,0 +1,3 @@
+324ef003f6742e360a904d49f37bf5a3c9c4dde0c52c759664ba7b1c4fd19f72  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-5/N_cache_echo_x86_64/boot.log
+29b5106be9ecd3d23a487adedb3e529c0f20761a08db3f603287feff279d4c6d  build-x86_64/kernel_boot.elf
+5d20880630a76d444245c2c5fceeef1223b1c13b8a2e8ae057259b8ab92dcb21  build-x86_64/initramfs-core.cpio

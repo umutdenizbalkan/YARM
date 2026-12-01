@@ -1,0 +1,1 @@
+dev3-aarch64: non-strict dev boot on the tree with the scoped U9-RX4 evaluator, INJECTED exclusion, D2 rule W, refused-reply logging. Witness, grade (0 failures) and core smoke (rc 0) passed. Disposition: passing dev run (not qualification: uncommitted tree).

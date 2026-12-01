@@ -1,0 +1,20 @@
+STORAGE-TRANSPORT1: prove object mode rolls back after acquisition
+
+NR 13 object mode's all-or-nothing property was tested only for
+refusals before anything is acquired. A hosted failure-injection test
+now wraps the production broad owners and fails, in turn, the
+contiguous allocation, the pin, the zeroing, the capability mint, and
+the install (another request maps a page of the range between
+validation and install, so the refusal comes after the object, pin and
+capability exist). Each request fails, rolls back at its own phase
+with nothing retained, and leaves free frames, live objects, the
+caller's capability slots and the range as they were, with nothing
+pinned; the concurrent mapping stays its owner's. Two behaviour-
+changing mutants of the rollback (no release after a refused pin; no
+capability release after an install refusal) fail it.
+
+The storage grader's OWNER docstring now names the original blkcache,
+which is what the rule checks.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

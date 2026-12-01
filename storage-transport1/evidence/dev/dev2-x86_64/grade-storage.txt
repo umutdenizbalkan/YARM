@@ -1,0 +1,7 @@
+[fail] DONE: ST1_WITNESS_DONE lines=['USER_LOG tid=1 msg=ST1_WITNESS_DONE ok=0']
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=queue what=queue_full
+[fail] WRITES: writes=[{'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '1', 'lba': '7', 'off': '512', 'status': 'Ok', 'bytes': '512', 'device_ok': '1', 'neighbours_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '3', 'lba': '13', 'off': '1024', 'status': 'TimedOut', 'bytes': '0', 'device_ok': '0', 'neighbours_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '8', 'lba': '19', 'off': '1536', 'status': 'Ok', 'bytes': '4096', 'device_ok': '1', 'neighbours_ok': '1'}]
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE c_status=TimedOut flood_sent=256 flood_err=none d_status=Ok
+[fail] QUEUE: blkcache did not log a refused send without a receive
+STORAGE_TRANSPORT_GRADE arch=x86_64 smp=2 result=fail failures=6

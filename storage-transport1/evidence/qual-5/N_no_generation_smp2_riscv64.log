@@ -1,0 +1,9 @@
+[storage-transport-witness] building riscv64 artifacts with storage-transport-witness,storage-transport-nc-no-generation
+[storage-transport-witness] booting QEMU -smp 2
+[storage-transport-witness] stopped qemu pid=13713 30s after ST1_WITNESS_DONE at 2026-12-01T09:51:17Z
+[fail] CORE: core smoke rc=1
+[fail] DONE: ST1_WITNESS_DONE lines=['USER_LOG tid=1 msg=ST1_WITNESS_DONE ok=0']
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=refusals what=statuses
+[fail] REFUSE: USER_LOG tid=1 msg=ST1_REFUSE wrong_direction=WrongDirection device_unchanged=1 out_of_range_lba=OutOfRange out_of_range_count=OutOfRange out_of_range_buffer=OutOfRange | USER_LOG tid=1 msg=ST1_REFUSE_STALE unregister=Ok stale_after_unregister=Stale slot_reused=1 stale_after_reuse=Ok fresh=Ok
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=fail failures=4
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=riscv64 smp=2 profile=nc-no-generation result=ok control_detected=1 rule=REFUSE

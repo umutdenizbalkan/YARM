@@ -1,0 +1,20 @@
+STORAGE-TRANSPORT1: fit the reply-timeout identity in one printk record
+
+Replaying the saved AArch64 dev logs through the scoped U9-RX4
+evaluator showed two gaps in the previous commit:
+
+- IPC_REPLY_TIMEOUT_OK's fixed text leaves too little of a printk
+  record (PRB_MSG_MAX, 192 bytes) for the long-form identity: a live
+  boot cut it at "record_genera". Had tid 2's own query timed out, the
+  evaluator could not have found the winner. The OK line now carries
+  the compact "caller_tid=T rec=I/G" (the commit line keeps the long
+  form); a hosted test pins that both lines fit with a tid and a
+  generation below 10^10 and any reply-record index.
+- A timeout line without a complete identity was counted as nobody's,
+  so an older log, a kernel that dropped the identity, or a cut line
+  passed. The evaluator now refuses any reply-timeout line whose
+  identity is missing or incomplete (corpus +3 cases: 10 accepted,
+  31 rejected).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

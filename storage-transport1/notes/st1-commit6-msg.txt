@@ -1,0 +1,20 @@
+STORAGE-TRANSPORT1: record
+
+Append the STORAGE-TRANSPORT1 record to doc/KERNEL_UNLOCKING.md after
+VFS-LIFETIME1. Record only: no code changes.
+
+Qualified on e8262f4f (qualification run 5): every hosted step, gate,
+witness, control and regression boot passed strict on x86_64, AArch64
+and RISC-V, with D2 ok in all 24 boots. Runs 1 to 4b are kept with their
+dispositions; run 4b's RISC-V D2 verdict stays unverified.
+
+The record gives the transport and ABI v16 object mode, findings F09,
+F10, F11, F15 to F18, the per-step ledger, the endpoint queue identity
+and D2 rule Q, and where the queued-reply race was exercised. Live with
+the identity it happened once, in run 5's RISC-V nc-cache-echo boot,
+and rule Q decided it ok; it is otherwise exercised by hosted tests.
+This is memory-backed cross-process transport. Hardware virtio, DMA,
+VFS direct sessions, rings and benchmarking are later passes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

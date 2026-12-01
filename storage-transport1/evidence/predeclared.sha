@@ -1,0 +1,29 @@
+# STORAGE-TRANSPORT1 predeclared before qual-1 (runner started 2026-11-30T17:08:02Z on 62e0f83b; the remote already had wip/storage-transport1 = 62e0f83b, pushed for safekeeping before qual-1)
+2d37d7b579faf7bae02db5bcfe30fcdbfbbf2492dcfc0934fd0e99557f0eda95  scripts/st1_qual.sh
+b687d94a0284643393a60df09d0ae008cbaa4997064fc20f435258ae74d91c98  scripts/qemu-storage-transport-witness-smoke.sh (at 62e0f83b)
+70136eb698b258d45c71841fe6505d9087bf5a5404e7943cb1cb30b593cd9492  scripts/grade-storage-transport-witness.py (at 62e0f83b)
+qual-2 predeclared 2026-11-30T17:43:35Z C=4ace50380b85421729fded4f014c3588ec578553
+2d37d7b579faf7bae02db5bcfe30fcdbfbbf2492dcfc0934fd0e99557f0eda95  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-tools/st1_qual.sh
+b687d94a0284643393a60df09d0ae008cbaa4997064fc20f435258ae74d91c98  scripts/qemu-storage-transport-witness-smoke.sh
+70136eb698b258d45c71841fe6505d9087bf5a5404e7943cb1cb30b593cd9492  scripts/grade-storage-transport-witness.py
+de07e4e085caf0bea6b89b63f0af39f02144a2fae51cd0f8e0b9eae3022c0d9f  scripts/lib/u9rx4-terminal-eval.sh
+3adabd3a6fa086ab752f0ec6107a51925c111c8167d464c804f55cfbb75f0eaf  scripts/check-d2-publish-race.py
+qual-3 predeclared 2026-11-30T17:54:26Z C=580de8444a719be8dfd43ddee1d226b35ca2d228
+2d37d7b579faf7bae02db5bcfe30fcdbfbbf2492dcfc0934fd0e99557f0eda95  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-tools/st1_qual.sh
+b687d94a0284643393a60df09d0ae008cbaa4997064fc20f435258ae74d91c98  scripts/qemu-storage-transport-witness-smoke.sh
+12c5da86e0df1588044b20862dade964e03a2765930c47de360c3b9c7caf5232  scripts/grade-storage-transport-witness.py
+de07e4e085caf0bea6b89b63f0af39f02144a2fae51cd0f8e0b9eae3022c0d9f  scripts/lib/u9rx4-terminal-eval.sh
+3adabd3a6fa086ab752f0ec6107a51925c111c8167d464c804f55cfbb75f0eaf  scripts/check-d2-publish-race.py
+qual-4 predeclared 2026-11-30T20:14:19Z C=ded6ad606a6125141f60fd3233ab9e4f55f0045f (runner adds H4_crate_driver_servers_witness)
+e9602f62ec669b71c9f9cde2b9357ff88b7ba526f8685e74def06696c5e2a2ea  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-tools/st1_qual.sh
+b687d94a0284643393a60df09d0ae008cbaa4997064fc20f435258ae74d91c98  scripts/qemu-storage-transport-witness-smoke.sh
+87e3e9cdb7a4023264eb85b964c42af43c68750f0bd939905cc2e5228397da96  scripts/grade-storage-transport-witness.py
+de07e4e085caf0bea6b89b63f0af39f02144a2fae51cd0f8e0b9eae3022c0d9f  scripts/lib/u9rx4-terminal-eval.sh
+3adabd3a6fa086ab752f0ec6107a51925c111c8167d464c804f55cfbb75f0eaf  scripts/check-d2-publish-race.py
+qual-4b predeclared 2026-12-01T05:11:27Z C=ded6ad606a6125141f60fd3233ab9e4f55f0045f FROM=W_st1_strict_smp2_aarch64 (continuation of qual-4 after the worker restart; same runner e9602f62ec669b71)
+qual-5 predeclared 2026-12-01T07:45:13Z C=e8262f4f7df5eee4d693c238decd03b917a39fe7 (runner unchanged from qual-4)
+e9602f62ec669b71c9f9cde2b9357ff88b7ba526f8685e74def06696c5e2a2ea  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-tools/st1_qual.sh
+b687d94a0284643393a60df09d0ae008cbaa4997064fc20f435258ae74d91c98  scripts/qemu-storage-transport-witness-smoke.sh
+87e3e9cdb7a4023264eb85b964c42af43c68750f0bd939905cc2e5228397da96  scripts/grade-storage-transport-witness.py
+de07e4e085caf0bea6b89b63f0af39f02144a2fae51cd0f8e0b9eae3022c0d9f  scripts/lib/u9rx4-terminal-eval.sh
+1c895a8e00b36579d1431f3bea8b2b46fad4dcd6818a62d15e025a733f2f34a8  scripts/check-d2-publish-race.py

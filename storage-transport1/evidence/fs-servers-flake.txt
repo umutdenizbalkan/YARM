@@ -1,0 +1,10 @@
+yarm-fs-servers --lib, 40 parallel runs per tree (2026-11-30T20:22:53Z)
+bae150be: 0/40 runs failed; failing tests: 
+ded6ad60: 0/40 runs failed; failing tests: 
+bae150be: the three build_runtime_backend tests (slot writers), 300 parallel runs: 0 failed
+ded6ad60: the three build_runtime_backend tests (slot writers), 300 parallel runs: 0 failed
+VOID: the two 300-run lines above ran no tests (the executable path was not found; empty command); superseded below.
+bae150be: the three build_runtime_backend tests (startup-slot writers) in parallel, 1000 runs of target/debug/build/yarm-fs-servers/7c4cbc5629620d38/out/yarm_fs_servers-7c4cbc5629620d38: 138 failed
+ded6ad60: the three build_runtime_backend tests (startup-slot writers) in parallel, 1000 runs of target/debug/build/yarm-fs-servers/7c4cbc5629620d38/out/yarm_fs_servers-7c4cbc5629620d38: 142 failed
+control: bae150be, same four tests with --test-threads=1, 500 runs: 0 failed
+Disposition: inherited test-isolation race (four initramfs tests install process-global startup arg slots without serialisation); same rate on bae150be and ded6ad60; yarm-fs-servers is unchanged in its initramfs module by this work.

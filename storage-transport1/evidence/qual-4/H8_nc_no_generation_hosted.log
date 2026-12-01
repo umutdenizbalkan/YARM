@@ -1,0 +1,135 @@
+warning: unused attribute
+    --> crates/yarm-user-rt/src/lib.rs:1839:5
+     |
+1839 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:1838:5
+     |
+1838 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+
+running 103 tests
+................................................................................. 81/103
+drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse --- FAILED
+drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation --- FAILED
+drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale --- FAILED
+...... 90/103
+drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing --- FAILED
+............
+failures:
+
+---- drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse stdout ----
+
+thread 'drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse' (16084) panicked at crates/yarm-driver-servers/src/drivers/blkcache/transport_tests.rs:678:5:
+assertion `left == right` failed
+  left: Some(Ok)
+ right: Some(Stale)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:452:17
+   3: core::panicking::assert_failed::<core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>, core::option::Option<yarm_ipc_abi::regio_abi::RegStatus>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse
+             at ./src/drivers/blkcache/transport_tests.rs:678:5
+   5: yarm_driver_servers::drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse::{closure#0}
+             at ./src/drivers/blkcache/transport_tests.rs:666:75
+   6: <yarm_driver_servers::drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation stdout ----
+
+thread 'drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation' (16119) panicked at crates/yarm-driver-servers/src/drivers/regio.rs:549:9:
+assertion `left == right` failed
+  left: Ok(Resolved { addr: 838860800, len: 512 })
+ right: Err(Stale)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:452:17
+   3: core::panicking::assert_failed::<core::result::Result<yarm_driver_servers::drivers::regio::Resolved, yarm_ipc_abi::regio_abi::RegStatus>, core::result::Result<yarm_driver_servers::drivers::regio::Resolved, yarm_ipc_abi::regio_abi::RegStatus>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation
+             at ./src/drivers/regio.rs:549:9
+   5: yarm_driver_servers::drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation::{closure#0}
+             at ./src/drivers/regio.rs:529:65
+   6: <yarm_driver_servers::drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale stdout ----
+
+thread 'drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale' (16122) panicked at crates/yarm-driver-servers/src/drivers/regio.rs:611:9:
+assertion `left == right` failed
+  left: Ok(Resolved { addr: 838860800, len: 512 })
+ right: Err(Stale)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:452:17
+   3: core::panicking::assert_failed::<core::result::Result<yarm_driver_servers::drivers::regio::Resolved, yarm_ipc_abi::regio_abi::RegStatus>, core::result::Result<yarm_driver_servers::drivers::regio::Resolved, yarm_ipc_abi::regio_abi::RegStatus>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale
+             at ./src/drivers/regio.rs:611:9
+   5: yarm_driver_servers::drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale::{closure#0}
+             at ./src/drivers/regio.rs:595:64
+   6: <yarm_driver_servers::drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+---- drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing stdout ----
+
+thread 'drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing' (16159) panicked at crates/yarm-driver-servers/src/drivers/virtio_blk/service.rs:868:13:
+assertion `left == right` failed: RegIoRequest { request_id: 55, reg_id: 1, generation: 2, sectors: 1, lba: 0, buf_offset: 0, device_id: 1, flags: 0, delay_ms: 0 }
+  left: 0
+ right: 4
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:447:23
+   3: core::panicking::assert_failed::<u32, u32>
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:407:5
+   4: yarm_driver_servers::drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing
+             at ./src/drivers/virtio_blk/service.rs:868:13
+   5: yarm_driver_servers::drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing::{closure#0}
+             at ./src/drivers/virtio_blk/service.rs:842:51
+   6: <yarm_driver_servers::drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    drivers::blkcache::transport_tests::a_stale_registration_is_refused_after_unregister_and_after_slot_reuse
+    drivers::regio::tests::begin_commit_binds_owner_direction_range_and_generation
+    drivers::regio::tests::unregister_releases_and_makes_the_old_generation_stale
+    drivers::virtio_blk::service::tests::st1_registered_io_refusals_change_nothing
+
+test result: FAILED. 99 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+error: test failed, to rerun pass `-p yarm-driver-servers --lib`

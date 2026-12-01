@@ -1,0 +1,3 @@
+[fail] CORE: core smoke rc=1
+[fail] INJECTED: identity-mismatch refusals [('10004', '1', '339')] (want one by 10004 of the owner's call record [('1', '337'), ('1', '338')])
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=fail failures=2

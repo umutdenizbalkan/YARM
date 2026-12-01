@@ -1,0 +1,16 @@
+dev1-aarch64 base rc=1 [error] U9-RX4: the terminal must settle exactly once -- reply_commit=1 timeout_commit=3 (record_index=0 record_generation=1)
+dev1-aarch64 candidate rc=0 
+dev2-aarch64 base rc=1 [error] U9-RX4: the terminal must settle exactly once -- reply_commit=1 timeout_commit=3 (record_index=0 record_generation=1)
+dev2-aarch64 candidate rc=0 
+dev3-aarch64 base rc=1 [error] U9-RX4: the terminal must settle exactly once -- reply_commit=1 timeout_commit=4 (record_index=0 record_generation=1)
+dev3-aarch64 candidate rc=0 
+dev4-aarch64-strict base rc=1 [error] U9-RX4: the terminal must settle exactly once -- reply_commit=1 timeout_commit=4 (record_index=0 record_generation=1)
+dev4-aarch64-strict candidate rc=0 
+dev1-aarch64 candidate2 rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid, record_index, record_generation) -- 6 do not
+dev2-aarch64 candidate2 rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid, record_index, record_generation) -- 3 do not
+dev3-aarch64 candidate2 rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid, record_index, record_generation) -- 4 do not
+dev4-aarch64-strict candidate2 rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid, record_index, record_generation) -- 4 do not
+dev1-aarch64 candidate3(compact-ok-identity) rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid and record, complete) -- 6 do not
+dev2-aarch64 candidate3(compact-ok-identity) rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid and record, complete) -- 3 do not
+dev3-aarch64 candidate3(compact-ok-identity) rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid and record, complete) -- 4 do not
+dev4-aarch64-strict candidate3(compact-ok-identity) rc=1 [error] U9-RX4: every reply-timeout line must name its terminal (caller_tid and record, complete) -- 4 do not

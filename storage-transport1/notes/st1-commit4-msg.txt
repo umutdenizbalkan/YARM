@@ -1,0 +1,31 @@
+STORAGE-TRANSPORT1: order the owner exit by blkcache's forwarded stamp
+
+The owner-exit step needs the fork child to exit while its request is in
+flight in both servers: after blkcache has sent it to the block service,
+and before blkcache's own 500 ms budget answers it. The child ordered
+that by a 200 ms clock-checked spin. qual-3's RISC-V witness boot shows
+the spin cannot promise it: under log load a 10 ms tick took ~40 ms of
+wall clock, blkcache was preempted for most of the wait, and it took
+the queued request at the tick the child exited. Its entry sweep then
+found the owner dead, it answered without forwarding, and the
+replacement block service never refused a late reply (INJECTED).
+
+- regio_abi: REG_IO_F_WITNESS_STAMP_FORWARDED (witness builds only, as
+  the other witness flags). blkcache, for a READ_REG carrying it, writes
+  the client's request id into the client's buffer at buf_offset once
+  the backend send has succeeded, and strips the bit before forwarding.
+  A write may not carry it (BadRequest); the block service refuses it in
+  every build.
+- The owner child sets the bit and exits as soon as it reads the stamp
+  (bound 10 s), logging forwarded=0|1. The grader's OWNER rule requires
+  forwarded=1; a self-test mutation covers forwarded=0.
+- Tests: the stamp is refused outside witness builds; in witness builds
+  it follows a successful send only, never a refused send or a write,
+  is not forwarded, and is replaced by the completion's data. Three
+  mutants of the blkcache change (stamp before the send, bit forwarded,
+  stamp on a write) each fail the test. The block service's refusal
+  test covers the bit. The negative controls fail the same tests as
+  before.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

@@ -1,0 +1,52 @@
+[storage-transport-witness] building aarch64 artifacts with storage-transport-witness,storage-transport-nc-poll-once
+[storage-transport-witness] booting QEMU -smp 2
+[fail] DONE: ST1_WITNESS_DONE lines=['USER_LOG tid=1 msg=ST1_WITNESS_DONE ok=0']
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=warm what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=read what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=read what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=read what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=write what=transfer
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=inline what=f09_f10
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=refusals what=statuses
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=late what=f11
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=queue what=queue_full
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=backend_replace what=restart
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=cache_replace what=restart
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=owner_exit what=reclaim
+[fail] CYCLES: reads=[{'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'read', 'sectors': '1', 'lba': '5', 'off': '512', 'status': 'OutOfRange', 'bytes': '0', 'data_ok': '0', 'guard_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'read', 'sectors': '3', 'lba': '11', 'off': '1024', 'status': 'OutOfRange', 'bytes': '0', 'data_ok': '0', 'guard_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'read', 'sectors': '8', 'lba': '17', 'off': '1536', 'status': 'OutOfRange', 'bytes': '0', 'data_ok': '0', 'guard_ok': '1'}]
+[fail] WRITES: writes=[{'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '1', 'lba': '7', 'off': '512', 'status': 'OutOfRange', 'bytes': '0', 'device_ok': '0', 'neighbours_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '3', 'lba': '13', 'off': '1024', 'status': 'OutOfRange', 'bytes': '0', 'device_ok': '0', 'neighbours_ok': '1'}, {'tid': '1', 'msg': 'ST1_CYCLE', 'kind': 'write', 'sectors': '8', 'lba': '19', 'off': '1536', 'status': 'OutOfRange', 'bytes': '0', 'device_ok': '0', 'neighbours_ok': '1'}]
+[fail] INLINE: USER_LOG tid=1 msg=ST1_INLINE write_ok=0 device_ok=0 read_ok=0 write_chunk=94 request_frame=128 read_chunk=104
+[fail] REFUSE: USER_LOG tid=1 msg=ST1_REFUSE wrong_direction=OutOfRange device_unchanged=1 out_of_range_lba=OutOfRange out_of_range_count=OutOfRange out_of_range_buffer=OutOfRange | USER_LOG tid=1 msg=ST1_REFUSE_STALE unregister=Ok stale_after_unregister=Stale slot_reused=1 stale_after_reuse=Stale fresh=Io
+[fail] F11: USER_LOG tid=1 msg=ST1_LATE a_status=OutOfRange a_wrote_nothing=1 b_status=OutOfRange b_data_ok=0 a_data_absent=1
+[fail] F11: no blkcache timeout inside the late step
+[fail] F11: late completion neither discarded nor refused-and-fenced (discarded=0 refused=0 lifted=0)
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE c_status=OutOfRange flood_sent=179 flood_err=TimedOut d_status=OutOfRange d_data_ok=0 d_ms=7
+[fail] QUEUE: no kernel record of blkcache (tid 10004) parking its send on the full endpoint
+[fail] QUEUE: C's quarantined staging slot was not freed by D's completion
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE_AFTER e_status=OutOfRange e_data_ok=0
+[fail] RESTART: USER_LOG tid=1 msg=ST1_BACKEND_REPLACE new_tid=10008 f_status=OutOfRange replaced=1 admin=1 seeded=1 g_status=Io g_from_new_device=0 h_status=Io h_from_new_device=0
+[fail] RESTART: old staging not released on replacement
+[fail] RESTART: no new staging registered with the new block service
+[fail] RESTART: the old instance's late reply was neither refused nor discarded
+[fail] RESTART: staging registrations=[] (want 3: warm, new backend, new cache)
+[fail] RESTART: USER_LOG tid=1 msg=ST1_CACHE_REPLACE new_tid=10009 registered=1 admin=1 old_at_new=Stale epochs_differ=1 new_status=Io new_data_ok=0
+[fail] OWNER: no child exit
+[fail] OWNER: USER_LOG tid=1 msg=ST1_OWNER_EXIT child=10010 after_status=Auth reap_status=6
+[fail] OWNER: blkcache did not sweep the dead owner's registration
+[fail] OWNER: no refused READ_REG reply from blkcache (tid 10004): the request did not outlive its owner
+[fail] INJECTED: block-service refused replies [] (want 3 from 10005, 1 from 10008, all 0x213)
+[fail] INJECTED: blkcache refused replies [] (want one READ_REG from 10004)
+[fail] INJECTED: identity-mismatch refusals [] (want one by 10004 of the owner's call record [('0', '331'), ('0', '332'), ('0', '333')])
+[fail] OWNER: PM did not reap the child
+[fail] LEDGER: warm should hold exactly the staging object: {'event': 'nr22_refused', 'tid': '1', 'objects': '0', 'pages': '0', 'cap_refs': '0', 'map_refs': '0', 'transfer_mappings': '0', 'free_frames': '233475', 'cnodes': '12', 'truncated': '0'}
+[fail] LEDGER: cache_replaced: objects=1 expected 0
+[fail] LEDGER: owner_exit: objects=4 expected 0
+[fail] LEDGER: cache_replaced: pages=2 expected 0
+[fail] LEDGER: owner_exit: pages=8 expected 0
+[fail] LEDGER: owner_exit: cap_refs=2 expected 0
+[fail] LEDGER: owner_exit: map_refs=4 expected 0
+[fail] LEDGER: owner_exit: transfer_mappings=1 expected 0
+STORAGE_TRANSPORT_GRADE arch=aarch64 smp=2 result=fail failures=48
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=aarch64 smp=2 profile=nc-poll-once result=ok control_detected=1 rule=F11

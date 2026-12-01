@@ -1,0 +1,2 @@
+[storage-transport-witness] building riscv64 artifacts with storage-transport-witness,storage-transport-nc-no-generation
+[storage-transport-witness] booting QEMU -smp 2

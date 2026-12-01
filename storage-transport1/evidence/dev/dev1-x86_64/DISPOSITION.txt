@@ -1,0 +1,1 @@
+dev1-x86_64: non-strict dev boot. ST1_WITNESS_DONE ok=0 (queue: flood blocked; backend_replace: Busy from quarantined slots). QEMU stopped early by operator at 2026-11-30T12:15:14Z after the witness finished, rather than idling to the 900s timeout. Disposition: failed dev run, superseded by dev2 fixes (fence, timed flood, split REFUSE line).

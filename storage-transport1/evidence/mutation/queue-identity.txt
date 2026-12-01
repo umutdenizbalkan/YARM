@@ -1,0 +1,5 @@
+M1 no stamp: thread 'runtime::tests::st1_q_raced_queued_replies_carry_their_own_endpoint_identity' (14077) panicked at src/runtime.rs:21623:9: test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6820 filtered out; finished in 0.12s 
+M2 sequence does not advance: thread 'runtime::tests::st1_q_raced_queued_replies_carry_their_own_endpoint_identity' (14426) panicked at src/runtime.rs:21626:9: test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6820 filtered out; finished in 0.14s 
+M3 refused enqueue consumes a sequence: thread 'runtime::tests::st1_q_raced_queued_replies_carry_their_own_endpoint_identity' (14778) panicked at src/runtime.rs:21658:9: test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6820 filtered out; finished in 0.11s 
+M4 equality includes the identity: thread 'runtime::tests::st1_q_raced_queued_replies_carry_their_own_endpoint_identity' (15130) panicked at src/runtime.rs:21616:9: test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6820 filtered out; finished in 0.12s 
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6820 filtered out; finished in 0.02s

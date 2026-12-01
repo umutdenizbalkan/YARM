@@ -1,0 +1,3 @@
+5493cfaf929e2e8d7f35fa89ad59ac05321541561a7c98c2d863850dd7737a4d  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-runs/devnc-nc-no-generation-x86_64/boot.log
+4b0e3ad2db7e86dc9d2428760b97708abb437775745fda8db11a7f720dc16a59  build-x86_64/kernel_boot.elf
+8cd5bbdb6c2862426264b1d97e55d5312e409243a20886a3db0617966e8565af  build-x86_64/initramfs-core.cpio

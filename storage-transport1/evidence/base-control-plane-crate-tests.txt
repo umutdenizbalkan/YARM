@@ -1,0 +1,4 @@
+# yarm-control-plane-servers --lib on a clean bae150be (bae150bedfb4f1be1c9a2c481df425a42933cae2), 2026-11-30T17:17:09Z
+control_plane::tests::sup_l5b_crash_test_binary_and_staging_are_test_gated --- FAILED
+control_plane::tests::sup_l6b_runtime_handoff_markers_and_guardrails_are_wired --- FAILED
+test result: FAILED. 280 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s

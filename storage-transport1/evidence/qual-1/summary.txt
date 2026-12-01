@@ -1,0 +1,87 @@
+st1 qual qual-1 start 2026-11-30T17:08:02Z C=62e0f83b BASE=bae150bedfb4f1be1c9a2c481df425a42933cae2 FROM=X ONLY_ARCH=all runner=2d37d7b579faf7ba
+candidate tree 439be3a3a5512e802fd31b0f60edad05d828f174 parent bae150bedfb4f1be1c9a2c481df425a42933cae2
+=== X_scope [62e0f83b62d6 porcelain=0]: bash -c git diff --stat bae150bedfb4f1be1c9a2c481df425a42933cae2 62e0f83b | tail -3; git diff --name-only bae150bedfb4f1be1c9a2c481df425a42933cae2 62e0f83b (start 17:08:02)
+X_scope rc=0 secs=0 free=5.1G
+=== H1_fmt [62e0f83b62d6 porcelain=0]: cargo fmt --all -- --check (start 17:08:02)
+H1_fmt rc=0 secs=9 free=5.1G
+=== H2_hosted_lib [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 (start 17:08:11)
+H2_hosted_lib rc=0 secs=174 free=5.1G
+=== H3_integration [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1 (start 17:11:05)
+H3_integration rc=0 secs=289 free=5.1G
+=== H4_crate_user_rt [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib (start 17:15:54)
+H4_crate_user_rt rc=0 secs=4 free=5.1G
+=== H4_crate_fs_servers [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib (start 17:15:58)
+H4_crate_fs_servers rc=0 secs=7 free=5.1G
+=== H4_crate_ipc_abi [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-ipc-abi --lib (start 17:16:05)
+H4_crate_ipc_abi rc=0 secs=0 free=5.1G
+=== H4_crate_driver_servers [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib (start 17:16:05)
+H4_crate_driver_servers rc=0 secs=8 free=5.1G
+=== H4_crate_control_plane [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-control-plane-servers --lib --no-fail-fast (start 17:16:13)
+H4_crate_control_plane rc=101 secs=7 free=5.1G
+=== H5_focused_storage_kernel [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 storage_transport (start 17:16:20)
+H5_focused_storage_kernel rc=0 secs=0 free=5.1G
+=== H5_focused_t42_send_completion [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 t42_x86_64 (start 17:16:20)
+H5_focused_t42_send_completion rc=0 secs=0 free=5.1G
+=== H5_focused_guards [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 u6_ stage196a r04_consumer stage199d_runqueue_withdrawal reap stage29_whitelist syscall_abi (start 17:16:20)
+H5_focused_guards rc=0 secs=1 free=5.1G
+=== H5_lock_order [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 lock_order (start 17:16:22)
+H5_lock_order rc=0 secs=0 free=5.1G
+=== H5_test_riscv_census [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test riscv_split_census (start 17:16:22)
+H5_test_riscv_census rc=0 secs=3 free=5.1G
+=== H5_test_broad_lock_census [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test broad_lock_census_guard (start 17:16:25)
+H5_test_broad_lock_census rc=0 secs=2 free=5.1G
+=== H5_test_aarch64_reply_grader [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test aarch64_reply_grader (start 17:16:27)
+H5_test_aarch64_reply_grader rc=0 secs=21 free=5.1G
+=== H5_test_d2_checker [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test d2_publish_race_checker (start 17:16:48)
+H5_test_d2_checker rc=0 secs=0 free=5.1G
+=== H6_storage_grader_self_test [62e0f83b62d6 porcelain=0]: python3 -I scripts/grade-storage-transport-witness.py --self-test (start 17:16:48)
+H6_storage_grader_self_test rc=0 secs=0 free=5.1G
+=== H6_helper_self_test [62e0f83b62d6 porcelain=0]: python3 -I scripts/riscv64-workload-obligations.py --self-test (start 17:16:48)
+H6_helper_self_test rc=0 secs=1 free=5.1G
+=== H6_checker_self_test [62e0f83b62d6 porcelain=0]: bash -c python3 -I scripts/check-d2-publish-race.py --self-test scripts/fixtures/d2-publish-race/*.txt (start 17:16:49)
+H6_checker_self_test rc=0 secs=0 free=5.1G
+=== H6_lifetime_grader_self_test [62e0f83b62d6 porcelain=0]: python3 -I scripts/grade-vfs-lifetime-witness.py --self-test (start 17:16:49)
+H6_lifetime_grader_self_test rc=0 secs=0 free=5.1G
+=== H6_grader_self_test_fd [62e0f83b62d6 porcelain=0]: python3 -I scripts/grade-vfs-fd-witness.py --self-test (start 17:16:49)
+H6_grader_self_test_fd rc=0 secs=1 free=5.1G
+=== H6_grader_self_test_mount [62e0f83b62d6 porcelain=0]: python3 -I scripts/grade-vfs-mount-witness.py --self-test (start 17:16:50)
+H6_grader_self_test_mount rc=0 secs=0 free=5.1G
+=== H6_grader_self_test_correct [62e0f83b62d6 porcelain=0]: python3 -I scripts/grade-vfs-correct-witness.py --self-test (start 17:16:50)
+H6_grader_self_test_correct rc=0 secs=0 free=5.1G
+=== H6_u9rx4_corpus [62e0f83b62d6 porcelain=0]: bash -c d=$(mktemp -d) && python3 -I tests/fixtures/u9rx4/mkcases.py --out $d && source scripts/lib/u9rx4-terminal-eval.sh && u9rx4_selftest $d (start 17:16:50)
+H6_u9rx4_corpus rc=0 secs=8 free=5.1G
+=== H8_nc_poll_once_hosted [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib --features storage-transport-nc-poll-once (start 17:16:58)
+H8_nc_poll_once_hosted rc=101 secs=3 free=5.1G
+=== H8_nc_cache_echo_hosted [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib --features storage-transport-nc-cache-echo (start 17:17:01)
+H8_nc_cache_echo_hosted rc=101 secs=8 free=5.1G
+=== H8_nc_no_generation_hosted [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib --features storage-transport-nc-no-generation (start 17:17:09)
+H8_nc_no_generation_hosted rc=101 secs=4 free=5.0G
+=== G1_contract_gate [62e0f83b62d6 porcelain=0]: bash scripts/check-current-contracts.sh (start 17:17:13)
+G1_contract_gate rc=0 secs=0 free=5.0G
+=== G2_doc_enforcement_abi [62e0f83b62d6 porcelain=0]: bash scripts/check-contract-doc-enforcement.sh (start 17:17:13)
+G2_doc_enforcement_abi rc=0 secs=1 free=5.0G
+=== G3_proc_vfs_codec_freeze [62e0f83b62d6 porcelain=0]: bash scripts/check-proc-vfs-codec-freeze.sh (start 17:17:14)
+G3_proc_vfs_codec_freeze rc=0 secs=0 free=5.0G
+=== G4_service_arch_boundary [62e0f83b62d6 porcelain=0]: bash scripts/check-service-arch-boundary.sh (start 17:17:14)
+G4_service_arch_boundary rc=0 secs=0 free=5.0G
+=== G5_service_domain_ownership [62e0f83b62d6 porcelain=0]: bash scripts/check-service-domain-ownership.sh (start 17:17:14)
+G5_service_domain_ownership rc=0 secs=0 free=5.0G
+=== G6_kernel_arch_boundary [62e0f83b62d6 porcelain=0]: bash scripts/check-kernel-arch-boundary.sh (start 17:17:14)
+G6_kernel_arch_boundary rc=0 secs=1 free=5.0G
+=== G7_tid_allocation_policy [62e0f83b62d6 porcelain=0]: bash scripts/check-tid-allocation-policy.sh (start 17:17:15)
+G7_tid_allocation_policy rc=0 secs=1 free=5.0G
+=== G8_shell_syntax [62e0f83b62d6 porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-storage-transport-witness-smoke.sh scripts/lib/u9rx4-terminal-eval.sh scripts/check-contract-doc-enforcement.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 17:17:16)
+G8_shell_syntax rc=0 secs=0 free=5.0G
+=== B_core_x86_64 [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 17:17:16)
+B_core_x86_64 rc=0 secs=52 free=4.9G
+=== S_core_strict_smp2_x86_64 [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-x86_64/kernel_boot.elf INITRAMFS_IMAGE=build-x86_64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-1/S_core_x86_64.boot.log SMOKE_LOG=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-1/S_core_x86_64.smoke.log TIMEOUT_SECS=900 scripts/qemu-x86_64-core-smoke.sh (start 17:18:08)
+S_core_strict_smp2_x86_64 rc=0 secs=906 free=4.8G
+=== S_core_identity_x86_64 [62e0f83b62d6 porcelain=0]: bash -c sha256sum build-x86_64/kernel_boot.elf build-x86_64/initramfs-core.cpio /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-1/S_core_x86_64.boot.log (start 17:33:14)
+S_core_identity_x86_64 rc=0 secs=0 free=4.8G
+=== W_st1_strict_smp2_x86_64 [62e0f83b62d6 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=900 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-1/W_st1_x86_64 scripts/qemu-storage-transport-witness-smoke.sh x86_64 2 witness (start 17:33:14)
+STOPPED by operator 2026-11-30T17:33:27Z during W_st1_strict_smp2_x86_64 (no result). Disposition: superseded, not qualification.
+Reason: a replay of the saved AArch64 dev logs (st1-evidence/replay/u9-replay.txt) showed the candidate U9-RX4 evaluator
+accepts a log whose reply-timeout lines carry no record identity (it counts 0 of them), where the base evaluator rejected it.
+The candidate is amended to refuse unidentified timeout lines; qualification restarts as qual-2 on the new candidate.
+Steps completed here: hosted H1-H8 and gates G1-G8 (all as expected: H4 control-plane = the 2 inherited failures, H8 = each
+control failed its targeted tests), B_core_x86_64 rc=0, S_core_strict_smp2_x86_64 rc=0, S_core_identity_x86_64 rc=0.

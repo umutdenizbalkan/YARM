@@ -1,0 +1,2 @@
+[fail] INJECTED: block-service refused replies [('10005', '0x213'), ('10005', '0x213'), ('10005', '0x213')] (want 3 from 10005, 1 from 10008, all 0x213)
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=fail failures=1

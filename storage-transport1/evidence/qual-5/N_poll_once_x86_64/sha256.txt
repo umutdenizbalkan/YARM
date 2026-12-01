@@ -1,0 +1,3 @@
+023d014d4317450a77caaa98009d3a2ec5d083b05302f6c652761aa01e08bb64  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/st1-evidence/qual-5/N_poll_once_x86_64/boot.log
+37acabd6fe40f86fba2be903002174953656be08677bd65772ab102c2928fa2d  build-x86_64/kernel_boot.elf
+6836c0970dafae37bc2ec26142265e82ce6780bcd3002a742d8ac7ebb1f767f3  build-x86_64/initramfs-core.cpio

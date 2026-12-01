@@ -1,0 +1,5 @@
+[fail] DONE: ST1_WITNESS_DONE lines=['USER_LOG tid=1 msg=ST1_WITNESS_DONE ok=0']
+[fail] DONE: USER_LOG tid=1 msg=ST1_EXPECT_FAIL step=queue what=queue_full
+[fail] QUEUE: USER_LOG tid=1 msg=ST1_QUEUE c_status=TimedOut flood_sent=8 flood_err=TimedOut d_status=Ok
+[fail] QUEUE: blkcache did not log a refused send without a receive
+STORAGE_TRANSPORT_GRADE arch=x86_64 smp=2 result=fail failures=4
