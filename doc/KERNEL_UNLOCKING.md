@@ -38684,3 +38684,425 @@ smoke prints `[info] … excused by the witness: 5` and `[ok] … count=0`.
   that delivery. The relays never do this, because they release only after the client's CLOSE.
 
 **Left outside.** Storage transport and VFS performance work.
+
+#### STORAGE-TRANSPORT1 (from `bae150be`; tested candidate `e8262f4f`)
+
+Sectors now move between a client, `blkcache.srv` and the resident block service through buffers
+registered once and reused. This closes audit findings F09, F10, F11 and F15 on the existing
+memory-backed device (`VirtioBlkMemoryDevice`, 32 sectors of RAM). **This is a memory-backed,
+cross-process transport.** Hardware virtio, DMA, VFS direct sessions, rings and throughput
+benchmarking belong to later passes, and nothing here is a performance claim. Contract:
+`doc/FILESYSTEM_AND_STORAGE_CONTRACTS.md` §9A. ABI v16 NR 13 object mode: `doc/SYSCALL_ABI.md`.
+
+**Baseline** (`bae150be`, from source and hosted reproduction):
+- **F09.** `BLK_IPC_MAX_DATA_BYTES` was 120, and `BlkReadRequest::validate` required a nonzero
+  multiple of 512 no larger than that. No valid inline read existed. The block service had no
+  `BLK_OP_READ` arm either.
+- **F10.** `BlkWriteRequest` encoded to 128 bytes. With `ipc_call`'s 2-byte opcode the frame was
+  130 bytes, over NR 6's 128. FAT's test checked the encoding through a closure and never through
+  `ipc_call`.
+- **F11.** blkcache sent with NR 6 and then received once with deadline 0. A reply that had not
+  arrived yet was an error. It stayed queued, and the next exchange consumed it as its own answer.
+  GET_INFO carried no request id.
+- **F15.** The shared-I/O helpers were models only. NR 13 minted one capability per page and
+  returned none, so no buffer could be handed to a server.
+- **Reap.** VL1's reap released only borrowed-backing references. An allocator-owned object held by
+  a reaped CNode kept a capability reference.
+
+**Mechanism.**
+- **ABI v16, NR 13 object mode** (`args[4]` bit 0, approved). It allocates and maps one zeroed,
+  contiguous system-RAM MemoryObject of at most 16 pages and returns its full-width capability in
+  `ret2`.
+  - READ is required and EXEC is refused. Every page in the range must be unmapped.
+  - It is all or nothing. Every failure undoes the install (with its shootdown), releases the
+    provisional capability and returns the frames. A hosted failure-injection test fails each
+    step after acquisition in turn and finds nothing left behind (below).
+  - With the flag clear, NR 13 is unchanged and `ret2` is 0.
+  - The transaction is `src/kernel/syscall/vm_object_txn.rs`, and its journal is its only
+    allocation.
+- **Teardown at both ends.**
+  - The owner releases with NR 4 `(cap, va, len)`. This unmaps the owner's range, revokes every
+    derived copy recursively and frees the frames with the last reference.
+  - The receiver releases its transferred mapping with NR 4 `(cap, 0, 0)`.
+  - The reap now releases the capability references of every MemoryObject kind. This supersedes
+    VL1's limit "the reap releases only borrowed-backing references".
+- **Registration (F15).** The client owns its buffer. blkcache owns a separate staging object
+  (2 × 4 KiB) that it registers with the block service. Data is copied through staging: one
+  user-space `memcpy` per direction in blkcache, plus the memory device's own copy.
+  - Registration is three steps on both hops: `REG_BEGIN` (NR 21 op 0 authenticates the caller
+    and returns a single-use ticket), the region sent to the server's admin endpoint (NR 1 large
+    send), then `REG_COMMIT`.
+  - Each registration is bound to its owner (thread-group id and incarnation), generation,
+    direction and length. Every I/O names `(reg_id, generation)`.
+  - The server refuses another owner (`Auth`), a stale generation (`Stale`), the wrong direction
+    (`WrongDirection`) and any range past the device, the transfer limit or the buffer
+    (`OutOfRange`). Each refusal happens before any memory is touched.
+  - The server checks that its copy is live before every use. It sweeps dead owners with NR 21
+    op 1.
+- **Correlation (F11).** Every backend exchange sends first, and receives only if the send
+  succeeded.
+  - The receive runs until the reply carrying this request's id (and, for registered I/O, the
+    backend epoch) arrives or the deadline passes.
+  - Each receive asks for the whole remaining budget, rounded up to whole ticks
+    (`ticks_covering_ns`). A 1-tick slice would settle a reply that was still inside the budget.
+  - Anything else that arrives is classified and discarded.
+  - A timed-out slot is quarantined. A later completion on the same single-threaded instance
+    fences it free. A late reply therefore cannot complete the next request or touch a reused
+    buffer.
+  - Intentional queue drains and independent polling are separate paths and are kept.
+- **Inline path (F09, F10).** An inline read request is 32 bytes. Its reply is a 24-byte header
+  plus at most 104 data bytes. A write chunk is 94 bytes, which makes the 128-byte NR 6 frame.
+  `ipc_call` refuses a larger frame locally. FAT's IPC reader and writer go through the real
+  wrappers.
+- **Replacement.**
+  - Block service: blkcache advances its backend epoch, releases the old staging (which revokes the
+    old service's mapping) and registers a new one.
+  - blkcache: the new instance has a new epoch and an empty table.
+- PM gains admin endpoints for images 8 and 9 (NR 29 `arg5`). It also gains a reap request that
+  is PM-private and exists only in witness builds.
+
+**Found and repaired on the way.**
+- **F17 (x86_64 kernel).** An IpcSend blocked completion was not committed to the resumed sender's
+  registers, so a timed-out NR 1 returned Ok.
+  - Dev boot `dev2-x86_64` shows it: `U7_SEND_TIMEOUT_SETTLED` and
+    `X86_BLOCKED_SEND_COMPLETION_CONSUMED result=9`, while the user saw Ok.
+  - Fix: `encode_x86_blocked_completion` now commits IpcSend as it commits FutexWait and Sleep.
+    t42 asserts both endings.
+  - This answers the FUTEX-TIME1 open question.
+
+**Recorded, not repaired.**
+- **F16.** A refused reply leaves its dead reply capability in the replier's CNode. Each witness
+  boot shows it as the block services' and blkcache's CNode growth (ledger, below).
+- **F18.** NR 6 has no send timeout, so a call to a full endpoint parks until the endpoint drains.
+  The witness grades exactly that backpressure. Bounding it needs a timed NR 6.
+
+**Checker changes.**
+- **AArch64 U9-RX4.** The evaluator counted every reply timeout of the boot against tid 2's PM
+  query. The witness times out three of blkcache's calls (`dev1-aarch64`).
+  - Both settlement lines now name their terminal. `IPC_REPLY_TIMEOUT_OK` uses the compact
+    `caller_tid=T rec=I/G`: its fixed text leaves too little of a 192-byte printk record for the
+    long form, and a live boot cut that form at `record_genera`.
+    `IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED` keeps the long form.
+  - The evaluator counts only tid 2's record. It refuses any timeout line whose identity is
+    missing or cut.
+  - A hosted test pins the line width: both lines fit with a tid and a generation below 10^10 and
+    any reply-record index.
+  - Corpus: 41 cases, 10 accepted and 31 rejected (6 new).
+  - The replay found the refusal gap; candidate `4ace5038` closes it.
+- **D2 publish-race checker.**
+  - Rule W: a raced call withdrawn by its caller's exit. The kernel retires the record, and the
+    restored receive rolls the mint back with `YARM_D5_SPLIT_RECORD_ROLLBACK`, which now names
+    its `receiver_tid`.
+  - A delivered call whose caller exits before the reply settles by that exit.
+  - Source: `doc/AI_AGENT_RULES.md` §14.3. 36 synthetic cases.
+- **D2 rule Q and the endpoint queue identity** (separate commit `e8262f4f`, approved after
+  qualification run 4b). That run's strict RISC-V witness stopped on rule U: the owner child
+  published its receive as blkcache's `REG_BEGIN` reply was queued on its endpoint, and the
+  restored receive took the queued reply. A queued reply has no call record, and nothing said
+  which queued message a receive took, so the race could not be decided.
+  - Kernel, every port: `Endpoint::send` (the one enqueue every route ends in) stamps each entry
+    with `q = index/generation/sequence`. The sequence is endpoint-local and assigned under the
+    IPC lock; the one installer names the incarnation. It prints `IPC_EP_ENQ`. A refused enqueue
+    assigns nothing. The identity is never copied to user space and is not part of message
+    equality.
+  - Each receive route prints `IPC_RECV_QUEUED_DELIVERED` only after its user writeback succeeded,
+    and `IPC_RECV_QUEUED_TAKE_ROLLED_BACK` when the taken message was consumed undelivered.
+  - Rule Q: a race delivering a message that owes no reply is accepted only with exactly one
+    enqueue and one delivery of its identity, on the receive's endpoint and generation, no
+    rolled-back take of it, and no other race claiming it. A delivered send or reply owes nothing
+    further. §14.3 is unchanged; `doc/IPC.md` §8.7 describes the evidence.
+  - Tests: a hosted test drives this race through the real block, publish and unwind phases with
+    two byte-identical queued replies from one replier on one endpoint; four kernel mutants each
+    fail it; a source guard ties the formats to the checker. The checker self-test has 13 new
+    cases (105 in all): wrong endpoint, wrong incarnation, a call, a duplicate delivery, a double
+    enqueue and a rolled-back take are defects; missing or lossy evidence stays unverified.
+  - Replay: 66 saved boots, no verdict changed. qual-4b's RISC-V boot stays unverified: its
+    identity was never printed and cannot be recovered.
+  - Where the race was exercised:
+    - **Live, with the identity:** once, in qualification run 5's RISC-V `nc-cache-echo` boot,
+      decided `ok` by rule Q (run 5, below). No dev or witness boot on `e8262f4f` met it.
+    - **Live, without the identity:** qualification run 4b's RISC-V witness boot. It stays
+      unverified.
+    - **Hosted:** the runtime test above, and the checker self-tests: the positive case, the
+      two-identical-replies control, and the wrong-match, duplicate, rolled-back and ambiguous
+      cases.
+- **RISC-V census.** The `storage-transport-witness` workload owes:
+  - two replacement spawns (`nr29`);
+  - the owner fork, exit and PM's reap (NR 12, 16, 31);
+  - each NR 6 post-work line, tied to its own route: `finalized=0` to blkcache's one park in the
+    queue step, `finalized=1` to each `IPCCALL_DELIVER_SPLIT_OK`.
+
+  The deliver route also prints an NR 6 line in an ordinary boot. The core census owes it only
+  through these obligations, so another image's NR 6 line still fails (tested). Fixture: dev boot
+  `dev3-riscv64-strict`; 22 census tests.
+
+**Witness** (`scripts/qemu-storage-transport-witness-smoke.sh`, default-off
+`storage-transport-witness`; grader `scripts/grade-storage-transport-witness.py`). init is the
+client and drives every step through the three resident processes. A kernel ledger checkpoint
+follows each step. The steps, each graded:
+- **CYCLES, WRITES.** Allocate (NR 13 object mode, checked zeroed), register, use, unregister and
+  release, for 1, 3 and 8 sectors (8 is the transfer maximum).
+  - Each cycle uses a nonzero LBA, a nonzero buffer offset and guard bytes on both sides.
+  - Reads return bytes that init wrote to the device directly.
+  - Writes are verified by inline reads sent to the block service directly, bypassing blkcache,
+    so a cache echo cannot pass. Neighbouring sectors are unchanged.
+- **INLINE (F09/F10).** A sector is written through blkcache's inline path in 94-byte chunks
+  (128-byte frames) and read back in 104-byte chunks.
+- **REFUSE.** Each of these is refused with its status, and the device is unchanged:
+  - wrong direction;
+  - out of range by LBA, count or buffer;
+  - stale after unregister;
+  - stale after slot reuse.
+
+  A fresh registration then works.
+- **F11.** The block service holds one request past blkcache's deadline. The client gets
+  `TimedOut` and its buffer is untouched. The next request is answered by its own reply with its
+  own data. The late completion is refused by the kernel (`VIRTIO_BLK_REPLY_REFUSED`) and never
+  completes the next request.
+- **QUEUE.** While the block service sleeps inside a delayed request, init floods its endpoint
+  with a 1-tick timed NR 1 until a send returns `TimedOut` (failed sends, full queue).
+  - blkcache's NR 6 for the next request parks (F18).
+  - After the drain, that request is answered with its own data. The quarantined slot is fenced
+    free, and a later request works.
+- **PARTIAL.** NR 13 object mode refuses an overlapping range, more than 16 pages, write-only and
+  execute. The existing mapping is left intact.
+- **RESTART.**
+  - Backend replacement: old staging released, new staging registered, the old instance's late
+    reply discarded, and the new device read.
+  - blkcache replacement: the old registration is refused by epoch at the new instance, which
+    serves its own.
+- **OWNER.** A fork child registers a buffer and sends a request that the block service holds for
+  2 s, then exits with the request in flight.
+  - The child exits on a signal, not a timer: with the witness-only request flag
+    `REG_IO_F_WITNESS_STAMP_FORWARDED`, blkcache writes the request id into the child's buffer
+    once its send to the block service has succeeded. The child exits when it reads the stamp
+    (`forwarded=1`, required by the grader). blkcache strips the bit before forwarding, a write
+    may not carry it, and the block service refuses it.
+  - The earlier 200 ms wait failed in qualification run 3 on RISC-V (below).
+  - blkcache's reply to it is refused and logged (`BLKCACHE_REPLY_REFUSED opcode=14`). The kernel
+    refuses it pre-lock (`IdentityMismatch`).
+  - blkcache sweeps the dead owner's registration, and PM reaps the child.
+- **INJECTED.** Every deliberate failure line is excused from the core smokes' blocker scans only
+  in exactly the number and identity the witness causes:
+  - four `VIRTIO_BLK_REPLY_REFUSED`: three from the first block service, one from the replacement;
+  - one `BLKCACHE_REPLY_REFUSED`;
+  - one pre-lock `IdentityMismatch`.
+- **LEDGER.** See the table below.
+
+Three negative controls, each required to fail exactly its target rule:
+
+| control | change | must fail |
+|---|---|---|
+| `nc-poll-once` | blkcache polls once and takes whatever arrives (the F11 baseline) | F11 |
+| `nc-cache-echo` | blkcache absorbs registered writes instead of sending them | WRITES |
+| `nc-no-generation` | registrations are not generation-checked | REFUSE |
+
+The same three are compiled into the driver crate's hosted tests (H8). Each control fails
+exactly the transport tests that catch it.
+
+**Ledger** (qualification run 5, `W_st1_x86_64`; the other ports below). Counts are anonymous objects,
+their pages, capability references, mapping references, active transfer mappings and free
+frames, then CNode occupancy for init, blkcache and the block service:
+
+| checkpoint | objects | pages | cap_refs | map_refs | transfer_mappings | free_frames | init | blkcache | block svc | blkcache 2 | block svc 2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| warm | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| read_1 | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| write_1 | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| read_3 | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| write_3 | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| read_8 | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| write_8 | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| inline | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| refusals | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 4 | - | - |
+| late | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 5 | - | - |
+| queue | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 6 | - | - |
+| partial | 1 | 2 | 2 | 4 | 1 | 63604 | 20 | 6 | 6 | - | - |
+| backend_replaced | 1 | 2 | 2 | 4 | 1 | 63537 | 22 | 8 | 6 | - | 4 |
+| cache_replaced | 2 | 4 | 4 | 8 | 2 | 63468 | 24 | 8 | 6 | 6 | 5 |
+| owner_exit | 2 | 4 | 4 | 8 | 2 | 63466 | 26 | 9 | 6 | 6 | 6 |
+
+- warm holds exactly blkcache's staging object (one object, two pages).
+- The AArch64 and RISC-V witnesses of the same run match this table in every column except
+  free_frames, which starts from each port's own total (233472 and 101631) and falls by the same
+  amounts on every port (67 at `backend_replaced`, 136 at `cache_replaced`, then 138 on x86_64 and
+  RISC-V and 139 on AArch64 at `owner_exit`), and init's occupancy at `owner_exit` (27 on AArch64).
+  The `owner_exit` differences are explained below.
+- Every steady checkpoint, from `read_1` through `partial`, equals warm in every column. This
+  covers 6 allocate/register/use/unregister/release cycles, the refusals, the late reply, the
+  full queue and the partial NR 13 refusals. Pages, mappings and occupied capability slots
+  return to baseline.
+- After the backend replacement, the object, page, reference and mapping counts equal warm:
+  the old staging went and a new one came.
+- After the blkcache replacement, and after the owner exit, they are exactly twice warm: one
+  staging object per blkcache instance. The exited owner's buffer is gone.
+- CNode growth at the replacement and owner-exit steps is F16: one dead reply capability per
+  refused reply, in the replier's CNode.
+- The frames that free_frames loses at `owner_exit` are init's: 2 on x86_64, 3 on AArch64,
+  2 on RISC-V.
+  - The fork's copy-on-write marking made init's live stack pages shared. Init and the child
+    wrote them concurrently on two CPUs, and each made a private copy of every page it touched
+    (`VM_COW_SPLIT_COMMITTED`, once per page for tid 1 and once for the child, between the
+    `cache_replaced` and `owner_exit` checkpoints of each qualification witness log).
+  - AArch64's init touches one more stack page at that point than x86_64's. Every AArch64 run,
+    dev and qualification, shows the same 3.
+  - The child's copies went with its reap. Init's copies stay mapped for init's lifetime, as the
+    same number of new capabilities in init's CNode show (occupancy 24 → 26 on x86_64, 24 → 27
+    on AArch64, 24 → 26 on RISC-V).
+  - The original frames stay with their object. This is the fork's own cost, not the transport's.
+
+**Coverage.**
+- **Live, strict, SMP2, on all three ports:** everything listed under Witness. In detail:
+  - registered 1-, 3- and 8-sector reads and writes through all three processes, writes verified
+    against the device;
+  - inline reads and writes through the real wrappers at the maximum frame;
+  - five refusal kinds;
+  - a delayed reply and its late completion;
+  - a full queue with failed timed sends and NR 6 backpressure;
+  - four partial-allocation refusals;
+  - block-service and blkcache replacement with stale registrations and completions;
+  - owner exit with I/O outstanding and the reap;
+  - the ledger at every step.
+- **Hosted only:**
+  - NR 13 object-mode failures after acquisition: the contiguous extent, the pin, the zeroing,
+    the capability mint, and an install refused by a mapping that appeared after validation
+    (`object_mode_rolls_back_completely_from_every_failure_after_acquisition`, hosted failure
+    injection around the production broad owners);
+  - the reap releasing an allocator-owned object;
+  - a late completion that does arrive and is discarded by `(request_id, epoch)`;
+  - a refused send answered without receiving;
+  - a stray reply skipped;
+  - the inline exchanges' stray and timeout handling;
+  - owner release while registered (liveness check, `Stale`);
+  - a ticket from another caller, or reused.
+
+  The kernel's expired deadline settles the reply record first, so live late completions are
+  refused before they reach blkcache (`VIRTIO_BLK_REPLY_REFUSED`).
+
+**Tests.**
+- `storage_transport_tests`, 14 cases: NR 13 flag clear, object mode, every refusal, owner and
+  receiver release, repeated cycles, reap, the split route, the journal-only allocation guard,
+  the printk width, the rollback from every failure after acquisition, and the queue-identity
+  source guard (rule Q).
+  - The rollback test was checked against three mutants of the transaction (`mutation/`). Two
+    were killed: the release after a refused pin, and the capability release after an install
+    refusal. One survived, and it is equivalent: the release after a zeroing failure follows an
+    unpin that already reclaims the object.
+- blkcache `transport_tests`, 19 cases in each build: the forwarded stamp has one test without
+  the witness feature (refused) and one with it (after a successful send only, never on a refused
+  send or a write, not forwarded, replaced by the completion). Three mutants of the stamp were
+  each killed (`mutation/forwarded-stamp.txt`). The driver crate's tests also run with the
+  witness feature (H4 `driver_servers_witness`).
+- `regio` 8.
+- Block service: 9 (from 4); the refusal test covers the stamp bit.
+- `regio_abi` 3.
+- `block_abi` 12. F09/F10 replace the tests that pinned the old defect
+  (`block_sector_does_not_fit_in_current_inline_payload_budget`), and the five read-request
+  refusal tests became one.
+- FAT 28 (from 26).
+- user-rt 11 (from 10).
+- t42 (F17).
+- `riscv_split_census` 22.
+- `aarch64_reply_grader` (41-case corpus).
+- `d2_publish_race_checker`.
+- The storage grader self-test.
+- The RISC-V workload helper, 82 cases.
+
+**Replay** (`replay/` in the evidence). 16 saved dev boots through the base and candidate D2
+checkers:
+- 14 are `ok` under both.
+- `devnc-nc-no-generation-x86_64` goes from defect (S6) to `ok`. Its delivered caller exited
+  before the reply, which is the caller-exit terminal.
+- `dev1-riscv64` stays unverified under both. It predates `receiver_tid`, so rule W cannot tie
+  its withdrawn call to the receiver, and U applies as designed.
+
+The four AArch64 dev boots through the U9-RX4 evaluator:
+- The base rejects all four (timeout counts 3–4).
+- `62e0f83b` accepted all four, which exposed the gap.
+- `4ace5038` rejects all four by name, because their identities are absent or cut.
+- Qualification run 3 is the first live run of the compact identity on AArch64. Its witness
+  boot carries 4 timeout settlements of the block service's caller (`caller_tid=10004`, both
+  lines each, the longest 172 bytes), `nc-cache-echo` 3 and `nc-no-generation` 4. The
+  evaluator found each identified and complete and accepted every boot. In every AArch64 boot,
+  PM's own record was won by the reply.
+
+**Dev boots** (evidence `runs/`, each with its disposition):
+
+| run | result | disposition |
+|---|---|---|
+| `dev1-x86_64` | witness `ok=0`: the flood blocked; backend replacement saw `Busy` from quarantined slots | failed; fence, timed flood and the split REFUSE line added |
+| `dev1-aarch64` | witness passed; core smoke rc 1: U9-RX4 counted the witness's three blkcache reply timeouts, which carried no identity, against PM's query | failed; identity added to both kernel lines, evaluator scoped, corpus extended |
+| `dev1-riscv64` | witness passed; core smoke rc 1: D2 unverified, the owner child exited with its call queued and the restored receive rolled the mint back | failed; rollback names `receiver_tid`, D2 rule W and the caller-exit terminal added |
+| `dev2-x86_64` | QUEUE failed: the timed flood never saw its timeout. **F17** found: the x86_64 IpcSend completion was not committed to registers on a switched resume | failed; F17 repaired |
+| `dev2-aarch64` | U9-RX4 and D2 passed; the blocker scan flagged the witness's deliberate refused replies | failed (mixed tree); INJECTED exclusion with an exact-count rule added |
+| `dev2-riscv64` | witness, grade and D2 passed; the split census exceeded the retired set by 2 (blkcache's parked NR 6, PM's NR 31 reap) | failed; census extended for the storage workload; fixture taken from this boot |
+| `dev3-x86_64` | F17 repair confirmed live; QUEUE: blkcache's NR 6 parked on the full endpoint (**F18**, no NR 6 send timeout) | failed; witness and grader changed to the backpressure contract |
+| `dev3-aarch64` | witness, grade and core smoke passed | passing (uncommitted tree) |
+| `dev3-riscv64-strict` | grade CORE/INJECTED and the census failed: the owner's call took the NR 6 deliver route | failed; each NR 6 line tied to its route record; offline replay passes; fixture taken |
+| `dev4-x86_64` | grade and core smoke passed | passing, superseded by later changes |
+| `dev4-aarch64-strict` | grade and strict core smoke passed | passing (uncommitted tree) |
+| `dev5-x86_64-strict` | OWNER/INJECTED failed: the child's sleep ended on blkcache's deadline tick, so the answer was queued rather than refused | failed; the child now waits 200 ms by a clock-checked spin |
+| `dev6-x86_64-strict` | grade and strict core smoke passed | passing (uncommitted tree) |
+| `dev7-{riscv64,x86_64,aarch64}-strict` | committed `ded6ad60`: grade 0 failures and strict core smoke rc 0 on each port; `forwarded=1`; four block-service refusals, one from the replacement | passing, before qualification run 4 |
+| `dev8-{riscv64,x86_64,aarch64}-strict` | committed `e8262f4f`: grade 0 failures, strict core smoke rc 0, D2 `ok` on each port. RISC-V had one split race, a call settled by its caller's exit; no queued-reply race on any port. Each port has 8 enqueues never delivered: the kernel's transfer-revoked reports on the supervisor report endpoint, which nothing receives | passing, before qualification run 5 |
+| `devnc-nc-{poll-once,cache-echo,no-generation}-x86_64` | each control detected; core smoke rc 0 | dry runs of the controls, not qualification |
+
+**Qualification** (evidence `wip/storage-transport1-evidence`).
+
+| run | candidate | result | disposition |
+|---|---|---|---|
+| 1 | `62e0f83b` | hosted, gates, the x86_64 build and the strict x86_64 core boot passed (rc 0) | stopped during the x86_64 witness boot, which gave no result; the replay above showed the U9-RX4 gap; superseded by `4ace5038` |
+| 2 | `4ace5038` | scope, fmt and the hosted library tests passed (rc 0) | stopped during the hosted steps: drafting the record showed that no hosted test injected a failure into NR 13 object mode after acquisition; superseded by `580de844`, which adds that test |
+| 3 | `580de844` | hosted, gates, every x86_64 and AArch64 step, and the RISC-V build and strict core boot passed (rc 0) | **failed** at the RISC-V witness (INJECTED: the replacement block service refused no reply). The owner child's 200 ms wait elapsed while blkcache, preempted, had not taken its request; blkcache found the owner dead and never forwarded it. Stopped after the failure; superseded by `ded6ad60`, which orders the exit by blkcache's forwarded stamp |
+| 4 | `ded6ad60` | hosted, gates, every x86_64 step, the AArch64 build and core boot passed; `yarm-fs-servers` failed once on the inherited initramfs test race (below) | interrupted by a worker restart during the AArch64 witness boot, which left no result; continued from that step as 4b |
+| 4b | `ded6ad60` | every AArch64 step and every RISC-V step but one passed | **failed** at the RISC-V witness: every storage rule passed, the strict core smoke stopped on D2 rule U (the raced queued reply, above). Verdict retained; superseded by `e8262f4f` |
+| 5 | `e8262f4f` | **passed**: all 67 steps. The four nonzero exits are the ones the rules expect: the inherited `yarm-control-plane-servers` guards, and the three hosted controls, each failing its own transport tests. Every witness, control and regression boot on x86_64, AArch64 and RISC-V passed strict, D2 `ok` in all 24 boots | qualifying run |
+
+Run 5 in detail:
+- Storage witness, all three ports: grade 0 failures; strict core smoke rc 0; `forwarded=1` in
+  `ST1_CHILD_EXIT`; the ledger above.
+- Controls, all three ports: each detected by its own rule. The RISC-V core smoke of each
+  control boot returns 1 on the workload obligations (the witness reports `ok=0`), as in runs 3
+  and 4b. The control step counts that as detection.
+- Regressions, all three ports: file-grant survival and reclamation (`W_life`), fd isolation and
+  the 300-byte read (`W_fd`), and the 192-byte mount read with the driver_manager launch
+  (`W_1b`). All strict, rc 0.
+- `yarm-fs-servers` passed this time. The initramfs test race (below) did not trip.
+- D2 over every boot of the run (`d2q-scan.txt`): 7 races, all `ok`, none unverified.
+  - One queued-reply race, decided by rule Q. It happened in the RISC-V `nc-cache-echo` boot at
+    the owner-exit step, in the shape that stopped run 4b. blkcache (tid 10004) queued its
+    `REG_BEGIN` reply on the owner child's endpoint (`IPC_EP_ENQ q=1/1/2 sender=10004 kind=msg`)
+    as the child (tid 10010) published its receive. The publish unwound, the restored receive
+    took the reply, and the reply was delivered once
+    (`IPC_RECV_QUEUED_DELIVERED tid=10010 q=1/1/2 route=user_plain_v2`), with no rolled-back
+    take. The control build changes only blkcache's write path; the kernel and the owner-exit
+    step are the witness's own.
+  - The same boot's second race is a call settled by its caller's exit. The six others, one in
+    AArch64 `W_fd` and four in RISC-V `W_fd`, are calls decided by their records (S5/S6).
+  - The three storage witness boots had no race. The race is timing-dependent: run 4b met it in
+    the witness boot, run 5 in a control boot.
+
+**Verdict: QUALIFIED** on `e8262f4f`, memory-backed cross-process transport. Hardware virtio,
+DMA and the rest under Left outside are later passes.
+
+**Inherited, unchanged.**
+- `yarm-control-plane-servers --lib` has two failing source guards, `sup_l5b` and `sup_l6b`. They
+  fail identically on a clean `bae150be`: 280 passed and 2 failed there, and the same here.
+- The x86_64 quiescent seal counts the nr7 preflight decline twice, as in VL1.
+- `yarm-fs-servers --lib` failed once in qualification run 4
+  (`build_runtime_backend_uses_cpio_when_startup_slots_set`: `Placeholder`, not `Cpio`). Four
+  initramfs tests install process-global startup slots without serialisation and race when run
+  in parallel. The four tests, 1000 parallel runs each: 138 failures on `bae150be` and 142 on the
+  candidate; 0 in 500 single-threaded runs (`fs-servers-flake.txt`). This work does not touch
+  that module.
+
+**Limits.**
+- Memory-backed device only. There is one backend exchange at a time and two staging slots.
+- There is one user-space copy per direction through staging.
+- A stuck block service with a full queue stalls blkcache (F18).
+- Each refused reply leaves a dead reply capability in its replier's CNode (F16).
+- A multi-threaded owner that releases its buffer from another thread during a copy is outside
+  the contract.
+- Only witness builds can reap a fork child.
+
+**Left outside.** Hardware virtio, DMA, VFS direct sessions, rings and throughput benchmarking.
