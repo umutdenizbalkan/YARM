@@ -60,6 +60,12 @@ pub const VP1_OP_VFS_COUNTERS: u16 = 0x7608;
 
 pub const VP1_KIND_STATX: u64 = 1;
 pub const VP1_KIND_READ: u64 = 2;
+/// VFS-SESSION1: an OPENAT of the client's fixture file then its CLOSE, each timed on its own
+/// (two sample arrays, dumped as `k=open` and `k=close`).
+pub const VP1_KIND_OPEN: u64 = 3;
+/// VFS-SESSION1: the timing bracket alone (two NR 18 reads back to back, no operation between) —
+/// what every other sample's bracket costs.
+pub const VP1_KIND_CAL: u64 = 4;
 /// ONESHOT targets.
 pub const VP1_TARGET_HOLD: u64 = 0;
 pub const VP1_TARGET_B: u64 = 1;
@@ -173,6 +179,8 @@ pub struct PerfState {
     armed: Option<u64>,
     held: Option<(u64, Message)>,
     samples: [u32; VP1_SAMPLES],
+    /// The second array of an OPEN phase: each CLOSE's latency.
+    samples2: [u32; VP1_SAMPLES],
     last: [u64; 4],
     nc_reads: u32,
 }
@@ -186,6 +194,7 @@ impl PerfState {
             armed: None,
             held: None,
             samples: [0; VP1_SAMPLES],
+            samples2: [0; VP1_SAMPLES],
             last: [0; 4],
             nc_reads: 0,
         }
@@ -306,7 +315,8 @@ impl PerfState {
                 let [round, phase, ..] = words::<2>(msg.as_slice());
                 self.dump(round, phase);
                 if let Some(r) = received.reply_cap {
-                    reply_words(r, &[VP1_SAMPLES as u64]);
+                    let arrays = 1 + u64::from(self.last[0] == VP1_KIND_OPEN);
+                    reply_words(r, &[VP1_SAMPLES as u64 * arrays]);
                 }
             }
             VP1_OP_ONESHOT => {
@@ -340,6 +350,10 @@ impl PerfState {
             ..Summary::default()
         };
         self.samples = [0; VP1_SAMPLES];
+        self.samples2 = [0; VP1_SAMPLES];
+        if kind == VP1_KIND_CAL {
+            return self.calibrate(start_at);
+        }
         let (Some(vfs), true) = (self.vfs, file < VP1_FILES) else {
             s.errs = 1;
             return s;
@@ -431,19 +445,94 @@ impl PerfState {
                 s.errs += 1;
             }
             s.requests += 1;
+        } else if kind == VP1_KIND_OPEN {
+            for i in 0..VP1_WARMUP + VP1_SAMPLES {
+                let t0 = now_ns();
+                // SAFETY: as above.
+                let fd = unsafe { yarm_user_rt::vfs_client::vfs_openat(vfs, reply, path, 0) };
+                let t1 = now_ns();
+                // SAFETY: as above.
+                let closed = match fd {
+                    Ok(fd) => {
+                        unsafe { yarm_user_rt::vfs_client::vfs_close(vfs, reply, fd) }.is_ok()
+                    }
+                    Err(_) => false,
+                };
+                let t2 = now_ns();
+                s.requests += 1 + u64::from(fd.is_ok());
+                let good = fd.is_ok() && closed;
+                if i < VP1_WARMUP {
+                    if !good {
+                        s.bad += 1;
+                    }
+                    continue;
+                }
+                let k = i - VP1_WARMUP;
+                if k == 0 {
+                    s.t_first = t0;
+                }
+                s.t_last = t2;
+                self.samples[k] = (t1 - t0).min(u64::from(u32::MAX)) as u32;
+                self.samples2[k] = (t2 - t1).min(u64::from(u32::MAX)) as u32;
+                if good {
+                    s.ok += 1;
+                    s.digest = fnv1a(s.digest, &[1]);
+                } else if fd.is_err() {
+                    s.errs += 1;
+                } else {
+                    s.bad += 1;
+                }
+            }
         } else {
             s.errs = 1;
         }
         s
     }
 
-    fn dump(&self, round: u64, phase: u64) {
-        let kind = if self.last[0] == VP1_KIND_STATX {
-            "statx"
-        } else {
-            "read"
+    /// The bracket alone: `VP1_WARMUP + VP1_SAMPLES` pairs of back-to-back NR 18 reads.
+    fn calibrate(&mut self, start_at: u64) -> Summary {
+        let mut s = Summary {
+            digest: FNV_OFFSET,
+            ..Summary::default()
         };
-        for (line, chunk) in self.samples.chunks(VP1_DUMP_PER_LINE).enumerate() {
+        if start_at != 0 {
+            let at = Timespec::from_ns(start_at);
+            let _ =
+                yarm_user_rt::syscall::clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &at, None);
+        }
+        for i in 0..VP1_WARMUP + VP1_SAMPLES {
+            let t0 = now_ns();
+            let t1 = now_ns();
+            if i < VP1_WARMUP {
+                continue;
+            }
+            let k = i - VP1_WARMUP;
+            if k == 0 {
+                s.t_first = t0;
+            }
+            s.t_last = t1;
+            self.samples[k] = (t1 - t0).min(u64::from(u32::MAX)) as u32;
+            s.ok += 1;
+            s.digest = fnv1a(s.digest, &[1]);
+        }
+        s
+    }
+
+    fn dump(&self, round: u64, phase: u64) {
+        let kind = match self.last[0] {
+            VP1_KIND_STATX => "statx",
+            VP1_KIND_READ => "read",
+            VP1_KIND_OPEN => "open",
+            _ => "cal",
+        };
+        Self::dump_array(&self.samples, round, phase, kind, self.idx);
+        if self.last[0] == VP1_KIND_OPEN {
+            Self::dump_array(&self.samples2, round, phase, "close", self.idx);
+        }
+    }
+
+    fn dump_array(samples: &[u32], round: u64, phase: u64, kind: &str, idx: u64) {
+        for (line, chunk) in samples.chunks(VP1_DUMP_PER_LINE).enumerate() {
             let mut text = alloc::string::String::new();
             for (i, v) in chunk.iter().enumerate() {
                 if i != 0 {
@@ -456,7 +545,7 @@ impl PerfState {
                 round,
                 phase,
                 kind,
-                self.idx,
+                idx,
                 line * VP1_DUMP_PER_LINE,
                 text
             );

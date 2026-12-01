@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Umut Deniz Balkan
-"""VFS-PERF1 — grade one live VFS benchmark boot (scripts/qemu-vfs-perf-smoke.sh) and extract its
-numbers. QEMU measurements: every time is the guest's CLOCK_MONOTONIC (NR 18) in nanoseconds.
+"""VFS-PERF1 / VFS-SESSION1 — grade one live VFS benchmark boot (scripts/qemu-vfs-perf-smoke.sh) and
+extract its numbers. QEMU measurements: every time is the guest's CLOCK_MONOTONIC (NR 18) in
+nanoseconds.
+
+Phases, per round: PERF1's STATX and 64-byte READ (one client, then three), VFS-SESSION1's OPEN/CLOSE
+(an OPENAT of the client's file then its CLOSE, each timed on its own; one client, then three) and
+CAL (the timing bracket alone: two NR 18 reads back to back; one client).
 
 Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
   CORE     the core smoke's rc is 0 (when given).
   PARAMS   VP1_BEGIN states exactly the pre-declared workload (WORKLOAD below).
   SEAL     init's VP1_SEAL result=ok fails=0.
-  COUNTS   every phase (round r, kind statx|read, n 1|3) has its BEGIN, END and one VP1_RESULT per
-           client: ok=128 bad=0 errs=0, requests 144 (statx) / 146 (read: open, 144 reads, close),
-           bytes 0 / 8192.
+  COUNTS   every phase (round r, kind statx|read|open with n 1|3, cal with n 1) has its BEGIN, END
+           and one VP1_RESULT per client: ok=128 bad=0 errs=0, requests 144 (statx), 146 (read:
+           open, 144 reads, close), 288 (open: 144 OPENAT + 144 CLOSE), 0 (cal); bytes 8192 for
+           read, else 0.
   BYTES    each client's digest is the one the grader computes from the fixture itself: FNV-1a over
            the 128 STATX sizes (9216), or over the exact bytes of the client's own file at the
            timed offsets. A client that reports ok after receiving wrong bytes fails here.
-  SAMPLES  every phase has, per client, exactly 128 raw samples (VP1_S, indices 0..127), all > 0,
-           each inside that client's [t_first, t_last] window (sum <= window).
+  SAMPLES  every phase has, per client, exactly 128 raw samples (VP1_S, indices 0..127) — two
+           arrays for open (k=open, k=close) — all > 0 (cal: >= 0), inside that client's
+           [t_first, t_last] window (sum <= window).
   VFS      VFS's measured counters over each phase: requests equal the clients' requests, and one
            backend call, one backend receive and one client reply per request.
   TRACE    the trace mode the boot proves equals the one expected (--trace-expect):
@@ -29,6 +36,11 @@ Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
            client B issued, B issued before the release, A completed with the hold value after the
            release, and B completed with status 0. Whether B completed after the release (blocked)
            is REPORTED, not graded: it is the measurement.
+  CONSOLE  the kernel console mode the boot proves equals the one expected (--console-expect):
+           the kernel's `KCONSOLE_MODE mode=` line (printed before the first user line, in both
+           modes); `quiet` also needs a `KCONSOLE_QUIET suppressed=` count after each of init's
+           phase brackets (the counts the grader subtracts), with diagnostics suppressed in the
+           phases; `verbose` needs no such count. `any` accepts a boot from before the mode line.
   LOST     no PRINTK_RECORDS_LOST where a phase's samples are logged or in the blocking section.
            A loss INSIDE a phase is reported (lost_in_phases), not failed: a phase's numbers come
            from the clients' and VFS's own counters, never from counting log lines.
@@ -45,7 +57,11 @@ import sys
 
 WORKLOAD = dict(clients=3, rounds=3, warmup=16, samples=128, read_len=64, file_len=9216,
                 block_reps=3, hold_ns=300000000, start_delay_ns=20000000)
-KINDS = ("statx", "read")
+KINDS_DECLARED = "statx,read,open,cal"
+KINDS = ("statx", "read", "open", "cal")
+# (kind, client counts) per round, in the order init runs them.
+PHASE_PLAN = (("statx", (1, 3)), ("read", (1, 3)), ("open", (1, 3)), ("cal", (1,)))
+REQUESTS = dict(statx=144, read=146, open=288, cal=0)
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
 HOLD_VALUE = 0x56503148
@@ -69,6 +85,8 @@ def fnv(h, data):
 def expected_digest(kind, file):
     w, s, rl = WORKLOAD["warmup"], WORKLOAD["samples"], WORKLOAD["read_len"]
     h = FNV_OFFSET
+    if kind in ("open", "cal"):
+        return fnv(h, b"\x01" * s)
     if kind == "statx":
         for _ in range(s):
             h = fnv(h, WORKLOAD["file_len"].to_bytes(8, "little"))
@@ -104,11 +122,11 @@ class Boot:
         return [(i, f) for i, t, g, f in self.user if g == name and (tid is None or t == tid)]
 
 
-def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
+def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, console_expect="any"):
     fails = []
     fail = lambda rule, why: fails.append((rule, why))
     b = Boot(lines)
-    out = {"phases": [], "blocks": [], "unloaded": [], "trace_mode": None}
+    out = {"phases": [], "blocks": [], "unloaded": [], "trace_mode": None, "console_mode": None}
     if core_rc not in (None, 0):
         fail("CORE", f"core smoke rc={core_rc}")
     begin = b.tag("VP1_BEGIN", "1")
@@ -117,6 +135,8 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
     else:
         f = begin[0][1]
         bad = {k: f.get(k) for k, v in WORKLOAD.items() if f.get(k) != str(v)}
+        if f.get("kinds") != KINDS_DECLARED:
+            bad["kinds"] = f.get("kinds")
         if bad:
             fail("PARAMS", f"workload differs from the pre-declared one: {bad}")
     seal = b.tag("VP1_SEAL", "1")
@@ -137,6 +157,20 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
         if trace_expect == "on" and binary_strings == 0:
             fail("TRACE", "trace on, but the built vfs_server carries no trace format string")
 
+    # kernel console mode
+    kmodes = [kv(l.split("KCONSOLE_MODE", 1)[1]).get("mode") for l in lines if "KCONSOLE_MODE mode=" in l]
+    cmode = kmodes[0] if len(kmodes) == 1 else ("none" if not kmodes else "?")
+    out["console_mode"] = cmode
+    quiet_counts = [(i, int(kv(l.split("KCONSOLE_QUIET", 1)[1]).get("suppressed", -1)))
+                    for i, l in enumerate(lines) if "KCONSOLE_QUIET suppressed=" in l]
+    if console_expect != "any" and cmode != console_expect:
+        fail("CONSOLE", f"the boot's kernel console mode is {cmode}, expected {console_expect}")
+    if console_expect == "verbose" and quiet_counts:
+        fail("CONSOLE", f"verbose console, but {len(quiet_counts)} KCONSOLE_QUIET counts")
+
+    def suppressed_after(i):
+        return next((c for j, c in quiet_counts if j > i), None)
+
     begins = {(f.get("r"), f.get("k"), f.get("n")): i for i, f in b.tag("VP1_PHASE_BEGIN", "1")}
     ends = {(f.get("r"), f.get("k"), f.get("n")): (i, f) for i, f in b.tag("VP1_PHASE_END", "1")}
     firsts = [i for i, _ in b.tag("VP1_UNLOADED", "1")][:1] + [i for i, _ in b.tag("VP1_SEAL", "1")]
@@ -149,11 +183,11 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
         if g != "VP1_S":
             continue
         key = (f.get("r"), f.get("ph"), f.get("k"), f.get("c"))
-        vals = [int(x) for x in f.get("ns", "").split(",") if x]
+        vals = [int(x) for x in f.get("ns", "").split(",") if x != ""]
         samples.setdefault(key, {})[int(f.get("i", -1))] = vals
     for r in range(WORKLOAD["rounds"]):
-        for k in KINDS:
-            for n in (1, WORKLOAD["clients"]):
+        for k, counts in PHASE_PLAN:
+            for n in counts:
                 key = (str(r), k, str(n))
                 where = f"r={r} k={k} n={n}"
                 if key not in begins or key not in ends:
@@ -170,9 +204,9 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
                 if len(res) != n or sorted(x.get("c") for x in res) != [str(c) for c in range(n)]:
                     fail("COUNTS", f"{where}: {len(res)} VP1_RESULT lines for {n} clients")
                     continue
-                want_req = 144 if k == "statx" else 146
-                want_bytes = 0 if k == "statx" else WORKLOAD["samples"] * WORKLOAD["read_len"]
-                lat, t0, t1, req, nbytes = [], [], [], 0, 0
+                want_req = REQUESTS[k]
+                want_bytes = WORKLOAD["samples"] * WORKLOAD["read_len"] if k == "read" else 0
+                lat, lat2, t0, t1, req, nbytes = [], [], [], [], 0, 0
                 for x in res:
                     c = int(x["c"])
                     if "missing" in x:
@@ -185,17 +219,23 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
                     if int(x.get("digest", "0"), 16) != expected_digest(k, c):
                         fail("BYTES", f"{where} c={c}: digest {x.get('digest')} is not the fixture's "
                                       f"{expected_digest(k, c):016x}")
-                    sm = samples.get((str(r), str(n), k, str(c)), {})
-                    vals = [v for i0 in sorted(sm) for v in sm[i0]]
-                    expect_idx = list(range(0, WORKLOAD["samples"], 10))
-                    if sorted(sm) != expect_idx or len(vals) != WORKLOAD["samples"]:
-                        fail("SAMPLES", f"{where} c={c}: {len(vals)} samples in lines {sorted(sm)}")
-                    elif min(vals) <= 0:
-                        fail("SAMPLES", f"{where} c={c}: a non-positive sample")
+                    arrays = {}
+                    for ak in ((k, "close") if k == "open" else (k,)):
+                        sm = samples.get((str(r), str(n), ak, str(c)), {})
+                        vals = [v for i0 in sorted(sm) for v in sm[i0]]
+                        expect_idx = list(range(0, WORKLOAD["samples"], 10))
+                        if sorted(sm) != expect_idx or len(vals) != WORKLOAD["samples"]:
+                            fail("SAMPLES", f"{where} c={c} {ak}: {len(vals)} samples in lines {sorted(sm)}")
+                        elif min(vals) < (0 if k == "cal" else 1):
+                            fail("SAMPLES", f"{where} c={c} {ak}: a non-positive sample")
+                        arrays[ak] = vals
+                    vals = arrays.get(k, [])
                     tf, tl = int(x.get("t_first", 0)), int(x.get("t_last", 0))
-                    if vals and sum(vals) > tl - tf:
-                        fail("SAMPLES", f"{where} c={c}: samples sum {sum(vals)} > window {tl - tf}")
+                    both = sum(sum(v) for v in arrays.values())
+                    if both > tl - tf:
+                        fail("SAMPLES", f"{where} c={c}: samples sum {both} > window {tl - tf}")
                     lat += vals
+                    lat2 += arrays.get("close", [])
                     t0.append(tf)
                     t1.append(tl)
                     req += int(x.get("requests", 0))
@@ -212,20 +252,38 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
                     if nr15 != 0 or markers:
                         fail("TRACE", f"{where}: trace off, but VFS made {nr15} NR 15 calls and "
                                       f"{markers} per-request markers are in the phase")
-                elif nr15 < vreq or not markers:
+                elif vreq and (nr15 < vreq or not markers):
                     fail("TRACE", f"{where}: trace {trace_expect}, but VFS made {nr15} NR 15 calls "
                                   f"for {vreq} requests ({markers} markers)")
                 # Console records inside the phase (measured from the log): the kernel's own lines
                 # and every USER_LOG line, VFS's among them.
-                inside = lines[lo + 1:hi]
+                # Console lines inside the phase. The serial log ends each line with CR LF (RISC-V
+                # with CR CR LF), and `boot.norm.log` turns every CR into a newline, so blank lines
+                # are an artefact of that normalization and are not counted (VFS-PERF1 counted
+                # them: its console lines/op were 2x the real count, 3x on RISC-V).
+                inside = [x for x in lines[lo + 1:hi] if x.strip()]
                 user_lines = sum(1 for x in inside if "USER_LOG tid=" in x)
+                # Residual output by source: kernel lines, then user lines by their tag.
+                sources = {}
+                for x in inside:
+                    m = re.search(r"USER_LOG tid=(\d+) msg=([A-Za-z0-9_]+)", x)
+                    src = f"user:{m.group(2)}" if m else ("kconsole" if "KCONSOLE_" in x else "kernel")
+                    sources[src] = sources.get(src, 0) + 1
+                # Diagnostics the quiet console suppressed between the phase's brackets (the
+                # counts printed after init's BEGIN and END lines).
+                s0, s1 = suppressed_after(lo), suppressed_after(hi)
+                suppressed = (s1 - s0) if (s0 is not None and s1 is not None) else None
+                if console_expect == "quiet" and (suppressed is None or (vreq and suppressed <= 0)):
+                    fail("CONSOLE", f"{where}: quiet console, but no suppression count brackets the phase "
+                                    f"({s0}, {s1})")
                 window = (max(t1) - min(t0)) if t0 else 0
                 ops = len(lat)
                 out["phases"].append(dict(
-                    r=r, k=k, n=n, ops=ops, window_ns=window, samples_ns=lat,
+                    r=r, k=k, n=n, ops=ops, window_ns=window, samples_ns=lat, samples2_ns=lat2,
                     bytes=nbytes, requests=req, vfs=dict((x, int(end.get(x, -1))) for x in
                     ("vfs_req", "vfs_nr15", "vfs_nr6", "vfs_recv", "vfs_nr7", "vfs_sess", "vfs_live")),
-                    markers=markers, console_lines=len(inside), user_lines=user_lines))
+                    markers=markers, console_lines=len(inside), user_lines=user_lines,
+                    sources=sources, suppressed=suppressed))
     out["lost_in_phases"] = in_phase_lost
     # blocking
     bt = {f.get("rep"): (i, f) for i, f in b.tag("VP1_BLOCK_T", "1")}
@@ -259,12 +317,13 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None):
 
 def summarize(out):
     rows = []
-    for k in KINDS:
-        for n in (1, WORKLOAD["clients"]):
-            ph = [p for p in out["phases"] if p["k"] == k and p["n"] == n]
+    for k, counts in PHASE_PLAN + (("close", (1, 3)),):
+        for n in counts:
+            src = "open" if k == "close" else k
+            ph = [p for p in out["phases"] if p["k"] == src and p["n"] == n]
             if not ph:
                 continue
-            lat = [v for p in ph for v in p["samples_ns"]]
+            lat = [v for p in ph for v in (p["samples2_ns"] if k == "close" else p["samples_ns"])]
             ops = sum(p["ops"] for p in ph)
             win = sum(p["window_ns"] for p in ph)
             req = sum(p["vfs"]["vfs_req"] for p in ph)
@@ -275,19 +334,23 @@ def summarize(out):
                              nr6_per_op=per("vfs_nr6"), nr7_per_op=per("vfs_nr7"),
                              sess_per_op=per("vfs_sess"), live_per_op=per("vfs_live"),
                              console_lines_per_op=sum(p["console_lines"] for p in ph) / req if req else 0,
-                             user_lines_per_op=sum(p["user_lines"] for p in ph) / req if req else 0))
+                             user_lines_per_op=sum(p["user_lines"] for p in ph) / req if req else 0,
+                             console_lines_per_sample=sum(p["console_lines"] for p in ph) / ops if ops else 0,
+                             suppressed_per_op=(sum(p["suppressed"] or 0 for p in ph) / req) if req else 0))
     return rows
 
 
 def report(rows, out):
-    print(f"VFS_PERF trace_mode={out['trace_mode']} lost_in_phases={out.get('lost_in_phases', 0)} (QEMU measurement; CLOCK_MONOTONIC ns)")
+    print(f"VFS_PERF trace_mode={out['trace_mode']} console_mode={out.get('console_mode')} "
+          f"lost_in_phases={out.get('lost_in_phases', 0)} (QEMU measurement; CLOCK_MONOTONIC ns)")
     for r in rows:
         print(f"  {r['k']:5} n={r['n']} samples={r['samples']} ops/s={r['ops_per_s']:.1f} "
               f"bytes/s={r['bytes_per_s']:.0f} p50={r['p50_ns']} p99={r['p99_ns']} "
               f"vfs_nr15/op={r['nr15_per_op']:.3f} nr6/op={r['nr6_per_op']:.3f} "
               f"nr7/op={r['nr7_per_op']:.3f} nr21_session/op={r['sess_per_op']:.3f} "
               f"nr21_liveness/op={r['live_per_op']:.3f} console_lines/op={r['console_lines_per_op']:.1f} "
-              f"user_log_lines/op={r['user_lines_per_op']:.2f}")
+              f"user_log_lines/op={r['user_lines_per_op']:.2f} suppressed/op={r['suppressed_per_op']:.1f} "
+              f"console_lines/sample={r['console_lines_per_sample']:.1f}")
     for bl in out["blocks"]:
         print(f"  block rep={bl['rep']} b_after_release={bl['b_after_release']} "
               f"b_wait={bl['b_wait_ns']} b_done-release={bl['b_done_minus_release_ns']} "
@@ -305,32 +368,42 @@ def load(path):
 
 # ── self-test ──────────────────────────────────────────────────────────────────────────────────
 
-def synthetic(trace="ungated", lat=1000):
+def synthetic(trace="ungated", lat=1000, console="none"):
     """A boot that satisfies every rule."""
-    L = ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY"]
+    L = []
+    if console != "none":
+        L.append(f"KCONSOLE_MODE mode={console} prb_slots=64")
+    L.append("USER_LOG tid=10002 msg=VFS_SRV_ENTRY")
     if trace != "ungated":
         L.append(f"USER_LOG tid=10002 msg=VFS_REQUEST_TRACE mode={trace}")
-    u = lambda s: L.append("USER_LOG tid=1 msg=" + s)
-    u("VP1_BEGIN a_tid=10006 " + " ".join(f"{k}={v}" for k, v in WORKLOAD.items()))
+    sup = [0]
+
+    def u(s):
+        L.append("USER_LOG tid=1 msg=" + s)
+        if console == "quiet":
+            sup[0] += 500
+            L.append(f"KCONSOLE_QUIET suppressed={sup[0]}")
+    u(f"VP1_BEGIN a_tid=10006 kinds={KINDS_DECLARED} " + " ".join(f"{k}={v}" for k, v in WORKLOAD.items()))
     t = 10 ** 9
     for r in range(3):
-        for k in KINDS:
-            for n in (1, 3):
+        for k, counts in PHASE_PLAN:
+            for n in counts:
                 u(f"VP1_PHASE_BEGIN r={r} k={k} n={n} start_at=0")
-                req = 144 if k == "statx" else 146
-                if trace != "off":
+                req = REQUESTS[k]
+                if trace != "off" and req:
                     L.append("USER_LOG tid=10002 msg=VFS_RECV_GOT_MSG opcode=22 reply_cap=1")
                 u(f"VP1_PHASE_END r={r} k={k} n={n} sent={t} done={t + 10**8} vfs_req={req * n} "
                   f"vfs_nr15={0 if trace == 'off' else 4 * req * n} vfs_nr6={req * n} vfs_recv={req * n} "
                   f"vfs_nr7={req * n} vfs_sess={req * n} vfs_live=0")
                 for c in range(n):
                     u(f"VP1_RESULT r={r} k={k} n={n} c={c} tid={10009 + c} ok=128 bad=0 errs=0 "
-                      f"bytes={0 if k == 'statx' else 8192} digest={expected_digest(k, c):016x} "
-                      f"t_first={t} t_last={t + 128 * lat + 5} requests={req}")
+                      f"bytes={8192 if k == 'read' else 0} digest={expected_digest(k, c):016x} "
+                      f"t_first={t} t_last={t + 256 * lat + 5} requests={req}")
                 for c in range(n):
-                    for i in range(0, 128, 10):
-                        vals = ",".join(str(lat) for _ in range(min(10, 128 - i)))
-                        L.append(f"USER_LOG tid={10009 + c} msg=VP1_S r={r} ph={n} k={k} c={c} i={i} ns={vals}")
+                    for ak in ((k, "close") if k == "open" else (k,)):
+                        for i in range(0, 128, 10):
+                            vals = ",".join(str(lat) for _ in range(min(10, 128 - i)))
+                            L.append(f"USER_LOG tid={10009 + c} msg=VP1_S r={r} ph={n} k={ak} c={c} i={i} ns={vals}")
                 t += 10 ** 9
     for rep in range(3):
         u(f"VP1_UNLOADED rep={rep} issue={t} done={t + 100} lat=100 status=0")
@@ -346,10 +419,10 @@ def synthetic(trace="ungated", lat=1000):
 def self_test():
     n = 0
 
-    def expect(ok, lines, rule, why, trace="ungated", core_rc=0):
+    def expect(ok, lines, rule, why, trace="ungated", core_rc=0, console="any"):
         nonlocal n
         n += 1
-        f, _ = grade(lines, core_rc, trace)
+        f, _ = grade(lines, core_rc, trace, None, console)
         got = [r for r, _ in f]
         if ok and f:
             raise AssertionError(f"{why}: unexpected failures {f}")
@@ -405,6 +478,34 @@ def self_test():
     f, o = grade(unblocked, 0, "ungated")
     assert not f and all(b["b_after_release"] == 0 for b in o["blocks"]), f
     n += 1
+    # Blank lines from the CR normalization are not console lines.
+    _, o1 = grade(synthetic("off"), 0, "off")
+    blanked = [y for x in synthetic("off") for y in ((x, "") if "VFS_RECV" not in x else (x,))]
+    _, o2 = grade(blanked, 0, "off")
+    assert [p["console_lines"] for p in o1["phases"]] == [p["console_lines"] for p in o2["phases"]]
+    n += 1
+    # VFS-SESSION1: the console mode, proven like the trace mode.
+    for cm in ("verbose", "quiet"):
+        expect(True, synthetic("off", console=cm), None, f"a good {cm} boot", trace="off", console=cm)
+    # The console-leak control: a verbose image graded as quiet.
+    expect(False, synthetic("off", console="verbose"), "CONSOLE", "verbose where quiet was expected",
+           trace="off", console="quiet")
+    expect(False, synthetic("off", console="quiet"), "CONSOLE", "quiet where verbose was expected",
+           trace="off", console="verbose")
+    expect(False, synthetic("off"), "CONSOLE", "no mode line where quiet was expected", trace="off",
+           console="quiet")
+    q = synthetic("off", console="quiet")
+    expect(False, [x for x in q if "KCONSOLE_QUIET" not in x], "CONSOLE",
+           "a quiet boot without its suppression counts", trace="off", console="quiet")
+    frozen = [re.sub(r"suppressed=\d+", "suppressed=7", x) for x in q]
+    expect(False, frozen, "CONSOLE", "a quiet phase in which nothing was suppressed", trace="off",
+           console="quiet")
+    oc = next(i for i, x in enumerate(good) if "VP1_S r=1 ph=3 k=close c=1 i=60 " in x)
+    expect(False, good[:oc] + good[oc + 1:], "SAMPLES", "a lost CLOSE sample line")
+    expect(False, [x.replace("requests=288", "requests=287", 1) for x in good], "COUNTS",
+           "an OPEN phase short of a CLOSE")
+    expect(False, [x.replace(f"kinds={KINDS_DECLARED}", "kinds=statx,read") for x in good], "PARAMS",
+           "PERF1's kinds only")
     print(f"grade-vfs-perf self-test ok ({n} cases)")
 
 
@@ -415,6 +516,7 @@ def main(argv):
     ap.add_argument("--smp")
     ap.add_argument("--core-rc", type=int)
     ap.add_argument("--trace-expect", choices=("on", "off", "ungated"), default="ungated")
+    ap.add_argument("--console-expect", choices=("verbose", "quiet", "any"), default="any")
     ap.add_argument("--features", default="")
     ap.add_argument("--binary-trace-strings", type=int)
     ap.add_argument("--samples-out")
@@ -423,16 +525,17 @@ def main(argv):
     if a.self_test:
         self_test()
         return 0
-    fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings)
+    fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings, a.console_expect)
     rows = summarize(out)
     report(rows, out)
     if a.samples_out:
         with open(a.samples_out, "w") as fh:
             json.dump(dict(arch=a.arch, smp=a.smp, features=a.features, trace_expect=a.trace_expect,
+                           console_expect=a.console_expect,
                            workload=WORKLOAD, summary=rows, **out), fh)
     for rule, why in fails:
         print(f"[fail] {rule}: {why}")
-    print(f"VFS_PERF_GRADE arch={a.arch} smp={a.smp} trace={out['trace_mode']} "
+    print(f"VFS_PERF_GRADE arch={a.arch} smp={a.smp} trace={out['trace_mode']} console={out['console_mode']} "
           f"result={'fail' if fails else 'ok'} failures={len(fails)}")
     return 1 if fails else 0
 

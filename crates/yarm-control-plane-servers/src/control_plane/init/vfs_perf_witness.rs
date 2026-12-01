@@ -32,9 +32,10 @@
 //! The verdict is scripts/grade-vfs-perf.py; init's own `VP1_SEAL` covers only what init can see.
 
 use yarm_fs_servers::ramfs::perf_witness::{
-    VP1_FILE_LEN, VP1_HOLD_VALUE, VP1_KIND_READ, VP1_KIND_STATX, VP1_OP_CLIENT_SETUP, VP1_OP_DUMP,
-    VP1_OP_HOLD_ARM, VP1_OP_HOLD_RELEASE, VP1_OP_ONESHOT, VP1_OP_PING, VP1_OP_RUN,
-    VP1_OP_VFS_COUNTERS, VP1_READ_LEN, VP1_SAMPLES, VP1_TARGET_B, VP1_TARGET_HOLD, VP1_WARMUP,
+    VP1_FILE_LEN, VP1_HOLD_VALUE, VP1_KIND_CAL, VP1_KIND_OPEN, VP1_KIND_READ, VP1_KIND_STATX,
+    VP1_OP_CLIENT_SETUP, VP1_OP_DUMP, VP1_OP_HOLD_ARM, VP1_OP_HOLD_RELEASE, VP1_OP_ONESHOT,
+    VP1_OP_PING, VP1_OP_RUN, VP1_OP_VFS_COUNTERS, VP1_READ_LEN, VP1_SAMPLES, VP1_TARGET_B,
+    VP1_TARGET_HOLD, VP1_WARMUP,
 };
 use yarm_user_rt::ipc::Message;
 
@@ -152,10 +153,11 @@ impl Bench {
     }
 
     fn phase(&mut self, round: u64, kind: u64, n: usize) {
-        let k = if kind == VP1_KIND_STATX {
-            "statx"
-        } else {
-            "read"
+        let k = match kind {
+            VP1_KIND_STATX => "statx",
+            VP1_KIND_READ => "read",
+            VP1_KIND_OPEN => "open",
+            _ => "cal",
         };
         let start_at = if n > 1 { now_ns() + START_DELAY_NS } else { 0 };
         yarm_user_rt::user_log!(
@@ -316,7 +318,7 @@ pub(super) fn run(
     a_send: u64,
 ) -> bool {
     yarm_user_rt::user_log!(
-        "VP1_BEGIN a_tid={} clients={} rounds={} warmup={} samples={} read_len={} file_len={} block_reps={} hold_ns={} start_delay_ns={}",
+        "VP1_BEGIN a_tid={} kinds=statx,read,open,cal clients={} rounds={} warmup={} samples={} read_len={} file_len={} block_reps={} hold_ns={} start_delay_ns={}",
         a_tid,
         CLIENTS,
         ROUNDS,
@@ -389,11 +391,14 @@ pub(super) fn run(
         yarm_user_rt::user_log!("VP1_SEAL result=fail reason=clients fails={}", b.fails);
         return false;
     }
+    // PERF1's phases first and unchanged (STATX, READ; one client, then all), then VFS-SESSION1's
+    // OPEN/CLOSE (one, then all) and the bracket calibration (one client).
     for round in 0..ROUNDS {
-        for kind in [VP1_KIND_STATX, VP1_KIND_READ] {
+        for kind in [VP1_KIND_STATX, VP1_KIND_READ, VP1_KIND_OPEN] {
             b.phase(round, kind, 1);
             b.phase(round, kind, CLIENTS);
         }
+        b.phase(round, VP1_KIND_CAL, 1);
     }
     for rep in 0..BLOCK_REPS {
         b.blocking(rep);

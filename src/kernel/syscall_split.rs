@@ -6657,7 +6657,9 @@ fn try_split_debug_log_into_frame(
     match shared.copy_from_user_asid_split_read(asid, user_ptr, len) {
         Some(payload) => {
             let msg = core::str::from_utf8(&payload[..len]).unwrap_or("<utf8_err>");
-            crate::yarm_log!("USER_LOG tid={} msg={}", tid, msg);
+            crate::kernel::printk::console_mode_note_user_line(tid as u64, true);
+            crate::yarm_log_always!("USER_LOG tid={} msg={}", tid, msg);
+            crate::kernel::printk::console_mode_note_user_line(tid as u64, false);
             // Stage 199A2D2C2B2: terminal cross-CPU request-OK marker, gated on observing the resumed
             // CPU-1 server's X86_AP_RECV_V2_CONTINUED marker here (the off-lock DebugLog path).
             crate::kernel::boot::maybe_emit_ipccall_direct_smp_request_ok(msg);

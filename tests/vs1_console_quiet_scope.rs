@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Umut Deniz Balkan
+
+//! VFS-SESSION1 — the quiet benchmark console (`console-quiet`) is safe to turn on: it removes
+//! the kernel's diagnostics and nothing else. `yarm_log!` becomes a dead branch under the feature,
+//! so its arguments are no longer evaluated; no call site may therefore put an effect the kernel
+//! relies on in its arguments. Only the user NR 15 lines and the mode's own accounting bypass the
+//! gate, the feature is off by default, and the benchmark's quiet profile differs from its
+//! verbose one by exactly that feature.
+
+use std::fs;
+use std::path::Path;
+
+const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    for e in fs::read_dir(dir).expect("readable source tree").flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+/// Every `name!(…)` invocation's argument text, string literals blanked, with its line.
+fn invocations(src: &str, name: &str) -> Vec<(usize, String)> {
+    let needle = format!("{name}!(");
+    let b = src.as_bytes();
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(at) = src[from..].find(&needle) {
+        let start = from + at;
+        // `yarm_log!(` must not be the tail of `yarm_log_always!(` or another identifier.
+        let prev = start.checked_sub(1).map(|i| b[i]);
+        if prev.is_some_and(|c| c.is_ascii_alphanumeric() || c == b'_') {
+            from = start + needle.len();
+            continue;
+        }
+        let mut i = start + needle.len();
+        let mut depth = 1;
+        let mut text = String::new();
+        while i < b.len() && depth > 0 {
+            match b[i] {
+                b'"' => {
+                    i += 1;
+                    while i < b.len() && b[i] != b'"' {
+                        if b[i] == b'\\' {
+                            i += 1;
+                        }
+                        i += 1;
+                    }
+                    text.push_str("\"\"");
+                }
+                b'(' => {
+                    depth += 1;
+                    text.push('(');
+                }
+                b')' => {
+                    depth -= 1;
+                    if depth > 0 {
+                        text.push(')');
+                    }
+                }
+                c => text.push(c as char),
+            }
+            i += 1;
+        }
+        let line = src[..start].matches('\n').count() + 1;
+        out.push((line, text));
+        from = i;
+    }
+    out
+}
+
+const EFFECTS: [&str; 18] = [
+    ".fetch_add(",
+    ".fetch_sub(",
+    ".fetch_or(",
+    ".fetch_and(",
+    ".fetch_update(",
+    ".swap(",
+    ".store(",
+    ".take()",
+    ".pop(",
+    ".push(",
+    ".insert(",
+    ".remove(",
+    ".next()",
+    ".replace(",
+    ".compare_exchange",
+    ".get_or_insert",
+    "+=",
+    "-=",
+];
+
+#[test]
+fn no_kernel_diagnostic_carries_an_effect_in_its_arguments() {
+    let mut files = Vec::new();
+    rust_files(&Path::new(ROOT).join("src"), &mut files);
+    let mut sites = 0;
+    let mut bad = Vec::new();
+    for f in files {
+        if f.to_string_lossy().contains("tests") {
+            continue;
+        }
+        let src = fs::read_to_string(&f).expect("readable");
+        for (line, args) in invocations(&src, "yarm_log") {
+            sites += 1;
+            for e in EFFECTS {
+                if args.contains(e) {
+                    bad.push(format!("{}:{line}: {e}", f.display()));
+                }
+            }
+        }
+    }
+    assert!(sites > 1000, "the scan found only {sites} call sites");
+    assert!(
+        bad.is_empty(),
+        "diagnostics with an effect in their arguments: {bad:#?}"
+    );
+}
+
+#[test]
+fn only_user_lines_and_the_mode_accounting_bypass_the_gate() {
+    let mut files = Vec::new();
+    rust_files(&Path::new(ROOT).join("src"), &mut files);
+    let mut always = Vec::new();
+    for f in files {
+        let src = fs::read_to_string(&f).expect("readable");
+        for (_, args) in invocations(&src, "yarm_log_always") {
+            always.push((f.clone(), args));
+        }
+    }
+    // Two USER_LOG sites (the broad and the split NR 15 handler) and the two accounting lines.
+    assert_eq!(always.len(), 4, "{always:#?}");
+    let lib = fs::read_to_string(Path::new(ROOT).join("src/lib.rs")).expect("lib.rs");
+    assert!(lib.contains("if $crate::kernel::printk::CONSOLE_QUIET {"));
+    let printk = fs::read_to_string(Path::new(ROOT).join("src/kernel/printk.rs")).expect("printk");
+    assert!(printk.contains("pub const CONSOLE_QUIET: bool = cfg!(feature = \"console-quiet\");"));
+    assert!(printk.contains("\"KCONSOLE_MODE mode={} prb_slots={}\""));
+    assert!(printk.contains("\"KCONSOLE_QUIET suppressed={}\""));
+    for (handler, call) in [
+        (
+            "src/kernel/syscall/debug.rs",
+            "crate::yarm_log_always!(\"USER_LOG tid={} msg={}\", tid, msg_str);",
+        ),
+        (
+            "src/kernel/syscall_split.rs",
+            "crate::yarm_log_always!(\"USER_LOG tid={} msg={}\", tid, msg);",
+        ),
+    ] {
+        let src = fs::read_to_string(Path::new(ROOT).join(handler)).expect("handler");
+        assert!(
+            src.contains(call),
+            "{handler} prints user lines through the gate"
+        );
+        assert!(!src.contains("crate::yarm_log!(\"USER_LOG"), "{handler}");
+    }
+}
+
+#[test]
+fn the_quiet_console_is_off_by_default_and_only_the_quiet_profile_builds_it() {
+    let toml = fs::read_to_string(Path::new(ROOT).join("Cargo.toml")).expect("Cargo.toml");
+    let default = toml
+        .lines()
+        .find(|l| l.starts_with("default = "))
+        .unwrap_or("default = []");
+    assert!(!default.contains("console-quiet"));
+    for pkg in [
+        "crates/yarm-fs-servers/Cargo.toml",
+        "crates/yarm-driver-servers/Cargo.toml",
+        "crates/yarm-control-plane-servers/Cargo.toml",
+    ] {
+        let t = fs::read_to_string(Path::new(ROOT).join(pkg)).expect("package manifest");
+        assert!(
+            t.lines().any(|l| l == "console-quiet = []"),
+            "{pkg} does not accept the feature, so one feature list cannot build every image"
+        );
+    }
+    let smoke =
+        fs::read_to_string(Path::new(ROOT).join("scripts/qemu-vfs-perf-smoke.sh")).expect("smoke");
+    let features = |profile: &str| {
+        let line = smoke
+            .lines()
+            .find(|l| l.trim_start().starts_with(&format!("{profile})")))
+            .unwrap_or_else(|| panic!("profile {profile}"));
+        let at = line.find("FEATURES=").expect("FEATURES=") + "FEATURES=".len();
+        line[at..]
+            .split(';')
+            .next()
+            .expect("a list")
+            .trim()
+            .to_owned()
+    };
+    assert_eq!(features("sync-verbose"), "vfs-perf-witness");
+    assert_eq!(
+        features("sync-quiet"),
+        format!("{},console-quiet", features("sync-verbose"))
+    );
+    assert_eq!(features("nc-console-leak"), features("sync-verbose"));
+    for (profile, line) in smoke.lines().filter_map(|l| {
+        let t = l.trim_start();
+        let name = t.split(')').next()?;
+        t.contains("FEATURES=")
+            .then_some((name.to_owned(), t.to_owned()))
+    }) {
+        if profile != "sync-quiet" {
+            assert!(
+                !line.contains("console-quiet"),
+                "{profile} builds the quiet console"
+            );
+        }
+    }
+    // No correctness smoke builds it.
+    for smoke in [
+        "scripts/qemu-x86_64-core-smoke.sh",
+        "scripts/qemu-aarch64-core-smoke.sh",
+        "scripts/qemu-riscv64-core-smoke.sh",
+        "scripts/qemu-vfs-fd-witness-smoke.sh",
+        "scripts/qemu-vfs-mount-witness-smoke.sh",
+        "scripts/qemu-vfs-lifetime-witness-smoke.sh",
+        "scripts/qemu-storage-transport-witness-smoke.sh",
+    ] {
+        let s = fs::read_to_string(Path::new(ROOT).join(smoke)).expect("smoke");
+        assert!(!s.contains("console-quiet"), "{smoke}");
+    }
+}

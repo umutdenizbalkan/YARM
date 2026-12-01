@@ -117,6 +117,13 @@ common_verify_kernel_markers() {
   else
     forbidden+=("class=IpcSendSharedRegion")
   fi
+  # VFS-SESSION1: a `console-quiet` benchmark kernel compiles its diagnostics out, so none of the
+  # required marker strings can be in it; the presence check does not apply to it (the forbidden
+  # check still does). The feature is part of the artifact's provenance record.
+  if [[ " ${BOOTSTRAP_FEATURE_ARGS:-} " == *console-quiet* ]]; then
+    echo "[integrity] console-quiet kernel ($arch): diagnostics compiled out, required-marker presence check not applicable"
+    required=()
+  fi
   for m in "${required[@]}"; do
     if ! grep -qa -F -- "$m" "$kernel"; then
       echo "[error][integrity] required marker ABSENT from kernel ($arch): '$m'"

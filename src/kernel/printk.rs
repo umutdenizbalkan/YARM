@@ -32,6 +32,47 @@ pub const PRB_SLOTS: usize = PRB_SLOTS_DEFAULT;
 #[cfg(feature = "printk-witness-ring")]
 pub const PRB_SLOTS: usize = PRB_SLOTS_WITNESS;
 pub const PRB_MSG_MAX: usize = 192;
+
+/// VFS-SESSION1 — the benchmark console mode (`console-quiet`, default off). When set, every
+/// [`yarm_log!`](crate::yarm_log) is suppressed before formatting and counted here; lines printed
+/// through [`yarm_log_always!`](crate::yarm_log_always) (user NR 15 lines and this mode's own
+/// accounting) still reach the console.
+pub const CONSOLE_QUIET: bool = cfg!(feature = "console-quiet");
+static QUIET_SUPPRESSED: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static QUIET_MODE_ANNOUNCED: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
+
+/// One suppressed diagnostic (quiet mode only).
+#[inline]
+pub fn note_quiet_suppressed() {
+    QUIET_SUPPRESSED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+}
+
+/// Diagnostics suppressed since boot (0 unless `console-quiet`).
+pub fn quiet_suppressed() -> u64 {
+    QUIET_SUPPRESSED.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+/// The console-mode accounting the DebugLog handlers print around a user line: the mode once per
+/// boot (before the first user line, in both modes), and in quiet mode, after every line of
+/// init (TID 1) — the benchmark's phase brackets — the running suppression count, so the grader
+/// can tell what each timed window suppressed.
+pub fn console_mode_note_user_line(tid: u64, before: bool) {
+    use core::sync::atomic::Ordering;
+    if before {
+        if !QUIET_MODE_ANNOUNCED.swap(true, Ordering::Relaxed) {
+            crate::yarm_log_always!(
+                "KCONSOLE_MODE mode={} prb_slots={}",
+                if CONSOLE_QUIET { "quiet" } else { "verbose" },
+                PRB_SLOTS
+            );
+        }
+        return;
+    }
+    if CONSOLE_QUIET && tid == 1 {
+        crate::yarm_log_always!("KCONSOLE_QUIET suppressed={}", quiet_suppressed());
+    }
+}
 const _: () = assert!(
     PRB_SLOTS.is_power_of_two(),
     "PRB_SLOTS must be a power of two"

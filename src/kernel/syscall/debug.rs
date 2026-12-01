@@ -60,7 +60,9 @@ pub(super) fn handle_debug_log(
     }
     syscall_trace!("DEBUG_LOG_COPY_OK tid={} len={}", tid, len);
     let msg_str = core::str::from_utf8(&payload[..len]).unwrap_or("<utf8_err>");
-    crate::yarm_log!("USER_LOG tid={} msg={}", tid, msg_str);
+    crate::kernel::printk::console_mode_note_user_line(tid as u64, true);
+    crate::yarm_log_always!("USER_LOG tid={} msg={}", tid, msg_str);
+    crate::kernel::printk::console_mode_note_user_line(tid as u64, false);
     // Stage 199A2D2C2B2: the cross-CPU request seal's terminal kernel marker is emitted ONLY after
     // the resumed CPU-1 server's userspace X86_AP_RECV_V2_CONTINUED marker is observed here (never
     // merely after enqueue/IPI) AND the kernel counters attest one complete delivery. Once, gated.

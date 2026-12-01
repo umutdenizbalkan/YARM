@@ -13,6 +13,15 @@
 #            nc-wrong-bytes    the `off` image plus `vfs-perf-nc-wrong-bytes`: ramfs corrupts every
 #                              37th READ completion and the clients stop checking bytes, so they
 #                              report success; the grader's BYTES rule must fail
+#   VFS-SESSION1 (kernel console mode; VFS trace off in each):
+#            sync-verbose      the synchronous VFS route, kernel console as in every other image
+#                              (the `off` image); --console-expect verbose
+#            sync-quiet        the same image plus `console-quiet`: the kernel's diagnostics are
+#                              suppressed before formatting and counted; --console-expect quiet.
+#                              The core smoke's kernel-marker checks cannot pass without those
+#                              diagnostics, so its rc is recorded, not graded (the strict
+#                              correctness boots and D2 run on instrumented images)
+#            nc-console-leak   the sync-verbose image graded as quiet; the CONSOLE rule must fail
 #
 # Trace mode, proven per run: VFS's `VFS_REQUEST_TRACE mode=` line, VFS's own NR 15 counter over
 # every phase, the per-request markers inside each phase, and the trace format strings present in
@@ -52,11 +61,15 @@ case "$ARCH" in
   *) echo "[vfs-perf][fail] unknown arch: $ARCH"; exit 1 ;;
 esac
 
+CONSOLE=verbose
 case "$PROFILE" in
   off)            FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
   on)             FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=on; EXPECT_RULE= ;;
   nc-trace-leak)  FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=off; EXPECT_RULE=TRACE ;;
   nc-wrong-bytes) FEATURES=vfs-perf-witness,vfs-perf-nc-wrong-bytes; TRACE=off; EXPECT_RULE=BYTES ;;
+  sync-verbose)   FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
+  sync-quiet)     FEATURES=vfs-perf-witness,console-quiet; TRACE=off; CONSOLE=quiet; EXPECT_RULE= ;;
+  nc-console-leak) FEATURES=vfs-perf-witness; TRACE=off; CONSOLE=quiet; EXPECT_RULE=CONSOLE ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it
@@ -83,7 +96,7 @@ if (( fail )); then
   echo "$SEAL result=fail reason=build"
   exit 1
 fi
-echo "features=$FEATURES trace_expect=$TRACE" >"$LOGDIR/features.txt"
+echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE" >"$LOGDIR/features.txt"
 # The built VFS binary's own evidence: how many per-request trace format strings it carries (0 when
 # the trace is compiled out).
 VFS_BIN="build-$ARCH/rootfs/sbin/vfs_server"
@@ -137,8 +150,13 @@ sha256sum "$BOOT_LOG" "$DEST" "$INITRAMFS_IMAGE" >"$LOGDIR/sha256.txt" 2>/dev/nu
 
 python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
   || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
-python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" --core-rc "$core_rc" \
-  --features "$FEATURES" --trace-expect "$TRACE" --binary-trace-strings "$trace_strings" \
+# A quiet image prints none of the kernel diagnostics the core smoke checks: its rc is recorded
+# (core-smoke.rc), not graded. Every other image is graded on it.
+CORE_ARG=(--core-rc "$core_rc")
+[[ "$FEATURES" == *console-quiet* ]] && CORE_ARG=()
+python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" "${CORE_ARG[@]}" \
+  --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" \
+  --binary-trace-strings "$trace_strings" \
   --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
 rc=${PIPESTATUS[0]}
 if [[ -z "$EXPECT_RULE" ]]; then

@@ -75,6 +75,12 @@ vfs-fd-witness = []
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ
 # completion and the clients stop checking bytes, so only the grader's digest can catch it.
 # Accepted in every package so one feature list builds every image.
+# VFS-SESSION1 — the quiet benchmark console (default off). Kernel: `yarm_log!` is a dead branch
+# (nothing formatted, nothing printed, one counter bumped); user NR 15 lines, the
+# `KCONSOLE_MODE` line and the suppression counts stay printed. Benchmark images only: the strict
+# correctness boots, D2 and every census need the instrumented console and never build it.
+# Accepted in every package so one feature list builds every image.
+console-quiet = []
 # VFS-PERF1 — VFS's per-request trace (default off): receipt, routing, backend forwarding and
 # reply, descriptor open/close/state and grant relay lines. The fd, mount, lifetime and read-path
 # witnesses grade those lines and build with it; production and the core smokes do not.
