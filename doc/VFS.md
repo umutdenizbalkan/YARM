@@ -402,7 +402,8 @@ next client request only after that reply (or its failure). A backend that holds
 therefore holds every other client, whatever mount it uses. VFS-PERF1 measures it live
 (`scripts/qemu-vfs-perf-smoke.sh`, `VP1_BLOCK_*`): a client of the healthy mount `/ram/b/` issued
 while backend `/ram/` holds a request completes only after that request is released. This is the
-baseline VFS-SESSION1 is compared against.
+baseline VFS-SESSION1 is compared against. The measured numbers, the workload and how to repeat
+them are recorded in `doc/KERNEL_UNLOCKING.md` (VFS-PERF1).
 
 ---
 
