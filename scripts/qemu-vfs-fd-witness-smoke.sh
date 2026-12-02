@@ -88,6 +88,9 @@ cp "$ROOTFS_INIT" "$LOGDIR/rootfs-init.bin" 2>/dev/null || true
 # and reach the split receive route's queue-publication race, which passes only when the checker
 # attributes it one-to-one and finds it recovered.
 INJECTED='IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=[0-9]+ reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0$|VFS_CLIENT_REPLY_REFUSED reply_cap=[0-9]+ err=InvalidCapability$'
+# VFS-SESSION1: VFS replies through the user runtime's settled reply, which logs the same refused
+# reply once more (exactly once; the grader requires it from the refused replier).
+INJECTED+='|USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(InvalidCapability\)$'
 note "booting QEMU -smp $SMP"
 env \
   KERNEL_IMAGE="$DEST" \

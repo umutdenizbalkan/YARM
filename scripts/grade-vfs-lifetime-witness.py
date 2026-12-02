@@ -331,6 +331,15 @@ def grade(lines):
     errs = sorted(f.get("err") for f in pmfail)
     if (len(stale), len(refused)) != (2, 1):
         fail("INJECTED", f"stale-reply refusals {len(stale)} (want 2), VFS refused replies {len(refused)} (want 1)")
+    # VFS-SESSION1: each refused stale reply also ends a settled reply in the user runtime, which
+    # logs it (the smoke excuses exactly this line): one per refusal, from the refused replier.
+    settled = sorted((u[0], kv(u[1]).get("attempts"), kv(u[1]).get("err"))
+                     for u in (user(l) for l in b.lines)
+                     if u and u[1].startswith("USER_RT_REPLY_SETTLED ") and kv(u[1]).get("ok") == "0")
+    repliers = sorted((kv(l[l.index("IPCREPLY_DIRECT_REFUSED_PRE_LOCK "):]).get("replier_tid"), "1",
+                       "Some(InvalidCapability)") for l in stale)
+    if settled != repliers:
+        fail("INJECTED", f"failed settled replies {settled} (want one per stale-reply refusal {repliers})")
     if any(f.get("image_id") != "14" for f in pmfail + pmexp) or errs != ["Malformed"] * 4 + ["Unsupported"] \
             or sorted(f.get("err") for f in pmexp) != errs:
         fail("INJECTED", f"PM refusals {[(f.get('image_id'), f.get('err')) for f in pmfail]} / expected "
@@ -424,6 +433,7 @@ def synthetic(keep_relay=False, revoke=False):
         checkpoint(t)
     # failed handoffs
     out.append("IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10000 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0")
+    u("10000", "USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)")
     u(I, "INITRAMFS_GRANT_RELEASE cap=9 why=undelivered step=Released { reclaimed: true, reparented: 0 } inject=1")
     for _ in range(4):
         u(P, "PM_VFS_SPAWN_FAIL image_id=14 err=Malformed")
@@ -439,6 +449,7 @@ def synthetic(keep_relay=False, revoke=False):
     u(N, "VL1_CYCLE label=hop1_rejected image_id=14 spawned=0 tid=0")
     checkpoint("hop1_rejected")
     out.append("IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10002 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0")
+    u("10002", "USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)")
     u(V, "VFS_CLIENT_REPLY_REFUSED reply_cap=5 err=InvalidCapability")
     u(V, "VFS_GRANT_INJECT kind=stale_reply delivered=0 then_backend_error=1")
     u(V, "VFS_GRANT_RELEASE cap=8 why=reply_refused step=Released parked=0")
@@ -513,6 +524,17 @@ def self_test():
     if not any(x.startswith("SURVIVAL: image") and "vfs_released=0" in x for x in f):
         print("[self-test] another process's release counted as VFS's:", f)
         ok = False
+    # VFS-SESSION1: one failed settled reply per stale-reply refusal, from that replier.
+    clean = synthetic()
+    for name, lines in (
+            ("missing", [l for l in clean if not l.endswith("msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)")]),
+            ("extra", clean + ["USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)"]),
+            ("other replier", [l.replace("USER_LOG tid=10000 msg=USER_RT_REPLY_SETTLED", "USER_LOG tid=3 msg=USER_RT_REPLY_SETTLED")
+                               for l in clean])):
+        f, _ = grade(lines)
+        if not any(x.startswith("INJECTED: failed settled replies") for x in f):
+            print(f"[self-test] {name} failed settled reply did not fail INJECTED:", f)
+            ok = False
     print(f"[self-test] {'ok' if ok else 'FAIL'}")
     return 0 if ok else 1
 

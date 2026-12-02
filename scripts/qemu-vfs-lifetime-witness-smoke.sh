@@ -85,6 +85,9 @@ fi
 # D2_PUBLISH_RACE_UNWIND / FAILED_CLOSED are never excused (the core smoke refuses the attempt).
 INJECTED='IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=[0-9]+ reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0$'
 INJECTED+='|VFS_CLIENT_REPLY_REFUSED reply_cap=[0-9]+ err=InvalidCapability$'
+# VFS-SESSION1: initramfs and VFS reply through the user runtime's settled reply, which logs each
+# refused stale reply once more (two; the grader requires one from each refused replier).
+INJECTED+='|USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(InvalidCapability\)$'
 INJECTED+='|PM_VFS_SPAWN_FAIL image_id=14 err=(Malformed|Unsupported)$'
 INJECTED+='|VL1_PM_SPAWN_REFUSED_EXPECTED image_id=14 err=(Malformed|Unsupported)$'
 # PM's loader-failure line for each of the five image-14 requests, which the strict x86_64 and

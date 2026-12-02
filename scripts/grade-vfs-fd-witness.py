@@ -30,7 +30,8 @@ Rules (each failure names its rule):
   FAILREPLY  status 5; the backend's next handle advanced by one and its open count did not
              move; VFS_OPEN_ROLLBACK injected=1 close=Some(Closed); the backend logged the open
              and the close of that handle; exactly one VFS_CLIENT_REPLY_REFUSED and one
-             IPCREPLY_DIRECT_REFUSED_PRE_LOCK ... reason=reply_cap in the whole boot.
+             IPCREPLY_DIRECT_REFUSED_PRE_LOCK ... reason=reply_cap in the whole boot, and exactly
+             one failed USER_RT_REPLY_SETTLED (attempts=1, InvalidCapability) from that replier.
   THREAD     the fd a second thread (tid T != init) opened (VFS_FD_OPEN tid=T) is read and
              closed by init's main thread (VFS_FD_CLOSE tid=init, same session) after
              VC1C_THREAD_EXIT; both reads were the right bytes.
@@ -298,6 +299,14 @@ def grade(log, core_rc, want_wide):
     kref = [x for x in tagged(log, "IPCREPLY_DIRECT_REFUSED_PRE_LOCK") if x.get("reason") == "reply_cap"]
     if len(refused) != 1 or len(kref) != 1:
         fail("FAILREPLY", f"{len(refused)} client-reply refusals and {len(kref)} kernel refusals (want 1 and 1)")
+    # VFS-SESSION1: VFS replies through the user runtime's settled reply, which logs a reply that
+    # failed (the smoke excuses exactly this line from the AArch64 blocker scan): exactly one, from
+    # the replier the kernel refused.
+    settled = [x for x in tagged(log, "USER_RT_REPLY_SETTLED") if x.get("ok") == "0"]
+    if [(x.get("attempts"), x.get("err"), x["_tid"]) for x in settled] != \
+            [("1", "Some(InvalidCapability)", kref[0].get("replier_tid") if kref else None)]:
+        fail("FAILREPLY", f"failed settled replies {[(x['_tid'], x.get('attempts'), x.get('err')) for x in settled]} "
+                          f"(want one attempts=1 InvalidCapability from the refused replier)")
 
     # THREAD
     th = tagged(log, "VC1C_THREAD")
@@ -438,6 +447,7 @@ def synthetic(nc=None):
     close = "None" if nc == "no_rollback" else "Some(Closed)"
     L += [u(A, "RAMFS_FD_COUNT op=10 handle=126 next_handle=127 open_handles=2"),
           u(V, f"VFS_CLIENT_REPLY_REFUSED reply_cap={cap(40) + (1 << 16)} err=InvalidCapability"),
+          u(V, "USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)"),
           f"IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid={V} reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0"]
     if nc != "no_rollback":
         L.append(u(A, "RAMFS_FD_COUNT op=11 handle=126 next_handle=127 open_handles=1"))
@@ -502,6 +512,9 @@ def self_test():
     must_fail([x.replace("after_refusal=17", "after_refusal=18") for x in good], "FULL", "counts")
     must_fail([x for x in good if "VFS_CLIENT_REPLY_REFUSED" not in x], "FAILREPLY", "refusals")
     must_fail(good + [good[[i for i, x in enumerate(good) if "VFS_CLIENT_REPLY_REFUSED" in x][0]]], "FAILREPLY", "refusals")
+    must_fail([x for x in good if "USER_RT_REPLY_SETTLED" not in x], "FAILREPLY", "failed settled replies")
+    must_fail(good + [good[[i for i, x in enumerate(good) if "USER_RT_REPLY_SETTLED" in x][0]]], "FAILREPLY",
+              "failed settled replies")
     must_fail([x.replace("VC1C_THREAD_EXIT", "VC1C_THREAD_EXIT_X") for x in good], "THREAD")
     must_fail([x.replace("fd1=3 fd2=4", "fd1=6 fd2=7") for x in good], "FORK", "init's numbers")
     must_fail([x.replace("read_parents_fd=4", "read_parents_fd=0") for x in good], "FORK", "parents_fd")
