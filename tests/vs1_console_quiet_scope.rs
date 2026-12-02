@@ -133,8 +133,24 @@ fn only_user_lines_and_the_mode_accounting_bypass_the_gate() {
             always.push((f.clone(), args));
         }
     }
-    // Two USER_LOG sites (the broad and the split NR 15 handler) and the two accounting lines.
-    assert_eq!(always.len(), 4, "{always:#?}");
+    // Two USER_LOG sites (the broad and the split NR 15 handler), the two accounting lines, and
+    // the F16 measurement's two ledger lines, which exist only in `vfs-perf-witness` builds and
+    // print only at init's NR 22 checkpoint probe, outside every timed phase.
+    assert_eq!(always.len(), 6, "{always:#?}");
+    let ledger: Vec<_> = always
+        .iter()
+        .filter(|(f, _)| f.ends_with("src/kernel/boot/storage_ledger.rs"))
+        .collect();
+    assert_eq!(ledger.len(), 2, "{ledger:#?}");
+    let src = fs::read_to_string(Path::new(ROOT).join("src/kernel/boot/storage_ledger.rs"))
+        .expect("storage_ledger.rs");
+    let at = src.find("pub(crate) fn print_vs1_cnodes_split(").expect("the F16 ledger");
+    assert!(
+        src[..at].trim_end().ends_with(
+            "#[cfg(all(feature = \"vfs-perf-witness\", not(feature = \"hosted-dev\")))]"
+        ),
+        "the F16 ledger lines exist only in the benchmark's witness build"
+    );
     let lib = fs::read_to_string(Path::new(ROOT).join("src/lib.rs")).expect("lib.rs");
     assert!(lib.contains("if $crate::kernel::printk::CONSOLE_QUIET {"));
     let printk = fs::read_to_string(Path::new(ROOT).join("src/kernel/printk.rs")).expect("printk");

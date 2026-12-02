@@ -334,24 +334,45 @@ mod vp1 {
             LIVENESS_QUERIES.load(Relaxed),
         ]
     }
-    /// Answer init's counter query on its reply capability; `true` if it was one.
-    pub fn answer(msg: &yarm_user_rt::ipc::Message, reply_cap: u64) -> bool {
+    /// Answer init's counter query on its reply capability; `true` if it was one. The eighth
+    /// word is the number of grant copies whose release is parked (VFS-LIFETIME1): slots VFS
+    /// still occupies until its next request retries them, which VS1's F16 ledger accounts.
+    pub fn answer(msg: &yarm_user_rt::ipc::Message, reply_cap: u64, parked: usize) -> bool {
         if msg.opcode != yarm_fs_servers::ramfs::perf_witness::VP1_OP_VFS_COUNTERS
             || msg.sender_tid.0 != 1
         {
             return false;
         }
         let s = snapshot();
-        let mut buf = [0u8; 56];
-        for (i, v) in s.iter().enumerate() {
+        let mut buf = [0u8; 64];
+        for (i, v) in s.iter().chain(core::iter::once(&(parked as u64))).enumerate() {
             buf[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
         }
         if let Ok(m) = yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &buf) {
             // SAFETY: the one-shot reply capability of init's query.
-            let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &m) };
+            let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &m) };
         }
         true
     }
+}
+
+/// VFS-SESSION1 — the same counters, bumped by a lane or by the dispatcher's outbox drain.
+pub(crate) fn vp1_note(_event: Vp1Event) {
+    #[cfg(feature = "vfs-perf-witness")]
+    vp1::bump(match _event {
+        Vp1Event::BackendCall => &vp1::BACKEND_CALLS,
+        Vp1Event::BackendRecv => &vp1::BACKEND_RECVS,
+        Vp1Event::ClientReply => &vp1::CLIENT_REPLIES,
+        Vp1Event::Liveness => &vp1::LIVENESS_QUERIES,
+    });
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Vp1Event {
+    BackendCall,
+    BackendRecv,
+    ClientReply,
+    Liveness,
 }
 
 /// Count one VFS-PERF1 event (nothing without `vfs-perf-witness`).
@@ -365,13 +386,15 @@ macro_rules! vp1_count {
 /// VFS-CORRECT1B — the 4-byte mount-administration status reply. It carries no capability: a
 /// refused commit's capability stays in VFS's retained record (a transfer would only add a copy at
 /// the caller; VFS's own would remain).
+pub(crate) fn mount_status_message(status: u32) -> yarm_user_rt::ipc::Message {
+    yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &status.to_le_bytes())
+        .expect("a 4-byte status fits a reply")
+}
+
 fn mount_admin_reply(reply_cap: u64, status: u32) {
-    let Ok(reply) = yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &status.to_le_bytes())
-    else {
-        return;
-    };
+    let reply = mount_status_message(status);
     // SAFETY: the one-shot reply capability of the request being answered.
-    if let Err(err) = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) } {
+    if let Err(err) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) } {
         yarm_user_rt::user_log!("VFS_MOUNT_ADMIN_REPLY_FAIL status={} err={:?}", status, err);
     }
 }
@@ -379,9 +402,14 @@ fn mount_admin_reply(reply_cap: u64, status: u32) {
 /// VFS-CORRECT1B — move every message waiting on the admin endpoint into the staged table while
 /// it has room (deadline-0 receives, so this never blocks). A message that reached this endpoint
 /// was sent by a holder of its SEND capability: that is the administrator's authority.
+///
+/// VFS-SESSION1: the administrator also hands VFS, here, the SEND capability for VFS's own
+/// endpoint (`VFS_OP_ADMIN_SELF_SEND`) and a lane reply endpoint per mount
+/// (`VFS_OP_MOUNT_STAGE_LANE`), recorded in `world`.
 fn drain_mount_admin_endpoint(
     admin_recv: u64,
     admin: &mut yarm_fs_servers::common::mount_admin::MountAdmin,
+    world: &super::lanes::World,
 ) {
     use yarm_fs_servers::common::mount_admin::StageOutcome;
     while admin.has_room() {
@@ -391,6 +419,36 @@ fn drain_mount_admin_endpoint(
             break;
         };
         let cap = m.transferred_cap().map(|c| c.0);
+        if m.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_ADMIN_SELF_SEND {
+            let first = cap.is_some()
+                && world
+                    .self_send
+                    .compare_exchange(
+                        0,
+                        cap.unwrap_or(0),
+                        core::sync::atomic::Ordering::SeqCst,
+                        core::sync::atomic::Ordering::SeqCst,
+                    )
+                    .is_ok();
+            yarm_user_rt::user_log!(
+                "VFS_ADMIN_SELF_SEND sender_tid={} cap={} accepted={}",
+                m.sender_tid.0,
+                cap.unwrap_or(0),
+                first as u8
+            );
+            continue;
+        }
+        if m.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_LANE {
+            let staged = cap.is_some_and(|c| world.stage_lane(m.as_slice(), c));
+            yarm_user_rt::user_log!(
+                "VFS_MOUNT_STAGE_LANE sender_tid={} prefix={} reply_ep={} staged={}",
+                m.sender_tid.0,
+                alloc::string::String::from_utf8_lossy(m.as_slice()),
+                cap.unwrap_or(0),
+                staged as u8
+            );
+            continue;
+        }
         match admin.stage(m.sender_tid.0, m.opcode, cap, m.as_slice()) {
             StageOutcome::Staged(s) => yarm_user_rt::user_log!(
                 "VFS_MOUNT_STAGE_RECEIVED sender_tid={} prefix={} flags={} vfs_local_cap={} sender_local_cap={}",
@@ -419,12 +477,13 @@ fn drain_mount_admin_endpoint(
 }
 
 /// VFS-CORRECT1B — the registration handshake: one `VFS_OP_STATX` of the prefix through the
-/// staged capability, over the production client wrapper and VFS's backend reply endpoint.
-struct MountHandshake {
-    reply_recv_cap: u64,
+/// staged capability, over the production client wrapper and the reply endpoint of the thread
+/// committing (the dispatcher before lanes, lane 0 after).
+pub(crate) struct MountHandshakeIo {
+    pub(crate) reply_recv_cap: u64,
 }
 
-impl yarm_fs_servers::common::mount_admin::BackendHandshake for MountHandshake {
+impl yarm_fs_servers::common::mount_admin::BackendHandshake for MountHandshakeIo {
     fn handshake(
         &mut self,
         backend_cap: u64,
@@ -523,7 +582,7 @@ impl super::router::RouterIo for KernelRouterIo {
     fn reply_client(&mut self, reply_cap: u64, reply: &yarm_user_rt::ipc::Message) -> bool {
         vp1_count!(CLIENT_REPLIES);
         // SAFETY: the one-shot reply capability of the request being answered.
-        match unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, reply) } {
+        match unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, reply) } {
             Ok(()) => true,
             Err(err) => {
                 yarm_user_rt::user_log!(
@@ -573,6 +632,151 @@ impl super::router::RouterIo for KernelRouterIo {
                 );
                 None
             }
+        }
+    }
+}
+
+/// One mount commit (VFS-CORRECT1B), shared by the synchronous dispatcher and lane 0: drain the
+/// admin endpoint, commit against a copy of the routing table (the handshake is a backend call, so
+/// no lock is held across it; only commits change the table, and they run one at a time), publish
+/// the copy, and start the lane staged for the prefix. Returns the status for the reply.
+pub(crate) fn commit_mount(
+    world: &'static super::lanes::World,
+    handshake: &mut MountHandshakeIo,
+    job: &super::lanes::Job,
+) -> u32 {
+    let client_id = job.msg.sender_tid.0;
+    let prefix = job.msg.as_slice();
+    let Some(admin_recv) = world.admin_recv else {
+        yarm_user_rt::user_log!(
+            "VFS_MOUNT_ADMIN_REFUSED op=commit sender_tid={} status={} reason=no_admin_endpoint",
+            client_id,
+            yarm_ipc_abi::vfs_abi::VFS_MOUNT_STATUS_ERR_PERMISSION
+        );
+        return yarm_ipc_abi::vfs_abi::VFS_MOUNT_STATUS_ERR_PERMISSION;
+    };
+    let mut table = world.mounts.with(|m| *m);
+    let (out, retained_len, overflow) = world.admin.with(|admin| {
+        drain_mount_admin_endpoint(admin_recv, admin, world);
+        let out = admin.commit(client_id, prefix, &mut table, handshake);
+        let (retained, overflow) = admin.retained();
+        (out, retained.len(), overflow)
+    });
+    let prefix_str = alloc::string::String::from_utf8_lossy(prefix);
+    match out.published_cap {
+        Some(cap) => {
+            world.mounts.with(|m| *m = table);
+            let instance = table
+                .route_instance(prefix)
+                .map(|(_, i, _)| i)
+                .unwrap_or(0);
+            yarm_user_rt::user_log!(
+                "VFS_MOUNT_PUBLISHED prefix={} vfs_local_cap={} sender_local_cap={} entries={} instance={}",
+                prefix_str,
+                cap,
+                out.staged.map(|m| m.sender_local_cap).unwrap_or(0),
+                table.len(),
+                instance
+            );
+            if world.self_send.load(core::sync::atomic::Ordering::SeqCst) != 0
+                && let Some(lane) = world.start_lane_for(prefix, instance)
+            {
+                yarm_user_rt::user_log!(
+                    "VFS_MOUNT_LANE prefix={} instance={} lane={}",
+                    prefix_str,
+                    instance,
+                    lane
+                );
+            }
+        }
+        None => {
+            yarm_user_rt::user_log!(
+                "VFS_MOUNT_ADMIN_REFUSED op=commit sender_tid={} prefix={} status={} retained_cap={} retained_total={} retained_overflow={} handshake={:?}",
+                client_id,
+                prefix_str,
+                out.status,
+                out.retained_cap.unwrap_or(0),
+                retained_len,
+                overflow,
+                out.handshake_fault
+            );
+        }
+    }
+    out.status
+}
+
+/// VFS-SESSION1 — the `BUSY` completion for `request` (a full lane, or a job whose mount
+/// instance moved to another lane before it ran). STATX and OPENAT name no descriptor.
+pub(crate) fn lane_busy_message(
+    request: &yarm_user_rt::ipc::Message,
+) -> Option<yarm_user_rt::ipc::Message> {
+    use yarm_ipc_abi::vfs_abi::{VFS_OP_OPENAT, VFS_OP_STATX, VFS_STATUS_ERR_BUSY, VfsCompletion};
+    let op = request.opcode;
+    let fd = if op == VFS_OP_STATX || op == VFS_OP_OPENAT {
+        0
+    } else {
+        yarm_user_rt::ipc::ReadWriteArgs::decode(request.as_slice())
+            .map(|a| a.fd)
+            .unwrap_or(0)
+    };
+    VfsCompletion::err(op, VFS_STATUS_ERR_BUSY, fd)
+        .encode(&[])
+        .and_then(|(b, n)| yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &b[..n]).ok())
+}
+
+/// VFS-SESSION1 — route `msg` to its lane and admit it, or answer it on the dispatcher.
+fn dispatch(
+    world: &'static super::lanes::World,
+    msg: &yarm_user_rt::ipc::Message,
+    reply_cap: u64,
+) {
+    use super::lanes::{Admission, Job, JobKind};
+    let op = msg.opcode;
+    let Some((session, caller_tid)) = super::lanes::caller_session(reply_cap) else {
+        // The router's own answer to an unknown session.
+        world.router.handle(
+            &mut super::lanes::DispatcherIo { world },
+            &world.mounts,
+            msg,
+            reply_cap,
+        );
+        return;
+    };
+    vp1_count!(SESSION_QUERIES);
+    let Some(instance) = world.router.route_instance_for(&world.mounts, session, msg) else {
+        world.router.handle_session(
+            &mut super::lanes::DispatcherIo { world },
+            &world.mounts,
+            msg,
+            reply_cap,
+            session,
+            caller_tid,
+        );
+        return;
+    };
+    let lane = world.lane_of(instance);
+    let job = Job {
+        generation: 0,
+        kind: JobKind::Client,
+        msg: *msg,
+        reply_cap,
+        session,
+        caller_tid,
+        instance,
+    };
+    if let Admission::Busy { lane } = super::lanes::admit(world, lane, job) {
+        yarm_user_rt::user_log!(
+            "VFS_LANE_BUSY op={} lane={} instance={} tgid={} status={}",
+            op,
+            lane,
+            instance,
+            session.thread_group_id,
+            yarm_ipc_abi::vfs_abi::VFS_STATUS_ERR_BUSY
+        );
+        if let Some(reply) = lane_busy_message(msg) {
+            vp1_count!(CLIENT_REPLIES);
+            // SAFETY: the reply capability this dispatcher received the request with.
+            let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) };
         }
     }
 }
@@ -639,7 +843,7 @@ pub fn run() {
         admin_recv_cap.is_some() as u8,
         admin_recv_cap.unwrap_or(0)
     );
-    let mut mount_admin = yarm_fs_servers::common::mount_admin::MountAdmin::new();
+    #[cfg_attr(not(feature = "vfs-fd-witness"), allow(unused_mut))]
     let mut router = super::router::Router::new();
     #[cfg(feature = "vfs-fd-witness")]
     {
@@ -663,26 +867,44 @@ pub fn run() {
         yarm_fs_servers::common::fd_space::FIRST_CLIENT_FD,
         router.fail_reply_path.is_some() as u8
     );
-    yarm_user_rt::user_log!("VFS_SRV_BLOCKING_RECV_LOOP");
+    // VFS-SESSION1: the state the dispatcher and the lanes share, for the life of the process.
+    let world: &'static super::lanes::World = alloc::boxed::Box::leak(alloc::boxed::Box::new(
+        super::lanes::World::new(router, mount_table, admin_recv_cap),
+    ));
+    // Lanes start once the administrator gave VFS its own SEND capability (the lanes' wake);
+    // until then every request is served here, synchronously, as before VFS-SESSION1. The
+    // `vfs-nc-sync-router` control never starts them.
+    let mut lanes_running = false;
+    yarm_user_rt::user_log!(
+        "VFS_SRV_BLOCKING_RECV_LOOP dispatch={}",
+        if cfg!(feature = "vfs-nc-sync-router") {
+            "sync_control"
+        } else {
+            "lanes_when_armed"
+        }
+    );
 
     loop {
         // Receive client request; recv_v2 opcode/payload are sourced from kernel
         // out-meta decode (no userspace raw-lane/opcode-prefix heuristics).
-        let (msg, client_reply_cap) = match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) }
-        {
-            Ok(Some(received)) => {
-                let Some(reply_cap) = received.reply_cap else {
-                    continue;
-                };
-                (received.message, reply_cap)
-            }
+        let received = match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
+            Ok(Some(received)) => received,
             _ => {
                 let _ = yarm_user_rt::syscall::yield_now();
                 continue;
             }
         };
+        let Some(client_reply_cap) = received.reply_cap else {
+            // A lane's wake (from one of VFS's own threads) or a stray send: either way the
+            // outboxes are drained below.
+            if lanes_running {
+                super::lanes::drain_outboxes(world);
+            }
+            continue;
+        };
+        let msg = received.message;
         #[cfg(feature = "vfs-perf-witness")]
-        if vp1::answer(&msg, client_reply_cap) {
+        if vp1::answer(&msg, client_reply_cap, world.router.grant_releases_parked()) {
             continue;
         }
         vp1_count!(REQUESTS);
@@ -713,48 +935,55 @@ pub fn run() {
             continue;
         }
         if msg.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_COMMIT {
-            let prefix = msg.as_slice();
-            let Some(admin_recv) = admin_recv_cap else {
-                yarm_user_rt::user_log!(
-                    "VFS_MOUNT_ADMIN_REFUSED op=commit sender_tid={} status={} reason=no_admin_endpoint",
-                    client_id,
-                    yarm_ipc_abi::vfs_abi::VFS_MOUNT_STATUS_ERR_PERMISSION
-                );
-                mount_admin_reply(
-                    client_reply_cap,
-                    yarm_ipc_abi::vfs_abi::VFS_MOUNT_STATUS_ERR_PERMISSION,
-                );
-                continue;
+            let job = super::lanes::Job {
+                generation: 0,
+                kind: super::lanes::JobKind::MountCommit,
+                msg,
+                reply_cap: client_reply_cap,
+                session: yarm_fs_servers::common::fd_space::SessionId {
+                    thread_group_id: 0,
+                    incarnation: 0,
+                },
+                caller_tid: client_id,
+                instance: 0,
             };
-            drain_mount_admin_endpoint(admin_recv, &mut mount_admin);
-            let mut handshake = MountHandshake {
-                reply_recv_cap: backend_reply_recv_cap,
-            };
-            let out = mount_admin.commit(client_id, prefix, &mut mount_table, &mut handshake);
-            let prefix_str = alloc::string::String::from_utf8_lossy(prefix);
-            match out.published_cap {
-                Some(cap) => yarm_user_rt::user_log!(
-                    "VFS_MOUNT_PUBLISHED prefix={} vfs_local_cap={} sender_local_cap={} entries={}",
-                    prefix_str,
-                    cap,
-                    out.staged.map(|m| m.sender_local_cap).unwrap_or(0),
-                    mount_table.len()
-                ),
-                None => {
-                    let (retained, overflow) = mount_admin.retained();
+            // VFS-SESSION1: arm the lanes BEFORE the first handshake. The administrator's
+            // self-SEND capability may be queued on the admin endpoint; once it is in, lane 0
+            // starts on VFS's reply endpoint and makes this and every later handshake, so that
+            // endpoint is only ever one thread's (the dispatcher never calls through it).
+            if !lanes_running && !cfg!(feature = "vfs-nc-sync-router") {
+                if let Some(admin_recv) = world.admin_recv {
+                    world
+                        .admin
+                        .with(|a| drain_mount_admin_endpoint(admin_recv, a, world));
+                }
+                if world.self_send.load(core::sync::atomic::Ordering::SeqCst) != 0
+                    && super::lanes::spawn_lane(world, 0, backend_reply_recv_cap)
+                {
+                    lanes_running = true;
                     yarm_user_rt::user_log!(
-                        "VFS_MOUNT_ADMIN_REFUSED op=commit sender_tid={} prefix={} status={} retained_cap={} retained_total={} retained_overflow={} handshake={:?}",
-                        client_id,
-                        prefix_str,
-                        out.status,
-                        out.retained_cap.unwrap_or(0),
-                        retained.len(),
-                        overflow,
-                        out.handshake_fault
+                        "VFS_DISPATCH_MODE mode=lanes lane0_reply_ep={} self_send={}",
+                        backend_reply_recv_cap,
+                        world.self_send.load(core::sync::atomic::Ordering::SeqCst)
                     );
                 }
             }
-            mount_admin_reply(client_reply_cap, out.status);
+            if lanes_running {
+                // The handshake is a backend call: lane 0 makes it, never the dispatcher.
+                if let super::lanes::Admission::Busy { .. } = super::lanes::admit(world, 0, job) {
+                    mount_admin_reply(
+                        client_reply_cap,
+                        yarm_ipc_abi::vfs_abi::VFS_MOUNT_STATUS_ERR_BACKEND,
+                    );
+                }
+                super::lanes::drain_outboxes(world);
+            } else {
+                let mut handshake = MountHandshakeIo {
+                    reply_recv_cap: backend_reply_recv_cap,
+                };
+                let status = commit_mount(world, &mut handshake, &job);
+                mount_admin_reply(client_reply_cap, status);
+            }
             continue;
         }
 
@@ -762,7 +991,14 @@ pub fn run() {
         //
         // The caller's session comes from the kernel (NR 21), the client fd namespace is VFS's
         // own, paths are canonicalized once, and the backend sees only its own handles.
-        router.handle(&mut io, &mount_table, &msg, client_reply_cap);
+        if lanes_running {
+            dispatch(world, &msg, client_reply_cap);
+            super::lanes::drain_outboxes(world);
+        } else {
+            world
+                .router
+                .handle(&mut io, &world.mounts, &msg, client_reply_cap);
+        }
     }
 }
 

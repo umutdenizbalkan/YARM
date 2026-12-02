@@ -162,7 +162,7 @@ pub fn run() {
                                 .unwrap_or_else(|_| {
                                     yarm_user_rt::ipc::Message::new(1, &[]).expect("err msg")
                                 });
-                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) };
+                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) };
                         continue;
                     }
 
@@ -195,7 +195,7 @@ pub fn run() {
                     if msg.opcode == VFS_OP_STATX {
                         yarm_user_rt::user_log!("DEVFS_STATX_REPLY size={}", response.len);
                     }
-                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &response) };
+                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
                 }
                 _ => {
                     let _ = yarm_user_rt::syscall::yield_now();

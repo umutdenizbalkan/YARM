@@ -367,6 +367,9 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
         yarm_user_rt::user_log!("RAMFS_SRV_BLOCKING_RECV_LOOP");
         #[cfg(feature = "vfs-perf-witness")]
         let mut perf = super::perf_witness::PerfState::new(recv_cap);
+        // VFS-SESSION1: ramfs makes no calls of its own, so its reply endpoint is spare: it is
+        // given to VFS as this mount's lane, once (`VFS_BACKEND_OP_LANE_EP`).
+        let mut lane_ep = ctx.process_manager_reply_recv_cap;
         loop {
             // SAFETY: ramfs_srv owns its startup-provided service recv endpoint.
             match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
@@ -381,9 +384,48 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
                     let Some(reply_cap) = received.reply_cap else {
                         continue;
                     };
+                    // VFS-SESSION1: VFS's lane for this mount — the spare reply endpoint, once,
+                    // to the administrator (init) only.
+                    if msg.opcode == yarm_ipc_abi::vfs_abi::VFS_BACKEND_OP_LANE_EP {
+                        let lane = match (received.sender_tid, lane_ep.take()) {
+                            (1, Some(ep)) => Some(ep),
+                            (_, other) => {
+                                lane_ep = other;
+                                None
+                            }
+                        };
+                        let status = if lane.is_some() {
+                            0
+                        } else {
+                            yarm_ipc_abi::vfs_abi::VFS_STATUS_ERR_PERMISSION
+                        };
+                        let flags = if lane.is_some() {
+                            yarm_user_rt::ipc::Message::FLAG_CAP_TRANSFER
+                        } else {
+                            0
+                        };
+                        if let Ok(r) = yarm_user_rt::ipc::Message::with_header(
+                            0,
+                            0,
+                            flags,
+                            lane,
+                            &status.to_le_bytes(),
+                        ) {
+                            // SAFETY: the one-shot reply capability of init's request.
+                            let sent = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
+                            yarm_user_rt::user_log!(
+                                "RAMFS_LANE_EP_DONATED sender_tid={} cap={} status={} sent={}",
+                                received.sender_tid,
+                                lane.unwrap_or(0),
+                                status,
+                                sent.is_ok() as u8
+                            );
+                        }
+                        continue;
+                    }
                     #[cfg(feature = "vfs-fd-witness")]
                     if let Some(r) = fd_witness_stat_reply(svc, &msg) {
-                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &r) };
+                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
                         continue;
                     }
                     // VFS-CORRECT1A: router-forwarded operations are answered with a payload completion.
@@ -414,7 +456,7 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
                     }
                     #[cfg(feature = "vfs-perf-witness")]
                     let response = perf.outgoing(msg.opcode, response);
-                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &response) };
+                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
                 }
                 _ => {
                     let _ = yarm_user_rt::syscall::yield_now();

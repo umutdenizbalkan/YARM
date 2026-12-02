@@ -1341,6 +1341,20 @@ pub mod syscall {
         ep_cap: u64,
         timeout_ticks: u64,
     ) -> core::result::Result<Option<Message>, SyscallError> {
+        // SAFETY: delegated verbatim; one syscall sequence for both.
+        unsafe { ipc_recv_v2_timeout_quiet(ep_cap, timeout_ticks) }.map(|r| r.map(|r| r.message))
+    }
+
+    #[inline]
+    /// VFS-SESSION1 — [`ipc_recv_timeout_quiet`] with the whole receive record (sender TID,
+    /// reply and transferred capabilities), for a coordinator that must not wait forever.
+    ///
+    /// # Safety
+    /// Architecture syscall ABI entry.
+    pub unsafe fn ipc_recv_v2_timeout_quiet(
+        ep_cap: u64,
+        timeout_ticks: u64,
+    ) -> core::result::Result<Option<ReceivedMessage>, SyscallError> {
         let mut payload = [0u8; 2 + Message::MAX_PAYLOAD];
         let mut meta = IpcRecvMetaV2 {
             status: u64::MAX,
@@ -1379,7 +1393,7 @@ pub mod syscall {
                 Err(err)
             };
         }
-        decode_recv_meta_v2(&meta, &payload).map(|r| Some(r.message))
+        decode_recv_meta_v2(&meta, &payload).map(Some)
     }
 
     #[inline]
@@ -1895,6 +1909,51 @@ pub mod syscall {
         }
         Ok(())
     }
+
+    /// VFS-SESSION1 — [`ipc_reply`], retried while the kernel answers `WouldBlock`.
+    ///
+    /// NR 7 answers `WouldBlock` ("not now, retry") when the caller has not yet blocked on its
+    /// reply endpoint — it sent its NR 6 and is about to receive — and the direct reply could not
+    /// be queued for it. A server that drops that error loses the reply, and the caller waits
+    /// forever. This retries (yielding between attempts) up to [`REPLY_SETTLE_ATTEMPTS`] times and
+    /// returns the last answer; every other error is returned at once. The single-attempt
+    /// [`ipc_reply`] is unchanged for callers that run their own bounded retry.
+    ///
+    /// # Safety
+    /// As [`ipc_reply`].
+    pub unsafe fn ipc_reply_settled(
+        reply_cap: u64,
+        msg: &Message,
+    ) -> core::result::Result<(), SyscallError> {
+        let mut attempt = 0u32;
+        loop {
+            // SAFETY: forwarded verbatim.
+            let r = unsafe { ipc_reply(reply_cap, msg) };
+            attempt += 1;
+            match r {
+                Err(SyscallError::WouldBlock) if attempt < REPLY_SETTLE_ATTEMPTS => {
+                    REPLY_SETTLE_RETRIES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                    let _ = yield_now();
+                }
+                other => {
+                    if attempt > 1 {
+                        crate::user_log!(
+                            "USER_RT_REPLY_SETTLED attempts={} ok={}",
+                            attempt,
+                            other.is_ok() as u8
+                        );
+                    }
+                    return other;
+                }
+            }
+        }
+    }
+
+    /// The most attempts [`ipc_reply_settled`] makes.
+    pub const REPLY_SETTLE_ATTEMPTS: u32 = 4096;
+    /// How many `WouldBlock` answers [`ipc_reply_settled`] retried, process-wide.
+    pub static REPLY_SETTLE_RETRIES: core::sync::atomic::AtomicU64 =
+        core::sync::atomic::AtomicU64::new(0);
 
     /// Read up to 4096 bytes from a named file in the boot initramfs CPIO at
     /// the given byte offset into `dst`.

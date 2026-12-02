@@ -7282,6 +7282,11 @@ fn try_split_cap_relinquish_into_frame(
             _ => 0,
         },
     );
+    // VFS-SESSION1 witness: every CNode's occupancy at init's refused `CapRelinquish(0)` probe.
+    #[cfg(all(feature = "vfs-perf-witness", not(feature = "hosted-dev")))]
+    if tid == 1 && cap.0 == 0 {
+        crate::kernel::boot::storage_ledger::print_vs1_cnodes_split(shared, tid);
+    }
     // STORAGE-TRANSPORT1 witness: the storage ledger at the same checkpoint.
     #[cfg(all(feature = "storage-transport-witness", not(feature = "hosted-dev")))]
     crate::kernel::boot::storage_ledger::print_ledger_split(

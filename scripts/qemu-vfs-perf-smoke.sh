@@ -22,6 +22,20 @@
 #                              diagnostics, so its rc is recorded, not graded (the strict
 #                              correctness boots and D2 run on instrumented images)
 #            nc-console-leak   the sync-verbose image graded as quiet; the CONSOLE rule must fail
+#   VFS-SESSION1 cross-mount progress (graded with --progress-expect; every profile above runs the
+#   progress witness too: "sync" names the client's synchronous call THROUGH VFS, which VFS now
+#   serves on per-mount lanes):
+#            nc-sync-router    the sync-quiet image plus `vfs-nc-sync-router`: VFS never starts its
+#                              lanes and serves every request on its dispatcher (the router before
+#                              VFS-SESSION1); --progress-expect sync; the PROGRESS rule must fail,
+#                              and nothing else (each progress run is still well-formed). Quiet, so
+#                              it differs from sync-quiet only in the router; a verbose build also
+#                              trips the core smoke's U9-RX4 guard on the exit round (Y's call is
+#                              still queued at the blocked VFS when Y exits: the kernel fails VFS's
+#                              later receive closed, IPC_RECV_CAP_MATERIALIZE_FAILED; see the record)
+#            nc-f16-leak       the sync-verbose image plus `vfs-nc-f16-leak`: the kernel keeps the
+#                              dead reply capability of every refused reply (F16 unrepaired); the
+#                              abandon witness's F16 rule must fail
 #
 # Trace mode, proven per run: VFS's `VFS_REQUEST_TRACE mode=` line, VFS's own NR 15 counter over
 # every phase, the per-request markers inside each phase, and the trace format strings present in
@@ -62,6 +76,7 @@ case "$ARCH" in
 esac
 
 CONSOLE=verbose
+PROGRESS=lanes
 case "$PROFILE" in
   off)            FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
   on)             FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=on; EXPECT_RULE= ;;
@@ -70,6 +85,8 @@ case "$PROFILE" in
   sync-verbose)   FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
   sync-quiet)     FEATURES=vfs-perf-witness,console-quiet; TRACE=off; CONSOLE=quiet; EXPECT_RULE= ;;
   nc-console-leak) FEATURES=vfs-perf-witness; TRACE=off; CONSOLE=quiet; EXPECT_RULE=CONSOLE ;;
+  nc-sync-router) FEATURES=vfs-perf-witness,console-quiet,vfs-nc-sync-router; TRACE=off; CONSOLE=quiet; PROGRESS=sync; EXPECT_RULE=PROGRESS ;;
+  nc-f16-leak)    FEATURES=vfs-perf-witness,vfs-nc-f16-leak; TRACE=off; EXPECT_RULE=F16 ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it
@@ -96,7 +113,7 @@ if (( fail )); then
   echo "$SEAL result=fail reason=build"
   exit 1
 fi
-echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE" >"$LOGDIR/features.txt"
+echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE progress_expect=$PROGRESS" >"$LOGDIR/features.txt"
 # The built VFS binary's own evidence: how many per-request trace format strings it carries (0 when
 # the trace is compiled out).
 VFS_BIN="build-$ARCH/rootfs/sbin/vfs_server"
@@ -135,7 +152,7 @@ env \
   SMOKE_LOG="$LOGDIR/smoke.log" \
   TIMEOUT_SECS="$TIMEOUT_SECS" \
   TERMINAL_IDLE_MARKER="VP1_SEAL" \
-  WITNESS_EXTRA_INSTANCES="11=4" \
+  WITNESS_EXTRA_INSTANCES="11=6" \
   "$SMOKE" >"$LOGDIR/core-smoke.log" 2>&1
 core_rc=$?
 [[ -n "$watcher_pid" ]] && kill "$watcher_pid" 2>/dev/null
@@ -155,7 +172,7 @@ python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
 CORE_ARG=(--core-rc "$core_rc")
 [[ "$FEATURES" == *console-quiet* ]] && CORE_ARG=()
 python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" "${CORE_ARG[@]}" \
-  --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" \
+  --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" --progress-expect "$PROGRESS" \
   --binary-trace-strings "$trace_strings" \
   --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
 rc=${PIPESTATUS[0]}
@@ -167,7 +184,13 @@ if [[ -z "$EXPECT_RULE" ]]; then
   echo "$SEAL result=fail grade_rc=$rc"
   exit 1
 fi
-# A negative control passes only when the grader fails, and fails for the rule it targets.
+# A negative control passes only when the grader fails, and fails for the rule it targets. The
+# sync-router control must fail PROGRESS and nothing else (its progress runs are well-formed).
+others=$(grep '^\[fail\] ' "$LOGDIR/grade-perf.txt" | grep -v "^\[fail\] $EXPECT_RULE:" | wc -l)
+if [[ "$EXPECT_RULE" == PROGRESS ]] && (( others > 0 )); then
+  echo "$SEAL result=fail control_detected=0 rule=$EXPECT_RULE other_failures=$others grade_rc=$rc"
+  exit 1
+fi
 if (( rc != 0 )) && grep -q "^\[fail\] $EXPECT_RULE:" "$LOGDIR/grade-perf.txt"; then
   echo "$SEAL result=ok control_detected=1 rule=$EXPECT_RULE"
   exit 0

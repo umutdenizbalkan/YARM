@@ -41,6 +41,9 @@ pub const VFS_STATUS_ERR_NO_FD: u32 = 9;
 /// VFS-CORRECT1A: the router received a backend completion that failed validation; nothing of it
 /// was relayed.
 pub const VFS_STATUS_ERR_BACKEND_MALFORMED: u32 = 10;
+/// VFS-SESSION1: the lane serving the request's mount is full (`doc/VFS.md` §3.6). Nothing was
+/// forwarded; another mount's requests are unaffected. The client may retry later.
+pub const VFS_STATUS_ERR_BUSY: u32 = 11;
 
 // ── VFS-CORRECT1A: payload-level completion ─────────────────────────────────────
 //
@@ -336,6 +339,20 @@ pub const VFS_OP_MOUNT_STAGE: u16 = 29;
 /// it was; the staged backend capability (a delegated copy: the sender keeps its own) moves to
 /// VFS's bounded retained record, logged and never routed.
 pub const VFS_OP_MOUNT_COMMIT: u16 = 30;
+/// VFS-SESSION1 — sent with NR 1 to VFS's ADMIN endpoint by the mount administrator, the
+/// TRANSFERRED capability a SEND capability for VFS's own public endpoint: VFS's lanes wake its
+/// dispatcher with it (`doc/VFS.md` §3.6). No payload, no reply. Until it arrives VFS serves every
+/// request on its dispatcher, synchronously.
+pub const VFS_OP_ADMIN_SELF_SEND: u16 = 31;
+/// VFS-SESSION1 — sent with NR 1 to VFS's ADMIN endpoint before the commit of the prefix in the
+/// payload; the TRANSFERRED capability is a RECEIVE capability for an endpoint VFS may use as the
+/// reply endpoint of that mount's lane (the backend's own spare reply endpoint). No reply.
+pub const VFS_OP_MOUNT_STAGE_LANE: u16 = 32;
+/// VFS-SESSION1 — sent with NR 6 by the mount administrator (init, which spawned the backend) to
+/// a backend's own endpoint: "give VFS a lane". A backend that makes no calls of its own (ramfs)
+/// answers once, transferring the RECEIVE capability of its spawn-provisioned reply endpoint; any
+/// later request, or one from another sender, is refused (`VFS_STATUS_ERR_PERMISSION`).
+pub const VFS_BACKEND_OP_LANE_EP: u16 = 33;
 pub const VFS_OPENAT_INLINE_PATH_MAX: usize = 96;
 pub const VFS_OPENAT_INLINE_PATH_HEADER_BYTES: usize = 25;
 pub const VFS_OPENAT_INLINE_PATH_MAX_BYTES: usize =

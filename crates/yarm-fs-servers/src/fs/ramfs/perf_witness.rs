@@ -69,6 +69,27 @@ pub const VP1_KIND_CAL: u64 = 4;
 /// ONESHOT targets.
 pub const VP1_TARGET_HOLD: u64 = 0;
 pub const VP1_TARGET_B: u64 = 1;
+/// VFS-SESSION1: an OPENAT of mount B's file then its CLOSE (the reply's value is the fd).
+pub const VS1_TARGET_B_OPEN: u64 = 2;
+/// VFS-SESSION1: a STATX of an ordinary file on mount A (not the held path).
+pub const VS1_TARGET_A: u64 = 3;
+/// The ordinary mount-A file `VS1_TARGET_A` reads.
+pub const VS1_A_PATH: &[u8] = b"/ram/vp1-f1";
+
+/// VFS-SESSION1 (`vfs-session-witness`): init asks an instance for its counts: `[openat, statx,
+/// stalled_until_ns]`.
+pub const VS1_OP_COUNTS: u16 = 0x7609;
+/// VFS-SESSION1: a client sends one held request through VFS with NR 6 and exits without
+/// receiving its reply (the abandon step).
+pub const VS1_OP_ABANDON: u16 = 0x760A;
+/// VFS-SESSION1: init's flood of a stalled backend's endpoint (NR 1, ignored by ramfs).
+pub const VS1_OP_FLOOD: u16 = 0x760B;
+/// HOLD_ARM modes (first payload word).
+pub const VS1_HOLD_MODE_RECEIVING: u64 = 0;
+/// Stop receiving for `VS1_STALL_NS` after acknowledging the held request, so the endpoint can
+/// fill; the held reply still waits for the release.
+pub const VS1_HOLD_MODE_STALL: u64 = 1;
+pub const VS1_STALL_NS: u64 = 1_500_000_000;
 
 const INIT_TID: u64 = 1;
 const CLOCK_MONOTONIC: usize = 1;
@@ -126,7 +147,7 @@ fn reply_words(reply_cap: u64, w: &[u64]) {
     }
     if let Ok(m) = Message::with_header(0, 0, 0, None, &buf[..w.len().min(16) * 8]) {
         // SAFETY: the one-shot reply capability of init's request.
-        let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &m) };
+        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &m) };
     }
 }
 
@@ -183,6 +204,12 @@ pub struct PerfState {
     samples2: [u32; VP1_SAMPLES],
     last: [u64; 4],
     nc_reads: u32,
+    /// VFS-SESSION1: OPENATs and STATXs this instance received (through VFS), the armed hold's
+    /// mode, and when its last stall ended.
+    openats: u64,
+    statxs: u64,
+    hold_mode: u64,
+    stalled_until: u64,
 }
 
 impl PerfState {
@@ -197,15 +224,27 @@ impl PerfState {
             samples2: [0; VP1_SAMPLES],
             last: [0; 4],
             nc_reads: 0,
+            openats: 0,
+            statxs: 0,
+            hold_mode: 0,
+            stalled_until: 0,
         }
     }
 
     /// `true` when the message was this benchmark's and has been dealt with.
     pub fn on_message(&mut self, received: &ReceivedMessage) -> bool {
         let msg = &received.message;
-        if received.sender_tid == INIT_TID && (0x7601..=0x7607).contains(&msg.opcode) {
+        if received.sender_tid == INIT_TID
+            && ((0x7601..=0x7607).contains(&msg.opcode) || (0x7609..=0x760B).contains(&msg.opcode))
+        {
             self.from_init(received);
             return true;
+        }
+        if msg.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_OPENAT {
+            self.openats += 1;
+        }
+        if msg.opcode == VFS_OP_STATX {
+            self.statxs += 1;
         }
         if msg.opcode == VFS_OP_STATX
             && let Some(reply_cap) = received.reply_cap
@@ -229,11 +268,22 @@ impl PerfState {
                 None => 0,
             };
             yarm_user_rt::user_log!(
-                "VP1_HOLD_RECEIVED t={} sender_tid={} acked={}",
+                "VP1_HOLD_RECEIVED t={} sender_tid={} acked={} mode={}",
                 t,
                 received.sender_tid,
-                acked
+                acked,
+                self.hold_mode
             );
+            if self.hold_mode == VS1_HOLD_MODE_STALL {
+                // Stop receiving: the endpoint fills behind this instance. Slept in 10 ms slices on
+                // CLOCK_MONOTONIC, never waiting for a message.
+                let until = t + VS1_STALL_NS;
+                while now_ns() < until {
+                    let _ = yarm_user_rt::syscall::nanosleep(&Timespec::from_ns(10_000_000), None);
+                }
+                self.stalled_until = now_ns();
+                self.hold_mode = VS1_HOLD_MODE_RECEIVING;
+            }
             return true;
         }
         false
@@ -284,13 +334,90 @@ impl PerfState {
             }
             VP1_OP_HOLD_ARM => {
                 self.armed = received.reply_cap;
+                self.hold_mode = words::<1>(msg.as_slice())[0];
+            }
+            // Flood frames only fill the endpoint; once received they are dropped.
+            VS1_OP_FLOOD => {}
+            VS1_OP_COUNTS => {
+                if let Some(r) = received.reply_cap {
+                    reply_words(r, &[self.openats, self.statxs, self.stalled_until]);
+                }
+            }
+            VS1_OP_ABANDON => {
+                // `[target, count, timeout_ns, exit_after]`: `count` requests through VFS, each
+                // abandoned when its reply has not arrived within `timeout_ns` (the receive's
+                // deadline is also the kernel's deadline for that reply: it settles the record),
+                // then reply `[timed_out, busy, other, sent]` to init and, with `exit_after`,
+                // exit with the last request still outstanding (`timeout_ns` 0: no wait at all).
+                let [target, count, timeout_ns, exit_after, ..] = words::<4>(msg.as_slice());
+                let path = if target == VP1_TARGET_HOLD {
+                    VP1_HOLD_PATH
+                } else {
+                    VS1_A_PATH
+                };
+                let (mut timed_out, mut busy, mut other, mut sent) = (0u64, 0u64, 0u64, 0u64);
+                let request = yarm_ipc_abi::vfs_abi::StatxInlinePath {
+                    dirfd: 0,
+                    flags: 0,
+                    mask_or_buf: 0,
+                    path,
+                }
+                .encode()
+                .and_then(|(b, n)| Message::with_header(0, VFS_OP_STATX, 0, None, &b[..n]).ok());
+                if let (Some(vfs), Some(m)) = (self.vfs, request) {
+                    for _ in 0..count.min(16) {
+                        // SAFETY: the transferred VFS SEND capability and this instance's endpoint.
+                        if unsafe { yarm_user_rt::syscall::ipc_call(vfs, self.recv, &m) }.is_err() {
+                            other += 1;
+                            continue;
+                        }
+                        sent += 1;
+                        if timeout_ns == 0 {
+                            continue;
+                        }
+                        let ticks = yarm_user_rt::syscall::ticks_covering_ns(timeout_ns);
+                        // SAFETY: this instance's own endpoint (its reply endpoint for VFS calls).
+                        match unsafe {
+                            yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(self.recv, ticks)
+                        } {
+                            Ok(None) => timed_out += 1,
+                            Ok(Some(r)) => match VfsCompletion::decode(r.message.as_slice()) {
+                                Ok((c, _))
+                                    if c.status == yarm_ipc_abi::vfs_abi::VFS_STATUS_ERR_BUSY =>
+                                {
+                                    busy += 1
+                                }
+                                _ => other += 1,
+                            },
+                            Err(_) => other += 1,
+                        }
+                    }
+                }
+                yarm_user_rt::user_log!(
+                    "VS1_ABANDON_DONE idx={} target={} sent={} timed_out={} busy={} other={} exit={}",
+                    self.idx,
+                    target,
+                    sent,
+                    timed_out,
+                    busy,
+                    other,
+                    exit_after
+                );
+                if let Some(r) = received.reply_cap {
+                    reply_words(r, &[timed_out, busy, other, sent]);
+                }
+                if exit_after != 0 {
+                    // SAFETY: no pointer arguments; ends this single-threaded process with its
+                    // last request still outstanding at VFS.
+                    let _ = unsafe { yarm_user_rt::syscall::exit_current_task() };
+                }
             }
             VP1_OP_HOLD_RELEASE => {
                 let t = now_ns();
                 let released = match self.held.take() {
                     Some((cap, response)) => {
                         // SAFETY: VFS's one-shot reply capability of the held request.
-                        unsafe { yarm_user_rt::syscall::ipc_reply(cap, &response) }.is_ok()
+                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &response) }.is_ok()
                     }
                     None => false,
                 };
@@ -321,17 +448,28 @@ impl PerfState {
             }
             VP1_OP_ONESHOT => {
                 let target = words::<1>(msg.as_slice())[0];
-                let path = if target == VP1_TARGET_HOLD {
-                    VP1_HOLD_PATH
-                } else {
-                    VP1_B_PATH
+                let path = match target {
+                    VP1_TARGET_HOLD => VP1_HOLD_PATH,
+                    VS1_TARGET_A => VS1_A_PATH,
+                    _ => VP1_B_PATH,
                 };
                 let (Some(vfs), Some(r)) = (self.vfs, received.reply_cap) else {
                     return;
                 };
                 let t0 = now_ns();
                 // SAFETY: the VFS SEND capability init transferred; this instance's own endpoint.
-                let res = unsafe { yarm_user_rt::vfs_client::vfs_statx(vfs, self.recv, path) };
+                let res = if target == VS1_TARGET_B_OPEN {
+                    match unsafe { yarm_user_rt::vfs_client::vfs_openat(vfs, self.recv, path, 0) } {
+                        Ok(fd) => {
+                            // SAFETY: as above; the fd this session just opened.
+                            let _ = unsafe { yarm_user_rt::vfs_client::vfs_close(vfs, self.recv, fd) };
+                            Ok(fd)
+                        }
+                        Err(e) => Err(e),
+                    }
+                } else {
+                    unsafe { yarm_user_rt::vfs_client::vfs_statx(vfs, self.recv, path) }
+                };
                 let t1 = now_ns();
                 let (status, value) = match res {
                     Ok(v) => (0, v),

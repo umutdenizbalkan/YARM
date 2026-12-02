@@ -426,6 +426,77 @@ pub(super) struct MountRegistration {
     pub reason: &'static str,
 }
 
+/// VFS-SESSION1 — stage a lane endpoint for `prefix` with VFS (a transfer of init's copy of the
+/// backend's spare reply endpoint), before the mount itself is staged and committed. VFS starts
+/// the mount's own lane when it commits the prefix.
+pub(super) fn stage_lane_with_vfs(vfs_admin_send: Option<u64>, prefix: &[u8], lane_ep: u64) -> bool {
+    let Some(admin) = vfs_admin_send else {
+        return false;
+    };
+    let Ok(m) = yarm_user_rt::ipc::Message::with_header(
+        0,
+        yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_LANE,
+        yarm_user_rt::ipc::Message::FLAG_CAP_TRANSFER,
+        Some(lane_ep),
+        prefix,
+    ) else {
+        return false;
+    };
+    // SAFETY: init's own mount-admin SEND capability; a transfer of init's lane copy.
+    let ok = unsafe { yarm_user_rt::syscall::ipc_send(admin, &m) }.is_ok();
+    yarm_user_rt::user_log!(
+        "INIT_MOUNT_STAGE_LANE prefix={} lane_ep={} ok={}",
+        alloc::string::String::from_utf8_lossy(prefix),
+        lane_ep,
+        ok as u8
+    );
+    ok
+}
+
+/// VFS-SESSION1 — ask a backend init spawned for VFS's lane endpoint for its mount (the backend's
+/// spare reply endpoint, as a RECEIVE capability). `None` when the backend has none to give.
+pub(super) fn request_lane_endpoint(backend_send_cap: u64, reply_recv_cap: u64) -> Option<u64> {
+    let m = yarm_user_rt::ipc::Message::with_header(
+        0,
+        yarm_ipc_abi::vfs_abi::VFS_BACKEND_OP_LANE_EP,
+        0,
+        None,
+        &[],
+    )
+    .ok()?;
+    // SAFETY: init's own backend SEND capability and reply endpoint.
+    unsafe { yarm_user_rt::syscall::ipc_call(backend_send_cap, reply_recv_cap, &m) }.ok()?;
+    // SAFETY: init's own reply endpoint.
+    let r = unsafe { yarm_user_rt::syscall::ipc_recv_v2(reply_recv_cap) }.ok()??;
+    yarm_user_rt::user_log!(
+        "INIT_VFS_LANE_EP backend_send={} lane_ep={}",
+        backend_send_cap,
+        r.transferred_cap.unwrap_or(0)
+    );
+    r.transferred_cap
+}
+
+/// VFS-SESSION1 — give VFS the SEND capability for its own endpoint (its lanes' wake). Once,
+/// before the first mount commit.
+pub(super) fn arm_vfs_lanes(vfs_send_cap: u64, vfs_admin_send: Option<u64>) -> bool {
+    let Some(admin) = vfs_admin_send else {
+        return false;
+    };
+    let Ok(m) = yarm_user_rt::ipc::Message::with_header(
+        0,
+        yarm_ipc_abi::vfs_abi::VFS_OP_ADMIN_SELF_SEND,
+        yarm_user_rt::ipc::Message::FLAG_CAP_TRANSFER,
+        Some(vfs_send_cap),
+        &[],
+    ) else {
+        return false;
+    };
+    // SAFETY: init's own mount-admin SEND capability; a real transfer of init's VFS SEND copy.
+    let ok = unsafe { yarm_user_rt::syscall::ipc_send(admin, &m) }.is_ok();
+    yarm_user_rt::user_log!("INIT_VFS_LANES_ARMED ok={}", ok as u8);
+    ok
+}
+
 /// VFS-CORRECT1B — register `prefix` -> `backend_send_cap` with VFS, as its mount administrator.
 ///
 /// 1. **stage**: NR 1 to the VFS mount-admin endpoint (`vfs_admin_send`, the capability PM
@@ -547,6 +618,10 @@ fn register_ramfs_mount_with_vfs(
         ramfs_send_cap
     );
     let flags = if mount_config.readonly { 1 } else { 0 };
+    // VFS-SESSION1: the ramfs mount gets its own VFS lane (ramfs's spare reply endpoint).
+    if let Some(ep) = request_lane_endpoint(ramfs_send_cap, reply_recv_cap) {
+        let _ = stage_lane_with_vfs(vfs_admin_send, prefix, ep);
+    }
     let r = register_mount_with_vfs(
         vfs_send_cap,
         vfs_admin_send,
@@ -10701,6 +10776,8 @@ pub fn run() {
         vfs_admin_send.is_some() as u8,
         vfs_admin_send.unwrap_or(0)
     );
+    // VFS-SESSION1: VFS's lanes start at its first mount commit once it has this.
+    let _ = arm_vfs_lanes(vfs_recv_cap, vfs_admin_send);
 
     // --- Spawn driver_manager (image_id=7) ---
     // No service caps required at spawn time. VFS-backed late services are

@@ -69,6 +69,10 @@ cap-gen-witness = []
 vfs-mount-witness = []
 # VFS-CORRECT1C: init's, VFS's and ramfs_srv's fd witness; accepted and inert in this package.
 vfs-fd-witness = []
+# VFS-SESSION1 — negative control (default off): VFS never starts its lanes and serves every
+# request on its dispatcher, synchronously (the router before VFS-SESSION1). The cross-mount
+# progress witness must fail on it, for the reason it exists: mount B waits for mount A.
+vfs-nc-sync-router = []
 # VFS-SESSION1 — negative control (default off): the kernel keeps every dead reply capability a
 # refused NR 7 leaves in the replier's CNode (finding F16, as before VFS-SESSION1). The F16 rule of
 # the abandon witness must fail on it. Kernel only; accepted and inert in the server packages.

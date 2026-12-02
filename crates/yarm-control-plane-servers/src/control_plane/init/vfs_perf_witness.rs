@@ -29,13 +29,35 @@
 //!   STATX of mount B is issued while A holds, init releases A directly [`HOLD_NS`] later, and
 //!   every timestamp is reported (`VP1_BLOCK`).
 //!
+//! VFS-SESSION1 adds the cross-mount progress witness, after PERF1's blocking repetitions:
+//!
+//! * [`PROGRESS_REPS`] held repetitions (`VS1_PROGRESS`): client 0's STATX of the hold path parks
+//!   at backend A (A acknowledges to init); client 1's STATX of mount B and client 2's fresh
+//!   OPEN+CLOSE of mount B's file are then issued. Init, the coordinator, releases A only after it
+//!   has observed both B completions, or after [`WATCHDOG_NS`] (recorded as a failure). Mount B's
+//!   own OPENAT/STATX counts, read directly from B before and after, show the OPEN reached B.
+//! * [`PROGRESS_REPS`] full-queue repetitions (`VS1_FULL`): A acknowledges a STATX init sends it
+//!   directly, then stops receiving for `VS1_STALL_NS`; init fills A's endpoint with timed NR 1
+//!   frames until one times out (the queue is provably full); client 0's STATX of an ordinary A
+//!   file then parks VFS's sender to A on that full queue (VFS's counters: a backend send with no
+//!   return); B's STATX and OPEN must complete before A's stall ends. A then drains by itself.
+//! * After each, a fresh STATX of an ordinary mount-A file (`VS1_RECOVERY`).
+//! * [`ABANDON_ROUNDS`] abandon rounds (`VS1_ABANDON`, F16): A holds client 0's request, which
+//!   client 0 abandons after [`ABANDON_TIMEOUT_NS`] (its receive deadline settles the reply
+//!   record); clients 1 and 2 each send [`ABANDON_PER_CLIENT`] more mount-A requests and abandon
+//!   each the same way; init then releases A, so VFS delivers every late completion to a settled
+//!   record. Then one exit round: two fresh clients send a request each and exit with it
+//!   outstanding. The kernel ledger at init's NR 22 probe (`VS1_LEDGER_CNODE`, before and after
+//!   each round) gives VFS's occupied CNode slots: refused replies must not grow them.
+//!
 //! The verdict is scripts/grade-vfs-perf.py; init's own `VP1_SEAL` covers only what init can see.
 
 use yarm_fs_servers::ramfs::perf_witness::{
     VP1_FILE_LEN, VP1_HOLD_VALUE, VP1_KIND_CAL, VP1_KIND_OPEN, VP1_KIND_READ, VP1_KIND_STATX,
     VP1_OP_CLIENT_SETUP, VP1_OP_DUMP, VP1_OP_HOLD_ARM, VP1_OP_HOLD_RELEASE, VP1_OP_ONESHOT,
     VP1_OP_PING, VP1_OP_RUN, VP1_OP_VFS_COUNTERS, VP1_READ_LEN, VP1_SAMPLES, VP1_TARGET_B,
-    VP1_TARGET_HOLD, VP1_WARMUP,
+    VP1_TARGET_HOLD, VP1_WARMUP, VS1_HOLD_MODE_RECEIVING, VS1_HOLD_MODE_STALL, VS1_OP_COUNTS,
+    VS1_OP_FLOOD, VS1_STALL_NS, VS1_TARGET_A, VS1_TARGET_B_OPEN,
 };
 use yarm_user_rt::ipc::Message;
 
@@ -46,6 +68,35 @@ pub const BLOCK_REPS: u64 = 3;
 pub const HOLD_NS: u64 = 300_000_000;
 /// Concurrent phases start this far after init sends the last RUN.
 pub const START_DELAY_NS: u64 = 20_000_000;
+/// VFS-SESSION1: repetitions of each progress variant.
+pub const PROGRESS_REPS: u64 = 3;
+/// The coordinator's bound on mount B's two operations while A is held or stalled. Shorter than
+/// `VS1_STALL_NS`, so in the full-queue variant B must finish while A is still not receiving.
+pub const WATCHDOG_NS: u64 = 1_000_000_000;
+/// At most this many flood frames (A's endpoint holds fewer).
+pub const FLOOD_MAX: u32 = 256;
+/// Bound on every other wait of the progress witness.
+const SETTLE_NS: u64 = 5_000_000_000;
+/// VFS-SESSION1 (F16): abandon rounds, each client's requests per round, and how long a client
+/// waits for a reply before abandoning it.
+pub const ABANDON_ROUNDS: u64 = 3;
+pub const ABANDON_PER_CLIENT: u64 = 3;
+pub const ABANDON_TIMEOUT_NS: u64 = 50_000_000;
+use yarm_fs_servers::ramfs::perf_witness::VS1_OP_ABANDON;
+
+/// The kernel ledger at init's refused `CapRelinquish(0)` (VS1_LEDGER lines), then the tag.
+/// One F16 ledger checkpoint: `counters` is the settled VFS counter snapshot taken just before,
+/// whose eighth word is VFS's parked grant releases (slots it holds until its next request).
+fn checkpoint(tag: &str, round: u64, counters: &[u64; 8]) {
+    let r = yarm_user_rt::syscall::cap_relinquish(0);
+    yarm_user_rt::user_log!(
+        "VS1_CHECKPOINT tag={} round={} probe={} vfs_parked={}",
+        tag,
+        round,
+        if r.is_err() { "refused" } else { "ok" },
+        counters[7]
+    );
+}
 const CLOCK_MONOTONIC: usize = 1;
 
 fn now_ns() -> u64 {
@@ -81,12 +132,17 @@ fn words(p: &[u8]) -> [u64; 8] {
 
 struct Bench {
     vfs: u64,
+    vfs_tid: u64,
     reply: u64,
     clients: [(u64, u64); CLIENTS],
     a_tid: u64,
     a_send: u64,
+    b_tid: u64,
+    b_send: u64,
     fails: u32,
 }
+
+const NONE8: Option<[u64; 8]> = None;
 
 impl Bench {
     fn check(&mut self, name: &str, ok: bool) {
@@ -140,16 +196,434 @@ impl Bench {
         out
     }
 
-    fn vfs_counters(&self) -> [u64; 8] {
+    /// Like [`Self::collect`], but never past `deadline` (CLOCK_MONOTONIC): fills the entries of
+    /// `out` that are still `None`, matching `from` by sender TID; strays are logged and skipped.
+    fn collect_until(&self, from: &[u64], out: &mut [Option<[u64; 8]>], deadline: u64) {
+        loop {
+            let pending = out.iter().filter(|o| o.is_none()).count();
+            let now = now_ns();
+            if pending == 0 || now >= deadline {
+                return;
+            }
+            let ticks = yarm_user_rt::syscall::ticks_covering_ns(deadline - now);
+            // SAFETY: init's own reply endpoint.
+            match unsafe { yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(self.reply, ticks) } {
+                Ok(Some(r)) => match from
+                    .iter()
+                    .enumerate()
+                    .position(|(i, t)| *t == r.sender_tid && out[i].is_none())
+                {
+                    Some(i) => out[i] = Some(words(r.message.as_slice())),
+                    None => yarm_user_rt::user_log!(
+                        "VP1_STRAY_REPLY sender_tid={} len={}",
+                        r.sender_tid,
+                        r.message.len
+                    ),
+                },
+                Ok(None) => {}
+                Err(_) => return,
+            }
+        }
+    }
+
+    fn vfs_counters(&mut self) -> [u64; 8] {
         if !self.call(self.vfs, VP1_OP_VFS_COUNTERS, &[]) {
             return [u64::MAX; 8];
         }
-        // VFS's TID is not known here: its reply is the only one outstanding.
-        // SAFETY: init's own reply endpoint.
-        match unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply) } {
-            Ok(Some(r)) => words(r.message.as_slice()),
-            _ => [u64::MAX; 8],
+        // The first query learns VFS's TID (its reply is the only one outstanding then); later
+        // ones match it, so a late answer cannot be taken for another's.
+        if self.vfs_tid == 0 {
+            // SAFETY: init's own reply endpoint.
+            return match unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply) } {
+                Ok(Some(r)) => {
+                    self.vfs_tid = r.sender_tid;
+                    words(r.message.as_slice())
+                }
+                _ => [u64::MAX; 8],
+            };
         }
+        let mut out = [NONE8];
+        self.collect_until(&[self.vfs_tid], &mut out, now_ns() + SETTLE_NS);
+        out[0].unwrap_or([u64::MAX; 8])
+    }
+
+    /// An instance's `[openat, statx, stalled_until]` (`VS1_OP_COUNTS`), asked directly.
+    fn counts(&self, send: u64, tid: u64) -> Option<[u64; 8]> {
+        if !self.call(send, VS1_OP_COUNTS, &[]) {
+            return None;
+        }
+        let mut out = [NONE8];
+        self.collect_until(&[tid], &mut out, now_ns() + SETTLE_NS);
+        out[0]
+    }
+
+    /// A fresh STATX of an ordinary mount-A file through VFS, after A has drained.
+    fn recovery(&mut self, rep: u64, mode: &str) {
+        let c0 = self.clients[0].0;
+        let sent = self.oneshot(0, VS1_TARGET_A);
+        let mut out = [NONE8];
+        self.collect_until(&[c0], &mut out, now_ns() + SETTLE_NS);
+        let r = out[0].unwrap_or([u64::MAX; 8]);
+        yarm_user_rt::user_log!(
+            "VS1_RECOVERY rep={} mode={} sent={} issue={} done={} lat={} status={}",
+            rep,
+            mode,
+            sent as u8,
+            r[0],
+            r[1],
+            r[1].wrapping_sub(r[0]),
+            r[2]
+        );
+        self.check("recovery_a_ok", sent && r[2] == 0);
+    }
+
+    /// Wait until VFS's counters stop moving (every late completion delivered or refused).
+    fn settle_vfs(&mut self) -> [u64; 8] {
+        let mut prev = self.vfs_counters();
+        for _ in 0..40 {
+            sleep_ns(50_000_000);
+            let now = self.vfs_counters();
+            // The query itself is neither counted nor logged by VFS, so equal counters mean idle.
+            if now == prev {
+                return now;
+            }
+            prev = now;
+        }
+        prev
+    }
+
+    /// One timeout-abandon round (F16): late completions to settled records.
+    fn abandon_round(&mut self, round: u64) {
+        let (c0, c1, c2) = (self.clients[0].0, self.clients[1].0, self.clients[2].0);
+        let before = self.vfs_counters();
+        let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[VS1_HOLD_MODE_RECEIVING]);
+        let s0 = self.call(
+            self.clients[0].1,
+            VS1_OP_ABANDON,
+            &[VP1_TARGET_HOLD, 1, ABANDON_TIMEOUT_NS, 0],
+        );
+        // [A's acknowledgement, client 0]
+        let mut r0 = [NONE8; 2];
+        self.collect_until(&[self.a_tid, c0], &mut r0, now_ns() + SETTLE_NS);
+        let s1 = self.call(
+            self.clients[1].1,
+            VS1_OP_ABANDON,
+            &[VS1_TARGET_A, ABANDON_PER_CLIENT, ABANDON_TIMEOUT_NS, 0],
+        );
+        let s2 = self.call(
+            self.clients[2].1,
+            VS1_OP_ABANDON,
+            &[VS1_TARGET_A, ABANDON_PER_CLIENT, ABANDON_TIMEOUT_NS, 0],
+        );
+        let mut r12 = [NONE8; 2];
+        self.collect_until(&[c1, c2], &mut r12, now_ns() + SETTLE_NS);
+        let released = self.call(self.a_send, VP1_OP_HOLD_RELEASE, &[]);
+        let mut rel = [NONE8];
+        self.collect_until(&[self.a_tid], &mut rel, now_ns() + SETTLE_NS);
+        let after = self.settle_vfs();
+        checkpoint("abandon", round, &after);
+        let sum = |i: usize| {
+            [r0[1], r12[0], r12[1]]
+                .iter()
+                .map(|r| r.map(|w| w[i]).unwrap_or(0))
+                .sum::<u64>()
+        };
+        yarm_user_rt::user_log!(
+            "VS1_ABANDON round={} mode=timeout sent={} timed_out={} busy={} other={} acked={} released={} vfs_nr7={} vfs_backend_calls={}",
+            round,
+            sum(3),
+            sum(0),
+            sum(1),
+            sum(2),
+            r0[0].is_some() as u8,
+            rel[0].map(|w| w[1]).unwrap_or(0),
+            after[4].wrapping_sub(before[4]),
+            after[2].wrapping_sub(before[2])
+        );
+        self.check(
+            "abandon_protocol",
+            armed && s0 && s1 && s2 && released && r0.iter().all(|x| x.is_some())
+                && r12.iter().all(|x| x.is_some())
+                && rel[0].is_some_and(|w| w[1] == 1),
+        );
+        self.check("abandon_outcomes", sum(0) >= 1 && sum(2) == 0);
+    }
+
+    /// The exit round (F16): two fresh clients each leave a request outstanding and exit.
+    fn abandon_exit(&mut self, pm_send: u64, pm_recv: u64) {
+        let mut fresh = [(0u64, 0u64); 2];
+        for (i, f) in fresh.iter_mut().enumerate() {
+            let Some(s) = super::spawn_v5_cap(pm_send, pm_recv, 11, [0, 0, 0, 0], 1) else {
+                self.check("abandon_exit_spawn", false);
+                return;
+            };
+            *f = s;
+            let Ok(setup) = Message::with_header(
+                0,
+                VP1_OP_CLIENT_SETUP,
+                Message::FLAG_CAP_TRANSFER,
+                Some(self.vfs),
+                &(10 + i as u64).to_le_bytes(),
+            ) else {
+                return;
+            };
+            // SAFETY: init's SEND capability to the new client; a real transfer of init's copy.
+            let ok = unsafe { yarm_user_rt::syscall::ipc_send(s.1, &setup) }.is_ok();
+            self.check("abandon_exit_setup", ok);
+        }
+        let settled = self.settle_vfs();
+        checkpoint("abandon_exit_before", 0, &settled);
+        let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[VS1_HOLD_MODE_RECEIVING]);
+        // X: the held request, abandoned by its deadline, then X exits.
+        let sx = self.call(fresh[0].1, VS1_OP_ABANDON, &[VP1_TARGET_HOLD, 1, 20_000_000, 1]);
+        let mut rx = [NONE8; 2];
+        self.collect_until(&[self.a_tid, fresh[0].0], &mut rx, now_ns() + SETTLE_NS);
+        // Y: a mount-A request queued behind X's, and Y exits at once (no deadline: the exit
+        // settles the record).
+        let sy = self.call(fresh[1].1, VS1_OP_ABANDON, &[VS1_TARGET_A, 1, 0, 1]);
+        let mut ry = [NONE8];
+        self.collect_until(&[fresh[1].0], &mut ry, now_ns() + SETTLE_NS);
+        sleep_ns(100_000_000);
+        let released = self.call(self.a_send, VP1_OP_HOLD_RELEASE, &[]);
+        let mut rel = [NONE8];
+        self.collect_until(&[self.a_tid], &mut rel, now_ns() + SETTLE_NS);
+        let settled = self.settle_vfs();
+        checkpoint("abandon_exit", 0, &settled);
+        yarm_user_rt::user_log!(
+            "VS1_ABANDON round=exit mode=exit x_tid={} y_tid={} x_sent={} y_sent={} acked={} released={}",
+            fresh[0].0,
+            fresh[1].0,
+            rx[1].map(|w| w[3]).unwrap_or(0),
+            ry[0].map(|w| w[3]).unwrap_or(0),
+            rx[0].is_some() as u8,
+            rel[0].map(|w| w[1]).unwrap_or(0)
+        );
+        self.check(
+            "abandon_exit_protocol",
+            armed && sx && sy && released && rx.iter().all(|x| x.is_some()) && ry[0].is_some(),
+        );
+    }
+
+    /// The held variant: A holds client 0's request; B's STATX and fresh OPEN must complete before
+    /// the coordinator releases A.
+    fn progress_held(&mut self, rep: u64) {
+        let (c0, c1, c2) = (self.clients[0].0, self.clients[1].0, self.clients[2].0);
+        let before = self.counts(self.b_send, self.b_tid);
+        let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[VS1_HOLD_MODE_RECEIVING]);
+        let a_sent = self.oneshot(0, VP1_TARGET_HOLD);
+        let mut ack = [NONE8];
+        self.collect_until(&[self.a_tid], &mut ack, now_ns() + SETTLE_NS);
+        let t_ack = now_ns();
+        let s1 = self.oneshot(1, VP1_TARGET_B);
+        let s2 = self.oneshot(2, VS1_TARGET_B_OPEN);
+        let mut r = [NONE8; 4];
+        self.collect_until(&[c1, c2], &mut r[..2], t_ack + WATCHDOG_NS);
+        let t_observed = now_ns();
+        let b_done = r[0].is_some() && r[1].is_some();
+        let after = self.counts(self.b_send, self.b_tid);
+        if !b_done {
+            yarm_user_rt::user_log!(
+                "VS1_WATCHDOG rep={} mode=held statx_done={} open_done={} waited_ns={}",
+                rep,
+                r[0].is_some() as u8,
+                r[1].is_some() as u8,
+                t_observed - t_ack
+            );
+        }
+        // The coordinator's release: only now, after B's completions (or the watchdog).
+        let t_release = now_ns();
+        let released = self.call(self.a_send, VP1_OP_HOLD_RELEASE, &[]);
+        // [c1, c2, A's release answer, c0]
+        let mut rest = [r[0], r[1], NONE8, NONE8];
+        self.collect_until(&[c1, c2, self.a_tid, c0], &mut rest, now_ns() + SETTLE_NS);
+        let [b1, b2, rel, a] = rest.map(|x| x.unwrap_or([u64::MAX; 8]));
+        let d = |i: usize| match (before, after) {
+            (Some(x), Some(y)) => y[i].wrapping_sub(x[i]),
+            _ => u64::MAX,
+        };
+        let b_before_release = b_done && b1[1] < t_release && b2[1] < t_release;
+        yarm_user_rt::user_log!(
+            "VS1_PROGRESS_T rep={} part=1 mode=held a_issue={} a_at_backend={} b_statx_issue={} b_statx_done={}",
+            rep,
+            a[0],
+            ack[0].map(|w| w[0]).unwrap_or(0),
+            b1[0],
+            b1[1]
+        );
+        yarm_user_rt::user_log!(
+            "VS1_PROGRESS_T rep={} part=2 b_open_issue={} b_open_done={} release={} a_done={}",
+            rep,
+            b2[0],
+            b2[1],
+            t_release,
+            a[1]
+        );
+        yarm_user_rt::user_log!(
+            "VS1_PROGRESS_D rep={} part=1 mode=held statx_status={} open_status={} open_fd={} b_openat_delta={} b_statx_delta={}",
+            rep,
+            b1[2],
+            b2[2],
+            b2[3],
+            d(0),
+            d(1)
+        );
+        yarm_user_rt::user_log!(
+            "VS1_PROGRESS_D rep={} part=2 b_before_release={} watchdog={} a_status={} a_value={}",
+            rep,
+            b_before_release as u8,
+            (!b_done) as u8,
+            a[2],
+            a[3]
+        );
+        self.check(
+            "progress_protocol",
+            armed && a_sent && ack[0].is_some() && s1 && s2 && released && rel[1] == 1,
+        );
+        self.check(
+            "progress_b",
+            b_before_release && b1[2] == 0 && b2[2] == 0 && d(0) == 1 && d(1) == 1,
+        );
+        self.check("progress_a", a[2] == 0 && a[3] == VP1_HOLD_VALUE);
+        self.recovery(rep, "held");
+    }
+
+    /// The full-queue variant: A stalls without receiving, its endpoint is filled, and VFS's
+    /// sender to A parks on it; B must still complete before A's stall ends.
+    fn progress_full(&mut self, rep: u64) {
+        let (c0, c1, c2) = (self.clients[0].0, self.clients[1].0, self.clients[2].0);
+        let before = self.counts(self.b_send, self.b_tid);
+        let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[VS1_HOLD_MODE_STALL]);
+        // Init's own STATX of the hold path, straight to A: A acknowledges, then stops receiving.
+        let direct = yarm_ipc_abi::vfs_abi::StatxInlinePath {
+            dirfd: 0,
+            flags: 0,
+            mask_or_buf: 0,
+            path: yarm_fs_servers::ramfs::perf_witness::VP1_HOLD_PATH,
+        }
+        .encode()
+        .and_then(|(b, n)| {
+            Message::with_header(0, yarm_ipc_abi::vfs_abi::VFS_OP_STATX, 0, None, &b[..n]).ok()
+        })
+        // SAFETY: init's SEND capability to A and init's own reply endpoint.
+        .is_some_and(|m| unsafe { yarm_user_rt::syscall::ipc_call(self.a_send, self.reply, &m) }.is_ok());
+        let mut ack = [NONE8];
+        self.collect_until(&[self.a_tid], &mut ack, now_ns() + SETTLE_NS);
+        let t_ack = now_ns();
+        // Fill A's endpoint: timed NR 1 until one times out.
+        let mut accepted = 0u32;
+        let mut full = false;
+        let mut other_err = 0u32;
+        if let Some(f) = msg(VS1_OP_FLOOD, &[]) {
+            while accepted < FLOOD_MAX {
+                // SAFETY: init's SEND capability to A.
+                match unsafe { yarm_user_rt::syscall::ipc_send_timeout_ticks(self.a_send, &f, 1) } {
+                    Ok(()) => accepted += 1,
+                    Err(
+                        yarm_user_rt::syscall::SyscallError::TimedOut
+                        | yarm_user_rt::syscall::SyscallError::WouldBlock,
+                    ) => {
+                        full = true;
+                        break;
+                    }
+                    Err(_) => {
+                        other_err += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        let t_full = now_ns();
+        // Client 0 → VFS → A: VFS's sender to A parks on the full endpoint.
+        let s0 = self.oneshot(0, VS1_TARGET_A);
+        sleep_ns(20_000_000);
+        let mut vc = [NONE8];
+        let vq = self.call(self.vfs, VP1_OP_VFS_COUNTERS, &[]);
+        self.collect_until(&[self.vfs_tid], &mut vc, now_ns() + 200_000_000);
+        // Backend sends begun minus backend sends returned: senders parked in NR 6 now.
+        let in_send = vc[0].map(|w| w[2].wrapping_sub(w[3])).unwrap_or(u64::MAX);
+        let s1 = self.oneshot(1, VP1_TARGET_B);
+        let s2 = self.oneshot(2, VS1_TARGET_B_OPEN);
+        let mut r = [NONE8; 2];
+        self.collect_until(&[c1, c2], &mut r, t_ack + WATCHDOG_NS);
+        let t_observed = now_ns();
+        let b_done = r[0].is_some() && r[1].is_some();
+        let after = self.counts(self.b_send, self.b_tid);
+        if !b_done {
+            yarm_user_rt::user_log!(
+                "VS1_WATCHDOG rep={} mode=full statx_done={} open_done={} waited_ns={}",
+                rep,
+                r[0].is_some() as u8,
+                r[1].is_some() as u8,
+                t_observed - t_ack
+            );
+        }
+        // A drains by itself after its stall: client 0 completes; then the coordinator answers
+        // init's own held STATX. [c1, c2, c0, VFS's counters if still owed]
+        let mut rest = [r[0], r[1], NONE8, if vq { vc[0] } else { Some([0; 8]) }];
+        let vt = self.vfs_tid;
+        self.collect_until(&[c1, c2, c0, vt], &mut rest, now_ns() + SETTLE_NS);
+        let released = self.call(self.a_send, VP1_OP_HOLD_RELEASE, &[]);
+        // A's answer to init's held STATX and its release answer: both from A.
+        let mut rel = [NONE8; 2];
+        self.collect_until(&[self.a_tid, self.a_tid], &mut rel, now_ns() + SETTLE_NS);
+        let stalled_until = self
+            .counts(self.a_send, self.a_tid)
+            .map(|w| w[2])
+            .unwrap_or(u64::MAX);
+        let [b1, b2, a, _] = rest.map(|x| x.unwrap_or([u64::MAX; 8]));
+        let d = |i: usize| match (before, after) {
+            (Some(x), Some(y)) => y[i].wrapping_sub(x[i]),
+            _ => u64::MAX,
+        };
+        let b_before_stall_end = b_done && b1[1] < stalled_until && b2[1] < stalled_until;
+        yarm_user_rt::user_log!(
+            "VS1_FULL_T rep={} part=1 at_backend={} full_at={} a_issue={} b_statx_issue={} b_statx_done={}",
+            rep,
+            ack[0].map(|w| w[0]).unwrap_or(0),
+            t_full,
+            a[0],
+            b1[0],
+            b1[1]
+        );
+        yarm_user_rt::user_log!(
+            "VS1_FULL_T rep={} part=2 b_open_issue={} b_open_done={} stalled_until={} a_done={}",
+            rep,
+            b2[0],
+            b2[1],
+            stalled_until,
+            a[1]
+        );
+        yarm_user_rt::user_log!(
+            "VS1_FULL_D rep={} part=1 flood_accepted={} full={} flood_err={} vfs_in_send={} statx_status={} open_status={} open_fd={}",
+            rep,
+            accepted,
+            full as u8,
+            other_err,
+            in_send,
+            b1[2],
+            b2[2],
+            b2[3]
+        );
+        yarm_user_rt::user_log!(
+            "VS1_FULL_D rep={} part=2 b_openat_delta={} b_statx_delta={} b_before_stall_end={} a_after_stall_end={} watchdog={} a_status={}",
+            rep,
+            d(0),
+            d(1),
+            b_before_stall_end as u8,
+            (a[1] > stalled_until && a[1] != u64::MAX) as u8,
+            (!b_done) as u8,
+            a[2]
+        );
+        self.check(
+            "full_protocol",
+            armed && direct && ack[0].is_some() && full && s0 && s1 && s2 && released,
+        );
+        self.check(
+            "full_b",
+            b_before_stall_end && b1[2] == 0 && b2[2] == 0 && d(0) == 1 && d(1) == 1,
+        );
+        self.check("full_a", a[2] == 0 && rel.iter().all(|x| x.is_some()));
+        self.recovery(rep, "full");
     }
 
     fn phase(&mut self, round: u64, kind: u64, n: usize) {
@@ -262,7 +736,7 @@ impl Bench {
         self.check("unloaded_b_ok", u[2] == 0);
 
         // Held: arm A, park client 0's request at A, then client 1 on B while A holds.
-        let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[]);
+        let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[VS1_HOLD_MODE_RECEIVING]);
         let a_sent = self.oneshot(0, VP1_TARGET_HOLD);
         let ack = self.collect([self.a_tid])[0];
         let t_ack_seen = now_ns();
@@ -334,6 +808,10 @@ pub(super) fn run(
         yarm_user_rt::user_log!("VP1_SEAL result=fail reason=second_ramfs_spawn");
         return false;
     };
+    // VFS-SESSION1: mount B gets its own VFS lane, like every ramfs mount init registers.
+    if let Some(ep) = super::request_lane_endpoint(b_send, pm_recv) {
+        let _ = super::stage_lane_with_vfs(vfs_admin_send, b"/ram/b", ep);
+    }
     let reg = super::register_mount_with_vfs(vfs, vfs_admin_send, pm_recv, b_send, 0, b"/ram/b");
     yarm_user_rt::user_log!(
         "VP1_MOUNT_B tid={} status={} reason={}",
@@ -374,10 +852,13 @@ pub(super) fn run(
     }
     let mut b = Bench {
         vfs,
+        vfs_tid: 0,
         reply: pm_recv,
         clients,
         a_tid,
         a_send,
+        b_tid,
+        b_send,
         fails: 0,
     };
     for i in 0..CLIENTS {
@@ -403,6 +884,33 @@ pub(super) fn run(
     for rep in 0..BLOCK_REPS {
         b.blocking(rep);
     }
+    yarm_user_rt::user_log!(
+        "VS1_PROGRESS_BEGIN reps={} watchdog_ns={} stall_ns={} flood_max={} b_tid={}",
+        PROGRESS_REPS,
+        WATCHDOG_NS,
+        VS1_STALL_NS,
+        FLOOD_MAX,
+        b_tid
+    );
+    for rep in 0..PROGRESS_REPS {
+        b.progress_held(rep);
+    }
+    for rep in 0..PROGRESS_REPS {
+        b.progress_full(rep);
+    }
+    yarm_user_rt::user_log!(
+        "VS1_ABANDON_BEGIN rounds={} per_client={} timeout_ns={} vfs_tid={}",
+        ABANDON_ROUNDS,
+        ABANDON_PER_CLIENT,
+        ABANDON_TIMEOUT_NS,
+        b.vfs_tid
+    );
+    let settled = b.settle_vfs();
+    checkpoint("abandon_before", 0, &settled);
+    for round in 0..ABANDON_ROUNDS {
+        b.abandon_round(round);
+    }
+    b.abandon_exit(pm_send, pm_recv);
     yarm_user_rt::user_log!(
         "VP1_SEAL result={} fails={} b_tid={} a_tid={}",
         if b.fails == 0 { "ok" } else { "fail" },

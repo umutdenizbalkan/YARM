@@ -24,8 +24,17 @@
 //! `OPENAT` reserves a descriptor before the backend is asked, so a full table answers `NO_FD`
 //! with nothing opened. If the backend opened the file but the client cannot be told, the open is
 //! rolled back: the exact handle is closed at the same instance.
+//!
+//! VFS-SESSION1: the router is shared by VFS's lanes (`super::lanes`), one per backend mount, so
+//! every method takes `&self` and each piece of state is its own [`Locked`]. No lock is held
+//! across a [`RouterIo`] call that can wait (a backend call or a client reply): a request's own
+//! state (the grant it relays, an injection) lives in the request, never in the router.
+//! Housekeeping is scoped to the backends the calling lane serves (`RouterIo::owns_instance`) and
+//! never reclaims a session that has a request in flight (`RouterIo::session_busy`).
 
+use super::locked::Locked;
 use super::mount_table::{MountLabel, VfsMountTable};
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 #[cfg(test)]
 use yarm_fs_servers::common::fd_space::Counts;
 use yarm_fs_servers::common::fd_space::{
@@ -72,6 +81,42 @@ pub(crate) trait RouterIo {
         &mut self,
         cap: u64,
     ) -> Result<yarm_user_rt::syscall::CapRelinquishOutcome, yarm_user_rt::syscall::SyscallError>;
+    /// VFS-SESSION1 — does this caller serve backend `instance`? Housekeeping closes only those;
+    /// another instance's close is left pending for the lane that serves it. Single-threaded
+    /// callers serve every instance.
+    fn owns_instance(&self, _instance: u64) -> bool {
+        true
+    }
+    /// VFS-SESSION1 — does `session` have a request in flight elsewhere? Such a session is never
+    /// reclaimed, so a reservation can never be torn down under its OPENAT.
+    fn session_busy(&self, _session: SessionId) -> bool {
+        false
+    }
+}
+
+/// VFS-SESSION1 — the two mount-table lookups the router makes: the plain table (one thread) or
+/// the dispatcher's locked one (lanes).
+pub(crate) trait MountView {
+    fn route_instance(&self, path: &[u8]) -> Option<(u64, u64, MountLabel)>;
+    fn instance(&self, instance: u64) -> Option<(u64, MountLabel)>;
+}
+
+impl MountView for VfsMountTable {
+    fn route_instance(&self, path: &[u8]) -> Option<(u64, u64, MountLabel)> {
+        VfsMountTable::route_instance(self, path)
+    }
+    fn instance(&self, instance: u64) -> Option<(u64, MountLabel)> {
+        VfsMountTable::instance(self, instance)
+    }
+}
+
+impl MountView for Locked<VfsMountTable> {
+    fn route_instance(&self, path: &[u8]) -> Option<(u64, u64, MountLabel)> {
+        self.with(|m| m.route_instance(path))
+    }
+    fn instance(&self, instance: u64) -> Option<(u64, MountLabel)> {
+        self.with(|m| m.instance(instance))
+    }
 }
 
 /// A validated backend answer, owned (the reply message is gone once this is built).
@@ -95,10 +140,10 @@ struct Closed {
 }
 
 pub(crate) struct Router {
-    pub(crate) fds: FdSpace,
+    pub(crate) fds: Locked<FdSpace>,
     /// OPENATs whose backend state cannot be known (no reply, or a malformed one): the backend
     /// may hold a handle nobody can name. Never closed by guess — the number may be reused.
-    pub(crate) unknown_backend_opens: u64,
+    unknown_backend_opens: AtomicU64,
     /// `vfs-fd-witness` fault injection: an OPENAT of exactly this canonical path is answered
     /// first through a stale reply capability (the same slot, the next generation), which the
     /// kernel refuses — so the client reply really fails and the open is rolled back — and then
@@ -106,23 +151,39 @@ pub(crate) struct Router {
     pub(crate) fail_reply_path: Option<&'static [u8]>,
     /// VFS-LIFETIME1: VFS's copies of relayed grants whose release a queued transfer deferred;
     /// retried at the next request.
-    pub(crate) grant_releases: yarm_user_rt::grant_release::PendingReleases<8>,
+    grant_releases: Locked<yarm_user_rt::grant_release::PendingReleases<8>>,
     /// `vfs-lifetime-witness` fault injection: backend grants of exactly this length (the
     /// 300-byte fixture) are counted; the first is relayed through a stale reply capability (hop 2
     /// undelivered, then the client is told `BACKEND`), the second with the wrong fd echoed (hop 2
     /// delivered, rejected by the client). Later ones are ordinary.
     pub(crate) grant_injection_len: Option<u64>,
-    pub(crate) grant_injection_seen: u32,
-    pending_grant_injection: Option<GrantInjection>,
+    grant_injection_seen: AtomicU32,
     /// `vfs-lifetime-nc-keep-relay` negative control: VFS keeps its copy of every delivered
     /// relayed grant (the leak VFS-LIFETIME1 closes). Never set outside that control.
     pub(crate) keep_relayed_grants: bool,
     /// VFS-LIFETIME1: relayed grants VFS delivered, held until the backend descriptor they were
     /// made for (instance, backend handle) is closed — by the client's CLOSE, the session's
     /// reclaim, or a close retry.
-    pub(crate) held_grants: yarm_user_rt::grant_release::HeldGrants<(u64, u64), 16>,
-    /// The backend descriptor of the grant `grant()` is about to relay.
+    held_grants: Locked<yarm_user_rt::grant_release::HeldGrants<(u64, u64), 16>>,
+}
+
+/// What one fd or path operation answers, with the request's own grant state (VFS-SESSION1: never
+/// the router's, which other lanes share).
+struct Answer {
+    reply: Message,
+    /// The backend descriptor whose grant this reply relays.
     grant_key: Option<(u64, u64)>,
+    injection: Option<GrantInjection>,
+}
+
+impl From<Message> for Answer {
+    fn from(reply: Message) -> Self {
+        Self {
+            reply,
+            grant_key: None,
+            injection: None,
+        }
+    }
 }
 
 /// What the witness does to the next relayed grant.
@@ -156,26 +217,39 @@ fn path_str(p: &[u8]) -> &str {
 impl Router {
     pub(crate) const fn new() -> Self {
         Self {
-            fds: FdSpace::new(),
-            unknown_backend_opens: 0,
+            fds: Locked::new(FdSpace::new()),
+            unknown_backend_opens: AtomicU64::new(0),
             fail_reply_path: None,
             grant_injection_len: None,
-            grant_injection_seen: 0,
-            pending_grant_injection: None,
+            grant_injection_seen: AtomicU32::new(0),
             keep_relayed_grants: false,
-            held_grants: yarm_user_rt::grant_release::HeldGrants::new(),
-            grant_key: None,
-            grant_releases: yarm_user_rt::grant_release::PendingReleases::new(),
+            held_grants: Locked::new(yarm_user_rt::grant_release::HeldGrants::new()),
+            grant_releases: Locked::new(yarm_user_rt::grant_release::PendingReleases::new()),
         }
     }
 
     #[cfg(test)]
     pub(crate) fn counts(&self) -> Counts {
-        self.fds.counts()
+        self.fds.with(|f| f.counts())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unknown_backend_opens(&self) -> u64 {
+        self.unknown_backend_opens.load(Relaxed)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn held_grants_held(&self) -> usize {
+        self.held_grants.with(|h| h.held())
+    }
+
+    #[cfg(any(test, feature = "vfs-perf-witness"))]
+    pub(crate) fn grant_releases_parked(&self) -> usize {
+        self.grant_releases.with(|g| g.parked())
     }
 
     fn log_state(&self, why: &str) {
-        let c = self.fds.counts();
+        let c = self.fds.with(|f| f.counts());
         vfs_trace!(
             "VFS_FD_STATE why={} descriptors={} ofds={} sessions={} pending_retry={} quarantined={} pending_overflow={} unknown_backend_opens={}",
             why,
@@ -185,15 +259,15 @@ impl Router {
             c.pending_retry,
             c.quarantined,
             c.pending_overflow,
-            self.unknown_backend_opens
+            self.unknown_backend_opens.load(Relaxed)
         );
     }
 
     /// Handle one client request (every operation except mount administration).
-    pub(crate) fn handle<I: RouterIo>(
-        &mut self,
+    pub(crate) fn handle<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         msg: &Message,
         reply_cap: u64,
     ) {
@@ -208,12 +282,27 @@ impl Router {
             let _ = io.reply_client(reply_cap, &error(op, VFS_STATUS_ERR_PERMISSION, 0));
             return;
         };
+        self.handle_session(io, mounts, msg, reply_cap, session, caller_tid);
+    }
+
+    /// [`Self::handle`] for a request whose session the dispatcher already asked the kernel for
+    /// (VFS-SESSION1: a lane runs it).
+    pub(crate) fn handle_session<I: RouterIo, M: MountView>(
+        &self,
+        io: &mut I,
+        mounts: &M,
+        msg: &Message,
+        reply_cap: u64,
+        session: SessionId,
+        caller_tid: u64,
+    ) {
+        let op = msg.opcode;
         self.housekeeping(io, mounts, session);
-        let reply = match op {
+        let answer: Answer = match op {
             VFS_OP_OPENAT => return self.openat(io, mounts, session, caller_tid, msg, reply_cap),
-            VFS_OP_STATX => self.statx(io, mounts, msg),
-            VFS_OP_READ => self.read(io, mounts, session, msg),
-            VFS_OP_CLOSE => self.close(io, mounts, session, caller_tid, msg),
+            VFS_OP_STATX => self.statx(io, mounts, msg).into(),
+            VFS_OP_READ => self.read(io, mounts, session, msg).into(),
+            VFS_OP_CLOSE => self.close(io, mounts, session, caller_tid, msg).into(),
             VFS_OP_FILE_GRANT_RO => self.grant(io, mounts, session, msg),
             VFS_OP_READ_BULK => {
                 // Retired: its transfer-buffer reply carries no completion VFS could validate and
@@ -222,14 +311,18 @@ impl Router {
                     .map(|a| a.fd)
                     .unwrap_or(0);
                 yarm_user_rt::user_log!("VFS_ROUTE_UNSUPPORTED op={} fd={}", op, fd);
-                error(op, VFS_STATUS_ERR_UNSUPPORTED, fd)
+                error(op, VFS_STATUS_ERR_UNSUPPORTED, fd).into()
             }
             _ => {
                 yarm_user_rt::user_log!("VFS_ROUTE_UNKNOWN_OP op={}", op);
-                error(op, VFS_STATUS_ERR_UNKNOWN_OP, 0)
+                error(op, VFS_STATUS_ERR_UNKNOWN_OP, 0).into()
             }
         };
-        let injection = self.pending_grant_injection.take();
+        let Answer {
+            reply,
+            grant_key,
+            injection,
+        } = answer;
         let target_cap = match injection {
             Some(GrantInjection::StaleReply { .. }) => reply_cap.wrapping_add(1 << 16),
             None => reply_cap,
@@ -247,20 +340,21 @@ impl Router {
         // the backend and goes now. Delivered, it is held until the backend descriptor closes:
         // the client's copy derives from it and may still be in flight when NR 7 returns, and the
         // client closes only after it has its own. A full table releases at once instead.
-        let grant_key = self.grant_key.take();
         if let Some(cap) = reply.transferred_cap() {
             if delivered && self.keep_relayed_grants {
                 yarm_user_rt::user_log!("VFS_GRANT_KEEP_NC cap={}", cap.0);
             } else if delivered
                 && let Some(key) = grant_key
-                && self.held_grants.hold(key, cap.0)
+                && let Some(held) = self
+                    .held_grants
+                    .with(|h| h.hold(key, cap.0).then(|| h.held()))
             {
                 vfs_trace!(
                     "VFS_GRANT_HELD cap={} instance={} backend_handle={} held={}",
                     cap.0,
                     key.0,
                     key.1,
-                    self.held_grants.held()
+                    held
                 );
             } else {
                 self.release_grant(
@@ -288,30 +382,69 @@ impl Router {
         }
     }
 
+    /// VFS-SESSION1 — the backend instance a request will be forwarded to, decided as the router
+    /// decides it (the canonical path's mount; the fd's open file description in this session), or
+    /// `None` when it is answered without any backend: a codec or path error, no mount, an fd the
+    /// session does not hold, a retired or unknown operation. The dispatcher admits the request to
+    /// the lane serving that instance, or answers it itself. Logs nothing.
+    pub(crate) fn route_instance_for<M: MountView>(
+        &self,
+        mounts: &M,
+        session: SessionId,
+        msg: &Message,
+    ) -> Option<u64> {
+        let by_path = |path: &[u8]| {
+            let norm = super::path::normalize(path).ok()?;
+            mounts.route_instance(norm.as_bytes()).map(|(_, i, _)| i)
+        };
+        let by_fd = |fd: u64| {
+            self.fds
+                .with(|f| f.resolve(session, fd))
+                .ok()
+                .map(|t| t.backend.instance)
+        };
+        match msg.opcode {
+            VFS_OP_STATX => by_path(StatxInlinePath::decode(msg.as_slice())?.path),
+            VFS_OP_OPENAT => by_path(OpenAtInlinePath::decode(msg.as_slice())?.path),
+            VFS_OP_READ | VFS_OP_CLOSE => by_fd(ReadWriteArgs::decode(msg.as_slice()).ok()?.fd),
+            VFS_OP_FILE_GRANT_RO => by_fd(FileGrantRoArgs::decode(msg.as_slice()).ok()?.fd),
+            _ => None,
+        }
+    }
+
     /// VFS-LIFETIME1 — release VFS's copy of a grant, parking it if a queued transfer defers it.
-    fn release_grant<I: RouterIo>(&mut self, io: &mut I, cap: u64, why: &str) {
-        let step = self.grant_releases.release(cap, |c| io.relinquish(c));
+    fn release_grant<I: RouterIo>(&self, io: &mut I, cap: u64, why: &str) {
+        let (step, parked) = self
+            .grant_releases
+            .with(|g| (g.release(cap, |c| io.relinquish(c)), g.parked()));
         vfs_trace!(
             "VFS_GRANT_RELEASE cap={} why={} step={:?} parked={}",
             cap,
             why,
             step,
-            self.grant_releases.parked()
+            parked
         );
     }
 
     // ── housekeeping ───────────────────────────────────────────────────────────────────────
 
-    fn housekeeping<I: RouterIo>(&mut self, io: &mut I, mounts: &VfsMountTable, caller: SessionId) {
-        if self.grant_releases.parked() != 0 {
-            let settled = self.grant_releases.retry(|c| io.relinquish(c));
+    fn housekeeping<I: RouterIo, M: MountView>(&self, io: &mut I, mounts: &M, caller: SessionId) {
+        if self.grant_releases.with(|g| g.parked()) != 0 {
+            let (settled, parked) = self
+                .grant_releases
+                .with(|g| (g.retry(|c| io.relinquish(c)), g.parked()));
             yarm_user_rt::user_log!(
                 "VFS_GRANT_RELEASE_RETRY settled={} parked={}",
                 settled,
-                self.grant_releases.parked()
+                parked
             );
         }
-        if let Some(c) = self.fds.next_retry() {
+        let retry = {
+            let io_ref = &*io;
+            self.fds
+                .with(|f| f.next_retry_where(|i| io_ref.owns_instance(i)))
+        };
+        if let Some(c) = retry {
             let r = self.backend_close(io, mounts, c);
             yarm_user_rt::user_log!(
                 "VFS_CLOSE_RETRY instance={} handle={} outcome={:?}",
@@ -319,12 +452,12 @@ impl Router {
                 c.handle,
                 r.outcome
             );
-            self.fds.close_settled(c, r.outcome);
+            self.fds.with(|f| f.close_settled(c, r.outcome));
             self.log_state("retry");
         }
-        let (sessions, n) = self.fds.sessions();
+        let (sessions, n) = self.fds.with(|f| f.sessions());
         for s in sessions[..n].iter().flatten() {
-            if *s == caller {
+            if *s == caller || io.session_busy(*s) {
                 continue;
             }
             if io.session_alive(*s) == Some(false) {
@@ -335,20 +468,27 @@ impl Router {
 
     /// The session has no live thread: every descriptor it held goes, and every backend handle
     /// only it referred to is closed.
-    pub(crate) fn reclaim<I: RouterIo>(
-        &mut self,
+    pub(crate) fn reclaim<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         session: SessionId,
     ) {
-        let (closes, removed) = self.fds.reclaim_session(session);
+        let (closes, removed) = self.fds.with(|f| f.reclaim_session(session));
         let mut closed = 0;
         for c in closes.iter().flatten() {
-            let r = self.backend_close(io, mounts, *c);
-            if r.outcome == CloseOutcome::Closed {
-                closed += 1;
-            }
-            self.fds.close_settled(*c, r.outcome);
+            // VFS-SESSION1: a close at a backend another lane serves is left pending for it
+            // (`NotDelivered` — nothing was sent), so a stalled backend never stops this one.
+            let outcome = if io.owns_instance(c.backend.instance) {
+                let r = self.backend_close(io, mounts, *c);
+                if r.outcome == CloseOutcome::Closed {
+                    closed += 1;
+                }
+                r.outcome
+            } else {
+                CloseOutcome::NotDelivered
+            };
+            self.fds.with(|f| f.close_settled(*c, outcome));
         }
         yarm_user_rt::user_log!(
             "VFS_SESSION_RECLAIM tgid={} incarnation={} descriptors={} backend_closed={}",
@@ -364,8 +504,8 @@ impl Router {
     /// No live path removes or replaces a mount yet (hosted only); without this call an old fd is
     /// still refused, because [`Self::target`] forwards only to the registration it was opened on.
     #[cfg(test)]
-    pub(crate) fn instance_gone(&mut self, instance: u64) {
-        let n = self.fds.invalidate_instance(instance);
+    pub(crate) fn instance_gone(&self, instance: u64) {
+        let n = self.fds.with(|f| f.invalidate_instance(instance));
         yarm_user_rt::user_log!("VFS_INSTANCE_GONE instance={} stale_ofds={}", instance, n);
         self.log_state("instance_gone");
     }
@@ -441,10 +581,10 @@ impl Router {
 
     /// Close `c.handle` at exactly `c.backend`. The registration must still be the one in the
     /// table (same instance, same capability); otherwise there is nothing open there any more.
-    fn backend_close<I: RouterIo>(
-        &mut self,
+    fn backend_close<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         c: BackendClose,
     ) -> Closed {
         let closed = self.backend_close_forward(io, mounts, c);
@@ -453,9 +593,11 @@ impl Router {
         let key = (c.backend.instance, c.handle);
         let mut caps = [0u64; 16];
         let mut n = 0;
-        self.held_grants.close(key, |cap| {
-            caps[n] = cap;
-            n += 1;
+        self.held_grants.with(|h| {
+            h.close(key, |cap| {
+                caps[n] = cap;
+                n += 1;
+            })
         });
         for cap in &caps[..n] {
             self.release_grant(io, *cap, "closed");
@@ -463,10 +605,10 @@ impl Router {
         closed
     }
 
-    fn backend_close_forward<I: RouterIo>(
-        &mut self,
+    fn backend_close_forward<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         c: BackendClose,
     ) -> Closed {
         let label = match mounts.instance(c.backend.instance) {
@@ -506,14 +648,14 @@ impl Router {
 
     /// Resolve a client fd to a target that may be forwarded: in this session, open, and its
     /// backend registration still the one in the table.
-    fn target(
+    fn target<M: MountView>(
         &self,
-        mounts: &VfsMountTable,
+        mounts: &M,
         session: SessionId,
         op: u16,
         fd: u64,
     ) -> Result<(BackendRef, u64, MountLabel), Message> {
-        let t = match self.fds.resolve(session, fd) {
+        let t = match self.fds.with(|f| f.resolve(session, fd)) {
             Ok(t) => t,
             Err(e) => {
                 yarm_user_rt::user_log!(
@@ -547,8 +689,8 @@ impl Router {
     // ── path operations ────────────────────────────────────────────────────────────────────
 
     /// Normalize once and route on the canonical path.
-    fn route_path(
-        mounts: &VfsMountTable,
+    fn route_path<M: MountView>(
+        mounts: &M,
         op: u16,
         raw: Option<&[u8]>,
     ) -> Result<(super::path::NormalizedPath, BackendRef, MountLabel), Message> {
@@ -577,7 +719,7 @@ impl Router {
         Ok((norm, BackendRef { instance, cap }, label))
     }
 
-    fn statx<I: RouterIo>(&mut self, io: &mut I, mounts: &VfsMountTable, msg: &Message) -> Message {
+    fn statx<I: RouterIo, M: MountView>(&self, io: &mut I, mounts: &M, msg: &Message) -> Message {
         let args = StatxInlinePath::decode(msg.as_slice());
         let (norm, backend, label) =
             match Self::route_path(mounts, VFS_OP_STATX, args.map(|a| a.path)) {
@@ -621,10 +763,10 @@ impl Router {
         }
     }
 
-    fn openat<I: RouterIo>(
-        &mut self,
+    fn openat<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         session: SessionId,
         caller_tid: u64,
         msg: &Message,
@@ -648,7 +790,7 @@ impl Router {
             );
         }
         // Capacity first: a full table answers before anything is opened at a backend.
-        let r = match self.fds.reserve(session, backend) {
+        let r = match self.fds.with(|f| f.reserve(session, backend)) {
             Ok(r) => r,
             Err(e) => {
                 yarm_user_rt::user_log!(
@@ -687,24 +829,24 @@ impl Router {
         ) {
             Forwarded::Ok { value, .. } => value,
             other => {
-                self.fds.abort(r);
+                self.fds.with(|f| f.abort(r));
                 let status = match other {
                     Forwarded::Status(s) => s,
                     Forwarded::Malformed => {
-                        self.unknown_backend_opens += 1;
+                        let n = self.unknown_backend_opens.fetch_add(1, Relaxed) + 1;
                         yarm_user_rt::user_log!(
                             "VFS_OPEN_BACKEND_STATE_UNKNOWN reason=malformed instance={} unknown_backend_opens={}",
                             backend.instance,
-                            self.unknown_backend_opens
+                            n
                         );
                         VFS_STATUS_ERR_BACKEND_MALFORMED
                     }
                     Forwarded::NoReply => {
-                        self.unknown_backend_opens += 1;
+                        let n = self.unknown_backend_opens.fetch_add(1, Relaxed) + 1;
                         yarm_user_rt::user_log!(
                             "VFS_OPEN_BACKEND_STATE_UNKNOWN reason=no_reply instance={} unknown_backend_opens={}",
                             backend.instance,
-                            self.unknown_backend_opens
+                            n
                         );
                         VFS_STATUS_ERR_BACKEND
                     }
@@ -714,7 +856,7 @@ impl Router {
                 return;
             }
         };
-        let fd = self.fds.commit(r, handle);
+        let fd = self.fds.with(|f| f.commit(r, handle));
         vfs_trace!(
             "VFS_FD_OPEN tgid={} incarnation={} tid={} client_fd={} instance={} target={} backend_handle={}",
             session.thread_group_id,
@@ -737,10 +879,10 @@ impl Router {
             return;
         }
         // The client was not told: nothing may keep the backend handle.
-        let closed = match self.fds.close(session, fd) {
+        let closed = match self.fds.with(|f| f.close(session, fd)) {
             Ok(Some(c)) => {
                 let r = self.backend_close(io, mounts, c);
-                self.fds.close_settled(c, r.outcome);
+                self.fds.with(|f| f.close_settled(c, r.outcome));
                 Some(r.outcome)
             }
             _ => None,
@@ -762,10 +904,10 @@ impl Router {
 
     // ── fd operations ──────────────────────────────────────────────────────────────────────
 
-    fn read<I: RouterIo>(
-        &mut self,
+    fn read<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         session: SessionId,
         msg: &Message,
     ) -> Message {
@@ -801,20 +943,20 @@ impl Router {
         }
     }
 
-    fn grant<I: RouterIo>(
-        &mut self,
+    fn grant<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         session: SessionId,
         msg: &Message,
-    ) -> Message {
+    ) -> Answer {
         let Ok(args) = FileGrantRoArgs::decode(msg.as_slice()) else {
-            return error(VFS_OP_FILE_GRANT_RO, VFS_STATUS_ERR_CODEC, 0);
+            return error(VFS_OP_FILE_GRANT_RO, VFS_STATUS_ERR_CODEC, 0).into();
         };
         let (backend, handle, label) =
             match self.target(mounts, session, VFS_OP_FILE_GRANT_RO, args.fd) {
                 Ok(t) => t,
-                Err(reply) => return reply,
+                Err(reply) => return reply.into(),
             };
         let req = request(
             VFS_OP_FILE_GRANT_RO,
@@ -825,11 +967,12 @@ impl Router {
             fd: handle,
             requested: 0,
         };
-        self.grant_key = None;
-        match Self::forward(io, backend, label.as_str(), &req, expect) {
+        let mut grant_key = None;
+        let mut injection = None;
+        let reply = match Self::forward(io, backend, label.as_str(), &req, expect) {
             Forwarded::Ok { value, cap, .. } => {
                 if cap.is_some() {
-                    self.grant_key = Some((backend.instance, handle));
+                    grant_key = Some((backend.instance, handle));
                 }
                 vfs_trace!(
                     "VFS_FILE_GRANT_RO_RELAY client_fd={} backend_handle={} has_cap={}",
@@ -839,20 +982,13 @@ impl Router {
                 );
                 let mut echo_fd = args.fd;
                 if cap.is_some() && self.grant_injection_len == Some(value as u64) {
-                    self.grant_injection_seen += 1;
-                    match self.grant_injection_seen {
-                        1 => {
-                            self.pending_grant_injection =
-                                Some(GrantInjection::StaleReply { fd: args.fd })
-                        }
+                    let seen = self.grant_injection_seen.fetch_add(1, Relaxed) + 1;
+                    match seen {
+                        1 => injection = Some(GrantInjection::StaleReply { fd: args.fd }),
                         2 => echo_fd = args.fd.wrapping_add(1),
                         _ => {}
                     }
-                    yarm_user_rt::user_log!(
-                        "VFS_GRANT_INJECT_ARM seen={} len={}",
-                        self.grant_injection_seen,
-                        value
-                    );
+                    yarm_user_rt::user_log!("VFS_GRANT_INJECT_ARM seen={} len={}", seen, value);
                 }
                 completion(
                     VfsCompletion::ok(VFS_OP_FILE_GRANT_RO, value, echo_fd),
@@ -869,14 +1005,19 @@ impl Router {
             Forwarded::NotDelivered | Forwarded::NoReply => {
                 error(VFS_OP_FILE_GRANT_RO, VFS_STATUS_ERR_BACKEND, args.fd)
             }
+        };
+        Answer {
+            reply,
+            grant_key,
+            injection,
         }
     }
 
     /// The descriptor goes whatever the backend says (a failed close still releases the fd).
-    fn close<I: RouterIo>(
-        &mut self,
+    fn close<I: RouterIo, M: MountView>(
+        &self,
         io: &mut I,
-        mounts: &VfsMountTable,
+        mounts: &M,
         session: SessionId,
         caller_tid: u64,
         msg: &Message,
@@ -884,7 +1025,7 @@ impl Router {
         let Ok(args) = ReadWriteArgs::decode(msg.as_slice()) else {
             return error(VFS_OP_CLOSE, VFS_STATUS_ERR_CODEC, 0);
         };
-        let reply = match self.fds.close(session, args.fd) {
+        let reply = match self.fds.with(|f| f.close(session, args.fd)) {
             Err(_) => {
                 yarm_user_rt::user_log!(
                     "VFS_FD_BAD op={} fd={} tgid={} reason=unknown",
@@ -898,7 +1039,7 @@ impl Router {
             Ok(None) => completion(VfsCompletion::ok(VFS_OP_CLOSE, 0, args.fd), &[], None),
             Ok(Some(c)) => {
                 let r = self.backend_close(io, mounts, c);
-                self.fds.close_settled(c, r.outcome);
+                self.fds.with(|f| f.close_settled(c, r.outcome));
                 vfs_trace!(
                     "VFS_FD_CLOSE tgid={} tid={} client_fd={} instance={} backend_handle={} outcome={:?}",
                     session.thread_group_id,

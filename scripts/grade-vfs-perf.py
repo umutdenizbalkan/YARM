@@ -26,8 +26,9 @@ Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
   VFS      VFS's measured counters over each phase: requests equal the clients' requests, and one
            backend call, one backend receive and one client reply per request.
   TRACE    the trace mode the boot proves equals the one expected (--trace-expect):
-           `off`: VFS printed `VFS_REQUEST_TRACE mode=off`, made NO NR 15 call during any phase
-           (its own counter), and no per-request VFS marker lies inside a phase;
+           `off`: VFS printed `VFS_REQUEST_TRACE mode=off`, its NR 15 calls during a phase (its own
+           counter) are exactly the always-on recovery lines (RECOVERY) VFS's threads printed
+           there (normally none), and no per-request VFS marker lies inside a phase;
            `on`: `VFS_REQUEST_TRACE mode=on`, NR 15 calls and per-request markers in every phase;
            `ungated`: no mode line (a VFS from before the gate), and as `on` otherwise.
            With --binary-trace-strings N (the smoke counts the trace format strings in the built
@@ -44,6 +45,29 @@ Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
   LOST     no PRINTK_RECORDS_LOST where a phase's samples are logged or in the blocking section.
            A loss INSIDE a phase is reported (lost_in_phases), not failed: a phase's numbers come
            from the clients' and VFS's own counters, never from counting log lines.
+
+VFS-SESSION1 cross-mount progress (--progress-expect lanes|sync; `none` skips them, for a boot
+from before the witness):
+  PROGRESS_FORM  each held (VS1_PROGRESS_T/_D) and full-queue (VS1_FULL_T/_D) repetition is
+           well-formed whatever the dispatch: A acknowledged its held request, B's STATX and
+           fresh OPEN completed with status 0 and a descriptor (eventually), A's own request
+           completed (the hold value, for the held variant), the full-queue flood ended TimedOut
+           (`full=1`) after at least one accepted frame, and the recovery STATX of an ordinary
+           mount-A file after each succeeded.
+  PROGRESS `lanes`: B's two operations completed before the coordinator released A (held) and
+           before A's stall ended (full), without the watchdog, and each reached B's backend
+           (B's own OPENAT and STATX counts rose by exactly one); in the full variant VFS had a
+           backend send in progress (begun, not returned) while B was served, and A's request
+           completed only after A's stall. `sync`: the control — the same rule must fail, B
+           having waited for A.
+  F16      VFS's CNode occupancy (VS1_LEDGER_CNODE pid=<VFS>), net of the grant copies whose release
+           VFS reports parked at that checkpoint (vfs_parked=, VFS-LIFETIME1), is identical at every
+           abandon checkpoint (before, after each timeout round, before and after the exit round); the
+           kernel's dead-reply-slot count rose by at least the round's abandoned replies; every
+           round abandoned at least one request, and under `lanes` exactly the admission arithmetic
+           (7 requests to a held lane of 1 running + 4 waiting: 5 abandoned, 2 refused BUSY).
+  TRUNCATED  no witness line (VP1_*/VS1_*) fills the kernel's printk record (PRB_MSG_MAX = 192
+           bytes, `USER_LOG tid=<t> msg=` included): such a line was cut, and its tail fields lost.
 
 Output: per kind and concurrency, operations/s, bytes/s, p50/p99 latency and the sample count;
 per completed operation, VFS's NR 15 calls and IPC legs; the blocking repetitions.
@@ -65,10 +89,15 @@ REQUESTS = dict(statx=144, read=146, open=288, cal=0)
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
 HOLD_VALUE = 0x56503148
+PRB_MSG_MAX = 192  # src/kernel/printk.rs: one console record, the USER_LOG prefix included
 # The per-request VFS markers the trace gate covers (the routine success path).
 ROUTINE = ("VFS_RECV_GOT_MSG", "VFS_FORWARD_CALL", "VFS_BACKEND_REPLY", "VFS_ROUTE_LOOKUP",
            "VFS_FD_OPEN", "VFS_FD_CLOSE", "VFS_FD_STATE", "VFS_FILE_GRANT_RO_RELAY",
            "VFS_GRANT_HELD", "VFS_GRANT_RELEASE", "VFS_DIRFD_IGNORED")
+# VFS's always-on recovery lines (VFS.md §3.5): rare, not per request, and allowed inside a
+# trace-off phase as long as every NR 15 call VFS counted there is one of them.
+RECOVERY = ("VFS_GRANT_RELEASE_RETRY", "VFS_CLOSE_RETRY", "VFS_LANE_WAKE_STALLED",
+            "USER_RT_REPLY_SETTLED")
 
 
 def vp1_byte(f, off):
@@ -117,15 +146,22 @@ class Boot:
             if m:
                 self.user.append((i, m.group(1), m.group(2), kv(m.group(3))))
         self.vfs_tid = next((t for _, t, g, _ in self.user if g == "VFS_SRV_ENTRY"), None)
+        # VFS's threads: the dispatcher and every lane it started (VFS.md §3.6).
+        self.vfs_tids = {self.vfs_tid} | {f.get("tid") for _, _, g, f in self.user
+                                           if g == "VFS_LANE_START"}
 
     def tag(self, name, tid=None):
         return [(i, f) for i, t, g, f in self.user if g == name and (tid is None or t == tid)]
 
 
-def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, console_expect="any"):
+def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, console_expect="any",
+          progress_expect="none"):
     fails = []
     fail = lambda rule, why: fails.append((rule, why))
     b = Boot(lines)
+    for i, t, g, _ in b.user:
+        if g.startswith(("VP1_", "VS1_")) and len(lines[i].rstrip("\r\n")) >= PRB_MSG_MAX:
+            fail("TRUNCATED", f"line {i + 1}: {g} from tid {t} fills the {PRB_MSG_MAX}-byte record")
     out = {"phases": [], "blocks": [], "unloaded": [], "trace_mode": None, "console_mode": None}
     if core_rc not in (None, 0):
         fail("CORE", f"core smoke rc={core_rc}")
@@ -141,7 +177,16 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
             fail("PARAMS", f"workload differs from the pre-declared one: {bad}")
     seal = b.tag("VP1_SEAL", "1")
     if len(seal) != 1 or seal[0][1].get("result") != "ok" or seal[0][1].get("fails") != "0":
-        fail("SEAL", f"VP1_SEAL {seal[0][1] if seal else 'missing'}")
+        # Init's seal also counts its own progress checks; a seal that failed on those alone is
+        # the PROGRESS finding (graded there from the logged times), not a broken boot.
+        checks = {f.get("name") for _, f in b.tag("VP1_CHECK", "1") if f.get("ok") == "0"}
+        # Under the synchronous-router control A's own full-queue request also misses its window
+        # (VFS serves it only after the B requests queued behind it): `full_a` joins them there.
+        allowed = {"progress_b", "full_b"} | ({"full_a"} if progress_expect == "sync" else set())
+        if progress_expect != "none" and seal and checks and checks <= allowed:
+            fail("PROGRESS", f"init's seal failed on its progress checks {sorted(checks)}")
+        else:
+            fail("SEAL", f"VP1_SEAL {seal[0][1] if seal else 'missing'} failed checks {sorted(checks)}")
     lost = [i for i, l in enumerate(lines) if "PRINTK_RECORDS_LOST" in l]
 
     # trace mode
@@ -247,10 +292,12 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
                     if int(end.get(name, -1)) != vreq:
                         fail("VFS", f"{where}: {name}={end.get(name)} for {vreq} requests")
                 nr15 = int(end.get("vfs_nr15", -1))
-                markers = sum(1 for i, t, g, _ in b.user if lo < i < hi and t == b.vfs_tid and g in ROUTINE)
+                markers = sum(1 for i, t, g, _ in b.user if lo < i < hi and t in b.vfs_tids and g in ROUTINE)
+                recovery = [g for i, t, g, _ in b.user if lo < i < hi and t in b.vfs_tids and g in RECOVERY]
                 if trace_expect == "off":
-                    if nr15 != 0 or markers:
-                        fail("TRACE", f"{where}: trace off, but VFS made {nr15} NR 15 calls and "
+                    if nr15 != len(recovery) or markers:
+                        fail("TRACE", f"{where}: trace off, but VFS made {nr15} NR 15 calls "
+                                      f"({len(recovery)} always-on recovery lines {recovery}) and "
                                       f"{markers} per-request markers are in the phase")
                 elif vreq and (nr15 < vreq or not markers):
                     fail("TRACE", f"{where}: trace {trace_expect}, but VFS made {nr15} NR 15 calls "
@@ -282,7 +329,7 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
                     r=r, k=k, n=n, ops=ops, window_ns=window, samples_ns=lat, samples2_ns=lat2,
                     bytes=nbytes, requests=req, vfs=dict((x, int(end.get(x, -1))) for x in
                     ("vfs_req", "vfs_nr15", "vfs_nr6", "vfs_recv", "vfs_nr7", "vfs_sess", "vfs_live")),
-                    markers=markers, console_lines=len(inside), user_lines=user_lines,
+                    markers=markers, recovery=recovery, console_lines=len(inside), user_lines=user_lines,
                     sources=sources, suppressed=suppressed))
     out["lost_in_phases"] = in_phase_lost
     # blocking
@@ -312,7 +359,128 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
                                   b_after_release=int(b_done > rel_a),
                                   b_wait_ns=b_done - b_iss, b_done_minus_release_ns=b_done - rel_a,
                                   unloaded_ns=g(u, "lat")))
+    if progress_expect != "none":
+        grade_progress(b, progress_expect, fail, out)
     return fails, out
+
+
+LANE_QUEUE_DEPTH = 4
+ABANDON_SENT = 7
+
+
+def grade_progress(b, expect, fail, out):
+    out["progress"], out["full"], out["abandon"] = [], [], []
+    begin = b.tag("VS1_PROGRESS_BEGIN", "1")
+    if len(begin) != 1:
+        fail("PROGRESS_FORM", f"{len(begin)} VS1_PROGRESS_BEGIN lines")
+        return
+    reps = int(begin[0][1].get("reps", 0))
+    g = lambda f, k: int(f.get(k, -1))
+    rec = {f.get("rep") + f.get("mode"): f for _, f in b.tag("VS1_RECOVERY", "1")}
+    for kind, tname, dname in (("held", "VS1_PROGRESS_T", "VS1_PROGRESS_D"),
+                               ("full", "VS1_FULL_T", "VS1_FULL_D")):
+        # Each record is split over `part=` lines (the user log line is capped at 192 bytes);
+        # merge the parts per repetition.
+        ts, ds = {}, {}
+        for into, name in ((ts, tname), (ds, dname)):
+            for _, f in b.tag(name, "1"):
+                into.setdefault(f.get("rep"), {}).update(f)
+        for rep in range(reps):
+            s = str(rep)
+            where = f"{kind} rep={rep}"
+            if s not in ts or s not in ds:
+                fail("PROGRESS_FORM", f"{where}: missing {tname}/{dname}")
+                continue
+            t, d = ts[s], ds[s]
+            r = rec.get(s + kind)
+            # A repetition whose watchdog fired has B's (and, behind the synchronous router, A's)
+            # operations still outstanding: their statuses are the PROGRESS finding, not a
+            # malformed run. The structure (A at its backend, the recovery) is checked always.
+            waited = d.get("watchdog") == "1"
+            ok_form = (g(t, "at_backend" if kind == "full" else "a_at_backend") > 0
+                       and (waited or (d.get("statx_status") == "0" and d.get("open_status") == "0"
+                                       and g(d, "open_fd") > 0 and d.get("a_status") == "0"))
+                       and r is not None and r.get("status") == "0")
+            if kind == "held":
+                ok_form = ok_form and d.get("a_value") == str(HOLD_VALUE)
+            else:
+                ok_form = ok_form and d.get("full") == "1" and g(d, "flood_accepted") > 0
+            if not ok_form:
+                fail("PROGRESS_FORM", f"{where}: {d} recovery={r}")
+            if kind == "held":
+                served = (d.get("b_before_release") == "1" and d.get("watchdog") == "0"
+                          and g(t, "b_statx_done") < g(t, "release") and g(t, "b_open_done") < g(t, "release"))
+                row = dict(rep=rep, b_statx_ns=g(t, "b_statx_done") - g(t, "b_statx_issue"),
+                           b_open_ns=g(t, "b_open_done") - g(t, "b_open_issue"),
+                           release_minus_b_ns=g(t, "release") - max(g(t, "b_statx_done"), g(t, "b_open_done")),
+                           served_while_held=int(served), watchdog=g(d, "watchdog"))
+            else:
+                served = (d.get("b_before_stall_end") == "1" and d.get("watchdog") == "0"
+                          and 1 <= g(d, "vfs_in_send") < 2 ** 32 and d.get("a_after_stall_end") == "1")
+                row = dict(rep=rep, flood_accepted=g(d, "flood_accepted"), vfs_in_send=g(d, "vfs_in_send"),
+                           b_statx_ns=g(t, "b_statx_done") - g(t, "b_statx_issue"),
+                           b_open_ns=g(t, "b_open_done") - g(t, "b_open_issue"),
+                           stall_end_minus_b_ns=g(t, "stalled_until") - max(g(t, "b_statx_done"), g(t, "b_open_done")),
+                           served_while_full=int(served), watchdog=g(d, "watchdog"))
+            reached = d.get("b_openat_delta") == "1" and d.get("b_statx_delta") == "1"
+            row["reached_b"] = int(reached)
+            out["progress" if kind == "held" else "full"].append(row)
+            if expect in ("lanes", "sync") and not (served and reached):
+                fail("PROGRESS", f"{where}: B not served while A {'held' if kind == 'held' else 'was stalled with a full queue'} "
+                                 f"({ {k: d.get(k) for k in ('b_before_release', 'b_before_stall_end', 'watchdog', 'vfs_in_send', 'b_openat_delta', 'b_statx_delta') if k in d} })")
+    # F16
+    ab = b.tag("VS1_ABANDON_BEGIN", "1")
+    if len(ab) != 1:
+        fail("F16", f"{len(ab)} VS1_ABANDON_BEGIN lines")
+        return
+    vfs_pid = ab[0][1].get("vfs_tid")
+    occ, reclaimed, parked, cur_occ, cur_rec = [], [], [], {}, None
+    for i, l in enumerate(b.lines):
+        if "VS1_LEDGER_CNODE " in l:
+            f = kv(l[l.index("VS1_LEDGER_CNODE "):])
+            cur_occ[f.get("pid")] = int(f.get("occupied", -1))
+        elif "VS1_LEDGER " in l:
+            cur_occ = {}
+            cur_rec = int(kv(l[l.index("VS1_LEDGER "):]).get("dead_reply_slots_reclaimed", -1))
+        elif "msg=VS1_CHECKPOINT " in l:
+            f = kv(l[l.index("msg=VS1_CHECKPOINT ") + 4:])
+            occ.append((f.get("tag") + f.get("round", ""), cur_occ.get(vfs_pid)))
+            reclaimed.append(cur_rec)
+            parked.append(int(f.get("vfs_parked", -1)))
+            cur_occ, cur_rec = {}, None
+    rounds = {f.get("round"): f for _, f in b.tag("VS1_ABANDON", "1")}
+    tags = [t_ for t_, _ in occ]
+    want = ["abandon_before0"] + [f"abandon{r}" for r in range(len(rounds) - 1)] + \
+           ["abandon_exit_before0", "abandon_exit0"]
+    if tags != want or any(o is None for _, o in occ) or None in reclaimed or min(parked) < 0:
+        fail("F16", f"checkpoints {occ} (expected tags {want}) reclaimed={reclaimed} parked={parked}")
+        return
+    # A grant copy whose release VFS parked (VFS-LIFETIME1: a queued transfer still derived from
+    # it) occupies a slot until VFS's next request retries it; it is not a reply capability, and
+    # the checkpoint reports how many there were. The base is net of them.
+    base = occ[0][1] - parked[0]
+    for (tag, o_raw), rc0, rc1, pk in zip(occ[1:], reclaimed, reclaimed[1:], parked[1:]):
+        o = o_raw - pk
+        r = rounds.get(tag[len("abandon"):]) if tag.startswith("abandon") and tag[7:].isdigit() else None
+        # The exit round abandons two requests; behind the synchronous router the second (Y's,
+        # queued at VFS's endpoint when Y exits) never reaches VFS, so it leaves no reply slot.
+        exit_abandoned = 2 if expect == "lanes" else 1
+        abandoned = int(r.get("timed_out", -1)) if r else (exit_abandoned if tag == "abandon_exit0" else 0)
+        row = dict(tag=tag, vfs_occupied=o, base=base, parked=pk, reclaimed=rc1 - rc0, abandoned=abandoned)
+        if r:
+            row.update(sent=int(r.get("sent", -1)), busy=int(r.get("busy", -1)), other=int(r.get("other", -1)))
+        out["abandon"].append(row)
+        if o != base:
+            fail("F16", f"{tag}: VFS occupies {o} CNode slots net of {pk} parked grant releases, {base} before the abandon rounds "
+                        f"(kernel freed {rc1 - rc0} dead reply slots, {abandoned} replies abandoned)")
+        if rc1 - rc0 < abandoned:
+            fail("F16", f"{tag}: the kernel freed {rc1 - rc0} dead reply slots for {abandoned} abandoned replies")
+        if r:
+            if int(r.get("sent", -1)) != ABANDON_SENT or int(r.get("timed_out", 0)) < 1 or r.get("other") != "0":
+                fail("F16", f"{tag}: outcomes {r}")
+            if expect == "lanes" and (int(r.get("timed_out", -1)), int(r.get("busy", -1))) != \
+                    (1 + LANE_QUEUE_DEPTH, ABANDON_SENT - 1 - LANE_QUEUE_DEPTH):
+                fail("F16", f"{tag}: lanes admit 1 running + {LANE_QUEUE_DEPTH} waiting, got {r}")
 
 
 def summarize(out):
@@ -351,10 +519,31 @@ def report(rows, out):
               f"nr21_liveness/op={r['live_per_op']:.3f} console_lines/op={r['console_lines_per_op']:.1f} "
               f"user_log_lines/op={r['user_lines_per_op']:.2f} suppressed/op={r['suppressed_per_op']:.1f} "
               f"console_lines/sample={r['console_lines_per_sample']:.1f}")
+    # Residual console output inside the phases, by source, per VFS request (all phases).
+    agg, reqs = {}, 0
+    for p in out["phases"]:
+        reqs += p["vfs"]["vfs_req"]
+        for s, c in p.get("sources", {}).items():
+            agg[s] = agg.get(s, 0) + c
+    if agg and reqs:
+        top = sorted(agg.items(), key=lambda kv_: -kv_[1])[:8]
+        print("  residual_by_source/op " + " ".join(f"{s}={c / reqs:.3f}" for s, c in top))
     for bl in out["blocks"]:
         print(f"  block rep={bl['rep']} b_after_release={bl['b_after_release']} "
               f"b_wait={bl['b_wait_ns']} b_done-release={bl['b_done_minus_release_ns']} "
               f"unloaded={bl['unloaded_ns']}")
+    for p in out.get("progress", []):
+        print(f"  progress held rep={p['rep']} served_while_held={p['served_while_held']} reached_b={p['reached_b']} "
+              f"watchdog={p['watchdog']} b_statx={p['b_statx_ns']} b_open={p['b_open_ns']} "
+              f"release-b={p['release_minus_b_ns']}")
+    for p in out.get("full", []):
+        print(f"  progress full rep={p['rep']} served_while_full={p['served_while_full']} reached_b={p['reached_b']} "
+              f"watchdog={p['watchdog']} flood_accepted={p['flood_accepted']} vfs_in_send={p['vfs_in_send']} "
+              f"b_statx={p['b_statx_ns']} b_open={p['b_open_ns']} stall_end-b={p['stall_end_minus_b_ns']}")
+    for a in out.get("abandon", []):
+        print(f"  abandon {a['tag']} vfs_occupied={a['vfs_occupied']} base={a['base']} parked={a['parked']} "
+              f"dead_slots_freed={a['reclaimed']} abandoned={a['abandoned']} "
+              + " ".join(f"{k}={a[k]}" for k in ("sent", "busy", "other") if k in a))
 
 
 def load(path):
@@ -368,7 +557,7 @@ def load(path):
 
 # ── self-test ──────────────────────────────────────────────────────────────────────────────────
 
-def synthetic(trace="ungated", lat=1000, console="none"):
+def synthetic(trace="ungated", lat=1000, console="none", progress="none"):
     """A boot that satisfies every rule."""
     L = []
     if console != "none":
@@ -412,6 +601,52 @@ def synthetic(trace="ungated", lat=1000, console="none"):
         u(f"VP1_BLOCK_D rep={rep} released_at_a={t + 1010} a_done={t + 1100} b_done={t + 1200} "
           f"a_status=0 a_value={HOLD_VALUE} b_status=0 b_after_release=1")
         t += 10 ** 6
+    if progress != "none":
+        lanes = progress == "lanes"
+        u("VS1_PROGRESS_BEGIN reps=3 watchdog_ns=1000000000 stall_ns=1500000000 flood_max=256 b_tid=10008")
+        for rep in range(3):
+            bd = 100 if lanes else 2000
+            u(f"VS1_PROGRESS_T rep={rep} part=1 mode=held a_issue={t} a_at_backend={t + 10} "
+              f"b_statx_issue={t + 20} b_statx_done={t + bd}")
+            u(f"VS1_PROGRESS_T rep={rep} part=2 b_open_issue={t + 21} b_open_done={t + bd + 1} "
+              f"release={t + 1000} a_done={t + 1100}")
+            u(f"VS1_PROGRESS_D rep={rep} part=1 mode=held statx_status=0 open_status=0 open_fd=3 "
+              f"b_openat_delta={1 if lanes else 0} b_statx_delta={1 if lanes else 0}")
+            u(f"VS1_PROGRESS_D rep={rep} part=2 b_before_release={1 if lanes else 0} "
+              f"watchdog={0 if lanes else 1} a_status=0 a_value={HOLD_VALUE}")
+            u(f"VS1_RECOVERY rep={rep} mode=held sent=1 issue={t + 3000} done={t + 3100} lat=100 status=0")
+            t += 10 ** 6
+        for rep in range(3):
+            bd = 100 if lanes else 2000
+            u(f"VS1_FULL_T rep={rep} part=1 at_backend={t + 10} full_at={t + 15} a_issue={t + 16} "
+              f"b_statx_issue={t + 20} b_statx_done={t + bd}")
+            u(f"VS1_FULL_T rep={rep} part=2 b_open_issue={t + 21} b_open_done={t + bd + 1} "
+              f"stalled_until={t + 1500} a_done={t + 1600}")
+            u(f"VS1_FULL_D rep={rep} part=1 flood_accepted=7 full=1 flood_err=0 "
+              f"vfs_in_send={1 if lanes else 18446744073709551615} statx_status=0 open_status=0 open_fd=3")
+            u(f"VS1_FULL_D rep={rep} part=2 b_openat_delta={1 if lanes else 0} "
+              f"b_statx_delta={1 if lanes else 0} b_before_stall_end={1 if lanes else 0} a_after_stall_end=1 "
+              f"watchdog={0 if lanes else 1} a_status=0")
+            u(f"VS1_RECOVERY rep={rep} mode=full sent=1 issue={t + 3000} done={t + 3100} lat=100 status=0")
+            t += 10 ** 6
+        u("VS1_ABANDON_BEGIN rounds=3 per_client=3 timeout_ns=50000000 vfs_tid=10002")
+        rec = [0]
+
+        def cp(tag, rnd, freed=0):
+            rec[0] += freed
+            L.append(f"VS1_LEDGER tid=1 dead_reply_slots_reclaimed={rec[0]} cnodes=3 truncated=0")
+            for pid, o in (("1", 40), ("10002", 30), ("10006", 12)):
+                L.append(f"VS1_LEDGER_CNODE pid={pid} occupied={o}")
+            u(f"VS1_CHECKPOINT tag={tag} round={rnd} probe=refused vfs_parked=0")
+        cp("abandon_before", 0)
+        to, busy = (5, 2) if lanes else (7, 0)
+        for rnd in range(3):
+            cp("abandon", rnd, to)
+            u(f"VS1_ABANDON round={rnd} mode=timeout sent=7 timed_out={to} busy={busy} other=0 acked=1 released=1 "
+              f"vfs_nr7={to + busy} vfs_backend_calls={to}")
+        cp("abandon_exit_before", 0)
+        cp("abandon_exit", 0, 2)
+        u("VS1_ABANDON round=exit mode=exit x_tid=10020 y_tid=10021 x_sent=1 y_sent=1 acked=1 released=1")
     u("VP1_SEAL result=ok fails=0 b_tid=10008 a_tid=10006")
     return L
 
@@ -460,6 +695,20 @@ def self_test():
            "TRACE", "one per-request marker inside an off phase", trace="off")
     expect(False, [x.replace("vfs_nr15=0 ", "vfs_nr15=1 ", 1) for x in quiet], "TRACE",
            "one NR 15 call inside an off phase", trace="off")
+    # An always-on recovery line inside an off phase is accounted (VFS counted it), from the
+    # dispatcher or from a lane; a different one-line VFS output is not.
+    q = next(i for i, x in enumerate(quiet) if "VP1_PHASE_END r=2 k=read n=3" in x)
+    bumped = quiet[:q] + [quiet[q].replace("vfs_nr15=0 ", "vfs_nr15=1 ", 1)] + quiet[q + 1:]
+    lane = ["USER_LOG tid=10002 msg=VFS_LANE_START lane=1 tid=10040 reply_ep=65543 instance=3"]
+    for tid in ("10002", "10040"):
+        rec = [f"USER_LOG tid={tid} msg=VFS_GRANT_RELEASE_RETRY settled=1 parked=0"]
+        expect(True, lane + bumped[:q] + rec + bumped[q:], "TRACE",
+               f"an accounted recovery line from tid {tid} inside an off phase", trace="off")
+    expect(False, lane + bumped[:q] + ["USER_LOG tid=10002 msg=VFS_SRV_HEARTBEAT x=1"] + bumped[q:],
+           "TRACE", "an unaccounted VFS line inside an off phase", trace="off")
+    cut = "USER_LOG tid=1 msg=VS1_PROGRESS_T rep=0 part=1 x=" + "9" * 160
+    expect(False, synthetic("off")[:5] + [cut[:PRB_MSG_MAX]] + synthetic("off")[5:], "TRUNCATED",
+           "a witness line cut at the printk record size", trace="off")
     expect(False, synthetic("off"), "TRACE", "an off boot graded as ungated")
     f, _ = grade(synthetic("off"), 0, "off", 5)
     assert any(r == "TRACE" for r, _ in f), "an off binary with trace strings"
@@ -506,6 +755,76 @@ def self_test():
            "an OPEN phase short of a CLOSE")
     expect(False, [x.replace(f"kinds={KINDS_DECLARED}", "kinds=statx,read") for x in good], "PARAMS",
            "PERF1's kinds only")
+    # VFS-SESSION1: cross-mount progress.
+    def pexpect(ok, lines, rule, why, progress):
+        nonlocal n
+        n += 1
+        f, _ = grade(lines, 0, "off", None, "any", progress)
+        got = [r for r, _ in f]
+        if ok and f:
+            raise AssertionError(f"{why}: unexpected failures {f}")
+        if not ok and rule not in got:
+            raise AssertionError(f"{why}: expected {rule}, got {f}")
+        return got
+    lanes = synthetic("off", progress="lanes")
+    pexpect(True, lanes, None, "a good lanes boot", "lanes")
+    pexpect(True, synthetic("off"), None, "a boot from before the witness, not graded on it", "none")
+    pexpect(False, synthetic("off"), "PROGRESS_FORM", "no witness where one was expected", "lanes")
+    # The sync-router control fails PROGRESS, and only for B waiting (its runs are well-formed).
+    got = pexpect(False, synthetic("off", progress="sync"), "PROGRESS", "the synchronous router", "sync")
+    assert set(got) == {"PROGRESS"}, got
+    # ... also when init's own seal failed on exactly those checks.
+    sealed = [x.replace("VP1_SEAL result=ok fails=0", "VP1_SEAL result=fail fails=6") for x in synthetic("off", progress="sync")]
+    sealed.insert(-1, "USER_LOG tid=1 msg=VP1_CHECK name=progress_b ok=0")
+    sealed.insert(-1, "USER_LOG tid=1 msg=VP1_CHECK name=full_b ok=0")
+    got = pexpect(False, sealed, "PROGRESS", "the control's seal", "sync")
+    assert set(got) == {"PROGRESS"}, got
+    # As measured live: B's STATX still outstanding at the watchdog (status unset), A's full-queue
+    # request missing its window, init's seal failing on full_a too, and only X's reply abandoned
+    # in the exit round (Y's call never left VFS's queue). Still PROGRESS, and only PROGRESS.
+    live = [x.replace("statx_status=0 open_status=0 open_fd=3 b_openat_delta=0",
+                      "statx_status=18446744073709551615 open_status=0 open_fd=3 b_openat_delta=0", 1)
+            .replace("watchdog=1 a_status=0", "watchdog=1 a_status=18446744073709551615")
+            for x in sealed]
+    live = [x.replace("VP1_CHECK name=full_b ok=0", "VP1_CHECK name=full_b ok=0") for x in live]
+    k = next(i for i, x in enumerate(live) if "VP1_SEAL" in x)
+    live = live[:k] + ["USER_LOG tid=1 msg=VP1_CHECK name=full_a ok=0"] + live[k:]
+    got = pexpect(False, live, "PROGRESS", "the control as measured", "sync")
+    assert set(got) == {"PROGRESS"}, got
+    # ...but under lanes, A's own request missing its window is a broken seal.
+    assert "SEAL" in pexpect(False, live, "SEAL", "full_a under lanes", "lanes")
+    sealed.insert(-1, "USER_LOG tid=1 msg=VP1_CHECK name=recovery_a_ok ok=0")
+    pexpect(False, sealed, "SEAL", "a seal that failed on more than progress", "sync")
+    got = pexpect(False, synthetic("off", progress="sync"), "PROGRESS", "the synchronous router graded as lanes", "lanes")
+    pexpect(False, [x.replace("b_openat_delta=1", "b_openat_delta=0", 1) for x in lanes], "PROGRESS",
+            "an OPEN that never reached B's backend", "lanes")
+    pexpect(False, [x.replace("vfs_in_send=1 ", "vfs_in_send=0 ", 1) for x in lanes], "PROGRESS",
+            "no VFS sender parked on the full queue", "lanes")
+    pexpect(False, [x.replace("full=1 ", "full=0 ", 1) for x in lanes], "PROGRESS_FORM",
+            "a queue never proven full", "lanes")
+    pexpect(False, [x.replace("mode=held sent=1 issue", "mode=held sent=1 issue", 1).replace(
+        "lat=100 status=0", "lat=100 status=5", 1) if "VS1_RECOVERY rep=1 mode=held" in x else x for x in lanes],
+            "PROGRESS_FORM", "a failed recovery", "lanes")
+    # F16: one leaked slot; a freed count short of the abandoned replies; the wrong admission.
+    i = max(k for k, x in enumerate(lanes) if "VS1_LEDGER_CNODE pid=10002" in x)
+    pexpect(False, lanes[:i] + [lanes[i].replace("occupied=30", "occupied=32")] + lanes[i + 1:], "F16",
+            "VFS's CNode grew across the exit round", "lanes")
+    leak = []
+    for x in lanes:
+        m = re.search(r"dead_reply_slots_reclaimed=(\d+)", x)
+        leak.append(x.replace(m.group(0), "dead_reply_slots_reclaimed=0") if m else x)
+    pexpect(False, leak, "F16", "no dead slot freed", "lanes")
+    pexpect(False, [x.replace("busy=2 ", "busy=0 ") for x in lanes], "F16", "admission arithmetic", "lanes")
+    # A parked grant release accounts for exactly its own slot: one extra slot with one parked
+    # passes (at the exit round's first checkpoint, as measured), two extra with one parked do not.
+    j = next(k for k, x in enumerate(lanes) if "VS1_CHECKPOINT tag=abandon_exit_before" in x)
+    v = max(k for k in range(j) if "VS1_LEDGER_CNODE pid=10002" in lanes[k])
+    for extra, ok in ((31, True), (32, False)):
+        got = list(lanes)
+        got[v] = got[v].replace("occupied=30", f"occupied={extra}")
+        got[j] = got[j].replace("vfs_parked=0", "vfs_parked=1")
+        pexpect(ok, got, "F16", f"VFS at base+{extra - 30} with one parked grant release", "lanes")
+    pexpect(False, [x.replace(" vfs_parked=0", "") for x in lanes], "F16", "a checkpoint without vfs_parked", "lanes")
     print(f"grade-vfs-perf self-test ok ({n} cases)")
 
 
@@ -517,6 +836,7 @@ def main(argv):
     ap.add_argument("--core-rc", type=int)
     ap.add_argument("--trace-expect", choices=("on", "off", "ungated"), default="ungated")
     ap.add_argument("--console-expect", choices=("verbose", "quiet", "any"), default="any")
+    ap.add_argument("--progress-expect", choices=("lanes", "sync", "none"), default="none")
     ap.add_argument("--features", default="")
     ap.add_argument("--binary-trace-strings", type=int)
     ap.add_argument("--samples-out")
@@ -525,7 +845,8 @@ def main(argv):
     if a.self_test:
         self_test()
         return 0
-    fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings, a.console_expect)
+    fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings, a.console_expect,
+                       a.progress_expect)
     rows = summarize(out)
     report(rows, out)
     if a.samples_out:

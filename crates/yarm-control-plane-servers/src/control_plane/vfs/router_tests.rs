@@ -621,7 +621,7 @@ fn vc1c_backend_refusal_releases_the_reservation() {
     w.io.faults.push_back(Fault::NotDelivered);
     assert_eq!(w.open(P1, FILE_A), Err(VFS_STATUS_ERR_BACKEND));
     assert!(w.zero());
-    assert_eq!(w.router.unknown_backend_opens, 0);
+    assert_eq!(w.router.unknown_backend_opens(), 0);
     assert_eq!(w.open(P1, FILE_A), Ok(3));
 }
 
@@ -737,7 +737,7 @@ fn vc1c_malformed_or_missing_open_reply_is_counted_not_guessed() {
     assert_eq!(w.open(P1, FILE_A), Err(VFS_STATUS_ERR_BACKEND_MALFORMED));
     w.io.faults.push_back(Fault::NoReply);
     assert_eq!(w.open(P1, FILE_A), Err(VFS_STATUS_ERR_BACKEND));
-    assert_eq!(w.router.unknown_backend_opens, 2);
+    assert_eq!(w.router.unknown_backend_opens(), 2);
     assert!(w.zero());
     assert_eq!(w.calls(VFS_OP_CLOSE), 0, "no close by guess");
 }
@@ -961,7 +961,7 @@ fn vl1_a_relayed_grant_is_held_until_its_descriptor_closes() {
         w.io.relinquished.is_empty(),
         "delivered: held, the client's copy may be in flight"
     );
-    assert_eq!(w.router.held_grants.held(), 1);
+    assert_eq!(w.router.held_grants_held(), 1);
     // Another request is not the commit point.
     let _ = w.open(P1, FILE_B).unwrap();
     assert!(w.io.relinquished.is_empty());
@@ -971,8 +971,8 @@ fn vl1_a_relayed_grant_is_held_until_its_descriptor_closes() {
         alloc::vec![cap],
         "the close releases exactly that copy, once"
     );
-    assert_eq!(w.router.held_grants.held(), 0);
-    assert_eq!(w.router.grant_releases.parked(), 0);
+    assert_eq!(w.router.held_grants_held(), 0);
+    assert_eq!(w.router.grant_releases_parked(), 0);
 }
 
 #[test]
@@ -985,7 +985,7 @@ fn vl1_a_reclaimed_session_releases_the_grants_of_its_descriptors() {
     // The next request from anyone reclaims P2 and closes its descriptor at the backend.
     let _ = w.statx(P1, FILE_A);
     assert_eq!(w.io.relinquished, alloc::vec![cap]);
-    assert_eq!(w.router.held_grants.held(), 0);
+    assert_eq!(w.router.held_grants_held(), 0);
 }
 
 #[test]
@@ -1000,7 +1000,7 @@ fn vl1_a_refused_client_reply_releases_vfs_copy_at_once() {
         "the undelivered copy goes"
     );
     assert_eq!(
-        w.router.held_grants.held(),
+        w.router.held_grants_held(),
         0,
         "nothing held for a grant nobody received"
     );
@@ -1019,7 +1019,7 @@ fn vl1_a_rejected_backend_completion_releases_the_installed_cap_and_relays_none(
         alloc::vec![0x9_0000 + HANDLE_BASE],
         "the cap the kernel installed goes"
     );
-    assert_eq!(w.router.held_grants.held(), 0);
+    assert_eq!(w.router.held_grants_held(), 0);
 }
 
 #[test]
@@ -1031,14 +1031,14 @@ fn vl1_a_deferred_release_is_retried_at_the_next_request() {
     w.io.relinquish_answer
         .push_back(Err(yarm_user_rt::syscall::SyscallError::WouldBlock));
     assert_eq!(w.close(P1, fa), Ok(()));
-    assert_eq!(w.router.grant_releases.parked(), 1, "parked, not dropped");
+    assert_eq!(w.router.grant_releases_parked(), 1, "parked, not dropped");
     let _ = w.open(P1, FILE_B).unwrap();
     assert_eq!(
         w.io.relinquished,
         alloc::vec![cap, cap],
         "retried once at the next request"
     );
-    assert_eq!(w.router.grant_releases.parked(), 0);
+    assert_eq!(w.router.grant_releases_parked(), 0);
 }
 
 #[test]
@@ -1050,7 +1050,7 @@ fn vl1_a_full_table_releases_at_once() {
         let (_, _, cap) = grant(&mut w, P1, fa).unwrap();
         caps.push(cap.unwrap());
     }
-    assert_eq!(w.router.held_grants.held(), 16);
+    assert_eq!(w.router.held_grants_held(), 16);
     assert_eq!(
         w.io.relinquished,
         alloc::vec![caps[16]],
@@ -1079,5 +1079,5 @@ fn vl1_operations_without_a_grant_release_nothing() {
         request(VFS_OP_CLOSE, &ReadWriteArgs::new(fa, 0, 0).encode()),
     );
     assert!(w.io.relinquished.is_empty());
-    assert_eq!(w.router.held_grants.held(), 0);
+    assert_eq!(w.router.held_grants_held(), 0);
 }

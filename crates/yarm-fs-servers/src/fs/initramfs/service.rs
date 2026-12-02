@@ -159,7 +159,7 @@ fn grant_error_reply(reply_cap: u64, status: u32, fd: u64) {
         .expect("header");
     let reply = Message::with_header(0, 0, 0, None, &bytes[..len]).expect("completion");
     // SAFETY: reply_cap is the one-shot reply capability of the request being answered.
-    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) };
+    let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) };
 }
 
 pub fn run() {
@@ -262,7 +262,7 @@ pub fn run() {
                             "INITRAMFS_READ_BULK_UNSUPPORTED reason=nr27_removed_use_zc_grant"
                         );
                         let _ = unsafe {
-                            yarm_user_rt::syscall::ipc_reply(
+                            yarm_user_rt::syscall::ipc_reply_settled(
                                 reply_cap,
                                 &yarm_user_rt::ipc::Message::new(1, &[]).expect("err msg"),
                             )
@@ -355,7 +355,7 @@ pub fn run() {
                                                 )
                                                 .expect("completion fits one reply");
                                                 let delivered = unsafe {
-                                                    yarm_user_rt::syscall::ipc_reply(
+                                                    yarm_user_rt::syscall::ipc_reply_settled(
                                                         target_reply_cap,
                                                         &response,
                                                     )
@@ -445,7 +445,7 @@ pub fn run() {
                             .map(|a| a.fd);
                         // VFS-CORRECT1A: router-forwarded operations are answered with a payload completion.
                         let response = svc.handle_completion(msg);
-                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &response) };
+                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
                         if let Some(handle) = closing {
                             held_grants.close(handle, |cap| {
                                 let step = grant_releases

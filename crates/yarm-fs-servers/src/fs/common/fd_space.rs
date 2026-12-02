@@ -351,10 +351,18 @@ impl FdSpace {
 
     /// The next undelivered backend close to retry (same instance, same handle), if any.
     pub fn next_retry(&mut self) -> Option<BackendClose> {
+        self.next_retry_where(|_| true)
+    }
+
+    /// VFS-SESSION1 — [`Self::next_retry`] restricted to backend instances `owns` accepts: a VFS
+    /// lane retries only the closes of the backends it serves, so a stalled backend's close never
+    /// holds up another mount.
+    pub fn next_retry_where(&mut self, owns: impl Fn(u64) -> bool) -> Option<BackendClose> {
         for (i, slot) in self.pending.iter_mut().enumerate() {
             if let Some(p) = slot.as_mut()
                 && p.kind == PendingKind::Retry
                 && !p.in_flight
+                && owns(p.backend.instance)
             {
                 p.in_flight = true;
                 return Some(BackendClose {

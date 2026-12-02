@@ -405,6 +405,75 @@ while backend `/ram/` holds a request completes only after that request is relea
 baseline VFS-SESSION1 is compared against. The measured numbers, the workload and how to repeat
 them are recorded in `doc/KERNEL_UNLOCKING.md` (VFS-PERF1).
 
+### 3.6 Bounded dispatch: per-mount lanes (VFS-SESSION1, findings F12, F16, F18)
+
+VFS-SESSION1 replaces the synchronous loop for every mount that has a lane. Implementation:
+`control_plane/vfs/lanes.rs` (lanes, admission, outbox), `service.rs` (`dispatch`, `run`).
+
+**Shape.** VFS's main thread is the **dispatcher**: the only thread that receives client requests
+and the only thread that replies to clients; it never makes an NR 6. Each **lane** is a VFS thread
+(NR 11) with a reply endpoint of its own; it runs the router for one request at a time and makes
+that request's backend calls (NR 6, then a blocking receive on its own endpoint). ABI v16 creates
+endpoints only at spawn, so the endpoints come from there:
+
+| lane | reply endpoint | serves |
+|---|---|---|
+| 1.. | the mount backend's spare reply endpoint (ramfs makes no calls of its own), donated as a RECEIVE capability: init asks the backend (`VFS_BACKEND_OP_LANE_EP`, init only, once) and stages it with the prefix (`VFS_OP_MOUNT_STAGE_LANE`); VFS starts the lane when it commits that prefix | that mount |
+| 0 | VFS's own reply endpoint | mounts with no lane (initramfs, devfs) and every mount commit's handshake |
+
+Lane 0 starts at the first mount commit, before that commit's handshake, once the administrator
+has given VFS a SEND capability to its own endpoint (`VFS_OP_ADMIN_SELF_SEND`, sent by init right
+after VFS's spawn): from then on only lane 0 ever calls through VFS's reply endpoint. Until then
+(and always under the `vfs-nc-sync-router` control) VFS serves requests synchronously as in §3.5.
+
+**Admission and backpressure.** The dispatcher resolves the caller's session (NR 21) and the
+request's mount instance (by path, or by descriptor), and admits it to that instance's lane: one
+running plus `LANE_QUEUE_DEPTH` (4) waiting. A full lane answers `VFS_STATUS_ERR_BUSY` (11) at once,
+from the dispatcher; other lanes are unaffected. Requests that name no backend (an unknown session,
+an unknown descriptor) are answered on the dispatcher. A lane parked on a full backend endpoint
+(NR 6 has no send timeout, F18) or on a held reply parks only its own mount.
+
+**Binding.** A job carries the authenticated caller (`SessionId`: thread group and incarnation, from
+NR 21 on the request's reply capability), the exact one-shot reply capability the dispatcher
+received, the mount instance it was admitted for, and a request generation (monotonic per VFS). A
+lane that finds the instance no longer its own (the mount was replaced between admission and
+execution) answers `BUSY` without touching any backend, and the client's retry is routed afresh.
+
+**Settlement, exactly once.** The lane never replies itself: it posts the reply (capability and
+message) to its outbox and wakes the dispatcher with a timed NR 1 to VFS's own endpoint, re-sent
+until one is delivered or the outbox was drained on another message's account (the endpoint is
+synchronous: a wake that times out is not queued). The dispatcher drains every outbox after each
+message it receives: one NR 7 per posted reply, its outcome returned to the lane, which then takes
+its next job. A reply refused because the client has gone (its deadline expired, or it exited) is
+a settled request: the router's own failure path runs (an OPEN is rolled back, §3.3), and the kernel
+frees the dead reply capability (F16, below). Servers on this path (VFS, ramfs, initramfs, devfs)
+reply through `ipc_reply_settled`, which retries the kernel's `WouldBlock` ("not now": the caller
+has not blocked yet) instead of dropping the reply.
+
+**Housekeeping and deferred closes.** The router's housekeeping (dead-session reclaim, pending
+backend-close retries) runs on the lane serving the request, and closes only backends that lane
+owns (`owns_instance`); another lane's closes stay pending (`NotDelivered`) for that lane. A session
+with a job in flight on any lane (`session_busy`) is never reclaimed.
+
+**F16.** Before VFS-SESSION1 every reply refused because its record was settled left a dead reply
+capability in VFS's CNode; a server answering abandoned requests lost a slot per request. The kernel
+now frees that slot on the refusal (`doc/KERNEL_UNLOCKING.md`, VFS-SESSION1 (2a/3)).
+
+**Live witness** (`scripts/qemu-vfs-perf-smoke.sh`, graded by `scripts/grade-vfs-perf.py`): with
+backend A holding a request (A acknowledges it), mount B completes its STATX and a fresh OPEN that
+reaches B's backend (B's own OPENAT count rises) before the coordinator (init) releases A; the same
+with A's endpoint provably full and VFS's sender to A parked on it (`VS1_FULL`); a fresh STATX of A
+after each (recovery); and abandon rounds that keep VFS's CNode occupancy flat (`VS1_LEDGER_CNODE`).
+The `vfs-nc-sync-router` image fails the PROGRESS rule and only it.
+
+**Grant releases under lanes.** A relayed grant reply can now reach its client before the client
+blocks on its reply endpoint; the kernel then queues it (`QueueUnblocked`), and until the client's
+receive materializes it, NR 22 on VFS's copy answers `WouldBlock`. VFS parks that release and retries
+it at its next request, exactly as VFS-LIFETIME1 specifies (`VFS_GRANT_RELEASE_RETRY`, an always-on
+line that can therefore appear inside a measured phase). The witness's ledger checkpoints read VFS's
+parked count from its counter query and account those slots separately: they are grant copies, not
+reply capabilities.
+
 ---
 
 ## 4. Fd / mount table semantics

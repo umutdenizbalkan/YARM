@@ -15,6 +15,8 @@ macro_rules! vfs_trace {
     };
 }
 
+pub(crate) mod lanes;
+pub(crate) mod locked;
 pub mod mount_table;
 pub mod path;
 pub(crate) mod router;

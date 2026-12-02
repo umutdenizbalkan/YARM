@@ -182,6 +182,24 @@ pub(crate) fn print_ledger(ledger: &StorageLedger, event: &str, tid: u64) {
     }
 }
 
+/// VFS-SESSION1 (`vfs-perf-witness`, default off): every process CNode's occupied slots and the
+/// kernel's count of freed dead reply slots, at init's NR 22 checkpoint probe. The lines bypass the
+/// quiet console (they are the F16 measurement, taken outside every timed phase).
+#[cfg(all(feature = "vfs-perf-witness", not(feature = "hosted-dev")))]
+pub(crate) fn print_vs1_cnodes_split(shared: &crate::runtime::SharedKernel, tid: u64) {
+    let ledger = ledger_split(shared);
+    crate::yarm_log_always!(
+        "VS1_LEDGER tid={} dead_reply_slots_reclaimed={} cnodes={} truncated={}",
+        tid,
+        super::DEAD_REPLY_SLOTS_RECLAIMED.load(core::sync::atomic::Ordering::Relaxed),
+        ledger.cnode_count,
+        u8::from(ledger.truncated)
+    );
+    for c in &ledger.cnodes[..ledger.cnode_count] {
+        crate::yarm_log_always!("VS1_LEDGER_CNODE pid={} occupied={}", c.pid, c.occupied);
+    }
+}
+
 /// `storage-transport-witness`: print the ledger after `event` by `tid`.
 #[cfg(all(feature = "storage-transport-witness", not(feature = "hosted-dev")))]
 pub(crate) fn print_ledger_split(shared: &crate::runtime::SharedKernel, event: &str, tid: u64) {
