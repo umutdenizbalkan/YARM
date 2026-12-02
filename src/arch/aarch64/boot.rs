@@ -7597,56 +7597,62 @@ extern "C" fn yarm_aarch64_vector_entry(kind: u64, frame: *mut Aarch64VectorFram
     if frame.spsr_el1 & 0x1F == 0 {
         user_fpu_load_for_return(frame, trap_cpu, resume_owner);
     }
-    match kind {
-        1 => crate::arch::aarch64::console::write_line(
-            "YARM_AARCH64_EXCEPTION_KIND sync_current_sp0",
-        ),
-        2 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND irq_current_sp0")
+    // VFS-SESSION1: one console line per exception is the AArch64 kernel's highest-volume
+    // diagnostic; the quiet benchmark console suppresses it before any write, and counts it.
+    if crate::kernel::printk::CONSOLE_QUIET {
+        crate::kernel::printk::note_quiet_suppressed();
+    } else {
+        match kind {
+            1 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND sync_current_sp0",
+            ),
+            2 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND irq_current_sp0",
+            ),
+            3 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND fiq_current_sp0",
+            ),
+            4 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND serr_current_sp0",
+            ),
+            5 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND sync_current_spx",
+            ),
+            6 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND irq_current_spx",
+            ),
+            7 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND fiq_current_spx",
+            ),
+            8 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND serr_current_spx",
+            ),
+            9 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND sync_lower_a64",
+            ),
+            10 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND irq_lower_a64",
+            ),
+            11 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND fiq_lower_a64",
+            ),
+            12 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND serr_lower_a64",
+            ),
+            13 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND sync_lower_a32",
+            ),
+            14 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND irq_lower_a32",
+            ),
+            15 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND fiq_lower_a32",
+            ),
+            16 => crate::arch::aarch64::console::write_line(
+                "YARM_AARCH64_EXCEPTION_KIND serr_lower_a32",
+            ),
+            _ => crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND unknown"),
         }
-        3 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND fiq_current_sp0")
-        }
-        4 => crate::arch::aarch64::console::write_line(
-            "YARM_AARCH64_EXCEPTION_KIND serr_current_sp0",
-        ),
-        5 => crate::arch::aarch64::console::write_line(
-            "YARM_AARCH64_EXCEPTION_KIND sync_current_spx",
-        ),
-        6 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND irq_current_spx")
-        }
-        7 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND fiq_current_spx")
-        }
-        8 => crate::arch::aarch64::console::write_line(
-            "YARM_AARCH64_EXCEPTION_KIND serr_current_spx",
-        ),
-        9 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND sync_lower_a64")
-        }
-        10 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND irq_lower_a64")
-        }
-        11 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND fiq_lower_a64")
-        }
-        12 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND serr_lower_a64")
-        }
-        13 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND sync_lower_a32")
-        }
-        14 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND irq_lower_a32")
-        }
-        15 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND fiq_lower_a32")
-        }
-        16 => {
-            crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND serr_lower_a32")
-        }
-        _ => crate::arch::aarch64::console::write_line("YARM_AARCH64_EXCEPTION_KIND unknown"),
     }
 }
 

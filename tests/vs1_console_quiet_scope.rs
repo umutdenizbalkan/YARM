@@ -227,3 +227,30 @@ fn the_quiet_console_is_off_by_default_and_only_the_quiet_profile_builds_it() {
         assert!(!s.contains("console-quiet"), "{smoke}");
     }
 }
+
+/// The AArch64 exception vector writes a `YARM_AARCH64_EXCEPTION_KIND` line per exception straight
+/// to the console (not through `yarm_log!`); measured as the quiet AArch64 benchmark's main
+/// residual (11.4 lines per operation). It is gated by the same constant, so a quiet image prints
+/// none of them and counts each, and every other image prints them unchanged.
+#[test]
+fn the_aarch64_exception_kind_lines_are_behind_the_quiet_gate() {
+    let src = fs::read_to_string(Path::new(ROOT).join("src/arch/aarch64/boot.rs")).expect("boot.rs");
+    let first = src
+        .find("\"YARM_AARCH64_EXCEPTION_KIND ")
+        .expect("the exception-kind lines");
+    let gate = src[..first]
+        .rfind("if crate::kernel::printk::CONSOLE_QUIET {")
+        .expect("a quiet gate before them");
+    let quiet_branch = &src[gate..first];
+    let gated = &quiet_branch[..quiet_branch.find("} else {").expect("the verbose branch")];
+    assert!(gated.contains("note_quiet_suppressed()"), "a suppressed line is counted");
+    assert!(
+        !gated.contains("write_line("),
+        "the quiet branch writes nothing (the gate is the closest one before the lines)"
+    );
+    assert_eq!(
+        src.matches("\"YARM_AARCH64_EXCEPTION_KIND ").count(),
+        17,
+        "the sixteen vector kinds and the unknown kind, all in the gated block"
+    );
+}
