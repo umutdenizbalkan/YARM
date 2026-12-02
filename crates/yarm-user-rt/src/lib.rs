@@ -668,6 +668,8 @@ pub mod syscall {
         }
     }
 
+    /// A blocking receive. `Ok(None)` is no longer produced (see [`ipc_recv_v2`]); the type is
+    /// kept for its callers.
     #[inline]
     pub unsafe fn ipc_recv(ep_cap: u64) -> core::result::Result<Option<Message>, SyscallError> {
         match unsafe { ipc_recv_v2(ep_cap) }? {
@@ -702,28 +704,42 @@ pub mod syscall {
             core::mem::size_of::<IpcRecvMetaV2>(),
             SYSCALL_RECV_MAP_INTENT_DEFAULT,
         ];
-        // SAFETY: Uses architecture syscall ABI to enter kernel.
-        let ret = unsafe { crate::arch::raw_syscall(SYSCALL_IPC_RECV_NR, args) };
-        #[cfg(target_arch = "x86_64")]
-        if ret.error != 0 {
-            let err = decode_syscall_error(ret.error);
-            return if matches!(err, SyscallError::WouldBlock) {
-                Ok(None)
-            } else {
-                Err(err)
-            };
+        // VFS-SESSION1 (VS1-K1): a blocking receive the kernel ends WITHOUT a delivery answers
+        // `WouldBlock`. That happens only when a concurrent send or queued reply took this thread
+        // as the endpoint's waiter while the message went onto the endpoint's queue; the kernel's
+        // contract (`wake_waiter_for_endpoint_split`, `wake_taken_endpoint_waiter_split`) is that
+        // the receiver receives again and finds it. This is the runtime's half of that contract:
+        // a caller waiting for its reply must not read "nothing" and abandon the call, which
+        // would leave the reply queued for its NEXT call.
+        loop {
+            // SAFETY: Uses architecture syscall ABI to enter kernel.
+            let ret = unsafe { crate::arch::raw_syscall(SYSCALL_IPC_RECV_NR, args) };
+            #[cfg(target_arch = "x86_64")]
+            let failed = (ret.error != 0).then(|| decode_syscall_error(ret.error));
+            #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
+            let failed =
+                (ret.ret0 != 0 && meta.status == u64::MAX).then(|| decode_syscall_error(ret.ret0));
+            match failed {
+                None => return decode_recv_meta_v2(&meta, &payload).map(Some),
+                Some(err) if recv_again_after(err) => {
+                    RECV_UNDELIVERED_RETRIES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                    let _ = yield_now();
+                }
+                Some(err) => return Err(err),
+            }
         }
-        #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
-        if ret.ret0 != 0 && meta.status == u64::MAX {
-            let err = decode_syscall_error(ret.ret0);
-            return if matches!(err, SyscallError::WouldBlock) {
-                Ok(None)
-            } else {
-                Err(err)
-            };
-        }
-        decode_recv_meta_v2(&meta, &payload).map(Some)
     }
+
+    /// VS1-K1: whether a blocking receive that failed with `err` is to be issued again — only
+    /// the kernel's "woken without a delivery" answer, `WouldBlock`.
+    pub fn recv_again_after(err: SyscallError) -> bool {
+        matches!(err, SyscallError::WouldBlock)
+    }
+
+    /// VS1-K1: how many times [`ipc_recv_v2`] received again after an undelivered wake,
+    /// process-wide.
+    pub static RECV_UNDELIVERED_RETRIES: core::sync::atomic::AtomicU64 =
+        core::sync::atomic::AtomicU64::new(0);
 
     /// The pure half of [`ipc_recv_v2`]: turn the kernel's out-metadata and payload buffer into a
     /// [`ReceivedMessage`]. `cap_id` is carried full width (VFS-CORRECT1B: it used to be cut to
@@ -1782,6 +1798,43 @@ pub mod syscall {
             return Err(decode_syscall_error(ret.ret0));
         }
         Ok((ret.ret1 as u64, ret.ret2 as u64, ret.ret0 as u64))
+    }
+
+    /// VFS-SESSION1 (VS1-K1) — the runtime half of the kernel's undelivered-wake contract.
+    #[cfg(test)]
+    mod vs1_k1_recv_again_tests {
+        use super::*;
+
+        #[test]
+        fn only_the_undelivered_answer_receives_again() {
+            assert!(recv_again_after(SyscallError::WouldBlock));
+            for other in [
+                SyscallError::TimedOut,
+                SyscallError::WrongObject,
+                SyscallError::InvalidCapability,
+                SyscallError::MissingRight,
+            ] {
+                assert!(
+                    !recv_again_after(other),
+                    "{other:?} is returned to the caller"
+                );
+            }
+        }
+
+        /// From source: the blocking receive loops on the undelivered answer and never hands its
+        /// caller `Ok(None)` (which a reply waiter reads as "no reply" and abandons its call).
+        #[test]
+        fn the_blocking_receive_receives_again_and_never_answers_none() {
+            let src = include_str!("lib.rs");
+            let body = src
+                .split("pub unsafe fn ipc_recv_v2(\n")
+                .nth(1)
+                .expect("ipc_recv_v2");
+            let body = &body[..body.find("\n    }\n").expect("its end")];
+            assert!(body.contains("loop {"));
+            assert!(body.contains("Some(err) if recv_again_after(err) =>"));
+            assert!(!body.contains("Ok(None)"));
+        }
     }
 
     /// VFS-CORRECT1B — capability identities above `u32::MAX` survive every user-runtime decode.

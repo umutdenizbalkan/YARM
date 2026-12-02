@@ -15609,42 +15609,65 @@ impl SharedKernel {
     ) -> Result<(), KernelError> {
         let waiter = self.with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(endpoint_idx));
         if let Some(waiter) = waiter {
-            let republished = self.with_task_tcbs_split_mut(|tcbs| {
-                let Some(tcb) = tcbs
-                    .iter_mut()
-                    .flatten()
-                    .find(|t| t.tid == waiter.tid && t.asid == Some(waiter.asid))
-                else {
-                    return false;
-                };
-                let receiving = matches!(
-                    tcb.status,
-                    crate::kernel::task::TaskStatus::Blocked(
-                        crate::kernel::task::WaitReason::EndpointReceive(_)
-                    )
-                );
-                let recv_v2 = tcb.blocked_recv_state.as_ref().is_some_and(|state| {
-                    state.recv_abi == crate::kernel::task::RecvAbiVariant::RecvV2
-                });
-                if !(receiving && recv_v2) {
-                    return false;
-                }
-                crate::kernel::boot::publish_blocked_recv_timeout_result_with_identity(
-                    tcb,
-                    crate::kernel::syscall::SyscallError::WouldBlock.code() as u64,
-                    waiter.tid.0,
-                    waiter.asid,
-                );
-                true
-            });
-            crate::yarm_log!(
-                "SCHED_WAKE tid={} undelivered_recv_v2={}",
-                waiter.tid.0,
-                u8::from(republished)
-            );
-            self.wake_tid_to_runnable_split(cpu, waiter.tid)?;
+            self.wake_taken_endpoint_waiter_split(cpu, waiter)?;
         }
         Ok(())
+    }
+
+    /// VFS-SESSION1 (VS1-K1) — the wake half of [`Self::wake_waiter_for_endpoint_split`], for a
+    /// waiter some other owner already TOOK from the waiter table in the same acquisition that
+    /// queued a message on its endpoint (the queued NR 7 commit, `commit_queued_reply_split`).
+    ///
+    /// The taken waiter is blocked in its receive, or still finishing that block on its own CPU,
+    /// with nothing delivered into it: the message is on the endpoint's queue. So it is woken
+    /// exactly as an undelivered waiter is woken: a recv-v2 waiter (exact `{tid, asid}`, still
+    /// blocked in that receive) first has the canonical `WouldBlock` published into its saved
+    /// context, so its runtime receives again and finds the queued message; then
+    /// `wake_tid_to_runnable_split` makes it `Runnable` and places it. A bare scheduler enqueue
+    /// is not a wake: it leaves the status `Blocked`, which the dispatcher refuses
+    /// (`BlockedUnfinalized`), and the receiver — already out of the waiter table — is then never
+    /// woken by anyone.
+    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
+    pub(crate) fn wake_taken_endpoint_waiter_split(
+        &self,
+        cpu: CpuId,
+        waiter: crate::kernel::boot::ReceiverWaiterIdentity,
+    ) -> Result<(), KernelError> {
+        let republished = self.with_task_tcbs_split_mut(|tcbs| {
+            let Some(tcb) = tcbs
+                .iter_mut()
+                .flatten()
+                .find(|t| t.tid == waiter.tid && t.asid == Some(waiter.asid))
+            else {
+                return false;
+            };
+            let receiving = matches!(
+                tcb.status,
+                crate::kernel::task::TaskStatus::Blocked(
+                    crate::kernel::task::WaitReason::EndpointReceive(_)
+                )
+            );
+            let recv_v2 = tcb
+                .blocked_recv_state
+                .as_ref()
+                .is_some_and(|state| state.recv_abi == crate::kernel::task::RecvAbiVariant::RecvV2);
+            if !(receiving && recv_v2) {
+                return false;
+            }
+            crate::kernel::boot::publish_blocked_recv_timeout_result_with_identity(
+                tcb,
+                crate::kernel::syscall::SyscallError::WouldBlock.code() as u64,
+                waiter.tid.0,
+                waiter.asid,
+            );
+            true
+        });
+        crate::yarm_log!(
+            "SCHED_WAKE tid={} undelivered_recv_v2={}",
+            waiter.tid.0,
+            u8::from(republished)
+        );
+        self.wake_tid_to_runnable_split(cpu, waiter.tid)
     }
 
     /// 199G-C4 §3 — the OFF-LOCK waiting-receiver enqueue: the split entry to THE policy the

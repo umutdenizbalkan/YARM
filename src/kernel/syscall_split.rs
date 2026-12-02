@@ -9857,8 +9857,23 @@ fn nr7_queued_reply_lane(
             // A receiver that blocked between classification and commit was taken out of
             // the waiter table by the commit, so waking it is this transaction's to do —
             // the same contract the broad path's `SchedulerWakePlain::Wake` carries.
-            if let Some(w) = woken {
-                shared.sr_enqueue_committed_receiver_split(w.tid.0, None);
+            //
+            // VFS-SESSION1 (VS1-K1): through the undelivered-waiter wake, not a bare scheduler
+            // enqueue. The message is on the endpoint's queue, not in the receiver's frame, so a
+            // recv-v2 receiver is told `WouldBlock` (it receives again and finds the reply) and is
+            // made `Runnable` before it is placed. The bare enqueue left it `Blocked` — refused
+            // by the dispatcher — and, being out of the waiter table, it was never woken again:
+            // a call whose reply was accepted (NR 7 returned `Ok`) and never received.
+            if let Some(w) = woken
+                && let Err(err) = shared.wake_taken_endpoint_waiter_split(cpu, w)
+            {
+                crate::yarm_log!(
+                    "IPC_REPLY_QUEUED_WAKE_FAILED record_index={} record_generation={} caller_tid={} err={:?}",
+                    rec_idx,
+                    rec_gen,
+                    w.tid.0,
+                    err
+                );
             }
             // U9-IPC-RESIDUAL1 §1 — COUNT THE TERMINAL. This lane applied its disposition
             // without recording it, so every successful queued reply was an attempt with no

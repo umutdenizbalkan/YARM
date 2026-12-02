@@ -133431,16 +133431,24 @@ mod u3_ordinary_cap_sender_wake {
         );
         // The third caller is the off-lock counterpart of `wake_waiter_for_endpoint`, and it
         // wakes only AFTER releasing rank 3, exactly as the broad owner documents it must.
+        // VFS-SESSION1 (VS1-K1): its wake half is `wake_taken_endpoint_waiter_split`, which the
+        // queued NR 7 lane also uses for the waiter its commit took; the body is still one.
         let epw = body_of("pub(crate) fn wake_waiter_for_endpoint_split");
         let take = epw
             .find("with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(")
             .expect("rank-3 take");
         let wake = epw
-            .find("self.wake_tid_to_runnable_split(")
-            .expect("the shared wake");
+            .find("self.wake_taken_endpoint_waiter_split(")
+            .expect("the taken-waiter wake");
         assert!(
             take < wake,
             "the waiter is taken under rank 3, then woken with rank 3 released"
+        );
+        let taken = body_of("pub(crate) fn wake_taken_endpoint_waiter_split");
+        assert!(taken.contains("self.wake_tid_to_runnable_split(cpu, waiter.tid)"));
+        assert!(
+            !taken.contains("with_ipc_split_mut"),
+            "the taken-waiter wake acquires no rank 3: its waiter was taken already"
         );
         // The blocked-waiter completion still binds the CPU itself — it must not bind twice.
         let bw = body_of("pub(crate) fn complete_blocked_waiter_delivery_split");
@@ -203438,6 +203446,99 @@ mod ap_sched1 {
             1,
             "and it is woken"
         );
+    }
+
+    /// VFS-SESSION1 (VS1-K1) — **a waiter the queued NR 7 commit took is woken, not merely
+    /// enqueued.** The commit takes a receiver that registered between the replier's
+    /// classification and its commit, in the same acquisition that queues the reply on the
+    /// endpoint. Woken through the undelivered-waiter wake it is `Runnable`, told `WouldBlock`
+    /// (so its runtime receives again and finds the queued reply) and placed once.
+    #[test]
+    fn vs1_k1_a_waiter_taken_by_the_queued_reply_commit_is_woken_with_would_block() {
+        let k = SharedKernel::new(Bootstrap::init().expect("init"));
+        let (endpoint_idx, asid) = blocked_receiver(&k, 84, true);
+        // What `enqueue_reply_into_endpoint_locked` does inside the commit: the reply joins the
+        // endpoint's queue and the waiter is taken, in one rank-3 acquisition.
+        let taken = k
+            .with_ipc_split_mut(|ipc| {
+                crate::kernel::boot::enqueue_reply_into_endpoint_locked(
+                    ipc,
+                    endpoint_idx,
+                    Message::new(9, b"ok").expect("reply"),
+                )
+            })
+            .expect("queued")
+            .expect("the receiver that blocked in between is taken");
+        assert_eq!(
+            taken,
+            crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(84), asid)
+        );
+        k.wake_taken_endpoint_waiter_split(CPU0, taken)
+            .expect("wake");
+        k.with(|s| {
+            s.with_tcb_mut(84, |tcb| {
+                assert_eq!(tcb.status, TaskStatus::Runnable, "made runnable");
+                let done = tcb
+                    .pending_syscall_completion
+                    .expect("a completion is parked");
+                assert_eq!(
+                    done.result,
+                    crate::kernel::syscall::SyscallError::WouldBlock.code() as u64,
+                    "told to receive again"
+                );
+            })
+        });
+        assert_eq!(k.with(|s| s.runnable_count_on_cpu(CPU0)), 1, "placed once");
+    }
+
+    /// VS1-K1 baseline (the defect's shape, kept as a reproducer): the bare scheduler enqueue the
+    /// queued lane used places the taken receiver but leaves it `Blocked` with no completion —
+    /// a state the dispatcher refuses (`BlockedUnfinalized`) and that nothing else will change,
+    /// because the receiver is no longer anyone's waiter.
+    #[test]
+    fn vs1_k1_baseline_a_bare_enqueue_leaves_the_taken_receiver_blocked() {
+        let k = SharedKernel::new(Bootstrap::init().expect("init"));
+        let (endpoint_idx, _asid) = blocked_receiver(&k, 86, true);
+        let taken = k
+            .with_ipc_split_mut(|ipc| {
+                crate::kernel::boot::enqueue_reply_into_endpoint_locked(
+                    ipc,
+                    endpoint_idx,
+                    Message::new(9, b"ok").expect("reply"),
+                )
+            })
+            .expect("queued")
+            .expect("taken");
+        let _ = k.sr_enqueue_committed_receiver_split(taken.tid.0, None);
+        k.with(|s| {
+            s.with_tcb_mut(86, |tcb| {
+                assert!(
+                    matches!(tcb.status, TaskStatus::Blocked(_)),
+                    "still Blocked: not dispatchable"
+                );
+                assert!(tcb.pending_syscall_completion.is_none(), "and told nothing");
+            })
+        });
+        assert!(
+            k.with_ipc_split_mut(|ipc| ipc.endpoint_waiter_tid(endpoint_idx))
+                .is_none(),
+            "and no longer the endpoint's waiter: nothing will wake it"
+        );
+    }
+
+    /// VS1-K1, from source: the queued NR 7 lane wakes a taken receiver through the
+    /// undelivered-waiter wake and never through the bare enqueue seam.
+    #[test]
+    fn vs1_k1_the_queued_reply_lane_wakes_through_the_undelivered_waiter_wake() {
+        let src = include_str!("../syscall_split.rs");
+        let body = src
+            .split("fn nr7_queued_reply_lane(")
+            .nth(1)
+            .expect("the queued lane");
+        let body = &body[..body.find("\n}\n").expect("its end")];
+        assert!(body.contains("shared.wake_taken_endpoint_waiter_split(cpu, w)"));
+        assert!(!body.contains("sr_enqueue_committed_receiver_split("));
+        assert!(body.contains("IPC_REPLY_QUEUED_WAKE_FAILED"));
     }
 
     /// **A park capture cannot erase a completion already published for that receive.** The
