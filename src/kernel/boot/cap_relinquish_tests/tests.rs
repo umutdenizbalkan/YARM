@@ -520,3 +520,181 @@ fn nr22_through_the_dispatcher_answers_in_the_frame() {
         Some(SyscallError::InvalidCapability.code())
     );
 }
+
+// ── VS1-K2: a neighbour's release committing between the plan and the commit ──
+//
+// Live (VFS-SESSION1 qual-1, W_life x86_64): VFS's lane released its relay copy on one CPU while
+// initramfs released the source copy on the other. Initramfs's commit removed the link that names
+// the relay's slot as its dest, the relay's commit found its planned parent link gone and refused
+// whole (`moved`, WouldBlock), and VFS parked a release that nothing was pending on.
+
+/// Production owners with a hook run before each commit: the interleaving, made deterministic.
+struct Interleaved<'a, O: RelinquishOwners> {
+    inner: &'a O,
+    commits: core::cell::Cell<usize>,
+    before_commit:
+        core::cell::RefCell<alloc::boxed::Box<dyn FnMut(usize) -> Option<RelinquishRefusal> + 'a>>,
+}
+
+impl<'a, O: RelinquishOwners> Interleaved<'a, O> {
+    fn new(inner: &'a O, hook: impl FnMut(usize) -> Option<RelinquishRefusal> + 'a) -> Self {
+        Self {
+            inner,
+            commits: core::cell::Cell::new(0),
+            before_commit: core::cell::RefCell::new(alloc::boxed::Box::new(hook)),
+        }
+    }
+}
+
+impl<O: RelinquishOwners> RelinquishOwners for Interleaved<'_, O> {
+    fn caller_cnode_and_pid(&self, tid: u64) -> Option<(super::CNodeId, u64)> {
+        self.inner.caller_cnode_and_pid(tid)
+    }
+    fn resolve(&self, cnode: super::CNodeId, cap: CapId) -> Option<Capability> {
+        self.inner.resolve(cnode, cap)
+    }
+    fn envelope_sources(&self, cap: CapId) -> ([u64; 8], usize, bool) {
+        self.inner.envelope_sources(cap)
+    }
+    fn mapping_owners(&self, cap: CapId) -> ([u64; 8], usize, bool) {
+        self.inner.mapping_owners(cap)
+    }
+    fn pid_of(&self, tid: u64) -> u64 {
+        self.inner.pid_of(tid)
+    }
+    fn links_snapshot(&self) -> alloc::boxed::Box<[Option<DelegatedCapabilityLink>]> {
+        self.inner.links_snapshot()
+    }
+    fn commit(
+        &self,
+        cnode: super::CNodeId,
+        cap: CapId,
+        expected: Capability,
+        plan: &RelinquishLinkPlan,
+    ) -> Result<(), RelinquishRefusal> {
+        let n = self.commits.get() + 1;
+        self.commits.set(n);
+        if let Some(refusal) = (self.before_commit.borrow_mut())(n) {
+            return Err(refusal);
+        }
+        self.inner.commit(cnode, cap, expected, plan)
+    }
+    fn release_reference(&self, object: CapObject) -> bool {
+        self.inner.release_reference(object)
+    }
+}
+
+#[test]
+fn vs1_k2_baseline_one_attempt_refuses_when_the_source_releases_between_plan_and_commit() {
+    // The defect's shape, kept: ONE transaction (what NR 22 ran before VS1-K2) answers `Moved`.
+    let shared = SharedKernel::new(Bootstrap::init().expect("init"));
+    let c = shared.with(chain);
+    let split = SplitRelinquishOwners { shared: &shared };
+    let owners = Interleaved::new(&split, |n| {
+        if n == 1 {
+            run_relinquish(&SplitRelinquishOwners { shared: &shared }, SOURCE, c.root)
+                .expect("the source releases on the other CPU");
+        }
+        None
+    });
+    assert_eq!(
+        super::cap_relinquish::relinquish_attempt(&owners, RELAY, c.relay),
+        Err(RelinquishRefusal::Moved)
+    );
+    assert!(
+        shared.with(|s| s.resolve_capability_for_task(RELAY, c.relay).is_ok()),
+        "nothing cleared"
+    );
+}
+
+#[test]
+fn vs1_k2_nr22_plans_again_when_the_source_releases_between_plan_and_commit() {
+    let shared = SharedKernel::new(Bootstrap::init().expect("init"));
+    let c = shared.with(chain);
+    let split = SplitRelinquishOwners { shared: &shared };
+    let owners = Interleaved::new(&split, |n| {
+        if n == 1 {
+            run_relinquish(&SplitRelinquishOwners { shared: &shared }, SOURCE, c.root)
+                .expect("the source releases on the other CPU");
+        }
+        None
+    });
+    let out = run_relinquish(&owners, RELAY, c.relay).expect("the relay's release completes");
+    assert_eq!(owners.commits.get(), 2, "one re-plan");
+    // The source is gone, so the relay was a root by the second plan: its child becomes a root.
+    assert_eq!(
+        (out.reparented, out.parent, out.reclaimed),
+        (1, None, false)
+    );
+    assert!(shared.with(|s| s.resolve_capability_for_task(RECIPIENT, c.leaf).is_ok()));
+    assert!(shared.with(|s| s.resolve_capability_for_task(RELAY, c.relay).is_err()));
+    assert_eq!(shared.with(|s| refs(s, c.object)), Some(1));
+    assert!(
+        shared.with(|s| links(s)).is_empty(),
+        "no link names a released slot"
+    );
+    let out = run_relinquish(&split, RECIPIENT, c.leaf).expect("recipient");
+    assert!(out.reclaimed);
+    assert_eq!(shared.with(|s| refs(s, c.object)), None);
+}
+
+#[test]
+fn vs1_k2_a_table_that_moves_under_every_attempt_still_answers_moved_and_mutates_nothing() {
+    let mut state = Bootstrap::init().expect("init");
+    let c = chain(&mut state);
+    let before = (links(&state), refs(&state, c.object));
+    let broad = BroadRelinquishOwners {
+        kernel: core::cell::RefCell::new(&mut state),
+    };
+    let owners = Interleaved::new(&broad, |_| Some(RelinquishRefusal::Moved));
+    assert_eq!(
+        run_relinquish(&owners, RELAY, c.relay),
+        Err(RelinquishRefusal::Moved)
+    );
+    assert_eq!(
+        owners.commits.get(),
+        super::cap_relinquish::RELINQUISH_ATTEMPTS
+    );
+    drop(owners);
+    drop(broad);
+    assert_eq!((links(&state), refs(&state, c.object)), before);
+    assert!(state.resolve_capability_for_task(RELAY, c.relay).is_ok());
+}
+
+#[test]
+fn vs1_k2_a_table_that_settles_within_the_bound_commits() {
+    let mut state = Bootstrap::init().expect("init");
+    let c = chain(&mut state);
+    let broad = BroadRelinquishOwners {
+        kernel: core::cell::RefCell::new(&mut state),
+    };
+    let bound = super::cap_relinquish::RELINQUISH_ATTEMPTS;
+    let owners = Interleaved::new(&broad, |n| (n < bound).then_some(RelinquishRefusal::Moved));
+    let out = run_relinquish(&owners, RELAY, c.relay).expect("the last attempt commits");
+    assert_eq!(owners.commits.get(), bound);
+    assert_eq!((out.reparented, out.parent), (1, Some((SOURCE, c.root))));
+}
+
+#[test]
+fn vs1_k2_only_a_moved_table_is_planned_again() {
+    for refusal in [
+        RelinquishRefusal::Unresolvable,
+        RelinquishRefusal::HasLocalChildren,
+        RelinquishRefusal::OutOfMemory,
+    ] {
+        let mut state = Bootstrap::init().expect("init");
+        let c = chain(&mut state);
+        let broad = BroadRelinquishOwners {
+            kernel: core::cell::RefCell::new(&mut state),
+        };
+        let owners = Interleaved::new(&broad, move |_| Some(refusal));
+        assert_eq!(run_relinquish(&owners, RELAY, c.relay), Err(refusal));
+        assert_eq!(owners.commits.get(), 1, "{refusal:?} is final");
+    }
+    // The retry names `Moved` alone, around one whole transaction.
+    let src = include_str!("../cap_relinquish.rs");
+    let body = &src[src.find("pub(crate) fn run_relinquish<").expect("run")..];
+    let body = &body[..body.find("\n}\n").expect("end")];
+    assert!(body.contains("Err(RelinquishRefusal::Moved) if attempt < RELINQUISH_ATTEMPTS"));
+    assert_eq!(body.matches("relinquish_attempt(").count(), 1);
+}

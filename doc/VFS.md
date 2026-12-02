@@ -473,6 +473,11 @@ it at its next request, exactly as VFS-LIFETIME1 specifies (`VFS_GRANT_RELEASE_R
 line that can therefore appear inside a measured phase). The witness's ledger checkpoints read VFS's
 parked count from its counter query and account those slots separately: they are grant copies, not
 reply capabilities.
+Lanes also let VFS's release of its relay copy run on one CPU while initramfs releases the source
+copy on the other. Until VS1-K2 the kernel answered that race `WouldBlock` too (the neighbour's commit
+moved a link between NR 22's plan and commit) and VFS parked a release nothing was pending on; NR 22
+now plans again itself (`CAP_RELINQUISH_REPLAN`, at most four attempts in all), so the release
+completes in the same call.
 
 ### 3.7 Delegated file sessions (VFS-SESSION1)
 

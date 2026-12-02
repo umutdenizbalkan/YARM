@@ -35,7 +35,8 @@
 //!     an active transfer mapping is registered on it (a mapped transfer is released by NR 4).
 //!   * `WouldBlock`: a live transfer envelope still names this slot as its source (a queued
 //!     message whose receiver will derive its capability from it), or the link table moved between
-//!     the plan and the commit. Retry later.
+//!     the plan and the commit under every one of [`RELINQUISH_ATTEMPTS`] complete attempts (the
+//!     kernel plans again itself when another release commits in between: VS1-K2). Retry later.
 //!
 //! # Order
 //!
@@ -235,8 +236,43 @@ fn names_pid<O: RelinquishOwners + ?Sized>(
     overflow || tids[..count].iter().any(|tid| owners.pid_of(*tid) == pid)
 }
 
-/// THE NR 22 transaction.
+/// How many times NR 22 runs its whole transaction when the commit finds the links moved.
+///
+/// VS1-K2: the plan and the commit are separate rank-4 acquisitions, so a release of a NEIGHBOUR
+/// slot that commits in between (the source releasing its copy while the relay releases its own,
+/// on the other CPU) rewrites a planned link, and the commit refuses whole. Nothing was mutated and
+/// nothing is pending on this slot: the caller could only plan again. The kernel does that itself
+/// — each attempt is a complete fresh transaction (plan, checks, commit) — and answers `WouldBlock`
+/// for a moved table only when the links moved under every attempt. Every concurrent rewrite is
+/// another release's committed progress, so the bound is a fairness cap, not a correctness one.
+pub(crate) const RELINQUISH_ATTEMPTS: usize = 4;
+
+/// THE NR 22 transaction: [`relinquish_attempt`], run again (at most [`RELINQUISH_ATTEMPTS`] times
+/// in all) while the commit finds the link table moved under the plan.
 pub(crate) fn run_relinquish<O: RelinquishOwners + ?Sized>(
+    owners: &O,
+    tid: u64,
+    cap: CapId,
+) -> Result<RelinquishOutcome, RelinquishRefusal> {
+    let mut attempt = 1;
+    loop {
+        match relinquish_attempt(owners, tid, cap) {
+            Err(RelinquishRefusal::Moved) if attempt < RELINQUISH_ATTEMPTS => {
+                crate::yarm_log!(
+                    "CAP_RELINQUISH_REPLAN tid={} cap={} attempt={}",
+                    tid,
+                    cap.0,
+                    attempt
+                );
+                attempt += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// One complete NR 22 transaction.
+pub(crate) fn relinquish_attempt<O: RelinquishOwners + ?Sized>(
     owners: &O,
     tid: u64,
     cap: CapId,
