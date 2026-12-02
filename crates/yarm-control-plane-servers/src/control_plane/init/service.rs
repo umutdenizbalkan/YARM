@@ -429,7 +429,11 @@ pub(super) struct MountRegistration {
 /// VFS-SESSION1 — stage a lane endpoint for `prefix` with VFS (a transfer of init's copy of the
 /// backend's spare reply endpoint), before the mount itself is staged and committed. VFS starts
 /// the mount's own lane when it commits the prefix.
-pub(super) fn stage_lane_with_vfs(vfs_admin_send: Option<u64>, prefix: &[u8], lane_ep: u64) -> bool {
+pub(super) fn stage_lane_with_vfs(
+    vfs_admin_send: Option<u64>,
+    prefix: &[u8],
+    lane_ep: u64,
+) -> bool {
     let Some(admin) = vfs_admin_send else {
         return false;
     };

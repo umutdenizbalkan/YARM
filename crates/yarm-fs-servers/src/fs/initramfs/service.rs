@@ -445,7 +445,9 @@ pub fn run() {
                             .map(|a| a.fd);
                         // VFS-CORRECT1A: router-forwarded operations are answered with a payload completion.
                         let response = svc.handle_completion(msg);
-                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
+                        let _ = unsafe {
+                            yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response)
+                        };
                         if let Some(handle) = closing {
                             held_grants.close(handle, |cap| {
                                 let step = grant_releases

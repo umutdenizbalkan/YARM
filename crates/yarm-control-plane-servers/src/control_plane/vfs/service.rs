@@ -345,7 +345,11 @@ mod vp1 {
         }
         let s = snapshot();
         let mut buf = [0u8; 64];
-        for (i, v) in s.iter().chain(core::iter::once(&(parked as u64))).enumerate() {
+        for (i, v) in s
+            .iter()
+            .chain(core::iter::once(&(parked as u64)))
+            .enumerate()
+        {
             buf[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
         }
         if let Ok(m) = yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &buf) {
@@ -666,10 +670,7 @@ pub(crate) fn commit_mount(
     match out.published_cap {
         Some(cap) => {
             world.mounts.with_lock(|m| *m = table);
-            let instance = table
-                .route_instance(prefix)
-                .map(|(_, i, _)| i)
-                .unwrap_or(0);
+            let instance = table.route_instance(prefix).map(|(_, i, _)| i).unwrap_or(0);
             yarm_user_rt::user_log!(
                 "VFS_MOUNT_PUBLISHED prefix={} vfs_local_cap={} sender_local_cap={} entries={} instance={}",
                 prefix_str,
@@ -725,11 +726,7 @@ pub(crate) fn lane_busy_message(
 }
 
 /// VFS-SESSION1 — route `msg` to its lane and admit it, or answer it on the dispatcher.
-fn dispatch(
-    world: &'static super::lanes::World,
-    msg: &yarm_user_rt::ipc::Message,
-    reply_cap: u64,
-) {
+fn dispatch(world: &'static super::lanes::World, msg: &yarm_user_rt::ipc::Message, reply_cap: u64) {
     use super::lanes::{Admission, Job, JobKind};
     let op = msg.opcode;
     let Some((session, caller_tid)) = super::lanes::caller_session(reply_cap) else {

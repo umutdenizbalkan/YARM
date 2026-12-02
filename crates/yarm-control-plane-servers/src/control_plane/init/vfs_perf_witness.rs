@@ -342,7 +342,12 @@ impl Bench {
         );
         self.check(
             "abandon_protocol",
-            armed && s0 && s1 && s2 && released && r0.iter().all(|x| x.is_some())
+            armed
+                && s0
+                && s1
+                && s2
+                && released
+                && r0.iter().all(|x| x.is_some())
                 && r12.iter().all(|x| x.is_some())
                 && rel[0].is_some_and(|w| w[1] == 1),
         );
@@ -375,7 +380,11 @@ impl Bench {
         checkpoint("abandon_exit_before", 0, &settled);
         let armed = self.call(self.a_send, VP1_OP_HOLD_ARM, &[VS1_HOLD_MODE_RECEIVING]);
         // X: the held request, abandoned by its deadline, then X exits.
-        let sx = self.call(fresh[0].1, VS1_OP_ABANDON, &[VP1_TARGET_HOLD, 1, 20_000_000, 1]);
+        let sx = self.call(
+            fresh[0].1,
+            VS1_OP_ABANDON,
+            &[VP1_TARGET_HOLD, 1, 20_000_000, 1],
+        );
         let mut rx = [NONE8; 2];
         self.collect_until(&[self.a_tid, fresh[0].0], &mut rx, now_ns() + SETTLE_NS);
         // Y: a mount-A request queued behind X's, and Y exits at once (no deadline: the exit
@@ -505,7 +514,9 @@ impl Bench {
             Message::with_header(0, yarm_ipc_abi::vfs_abi::VFS_OP_STATX, 0, None, &b[..n]).ok()
         })
         // SAFETY: init's SEND capability to A and init's own reply endpoint.
-        .is_some_and(|m| unsafe { yarm_user_rt::syscall::ipc_call(self.a_send, self.reply, &m) }.is_ok());
+        .is_some_and(|m| {
+            unsafe { yarm_user_rt::syscall::ipc_call(self.a_send, self.reply, &m) }.is_ok()
+        });
         let mut ack = [NONE8];
         self.collect_until(&[self.a_tid], &mut ack, now_ns() + SETTLE_NS);
         let t_ack = now_ns();

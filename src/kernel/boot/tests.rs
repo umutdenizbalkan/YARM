@@ -224544,7 +224544,6 @@ mod vc1c_ipc_caller_session {
     }
 }
 
-
 // ── VFS-SESSION1 (F16): a refused reply frees the replier's dead reply-authority slot ──────────
 mod vs1_f16_dead_reply_slot {
     use super::*;
@@ -224595,14 +224594,23 @@ mod vs1_f16_dead_reply_slot {
         let consumed = record(ReplyRecordReservation::Consumed);
         let cancelled = record(ReplyRecordReservation::Cancelled);
         assert!(reply_incarnation_dead(Some(&available), 4, 3), "recycled");
-        assert!(reply_incarnation_dead(Some(&reserved), 4, 3), "recycled while reserved");
+        assert!(
+            reply_incarnation_dead(Some(&reserved), 4, 3),
+            "recycled while reserved"
+        );
         assert!(!reply_incarnation_dead(Some(&available), 3, 3), "live");
         assert!(
             !reply_incarnation_dead(Some(&reserved), 3, 3),
             "an in-flight reservation may still be restored to Available"
         );
-        assert!(reply_incarnation_dead(Some(&consumed), 3, 3), "past the barrier");
-        assert!(reply_incarnation_dead(Some(&cancelled), 3, 3), "rolling back to vacant");
+        assert!(
+            reply_incarnation_dead(Some(&consumed), 3, 3),
+            "past the barrier"
+        );
+        assert!(
+            reply_incarnation_dead(Some(&cancelled), 3, 3),
+            "rolling back to vacant"
+        );
     }
 
     /// The baseline reproducer: before the repair, the replier's slot stayed occupied after the
@@ -224620,7 +224628,11 @@ mod vs1_f16_dead_reply_slot {
         let reply_cap = state
             .create_reply_cap_for_caller(ThreadId(1), recv_cap, None)
             .expect("create reply cap");
-        assert_eq!(occupied(&state, replier), base + 1, "the replier holds the one-shot");
+        assert_eq!(
+            occupied(&state, replier),
+            base + 1,
+            "the replier holds the one-shot"
+        );
         let token = state.exit_task(1, 11).expect("exit");
         state.restart_task(1, token).expect("restart");
         let reply = Message::new(9, b"late").expect("reply");
@@ -224743,7 +224755,9 @@ mod vs1_f16_dead_reply_slot {
             .nth(1)
             .and_then(|r| r.split("\n}\n").next())
             .expect("helper");
-        let dead = helper.find("reply_record_dead_split_read").expect("dead check");
+        let dead = helper
+            .find("reply_record_dead_split_read")
+            .expect("dead check");
         let revoke = helper
             .find("revoke_reply_authority_slot_split")
             .expect("revoke seam");
@@ -224753,8 +224767,12 @@ mod vs1_f16_dead_reply_slot {
             .split("pub fn ipc_reply(&mut self, reply_cap: CapId, msg: Message)")
             .nth(1)
             .expect("broad reply");
-        let resolve = reply.find("self.resolve_reply_index(capability.object)").expect("resolve");
-        let reclaim = reply.find("self.reclaim_dead_reply_slot(").expect("reclaim");
+        let resolve = reply
+            .find("self.resolve_reply_index(capability.object)")
+            .expect("resolve");
+        let reclaim = reply
+            .find("self.reclaim_dead_reply_slot(")
+            .expect("reclaim");
         assert!(resolve < reclaim && reclaim < reply.find("let replier_tid").expect("next"));
         let owner = broad
             .split("pub(crate) fn reclaim_dead_reply_slot(")

@@ -412,7 +412,8 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
                             &status.to_le_bytes(),
                         ) {
                             // SAFETY: the one-shot reply capability of init's request.
-                            let sent = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
+                            let sent =
+                                unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
                             yarm_user_rt::user_log!(
                                 "RAMFS_LANE_EP_DONATED sender_tid={} cap={} status={} sent={}",
                                 received.sender_tid,
@@ -456,7 +457,8 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
                     }
                     #[cfg(feature = "vfs-perf-witness")]
                     let response = perf.outgoing(msg.opcode, response);
-                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
+                    let _ =
+                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
                 }
                 _ => {
                     let _ = yarm_user_rt::syscall::yield_now();

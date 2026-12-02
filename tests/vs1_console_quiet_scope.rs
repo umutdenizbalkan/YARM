@@ -144,7 +144,9 @@ fn only_user_lines_and_the_mode_accounting_bypass_the_gate() {
     assert_eq!(ledger.len(), 2, "{ledger:#?}");
     let src = fs::read_to_string(Path::new(ROOT).join("src/kernel/boot/storage_ledger.rs"))
         .expect("storage_ledger.rs");
-    let at = src.find("pub(crate) fn print_vs1_cnodes_split(").expect("the F16 ledger");
+    let at = src
+        .find("pub(crate) fn print_vs1_cnodes_split(")
+        .expect("the F16 ledger");
     assert!(
         src[..at].trim_end().ends_with(
             "#[cfg(all(feature = \"vfs-perf-witness\", not(feature = \"hosted-dev\")))]"
@@ -257,7 +259,8 @@ fn the_quiet_console_is_off_by_default_and_only_the_quiet_profile_builds_it() {
 /// none of them and counts each, and every other image prints them unchanged.
 #[test]
 fn the_aarch64_exception_kind_lines_are_behind_the_quiet_gate() {
-    let src = fs::read_to_string(Path::new(ROOT).join("src/arch/aarch64/boot.rs")).expect("boot.rs");
+    let src =
+        fs::read_to_string(Path::new(ROOT).join("src/arch/aarch64/boot.rs")).expect("boot.rs");
     let first = src
         .find("\"YARM_AARCH64_EXCEPTION_KIND ")
         .expect("the exception-kind lines");
@@ -266,7 +269,10 @@ fn the_aarch64_exception_kind_lines_are_behind_the_quiet_gate() {
         .expect("a quiet gate before them");
     let quiet_branch = &src[gate..first];
     let gated = &quiet_branch[..quiet_branch.find("} else {").expect("the verbose branch")];
-    assert!(gated.contains("note_quiet_suppressed()"), "a suppressed line is counted");
+    assert!(
+        gated.contains("note_quiet_suppressed()"),
+        "a suppressed line is counted"
+    );
     assert!(
         !gated.contains("write_line("),
         "the quiet branch writes nothing (the gate is the closest one before the lines)"

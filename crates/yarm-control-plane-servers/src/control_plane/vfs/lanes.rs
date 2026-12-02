@@ -200,11 +200,7 @@ pub(crate) struct World {
 }
 
 impl World {
-    pub(crate) fn new(
-        router: Router,
-        mounts: VfsMountTable,
-        admin_recv: Option<u64>,
-    ) -> Self {
+    pub(crate) fn new(router: Router, mounts: VfsMountTable, admin_recv: Option<u64>) -> Self {
         Self {
             router,
             mounts: Locked::new(mounts),
@@ -266,17 +262,18 @@ impl World {
         }
         let mut p = [0u8; 32];
         p[..prefix.len()].copy_from_slice(prefix);
-        self.staged_lanes.with_lock(|s| match s.iter_mut().find(|x| x.is_none()) {
-            Some(slot) => {
-                *slot = Some(StagedLane {
-                    prefix: p,
-                    len: prefix.len(),
-                    reply_ep,
-                });
-                true
-            }
-            None => false,
-        })
+        self.staged_lanes
+            .with_lock(|s| match s.iter_mut().find(|x| x.is_none()) {
+                Some(slot) => {
+                    *slot = Some(StagedLane {
+                        prefix: p,
+                        len: prefix.len(),
+                        reply_ep,
+                    });
+                    true
+                }
+                None => false,
+            })
     }
 
     /// After `prefix` was committed as `instance`: start the lane staged for it, if any. Returns
@@ -347,11 +344,7 @@ pub(crate) fn drain_outboxes(world: &World) {
         let ok = match unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &msg) } {
             Ok(()) => true,
             Err(err) => {
-                yarm_user_rt::user_log!(
-                    "VFS_CLIENT_REPLY_REFUSED reply_cap={} err={:?}",
-                    cap,
-                    err
-                );
+                yarm_user_rt::user_log!("VFS_CLIENT_REPLY_REFUSED reply_cap={} err={:?}", cap, err);
                 false
             }
         };
@@ -539,7 +532,8 @@ impl RouterIo for LaneIo {
             if !woken {
                 if let Some(m) = &wake {
                     // SAFETY: VFS's own endpoint; one tick, then this loop looks again.
-                    let r = unsafe { yarm_user_rt::syscall::ipc_send_timeout_ticks(self_send, m, 1) };
+                    let r =
+                        unsafe { yarm_user_rt::syscall::ipc_send_timeout_ticks(self_send, m, 1) };
                     match r {
                         Ok(()) => woken = true,
                         Err(err) => {
@@ -560,8 +554,11 @@ impl RouterIo for LaneIo {
                 }
                 continue;
             }
-            let _ =
-                yarm_user_rt::syscall::futex_wait(l.outbox_word.as_ptr(), seen, FutexScope::Private);
+            let _ = yarm_user_rt::syscall::futex_wait(
+                l.outbox_word.as_ptr(),
+                seen,
+                FutexScope::Private,
+            );
             seen = l.outbox_word.load(SeqCst);
         }
     }
@@ -603,7 +600,8 @@ fn lane_loop(world: &'static World, lane: usize) -> ! {
             j
         });
         let Some(job) = job else {
-            let _ = yarm_user_rt::syscall::futex_wait(l.job_word.as_ptr(), seen, FutexScope::Private);
+            let _ =
+                yarm_user_rt::syscall::futex_wait(l.job_word.as_ptr(), seen, FutexScope::Private);
             continue;
         };
         match job.kind {
@@ -635,8 +633,10 @@ fn lane_loop(world: &'static World, lane: usize) -> ! {
                 world.busy_adjust(job.session, false);
             }
             JobKind::MountCommit => {
-                let status = super::service::commit_mount(world, &mut io_handshake(io.reply_ep), &job);
-                let _ = io.reply_client(job.reply_cap, &super::service::mount_status_message(status));
+                let status =
+                    super::service::commit_mount(world, &mut io_handshake(io.reply_ep), &job);
+                let _ =
+                    io.reply_client(job.reply_cap, &super::service::mount_status_message(status));
             }
         }
         l.queue.with_lock(|q| q.running = None);
@@ -683,7 +683,8 @@ pub(crate) fn spawn_lane(world: &'static World, lane: usize, reply_ep: u64) -> b
         }
     };
     while LANE_STARTED.load(SeqCst) == before {
-        let _ = yarm_user_rt::syscall::futex_wait(LANE_STARTED.as_ptr(), before, FutexScope::Private);
+        let _ =
+            yarm_user_rt::syscall::futex_wait(LANE_STARTED.as_ptr(), before, FutexScope::Private);
     }
     world.lanes[lane].tid.store(tid, SeqCst);
     yarm_user_rt::user_log!(
@@ -767,7 +768,10 @@ mod tests {
         // Every generation is distinct and increasing.
         assert!(gens.windows(2).all(|g| g[0] < g[1]));
         // Lane 2 is untouched by lane 1 being full.
-        assert!(matches!(admit(&w, 2, job(50)), Admission::Queued { lane: 2, .. }));
+        assert!(matches!(
+            admit(&w, 2, job(50)),
+            Admission::Queued { lane: 2, .. }
+        ));
         let c = w.lane_counters(1);
         assert_eq!((c.admitted, c.refused_busy), (LANE_QUEUE_DEPTH as u64, 1));
     }
@@ -813,11 +817,9 @@ mod tests {
                 .map(|l| l.reply_ep)
         });
         assert_eq!(found, Some(0x77));
-        let none = w.staged_lanes.with_lock(|s| {
-            s.iter()
-                .flatten()
-                .any(|l| &l.prefix[..l.len] == b"/ram")
-        });
+        let none = w
+            .staged_lanes
+            .with_lock(|s| s.iter().flatten().any(|l| &l.prefix[..l.len] == b"/ram"));
         assert!(!none);
     }
 }

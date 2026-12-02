@@ -6509,12 +6509,13 @@ impl KernelState {
             return false;
         }
         let dead = self.with_ipc_state(|ipc| {
-            match (ipc.reply_caps.get(index), ipc.reply_cap_generations.get(index)) {
-                (Some(record), Some(slot_generation)) => super::reply_incarnation_dead(
-                    record.as_ref(),
-                    *slot_generation,
-                    generation,
-                ),
+            match (
+                ipc.reply_caps.get(index),
+                ipc.reply_cap_generations.get(index),
+            ) {
+                (Some(record), Some(slot_generation)) => {
+                    super::reply_incarnation_dead(record.as_ref(), *slot_generation, generation)
+                }
                 _ => false,
             }
         });

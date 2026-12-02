@@ -462,7 +462,8 @@ impl PerfState {
                     match unsafe { yarm_user_rt::vfs_client::vfs_openat(vfs, self.recv, path, 0) } {
                         Ok(fd) => {
                             // SAFETY: as above; the fd this session just opened.
-                            let _ = unsafe { yarm_user_rt::vfs_client::vfs_close(vfs, self.recv, fd) };
+                            let _ =
+                                unsafe { yarm_user_rt::vfs_client::vfs_close(vfs, self.recv, fd) };
                             Ok(fd)
                         }
                         Err(e) => Err(e),

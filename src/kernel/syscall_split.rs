@@ -9420,8 +9420,7 @@ fn nr7_reclaim_dead_reply_slot(
     rec_gen: u64,
 ) -> bool {
     // The `vfs-nc-f16-leak` control keeps the dead slot (the behaviour before the repair).
-    if cfg!(feature = "vfs-nc-f16-leak") || !shared.reply_record_dead_split_read(rec_idx, rec_gen)
-    {
+    if cfg!(feature = "vfs-nc-f16-leak") || !shared.reply_record_dead_split_read(rec_idx, rec_gen) {
         return false;
     }
     let Some(cnode) = shared.task_cnode_split(tid) else {

@@ -16626,7 +16626,10 @@ impl SharedKernel {
     /// at all and reads `false`, so nothing is ever freed on its account. Reads only.
     pub(crate) fn reply_record_dead_split_read(&self, index: usize, generation: u64) -> bool {
         self.with_ipc_split_mut(|ipc| {
-            match (ipc.reply_caps.get(index), ipc.reply_cap_generations.get(index)) {
+            match (
+                ipc.reply_caps.get(index),
+                ipc.reply_cap_generations.get(index),
+            ) {
                 (Some(record), Some(slot_generation)) => {
                     crate::kernel::boot::reply_incarnation_dead(
                         record.as_ref(),
