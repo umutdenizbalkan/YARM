@@ -97,7 +97,13 @@ class Boot:
                 f = kv(l[l.index("VL1_LEDGER_CNODE "):])
                 cur[2][f.get("pid")] = (int(f.get("occupied", -1)), int(f.get("slice", -1)))
         self.initramfs = self.first_tid(r"CREATE_INITRAMFS_FILE_SLICE_MO_OK tid=(\d+)")
-        self.vfs = self.first_user_tid("VFS_GRANT_")
+        # VFS is a PROCESS: since VFS-SESSION1 its lane threads (other TIDs) make the backend calls
+        # and the releases. Its pid is the one its threads' NR 22 lines name; its CNode is keyed by it.
+        vfs_tids = {u[0] for u in (user(l) for l in self.lines) if u and u[1].startswith("VFS_")}
+        vfs_pids = {kv(l[l.index("CAP_RELINQUISH_OK "):]).get("pid") for l in self.lines
+                    if "CAP_RELINQUISH_OK " in l
+                    and kv(l[l.index("CAP_RELINQUISH_OK "):]).get("tid") in vfs_tids}
+        self.vfs = vfs_pids.pop() if len(vfs_pids) == 1 else self.first_user_tid("VFS_GRANT_")
         self.init = self.first_user_tid("VL1_CHECKPOINT")
 
     def first_tid(self, pat):
@@ -236,9 +242,10 @@ def grade(lines):
         success_uses += 1
         before = [f for i, f in relinq if i < ui and f.get("mo_id") == mo]
         after = [f for i, f in relinq if i > ui and f.get("mo_id") == mo]
-        src = [f for f in before if f.get("tid") == b.initramfs and f.get("reparented") == "1"]
-        rel = [f for f in before if f.get("tid") == b.vfs and f.get("reparented") == "1"]
-        pm = [f for f in after if f.get("tid") == PM_TID and f.get("reclaimed") == "1"]
+        # By process (the line's pid): a holder's release may come from any of its threads.
+        src = [f for f in before if f.get("pid") == b.initramfs and f.get("reparented") == "1"]
+        rel = [f for f in before if f.get("pid") == b.vfs and f.get("reparented") == "1"]
+        pm = [f for f in after if f.get("pid") == PM_TID and f.get("reclaimed") == "1"]
         if uf.get("cap_refcount") != "1" or len(src) != 1 or len(rel) != 1 or len(pm) < 1:
             fail("SURVIVAL", f"image {uf.get('image_id')} mo {mo} refs={uf.get('cap_refcount')} "
                              f"initramfs_released={len(src)} vfs_released={len(rel)} pm_reclaimed={len(pm)}")
@@ -488,6 +495,23 @@ def self_test():
     f, _ = grade(synthetic(revoke=True))
     if not any(x.startswith("SURVIVAL") for x in f):
         print("[self-test] NC revoke did not fail SURVIVAL:", f)
+        ok = False
+    # VFS-SESSION1: VFS's lane thread (another TID of the same process) releases the later grants.
+    base = synthetic()
+    first = next(i for i, l in enumerate(base) if l.startswith("CAP_RELINQUISH_OK tid=10002 "))
+    laned = base[:first + 1] + ["USER_LOG tid=10007 msg=VFS_LANE_START lane=0"] + [
+        l.replace("CAP_RELINQUISH_OK tid=10002 pid=10002 ", "CAP_RELINQUISH_OK tid=10007 pid=10002 ")
+        for l in base[first + 1:]]
+    assert laned != base
+    f, _ = grade(laned)
+    if f:
+        print("[self-test] VFS releases from its lane thread failed:", f)
+        ok = False
+    # ... but a release by ANOTHER process is not VFS's.
+    other = [l.replace("tid=10007 pid=10002 ", "tid=10007 pid=10099 ") for l in laned]
+    f, _ = grade(other)
+    if not any(x.startswith("SURVIVAL: image") and "vfs_released=0" in x for x in f):
+        print("[self-test] another process's release counted as VFS's:", f)
         ok = False
     print(f"[self-test] {'ok' if ok else 'FAIL'}")
     return 0 if ok else 1
