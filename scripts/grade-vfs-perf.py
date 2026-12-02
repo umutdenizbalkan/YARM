@@ -184,10 +184,14 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
         # Under the synchronous-router control A's own full-queue request also misses its window
         # (VFS serves it only after the B requests queued behind it): `full_a` joins them there.
         allowed = {"progress_b", "full_b"} | ({"full_a"} if progress_expect == "sync" else set())
+        # The direct witness's checks that need VFS to serve while A is held (A's recovery,
+        # VFS's own counters, the abandoned OPEN) are consequences of the same blocking there.
+        if progress_expect == "sync":
+            allowed |= SYNC_BLOCKED_DIRECT_CHECKS
         prog = checks & allowed if progress_expect != "none" else set()
         # The delegated-session witness's own checks are graded by DIRECT/D_SEMANTICS/D_FAILURES/
         # SWEEP from its logged lines (and reported under DIRECT if those rules all passed).
-        direct_failed = checks & DIRECT_CHECKS if direct_expect != "none" else set()
+        direct_failed = (checks & DIRECT_CHECKS) - prog if direct_expect != "none" else set()
         if seal and checks and not (checks - prog - direct_failed):
             if prog:
                 fail("PROGRESS", f"init's seal failed on its progress checks {sorted(prog)}")
@@ -368,7 +372,8 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
     if progress_expect != "none":
         grade_progress(b, progress_expect, fail, out)
     if direct_expect != "none":
-        grade_direct(b, fail, out, relay_corrupted="vfs-perf-nc-wrong-bytes" in features.split(","))
+        grade_direct(b, fail, out, relay_corrupted="vfs-perf-nc-wrong-bytes" in features.split(","),
+                     blocked_vfs=progress_expect == "sync")
         if direct_failed and not any(r in ("DIRECT", "D_SEMANTICS", "D_FAILURES", "SWEEP", "BYTES")
                                      for r, _ in fails):
             fail("DIRECT", f"init's direct-session checks failed {sorted(direct_failed)}")
@@ -376,6 +381,10 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
 
 
 # init's seal checks belonging to the delegated-session witness (init/vs1_direct.rs).
+# Under the synchronous-router control VFS is blocked behind held mount A, so these direct-witness
+# checks cannot be evaluated there: A's recovery inside the window, VFS's counter queries around it,
+# and an OPEN through VFS while A is held (it never reaches the backend; nothing may leak).
+SYNC_BLOCKED_DIRECT_CHECKS = {"d_held", "d_no_vfs", "d_handoff"}
 DIRECT_CHECKS = {"d_sessions_ready", "d_open", "d_reg", "d_held", "d_no_vfs", "d_backend", "d_open_ro",
                  "d_cursor", "d_close", "d_open_c2", "d_rereg", "d_handoff", "d_owner_exit",
                  "d_exit_spawn", "d_exit_setup", "d_sweep_reg", "d_sweep", "d_end",
@@ -396,8 +405,10 @@ D_SEM = {"cur_0": (100, 0), "cur_100": (100, 100), "pread_6000": (30, 6000), "cu
 D_FAIL_STATUS = {"no_right": 14, "stale": 12, "foreign": 13, "stale_reg": 0x1_0000 | 4}
 
 
-def grade_direct(b, fail, out, relay_corrupted=False):
-    """DIRECT, D_SEMANTICS, D_FAILURES, SWEEP (see the rule list at the top)."""
+def grade_direct(b, fail, out, relay_corrupted=False, blocked_vfs=False):
+    """DIRECT, D_SEMANTICS, D_FAILURES, SWEEP (see the rule list at the top). `blocked_vfs`: the
+    synchronous-router control, where VFS is blocked behind held mount A (see
+    SYNC_BLOCKED_DIRECT_CHECKS); the direct I/O itself is graded the same."""
     g = lambda f, k: int(f.get(k, -1))
     out["direct"] = dict(ops=[], sweep=[])
     if len(b.tag("VS1_D_BEGIN", "1")) != 1 or len(b.tag("VS1_D_END", "1")) != 1:
@@ -423,9 +434,12 @@ def grade_direct(b, fail, out, relay_corrupted=False):
             fail("DIRECT", f"{tag}: {f.get('maps')} mapping syscalls in the client during the transfer")
     acc = b.tag("VS1_D_ACCEPT", "1")
     a = acc[0][1] if acc else {}
-    if (g(a, "held"), g(a, "a_released"), g(a, "a_ok")) != (1, 1, 1):
+    if blocked_vfs:
+        if g(a, "held") != 1:
+            fail("DIRECT", f"mount A was not held through the direct I/O: {a}")
+    elif (g(a, "held"), g(a, "a_released"), g(a, "a_ok")) != (1, 1, 1):
         fail("DIRECT", f"mount A was not held through the direct I/O, or did not recover: {a}")
-    if (g(a, "vfs_d_req"), g(a, "vfs_d_nr6"), g(a, "vfs_d_nr7")) != (0, 0, 0):
+    if not blocked_vfs and (g(a, "vfs_d_req"), g(a, "vfs_d_nr6"), g(a, "vfs_d_nr7")) != (0, 0, 0):
         fail("DIRECT", f"VFS took part in the direct I/O (requests, backend calls, replies): {a}")
     be = b.tag("VS1_D_BACKEND", "1")
     e = be[0][1] if be else {}
@@ -447,7 +461,8 @@ def grade_direct(b, fail, out, relay_corrupted=False):
         if f is None or g(f, "st") != st or g(f, "as_expected") != 1:
             fail(rule, f"{tag}: {f} (want status {st:#x})")
     h = (b.tag("VS1_D_HANDOFF", "1") or [(0, {})])[0][1]
-    if (g(h, "held"), g(h, "timed_out"), g(h, "d_opened"), g(h, "d_closed")) != (1, 1, 1, 1) \
+    want_h = (1, 1, 0, 0) if blocked_vfs else (1, 1, 1, 1)
+    if (g(h, "held"), g(h, "timed_out"), g(h, "d_opened"), g(h, "d_closed")) != want_h \
             or g(h, "live_before") != g(h, "live_after"):
         fail("D_FAILURES", f"failed OPEN handoff not rolled back at the backend: {h}")
     x = (b.tag("VS1_D_EXIT", "1") or [(0, {})])[0][1]
@@ -1058,6 +1073,38 @@ def self_test():
     corrupt = sub("VS1_D_SWEEP m=1 z=512 ok=32 bad=0", "VS1_D_SWEEP m=1 z=512 ok=30 bad=2")
     f, _ = grade(with_d(corrupt), 0, "off", None, "any", "lanes", "on", "vfs-perf-witness,vfs-perf-nc-wrong-bytes")
     assert {r for r, _ in f} == {"BYTES"}, f
+    # The synchronous-router control: VFS is blocked behind held A, so A's recovery inside the
+    # direct window, VFS's counter queries and the OPEN-through-VFS handoff cannot happen there
+    # (nothing reaches the backend, nothing leaks). Only PROGRESS fails; graded as lanes, the same
+    # lines fail DIRECT and D_FAILURES.
+    sync = synthetic("off", progress="sync")
+    ks = next(i for i, x in enumerate(sync) if "VP1_SEAL" in x)
+    blocked = [x.replace("a_ok=1", "a_ok=0").replace("vfs_d_req=0", "vfs_d_req=9")
+                .replace("d_opened=1 d_closed=1", "d_opened=0 d_closed=0") for x in good]
+    sync_d = sync[:ks] + blocked + sync[ks:]
+    sync_d = [x.replace("VP1_SEAL result=ok fails=0", "VP1_SEAL result=fail fails=5") for x in sync_d]
+    for name in ("progress_b", "full_b", "d_held", "d_no_vfs", "d_handoff"):
+        sync_d.insert(-1, f"USER_LOG tid=1 msg=VP1_CHECK name={name} ok=0")
+    f, _ = grade(sync_d, 0, "off", None, "any", "sync", "on")
+    assert {r for r, _ in f} == {"PROGRESS"}, f
+    n += 1
+    f, _ = grade(sync_d, 0, "off", None, "any", "lanes", "on")
+    assert {"DIRECT", "D_FAILURES"} <= {r for r, _ in f}, f
+    n += 1
+    # ... but a leaked session, or a byte through VFS in the direct I/O itself, still fails there.
+    leak = [x.replace("live_before=1 live_after=1", "live_before=1 live_after=2") if "VS1_D_HANDOFF" in x else x
+            for x in sync_d]
+    assert leak != sync_d
+    f, _ = grade(leak, 0, "off", None, "any", "sync", "on")
+    assert "D_FAILURES" in {r for r, _ in f}, f
+    n += 1
+    first_op = next(i for i, x in enumerate(sync_d) if "VS1_D_OP " in x)
+    relayed = list(sync_d)
+    relayed[first_op] = relayed[first_op].replace(" req=1 ", " req=2 ")
+    assert relayed[first_op] != sync_d[first_op]
+    f, _ = grade(relayed, 0, "off", None, "any", "sync", "on")
+    assert "DIRECT" in {r for r, _ in f}, f
+    n += 1
     n += 1
     dexpect(False, with_d(corrupt), "SWEEP", "bad relayed reads without the control")
     other = [x.replace("VP1_SEAL result=ok fails=0", "VP1_SEAL result=fail fails=1") for x in with_d(good)]
