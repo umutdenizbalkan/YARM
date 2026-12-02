@@ -112,10 +112,10 @@ impl MountView for VfsMountTable {
 
 impl MountView for Locked<VfsMountTable> {
     fn route_instance(&self, path: &[u8]) -> Option<(u64, u64, MountLabel)> {
-        self.with(|m| m.route_instance(path))
+        self.with_lock(|m| m.route_instance(path))
     }
     fn instance(&self, instance: u64) -> Option<(u64, MountLabel)> {
-        self.with(|m| m.instance(instance))
+        self.with_lock(|m| m.instance(instance))
     }
 }
 
@@ -230,7 +230,7 @@ impl Router {
 
     #[cfg(test)]
     pub(crate) fn counts(&self) -> Counts {
-        self.fds.with(|f| f.counts())
+        self.fds.with_lock(|f| f.counts())
     }
 
     #[cfg(test)]
@@ -240,16 +240,16 @@ impl Router {
 
     #[cfg(test)]
     pub(crate) fn held_grants_held(&self) -> usize {
-        self.held_grants.with(|h| h.held())
+        self.held_grants.with_lock(|h| h.held())
     }
 
     #[cfg(any(test, feature = "vfs-perf-witness"))]
     pub(crate) fn grant_releases_parked(&self) -> usize {
-        self.grant_releases.with(|g| g.parked())
+        self.grant_releases.with_lock(|g| g.parked())
     }
 
     fn log_state(&self, why: &str) {
-        let c = self.fds.with(|f| f.counts());
+        let c = self.fds.with_lock(|f| f.counts());
         vfs_trace!(
             "VFS_FD_STATE why={} descriptors={} ofds={} sessions={} pending_retry={} quarantined={} pending_overflow={} unknown_backend_opens={}",
             why,
@@ -347,7 +347,7 @@ impl Router {
                 && let Some(key) = grant_key
                 && let Some(held) = self
                     .held_grants
-                    .with(|h| h.hold(key, cap.0).then(|| h.held()))
+                    .with_lock(|h| h.hold(key, cap.0).then(|| h.held()))
             {
                 vfs_trace!(
                     "VFS_GRANT_HELD cap={} instance={} backend_handle={} held={}",
@@ -399,7 +399,7 @@ impl Router {
         };
         let by_fd = |fd: u64| {
             self.fds
-                .with(|f| f.resolve(session, fd))
+                .with_lock(|f| f.resolve(session, fd))
                 .ok()
                 .map(|t| t.backend.instance)
         };
@@ -416,7 +416,7 @@ impl Router {
     fn release_grant<I: RouterIo>(&self, io: &mut I, cap: u64, why: &str) {
         let (step, parked) = self
             .grant_releases
-            .with(|g| (g.release(cap, |c| io.relinquish(c)), g.parked()));
+            .with_lock(|g| (g.release(cap, |c| io.relinquish(c)), g.parked()));
         vfs_trace!(
             "VFS_GRANT_RELEASE cap={} why={} step={:?} parked={}",
             cap,
@@ -429,10 +429,10 @@ impl Router {
     // ── housekeeping ───────────────────────────────────────────────────────────────────────
 
     fn housekeeping<I: RouterIo, M: MountView>(&self, io: &mut I, mounts: &M, caller: SessionId) {
-        if self.grant_releases.with(|g| g.parked()) != 0 {
+        if self.grant_releases.with_lock(|g| g.parked()) != 0 {
             let (settled, parked) = self
                 .grant_releases
-                .with(|g| (g.retry(|c| io.relinquish(c)), g.parked()));
+                .with_lock(|g| (g.retry(|c| io.relinquish(c)), g.parked()));
             yarm_user_rt::user_log!(
                 "VFS_GRANT_RELEASE_RETRY settled={} parked={}",
                 settled,
@@ -442,7 +442,7 @@ impl Router {
         let retry = {
             let io_ref = &*io;
             self.fds
-                .with(|f| f.next_retry_where(|i| io_ref.owns_instance(i)))
+                .with_lock(|f| f.next_retry_where(|i| io_ref.owns_instance(i)))
         };
         if let Some(c) = retry {
             let r = self.backend_close(io, mounts, c);
@@ -452,10 +452,10 @@ impl Router {
                 c.handle,
                 r.outcome
             );
-            self.fds.with(|f| f.close_settled(c, r.outcome));
+            self.fds.with_lock(|f| f.close_settled(c, r.outcome));
             self.log_state("retry");
         }
-        let (sessions, n) = self.fds.with(|f| f.sessions());
+        let (sessions, n) = self.fds.with_lock(|f| f.sessions());
         for s in sessions[..n].iter().flatten() {
             if *s == caller || io.session_busy(*s) {
                 continue;
@@ -474,7 +474,7 @@ impl Router {
         mounts: &M,
         session: SessionId,
     ) {
-        let (closes, removed) = self.fds.with(|f| f.reclaim_session(session));
+        let (closes, removed) = self.fds.with_lock(|f| f.reclaim_session(session));
         let mut closed = 0;
         for c in closes.iter().flatten() {
             // VFS-SESSION1: a close at a backend another lane serves is left pending for it
@@ -488,7 +488,7 @@ impl Router {
             } else {
                 CloseOutcome::NotDelivered
             };
-            self.fds.with(|f| f.close_settled(*c, outcome));
+            self.fds.with_lock(|f| f.close_settled(*c, outcome));
         }
         yarm_user_rt::user_log!(
             "VFS_SESSION_RECLAIM tgid={} incarnation={} descriptors={} backend_closed={}",
@@ -505,7 +505,7 @@ impl Router {
     /// still refused, because [`Self::target`] forwards only to the registration it was opened on.
     #[cfg(test)]
     pub(crate) fn instance_gone(&self, instance: u64) {
-        let n = self.fds.with(|f| f.invalidate_instance(instance));
+        let n = self.fds.with_lock(|f| f.invalidate_instance(instance));
         yarm_user_rt::user_log!("VFS_INSTANCE_GONE instance={} stale_ofds={}", instance, n);
         self.log_state("instance_gone");
     }
@@ -593,7 +593,7 @@ impl Router {
         let key = (c.backend.instance, c.handle);
         let mut caps = [0u64; 16];
         let mut n = 0;
-        self.held_grants.with(|h| {
+        self.held_grants.with_lock(|h| {
             h.close(key, |cap| {
                 caps[n] = cap;
                 n += 1;
@@ -655,7 +655,7 @@ impl Router {
         op: u16,
         fd: u64,
     ) -> Result<(BackendRef, u64, MountLabel), Message> {
-        let t = match self.fds.with(|f| f.resolve(session, fd)) {
+        let t = match self.fds.with_lock(|f| f.resolve(session, fd)) {
             Ok(t) => t,
             Err(e) => {
                 yarm_user_rt::user_log!(
@@ -790,7 +790,7 @@ impl Router {
             );
         }
         // Capacity first: a full table answers before anything is opened at a backend.
-        let r = match self.fds.with(|f| f.reserve(session, backend)) {
+        let r = match self.fds.with_lock(|f| f.reserve(session, backend)) {
             Ok(r) => r,
             Err(e) => {
                 yarm_user_rt::user_log!(
@@ -829,7 +829,7 @@ impl Router {
         ) {
             Forwarded::Ok { value, .. } => value,
             other => {
-                self.fds.with(|f| f.abort(r));
+                self.fds.with_lock(|f| f.abort(r));
                 let status = match other {
                     Forwarded::Status(s) => s,
                     Forwarded::Malformed => {
@@ -856,7 +856,7 @@ impl Router {
                 return;
             }
         };
-        let fd = self.fds.with(|f| f.commit(r, handle));
+        let fd = self.fds.with_lock(|f| f.commit(r, handle));
         vfs_trace!(
             "VFS_FD_OPEN tgid={} incarnation={} tid={} client_fd={} instance={} target={} backend_handle={}",
             session.thread_group_id,
@@ -879,10 +879,10 @@ impl Router {
             return;
         }
         // The client was not told: nothing may keep the backend handle.
-        let closed = match self.fds.with(|f| f.close(session, fd)) {
+        let closed = match self.fds.with_lock(|f| f.close(session, fd)) {
             Ok(Some(c)) => {
                 let r = self.backend_close(io, mounts, c);
-                self.fds.with(|f| f.close_settled(c, r.outcome));
+                self.fds.with_lock(|f| f.close_settled(c, r.outcome));
                 Some(r.outcome)
             }
             _ => None,
@@ -1025,7 +1025,7 @@ impl Router {
         let Ok(args) = ReadWriteArgs::decode(msg.as_slice()) else {
             return error(VFS_OP_CLOSE, VFS_STATUS_ERR_CODEC, 0);
         };
-        let reply = match self.fds.with(|f| f.close(session, args.fd)) {
+        let reply = match self.fds.with_lock(|f| f.close(session, args.fd)) {
             Err(_) => {
                 yarm_user_rt::user_log!(
                     "VFS_FD_BAD op={} fd={} tgid={} reason=unknown",
@@ -1039,7 +1039,7 @@ impl Router {
             Ok(None) => completion(VfsCompletion::ok(VFS_OP_CLOSE, 0, args.fd), &[], None),
             Ok(Some(c)) => {
                 let r = self.backend_close(io, mounts, c);
-                self.fds.with(|f| f.close_settled(c, r.outcome));
+                self.fds.with_lock(|f| f.close_settled(c, r.outcome));
                 vfs_trace!(
                     "VFS_FD_CLOSE tgid={} tid={} client_fd={} instance={} backend_handle={} outcome={:?}",
                     session.thread_group_id,

@@ -222,7 +222,7 @@ impl World {
     pub(crate) fn lane_of(&self, instance: u64) -> usize {
         for (i, lane) in self.lanes.iter().enumerate().skip(1) {
             if lane.reply_ep.load(SeqCst) != 0
-                && lane.instances.with(|v| v.contains(&instance))
+                && lane.instances.with_lock(|v| v.contains(&instance))
             {
                 return i;
             }
@@ -232,16 +232,16 @@ impl World {
 
     #[cfg(test)]
     pub(crate) fn lane_counters(&self, lane: usize) -> LaneCounters {
-        self.lanes[lane].counters.with(|c| *c)
+        self.lanes[lane].counters.with_lock(|c| *c)
     }
 
     fn session_busy(&self, s: SessionId) -> bool {
         self.busy
-            .with(|b| b.iter().flatten().any(|(x, n)| *x == s && *n > 0))
+            .with_lock(|b| b.iter().flatten().any(|(x, n)| *x == s && *n > 0))
     }
 
     fn busy_adjust(&self, s: SessionId, up: bool) {
-        self.busy.with(|b| {
+        self.busy.with_lock(|b| {
             if let Some(e) = b.iter_mut().flatten().find(|(x, _)| *x == s) {
                 e.1 = if up { e.1 + 1 } else { e.1.saturating_sub(1) };
                 if e.1 == 0 {
@@ -266,7 +266,7 @@ impl World {
         }
         let mut p = [0u8; 32];
         p[..prefix.len()].copy_from_slice(prefix);
-        self.staged_lanes.with(|s| match s.iter_mut().find(|x| x.is_none()) {
+        self.staged_lanes.with_lock(|s| match s.iter_mut().find(|x| x.is_none()) {
             Some(slot) => {
                 *slot = Some(StagedLane {
                     prefix: p,
@@ -282,16 +282,16 @@ impl World {
     /// After `prefix` was committed as `instance`: start the lane staged for it, if any. Returns
     /// the lane index.
     pub(crate) fn start_lane_for(&'static self, prefix: &[u8], instance: u64) -> Option<usize> {
-        let ep = self.staged_lanes.with(|s| {
+        let ep = self.staged_lanes.with_lock(|s| {
             let slot = s
                 .iter_mut()
                 .find(|x| matches!(x, Some(l) if &l.prefix[..l.len] == prefix))?;
             slot.take().map(|l| l.reply_ep)
         })?;
         let lane = (1..MAX_LANES).find(|i| self.lanes[*i].reply_ep.load(SeqCst) == 0)?;
-        self.lanes[lane].instances.with(|v| v[0] = instance);
+        self.lanes[lane].instances.with_lock(|v| v[0] = instance);
         if !spawn_lane(self, lane, ep) {
-            self.lanes[lane].instances.with(|v| v[0] = 0);
+            self.lanes[lane].instances.with_lock(|v| v[0] = 0);
             return None;
         }
         Some(lane)
@@ -315,15 +315,15 @@ pub(crate) enum Admission {
 pub(crate) fn admit(world: &World, lane: usize, mut job: Job) -> Admission {
     job.generation = world.next_generation();
     let l = &world.lanes[lane];
-    let ok = l.queue.with(|q| q.push(job));
+    let ok = l.queue.with_lock(|q| q.push(job));
     if !ok {
-        l.counters.with(|c| c.refused_busy += 1);
+        l.counters.with_lock(|c| c.refused_busy += 1);
         return Admission::Busy { lane };
     }
     if job.kind == JobKind::Client {
         world.busy_adjust(job.session, true);
     }
-    l.counters.with(|c| c.admitted += 1);
+    l.counters.with_lock(|c| c.admitted += 1);
     l.job_word.fetch_add(1, SeqCst);
     let _ = yarm_user_rt::syscall::futex_wake(l.job_word.as_ptr(), 1, FutexScope::Private);
     Admission::Queued {
@@ -335,7 +335,7 @@ pub(crate) fn admit(world: &World, lane: usize, mut job: Job) -> Admission {
 /// Perform every reply a lane posted (the dispatcher's half of the outbox).
 pub(crate) fn drain_outboxes(world: &World) {
     for l in &world.lanes {
-        let posted = l.outbox.with(|o| match *o {
+        let posted = l.outbox.with_lock(|o| match *o {
             Outbox::Posted { cap, msg } => Some((cap, msg)),
             _ => None,
         });
@@ -355,7 +355,7 @@ pub(crate) fn drain_outboxes(world: &World) {
                 false
             }
         };
-        l.outbox.with(|o| *o = Outbox::Done(ok));
+        l.outbox.with_lock(|o| *o = Outbox::Done(ok));
         l.outbox_word.fetch_add(1, SeqCst);
         let _ = yarm_user_rt::syscall::futex_wake(l.outbox_word.as_ptr(), 1, FutexScope::Private);
     }
@@ -455,7 +455,7 @@ impl RouterIo for LaneIo {
     fn call_backend(&mut self, backend: BackendRef, label: &str, request: &Message) -> CallResult {
         self.world.lanes[self.lane]
             .counters
-            .with(|c| c.backend_calls += 1);
+            .with_lock(|c| c.backend_calls += 1);
         super::service::vp1_note(super::service::Vp1Event::BackendCall);
         vfs_trace!(
             "VFS_FORWARD_CALL op={} target={} send_cap={} reply_cap={} instance={} lane={}",
@@ -511,7 +511,7 @@ impl RouterIo for LaneIo {
     fn reply_client(&mut self, reply_cap: u64, reply: &Message) -> bool {
         let l = &self.world.lanes[self.lane];
         let mut seen = l.outbox_word.load(SeqCst);
-        l.outbox.with(|o| {
+        l.outbox.with_lock(|o| {
             *o = Outbox::Posted {
                 cap: reply_cap,
                 msg: *reply,
@@ -526,7 +526,7 @@ impl RouterIo for LaneIo {
         // otherwise park this lane, and the client, until some other message arrived.
         let mut woken = wake.is_none() || self_send == 0;
         loop {
-            let done = l.outbox.with(|o| match *o {
+            let done = l.outbox.with_lock(|o| match *o {
                 Outbox::Done(ok) => {
                     *o = Outbox::Empty;
                     Some(ok)
@@ -543,7 +543,7 @@ impl RouterIo for LaneIo {
                     match r {
                         Ok(()) => woken = true,
                         Err(err) => {
-                            let n = l.counters.with(|c| {
+                            let n = l.counters.with_lock(|c| {
                                 c.wake_retries += 1;
                                 c.wake_retries
                             });
@@ -597,7 +597,7 @@ fn lane_loop(world: &'static World, lane: usize) -> ! {
     };
     loop {
         let seen = l.job_word.load(SeqCst);
-        let job = l.queue.with(|q| {
+        let job = l.queue.with_lock(|q| {
             let j = q.pop();
             q.running = j;
             j
@@ -639,8 +639,8 @@ fn lane_loop(world: &'static World, lane: usize) -> ! {
                 let _ = io.reply_client(job.reply_cap, &super::service::mount_status_message(status));
             }
         }
-        l.queue.with(|q| q.running = None);
-        l.counters.with(|c| c.completed += 1);
+        l.queue.with_lock(|q| q.running = None);
+        l.counters.with_lock(|c| c.completed += 1);
     }
 }
 
@@ -691,7 +691,7 @@ pub(crate) fn spawn_lane(world: &'static World, lane: usize, reply_ep: u64) -> b
         lane,
         tid,
         reply_ep,
-        world.lanes[lane].instances.with(|v| v[0])
+        world.lanes[lane].instances.with_lock(|v| v[0])
     );
     true
 }
@@ -806,14 +806,14 @@ mod tests {
         let w = World::new(Router::new(), VfsMountTable::new(), None);
         assert!(w.stage_lane(b"/ram/b", 0x77));
         assert_eq!(w.lane_of(5), 0, "nothing started yet");
-        let found = w.staged_lanes.with(|s| {
+        let found = w.staged_lanes.with_lock(|s| {
             s.iter()
                 .flatten()
                 .find(|l| &l.prefix[..l.len] == b"/ram/b")
                 .map(|l| l.reply_ep)
         });
         assert_eq!(found, Some(0x77));
-        let none = w.staged_lanes.with(|s| {
+        let none = w.staged_lanes.with_lock(|s| {
             s.iter()
                 .flatten()
                 .any(|l| &l.prefix[..l.len] == b"/ram")

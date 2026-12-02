@@ -131,7 +131,8 @@ fn the_profiles_differ_only_by_their_own_feature() {
         profile_features("nc-wrong-bytes"),
         format!("{off},vfs-perf-nc-wrong-bytes")
     );
-    assert!(SMOKE.contains("WITNESS_EXTRA_INSTANCES=\"11=4\""));
+    // VFS-SESSION1: two more client instances (the progress witness's mount B and its own clients).
+    assert!(SMOKE.contains("WITNESS_EXTRA_INSTANCES=\"11=6\""));
     assert!(SMOKE.contains("--trace-expect \"$TRACE\""));
 }
 

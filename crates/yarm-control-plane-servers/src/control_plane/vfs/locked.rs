@@ -29,7 +29,7 @@ impl<T> Locked<T> {
         }
     }
 
-    pub(crate) fn with<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+    pub(crate) fn with_lock<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
         self.mutex.lock();
         // SAFETY: the mutex is held until after `f` returns; see the type's contract.
         let r = f(unsafe { &mut *self.value.get() });

@@ -655,8 +655,8 @@ pub(crate) fn commit_mount(
         );
         return yarm_ipc_abi::vfs_abi::VFS_MOUNT_STATUS_ERR_PERMISSION;
     };
-    let mut table = world.mounts.with(|m| *m);
-    let (out, retained_len, overflow) = world.admin.with(|admin| {
+    let mut table = world.mounts.with_lock(|m| *m);
+    let (out, retained_len, overflow) = world.admin.with_lock(|admin| {
         drain_mount_admin_endpoint(admin_recv, admin, world);
         let out = admin.commit(client_id, prefix, &mut table, handshake);
         let (retained, overflow) = admin.retained();
@@ -665,7 +665,7 @@ pub(crate) fn commit_mount(
     let prefix_str = alloc::string::String::from_utf8_lossy(prefix);
     match out.published_cap {
         Some(cap) => {
-            world.mounts.with(|m| *m = table);
+            world.mounts.with_lock(|m| *m = table);
             let instance = table
                 .route_instance(prefix)
                 .map(|(_, i, _)| i)
@@ -955,7 +955,7 @@ pub fn run() {
                 if let Some(admin_recv) = world.admin_recv {
                     world
                         .admin
-                        .with(|a| drain_mount_admin_endpoint(admin_recv, a, world));
+                        .with_lock(|a| drain_mount_admin_endpoint(admin_recv, a, world));
                 }
                 if world.self_send.load(core::sync::atomic::Ordering::SeqCst) != 0
                     && super::lanes::spawn_lane(world, 0, backend_reply_recv_cap)

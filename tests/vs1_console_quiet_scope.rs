@@ -222,10 +222,17 @@ fn the_quiet_console_is_off_by_default_and_only_the_quiet_profile_builds_it() {
         t.contains("FEATURES=")
             .then_some((name.to_owned(), t.to_owned()))
     }) {
-        if profile != "sync-quiet" {
+        // Besides sync-quiet, only a control may build the quiet console, and then it is exactly
+        // the sync-quiet image plus that control's one feature (VFS-SESSION1's controls).
+        if profile != "sync-quiet" && line.contains("console-quiet") {
+            let extra = features(&profile)
+                .strip_prefix(&format!("{},", features("sync-quiet")))
+                .map(str::to_owned);
             assert!(
-                !line.contains("console-quiet"),
-                "{profile} builds the quiet console"
+                profile.starts_with("nc-")
+                    && extra.as_deref().is_some_and(|f| !f.contains(',')
+                        && (f.starts_with("vfs-nc-") || f.starts_with("vfs-session-nc-"))),
+                "{profile} builds the quiet console without being sync-quiet plus one control: {line}"
             );
         }
     }
