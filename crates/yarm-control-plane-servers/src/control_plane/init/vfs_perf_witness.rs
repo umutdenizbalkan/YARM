@@ -70,9 +70,13 @@ pub const HOLD_NS: u64 = 300_000_000;
 pub const START_DELAY_NS: u64 = 20_000_000;
 /// VFS-SESSION1: repetitions of each progress variant.
 pub const PROGRESS_REPS: u64 = 3;
-/// The coordinator's bound on mount B's two operations while A is held or stalled. Shorter than
-/// `VS1_STALL_NS`, so in the full-queue variant B must finish while A is still not receiving.
+/// The coordinator's bound on mount B's two operations while A is held or stalled: from A's
+/// acknowledgement (held) or from the moment A's queue is proven full (full-queue). In the
+/// full-queue variant it is also cut short [`STALL_MARGIN_NS`] before A's stall ends, so B must
+/// finish while A is still not receiving whatever the fill took.
 pub const WATCHDOG_NS: u64 = 1_000_000_000;
+/// How long before the end of A's stall the full-queue bound closes at the latest.
+pub const STALL_MARGIN_NS: u64 = 200_000_000;
 /// At most this many flood frames (A's endpoint holds fewer).
 pub const FLOOD_MAX: u32 = 256;
 /// Bound on every other wait of the progress witness.
@@ -546,16 +550,30 @@ impl Bench {
         let t_full = now_ns();
         // Client 0 → VFS → A: VFS's sender to A parks on the full endpoint.
         let s0 = self.oneshot(0, VS1_TARGET_A);
+        let t_s0 = now_ns();
         sleep_ns(20_000_000);
         let mut vc = [NONE8];
+        let t_vq0 = now_ns();
         let vq = self.call(self.vfs, VP1_OP_VFS_COUNTERS, &[]);
+        let t_vq1 = now_ns();
         self.collect_until(&[self.vfs_tid], &mut vc, now_ns() + 200_000_000);
+        let t_vq2 = now_ns();
+        yarm_user_rt::user_log!(
+            "VS1_FULL_STEPS rep={} s0_ms={} vq_send_ms={} vq_reply_ms={} vq_answered={}",
+            rep,
+            t_s0.saturating_sub(t_full) / 1_000_000,
+            t_vq1.saturating_sub(t_vq0) / 1_000_000,
+            t_vq2.saturating_sub(t_vq1) / 1_000_000,
+            vc[0].is_some() as u8
+        );
         // Backend sends begun minus backend sends returned: senders parked in NR 6 now.
         let in_send = vc[0].map(|w| w[2].wrapping_sub(w[3])).unwrap_or(u64::MAX);
         let s1 = self.oneshot(1, VP1_TARGET_B);
         let s2 = self.oneshot(2, VS1_TARGET_B_OPEN);
         let mut r = [NONE8; 2];
-        self.collect_until(&[c1, c2], &mut r, t_ack + WATCHDOG_NS);
+        let bound =
+            (t_full + WATCHDOG_NS).min((t_ack + VS1_STALL_NS).saturating_sub(STALL_MARGIN_NS));
+        self.collect_until(&[c1, c2], &mut r, bound);
         let t_observed = now_ns();
         let b_done = r[0].is_some() && r[1].is_some();
         let after = self.counts(self.b_send, self.b_tid);

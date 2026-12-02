@@ -89,7 +89,7 @@ pub const VS1_HOLD_MODE_RECEIVING: u64 = 0;
 /// Stop receiving for `VS1_STALL_NS` after acknowledging the held request, so the endpoint can
 /// fill; the held reply still waits for the release.
 pub const VS1_HOLD_MODE_STALL: u64 = 1;
-pub const VS1_STALL_NS: u64 = 1_500_000_000;
+pub const VS1_STALL_NS: u64 = 3_000_000_000;
 
 const INIT_TID: u64 = 1;
 const CLOCK_MONOTONIC: usize = 1;
