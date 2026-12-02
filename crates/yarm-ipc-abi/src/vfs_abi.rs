@@ -265,6 +265,16 @@ pub fn validate_vfs_completion(
                 return Err(VfsCompletionFault::MissingCap);
             }
         }
+        // VFS-SESSION1: a session open answers with exactly its grant, and no capability (the
+        // reach VFS hands the client is VFS's own copy, never the backend's).
+        crate::file_session_abi::VFS_BACKEND_OP_SESSION_OPEN => {
+            if data.len() != crate::file_session_abi::SessionGrant::ENCODED_LEN {
+                return Err(VfsCompletionFault::UnexpectedData);
+            }
+            if has_cap {
+                return Err(VfsCompletionFault::UnexpectedCap);
+            }
+        }
         _ => {
             if !data.is_empty() {
                 return Err(VfsCompletionFault::UnexpectedData);
@@ -353,6 +363,12 @@ pub const VFS_OP_MOUNT_STAGE_LANE: u16 = 32;
 /// answers once, transferring the RECEIVE capability of its spawn-provisioned reply endpoint; any
 /// later request, or one from another sender, is refused (`VFS_STATUS_ERR_PERMISSION`).
 pub const VFS_BACKEND_OP_LANE_EP: u16 = 33;
+/// VFS-SESSION1 — sent with NR 1 to VFS's ADMIN endpoint before the commit of the prefix in the
+/// payload; the TRANSFERRED capability is a SEND capability for that mount backend's ADMIN
+/// endpoint (where a delegated session's owner sends the region it registers). VFS hands a copy
+/// only to a client holding a session on that mount (`file_session_abi::VFS_OP_SESSION_ADMIN_REACH`).
+/// No reply.
+pub const VFS_OP_MOUNT_STAGE_ADMIN: u16 = 34;
 pub const VFS_OPENAT_INLINE_PATH_MAX: usize = 96;
 pub const VFS_OPENAT_INLINE_PATH_HEADER_BYTES: usize = 25;
 pub const VFS_OPENAT_INLINE_PATH_MAX_BYTES: usize =

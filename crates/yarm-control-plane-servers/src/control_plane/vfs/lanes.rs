@@ -193,6 +193,8 @@ pub(crate) struct World {
     lanes: [Lane; MAX_LANES],
     busy: Locked<[Option<(SessionId, u32)>; BUSY_SESSIONS]>,
     staged_lanes: Locked<[Option<StagedLane>; MAX_LANES]>,
+    /// VFS-SESSION1: backend ADMIN SEND capabilities staged per prefix, taken at commit.
+    staged_admins: Locked<[Option<StagedLane>; MAX_LANES]>,
     /// The SEND capability for VFS's own endpoint (0 until the administrator gave it).
     pub self_send: AtomicU64,
     pub admin_recv: Option<u64>,
@@ -208,6 +210,7 @@ impl World {
             lanes: [const { Lane::new() }; MAX_LANES],
             busy: Locked::new([None; BUSY_SESSIONS]),
             staged_lanes: Locked::new([None; MAX_LANES]),
+            staged_admins: Locked::new([None; MAX_LANES]),
             self_send: AtomicU64::new(0),
             admin_recv,
             generation: AtomicU64::new(1),
@@ -253,6 +256,39 @@ impl World {
                 *slot = Some((s, 1));
             }
         });
+    }
+
+    /// VFS-SESSION1: record the backend ADMIN SEND capability the administrator staged for
+    /// `prefix` (the mount's delegated-session admission, `VFS_OP_MOUNT_STAGE_ADMIN`); the commit
+    /// of that prefix takes it.
+    pub(crate) fn stage_admin(&self, prefix: &[u8], cap: u64) -> bool {
+        if prefix.len() > 32 {
+            return false;
+        }
+        let mut p = [0u8; 32];
+        p[..prefix.len()].copy_from_slice(prefix);
+        self.staged_admins
+            .with_lock(|s| match s.iter_mut().find(|x| x.is_none()) {
+                Some(slot) => {
+                    *slot = Some(StagedLane {
+                        prefix: p,
+                        len: prefix.len(),
+                        reply_ep: cap,
+                    });
+                    true
+                }
+                None => false,
+            })
+    }
+
+    /// VFS-SESSION1: take the ADMIN SEND capability staged for exactly `prefix`, once.
+    pub(crate) fn take_staged_admin(&self, prefix: &[u8]) -> Option<u64> {
+        self.staged_admins.with_lock(|s| {
+            let slot = s
+                .iter_mut()
+                .find(|x| matches!(x, Some(l) if &l.prefix[..l.len] == prefix))?;
+            slot.take().map(|l| l.reply_ep)
+        })
     }
 
     /// Record a reply endpoint the administrator staged for `prefix`.
@@ -472,6 +508,9 @@ impl RouterIo for LaneIo {
             return CallResult::NotDelivered;
         }
         super::service::vp1_note(super::service::Vp1Event::BackendRecv);
+        // A blocking receive, never a timed one: a receive deadline on the reply endpoint is the
+        // kernel's deadline for the reply itself (it settles the record), so a bounded wait here
+        // would abandon a slow backend's answer.
         // SAFETY: this lane's own reply endpoint; only this thread receives on it.
         match unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply_ep) } {
             Ok(Some(received)) => {

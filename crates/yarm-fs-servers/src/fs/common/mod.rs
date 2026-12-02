@@ -4,6 +4,7 @@
 pub mod fd_space;
 pub mod fs;
 pub mod mount_admin;
+pub mod regio;
 pub mod service;
 pub mod shared_io_adapter;
 pub mod shared_io_lifecycle;

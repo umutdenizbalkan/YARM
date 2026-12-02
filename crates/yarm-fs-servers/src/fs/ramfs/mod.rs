@@ -5,6 +5,10 @@
 /// only under `vfs-perf-witness`).
 pub mod perf_witness;
 pub mod service;
+/// VFS-SESSION1 — delegated file sessions: direct inline and registered-window I/O.
+pub mod session;
+/// VFS-SESSION1 — the delegated-session client and counters of the same benchmark.
+pub mod session_witness;
 pub mod tree;
 
 pub use service::{

@@ -155,7 +155,7 @@ class Boot:
 
 
 def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, console_expect="any",
-          progress_expect="none"):
+          progress_expect="none", direct_expect="none", features=""):
     fails = []
     fail = lambda rule, why: fails.append((rule, why))
     b = Boot(lines)
@@ -175,6 +175,7 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
             bad["kinds"] = f.get("kinds")
         if bad:
             fail("PARAMS", f"workload differs from the pre-declared one: {bad}")
+    direct_failed = set()
     seal = b.tag("VP1_SEAL", "1")
     if len(seal) != 1 or seal[0][1].get("result") != "ok" or seal[0][1].get("fails") != "0":
         # Init's seal also counts its own progress checks; a seal that failed on those alone is
@@ -183,8 +184,13 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
         # Under the synchronous-router control A's own full-queue request also misses its window
         # (VFS serves it only after the B requests queued behind it): `full_a` joins them there.
         allowed = {"progress_b", "full_b"} | ({"full_a"} if progress_expect == "sync" else set())
-        if progress_expect != "none" and seal and checks and checks <= allowed:
-            fail("PROGRESS", f"init's seal failed on its progress checks {sorted(checks)}")
+        prog = checks & allowed if progress_expect != "none" else set()
+        # The delegated-session witness's own checks are graded by DIRECT/D_SEMANTICS/D_FAILURES/
+        # SWEEP from its logged lines (and reported under DIRECT if those rules all passed).
+        direct_failed = checks & DIRECT_CHECKS if direct_expect != "none" else set()
+        if seal and checks and not (checks - prog - direct_failed):
+            if prog:
+                fail("PROGRESS", f"init's seal failed on its progress checks {sorted(prog)}")
         else:
             fail("SEAL", f"VP1_SEAL {seal[0][1] if seal else 'missing'} failed checks {sorted(checks)}")
     lost = [i for i, l in enumerate(lines) if "PRINTK_RECORDS_LOST" in l]
@@ -361,7 +367,134 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
                                   unloaded_ns=g(u, "lat")))
     if progress_expect != "none":
         grade_progress(b, progress_expect, fail, out)
+    if direct_expect != "none":
+        grade_direct(b, fail, out, relay_corrupted="vfs-perf-nc-wrong-bytes" in features.split(","))
+        if direct_failed and not any(r in ("DIRECT", "D_SEMANTICS", "D_FAILURES", "SWEEP", "BYTES")
+                                     for r, _ in fails):
+            fail("DIRECT", f"init's direct-session checks failed {sorted(direct_failed)}")
     return fails, out
+
+
+# init's seal checks belonging to the delegated-session witness (init/vs1_direct.rs).
+DIRECT_CHECKS = {"d_sessions_ready", "d_open", "d_reg", "d_held", "d_no_vfs", "d_backend", "d_open_ro",
+                 "d_cursor", "d_close", "d_open_c2", "d_rereg", "d_handoff", "d_owner_exit",
+                 "d_exit_spawn", "d_exit_setup", "d_sweep_reg", "d_sweep", "d_end",
+                 "rd_inline", "wr_inline", "rd_tail", "rd_reg", "wr_reg", "rd_reg_eof",
+                 "cur_0", "cur_100", "pread_6000", "cur_200", "eof_short", "eof_zero", "other_ofd",
+                 "no_right", "stale", "foreign", "stale_reg"}
+# VFS-SESSION1 (3/3) — the delegated session (scripts' VS1_D_* lines, init's vs1_direct.rs).
+D_FILE_LEN = 12340
+D_INLINE_MAX = 104
+D_ITERS = 32
+D_SIZES = (103, 104, 105, 512, 4096, 8192)
+D_METHODS = {1: "relay", 2: "inline", 3: "reg_amortized", 4: "reg_unamortized"}
+# tag: (n, payload bytes, VFS-free, registered)
+D_ACCEPT = {"rd_inline": (64, 64), "wr_inline": (50, 50), "rd_tail": (70, 70),
+            "rd_reg": (4000, 0), "wr_reg": (3000, 0), "rd_reg_eof": (D_FILE_LEN - 4500, 0)}
+D_SEM = {"cur_0": (100, 0), "cur_100": (100, 100), "pread_6000": (30, 6000), "cur_200": (50, 200),
+         "eof_short": (30, D_FILE_LEN - 30), "eof_zero": (0, D_FILE_LEN), "other_ofd": (10, 0)}
+D_FAIL_STATUS = {"no_right": 14, "stale": 12, "foreign": 13, "stale_reg": 0x1_0000 | 4}
+
+
+def grade_direct(b, fail, out, relay_corrupted=False):
+    """DIRECT, D_SEMANTICS, D_FAILURES, SWEEP (see the rule list at the top)."""
+    g = lambda f, k: int(f.get(k, -1))
+    out["direct"] = dict(ops=[], sweep=[])
+    if len(b.tag("VS1_D_BEGIN", "1")) != 1 or len(b.tag("VS1_D_END", "1")) != 1:
+        fail("DIRECT", "VS1_D_BEGIN/VS1_D_END missing (the direct witness did not run to its end)")
+        return
+    opens = b.tag("VS1_D_OPEN", "1")
+    if not opens or g(opens[0][1], "st") != 0 or g(opens[0][1], "reach") != 1:
+        fail("DIRECT", f"the session OPEN through VFS failed or brought no reach: {opens[:1]}")
+    ops = {f.get("tag"): f for _, f in b.tag("VS1_D_OP", "1")}
+    for tag, (n, pay) in D_ACCEPT.items():
+        f = ops.get(tag)
+        if f is None:
+            fail("DIRECT", f"{tag}: missing")
+            continue
+        out["direct"]["ops"].append(dict(tag=tag, **{k: g(f, k) for k in ("n", "req", "pay", "copy", "maps", "lat")}))
+        if (g(f, "st"), g(f, "n"), g(f, "ok")) != (0, n, 1):
+            fail("DIRECT", f"{tag}: status/length/bytes {f} (want n={n}, every byte checked)")
+        if g(f, "req") != 1:
+            fail("DIRECT", f"{tag}: {f.get('req')} requests for one operation (want one request, one completion)")
+        if g(f, "pay") != pay:
+            fail("DIRECT", f"{tag}: {f.get('pay')} file bytes in IPC payloads (want {pay})")
+        if g(f, "maps") != 0:
+            fail("DIRECT", f"{tag}: {f.get('maps')} mapping syscalls in the client during the transfer")
+    acc = b.tag("VS1_D_ACCEPT", "1")
+    a = acc[0][1] if acc else {}
+    if (g(a, "held"), g(a, "a_released"), g(a, "a_ok")) != (1, 1, 1):
+        fail("DIRECT", f"mount A was not held through the direct I/O, or did not recover: {a}")
+    if (g(a, "vfs_d_req"), g(a, "vfs_d_nr6"), g(a, "vfs_d_nr7")) != (0, 0, 0):
+        fail("DIRECT", f"VFS took part in the direct I/O (requests, backend calls, replies): {a}")
+    be = b.tag("VS1_D_BACKEND", "1")
+    e = be[0][1] if be else {}
+    want = dict(d_inline_r=2, d_inline_w=1, d_reg_r=2, d_reg_w=1,
+                d_window=4000 + 3000 + D_FILE_LEN - 4500, d_maps_steady=0)
+    bad = {k: e.get(k) for k, v in want.items() if g(e, k) != v}
+    if bad:
+        fail("DIRECT", f"the backend's own counters disagree: {bad} (want {want})")
+    out["direct"]["backend"] = {k: g(e, k) for k in list(want) + ["d_maps_reg"]}
+    # semantics
+    for tag, (n, at) in D_SEM.items():
+        f = ops.get(tag)
+        if f is None or (g(f, "st"), g(f, "n"), g(f, "ok"), g(f, "at")) != (0, n, 1, at):
+            fail("D_SEMANTICS", f"{tag}: {f} (want n={n} at={at}, bytes checked)")
+    fails_ = {f.get("tag"): f for _, f in b.tag("VS1_D_FAIL", "1")}
+    for tag, st in D_FAIL_STATUS.items():
+        f = fails_.get(tag)
+        rule = "D_SEMANTICS" if tag == "no_right" else "D_FAILURES"
+        if f is None or g(f, "st") != st or g(f, "as_expected") != 1:
+            fail(rule, f"{tag}: {f} (want status {st:#x})")
+    h = (b.tag("VS1_D_HANDOFF", "1") or [(0, {})])[0][1]
+    if (g(h, "held"), g(h, "timed_out"), g(h, "d_opened"), g(h, "d_closed")) != (1, 1, 1, 1) \
+            or g(h, "live_before") != g(h, "live_after"):
+        fail("D_FAILURES", f"failed OPEN handoff not rolled back at the backend: {h}")
+    x = (b.tag("VS1_D_EXIT", "1") or [(0, {})])[0][1]
+    if (g(x, "open"), g(x, "reg"), g(x, "d_closed"), g(x, "d_released_windows")) != (0, 0, 1, 1) \
+            or g(x, "live_after") + 1 != g(x, "live_before"):
+        fail("D_FAILURES", f"an exited owner's session/window not reclaimed: {x}")
+    # sweep
+    samples = {}
+    for _, f in b.tag("VS1_SWEEP_S"):
+        key = (g(f, "m"), g(f, "z"))
+        vals = [int(v) for v in f.get("v", "").split(",")[: g(f, "n")]]
+        samples.setdefault(key, {})[g(f, "i")] = vals
+    for _, f in b.tag("VS1_D_SWEEP", "1"):
+        m, z = g(f, "m"), g(f, "z")
+        key = (m, z)
+        arr = [v for i in sorted(samples.get(key, {})) for v in samples[key][i]]
+        it = D_ITERS
+        row = dict(method=D_METHODS.get(m, m), size=z, samples=len(arr), ok=g(f, "ok"),
+                   p50_ns=pct(arr, 50), p99_ns=pct(arr, 99),
+                   ops_per_s=it / ((g(f, "t1") - g(f, "t0")) / 1e9) if g(f, "t1") > g(f, "t0") else 0,
+                   req_per_op=g(f, "req") / it, payload_per_op=g(f, "pay") / it,
+                   copy_per_op=g(f, "copy") / it, maps_per_op=g(f, "maps") / it)
+        row["bytes_per_s"] = row["ops_per_s"] * z
+        out["direct"]["sweep"].append(row)
+        if relay_corrupted and m == 1 and g(f, "bad") > 0 and g(f, "errs") == 0 and len(arr) == it:
+            # VFS-PERF1's `vfs-perf-nc-wrong-bytes` corrupts every 37th VFS READ completion of an
+            # instance; the relay method reads through VFS, so it sees the same corruption: the
+            # BYTES finding, through a second reader.
+            fail("BYTES", f"relay z={z}: {g(f, 'bad')} of {it} relayed reads carried a wrong byte")
+        elif g(f, "ok") != it or g(f, "bad") != 0 or g(f, "errs") != 0 or len(arr) != it:
+            fail("SWEEP", f"{row['method']} z={z}: {f} samples={len(arr)}")
+        chunks = -(-z // D_INLINE_MAX)
+        exp = {1: (chunks, None, None), 2: (chunks, z, 0), 3: (1, 0, 0), 4: (None, 0, None)}[m] if m in D_METHODS else None
+        if exp:
+            r_, p_, mp_ = exp
+            if r_ is not None and row["req_per_op"] != r_:
+                fail("SWEEP", f"{row['method']} z={z}: {row['req_per_op']} requests/op (want {r_})")
+            if p_ is not None and row["payload_per_op"] != p_:
+                fail("SWEEP", f"{row['method']} z={z}: {row['payload_per_op']} payload bytes/op (want {p_})")
+            if mp_ is not None and row["maps_per_op"] != mp_:
+                fail("SWEEP", f"{row['method']} z={z}: {row['maps_per_op']} map syscalls/op (want {mp_})")
+            if m == 4 and row["maps_per_op"] < 1:
+                fail("SWEEP", f"reg_unamortized z={z}: no mapping per op (the registration was not redone)")
+    for _, f in b.tag("VS1_D_SWEEP_FAIL", "1"):
+        fail("SWEEP", f"{D_METHODS.get(g(f, 'm'), f.get('m'))} z={f.get('z')}: no answer from the client ({f})")
+    if len(out["direct"]["sweep"]) != len(D_SIZES) * len(D_METHODS):
+        fail("SWEEP", f"{len(out['direct']['sweep'])} sweep cells (want {len(D_SIZES) * len(D_METHODS)})")
 
 
 LANE_QUEUE_DEPTH = 4
@@ -540,6 +673,18 @@ def report(rows, out):
         print(f"  progress full rep={p['rep']} served_while_full={p['served_while_full']} reached_b={p['reached_b']} "
               f"watchdog={p['watchdog']} flood_accepted={p['flood_accepted']} vfs_in_send={p['vfs_in_send']} "
               f"b_statx={p['b_statx_ns']} b_open={p['b_open_ns']} stall_end-b={p['stall_end_minus_b_ns']}")
+    d = out.get("direct")
+    if d:
+        for o in d["ops"]:
+            print(f"  direct {o['tag']} n={o['n']} requests={o['req']} payload_bytes={o['pay']} "
+                  f"wrapper_copy={o['copy']} client_map_syscalls={o['maps']} lat_ns={o['lat']}")
+        if d.get("backend"):
+            print("  direct backend " + " ".join(f"{k}={v}" for k, v in d["backend"].items()))
+        for s in d["sweep"]:
+            print(f"  sweep {s['method']:15} z={s['size']:5} samples={s['samples']} p50={s['p50_ns']} "
+                  f"p99={s['p99_ns']} ops/s={s['ops_per_s']:.1f} bytes/s={s['bytes_per_s']:.0f} "
+                  f"req/op={s['req_per_op']:.2f} payload/op={s['payload_per_op']:.0f} "
+                  f"copy/op={s['copy_per_op']:.0f} maps/op={s['maps_per_op']:.2f}")
     for a in out.get("abandon", []):
         print(f"  abandon {a['tag']} vfs_occupied={a['vfs_occupied']} base={a['base']} parked={a['parked']} "
               f"dead_slots_freed={a['reclaimed']} abandoned={a['abandoned']} "
@@ -648,6 +793,42 @@ def synthetic(trace="ungated", lat=1000, console="none", progress="none"):
         cp("abandon_exit", 0, 2)
         u("VS1_ABANDON round=exit mode=exit x_tid=10020 y_tid=10021 x_sent=1 y_sent=1 acked=1 released=1")
     u("VP1_SEAL result=ok fails=0 b_tid=10008 a_tid=10006")
+    return L
+
+
+def direct_lines():
+    """A synthetic delegated-session block shaped like the live one (init tid 1, client 10011)."""
+    L = []
+    u = lambda s, tid=1: L.append(f"USER_LOG tid={tid} msg={s}")
+    u(f"VS1_D_BEGIN len={D_FILE_LEN} iters={D_ITERS} sessions_ready=1 b_tid=10010 path=/ram/b/vs1-direct")
+    u("VS1_D_OPEN c=1 slot=0 st=0 fd=3 id=1 gen=7 epoch=9 instance=5 reach=1 lat=100")
+    u("VS1_D_REG c=1 st=0 reg_id=1 gen=1 maps=1 len=8192")
+    for tag, (n, pay) in D_ACCEPT.items():
+        u(f"VS1_D_OP tag={tag} st=0 n={n} ok=1 req=1 pay={pay} copy={pay} maps=0 lat=100 at=0")
+    u("VS1_D_ACCEPT held=1 a_released=1 a_ok=1 vfs_d_req=0 vfs_d_nr6=0 vfs_d_nr7=0")
+    u(f"VS1_D_BACKEND d_inline_r=2 d_inline_w=1 d_reg_r=2 d_reg_w=1 d_window={4000 + 3000 + D_FILE_LEN - 4500} "
+      f"d_maps_steady=0 d_maps_reg=1")
+    for tag, (n, at) in D_SEM.items():
+        u(f"VS1_D_OP tag={tag} st=0 n={n} ok=1 req=1 pay={n} copy={n} maps=0 lat=100 at={at}")
+    for tag, st in D_FAIL_STATUS.items():
+        u(f"VS1_D_FAIL tag={tag} st={st} as_expected=1")
+    u("VS1_D_HANDOFF held=1 timed_out=1 d_opened=1 d_closed=1 live_before=1 live_after=1")
+    u("VS1_D_EXIT x_tid=10017 open=0 reg=0 exit=0 d_closed=1 d_released_windows=1 live_before=2 live_after=1")
+    t = 10 ** 9
+    for z in D_SIZES:
+        chunks = -(-z // D_INLINE_MAX)
+        for m in (1, 2, 3, 4):
+            req = {1: chunks, 2: chunks, 3: 1, 4: 1}[m] * D_ITERS
+            pay = {1: 2 * z, 2: z, 3: 0, 4: 0}[m] * D_ITERS
+            maps = 2 * D_ITERS if m == 4 else 0
+            u(f"VS1_D_SWEEP m={m} z={z} ok={D_ITERS} bad=0 errs=0 bytes={z * D_ITERS} t0={t} t1={t + 32000} "
+              f"req={req} pay={pay} copy={pay if m == 2 else 0} maps={maps}")
+            for i in range(0, D_ITERS, 10):
+                n = min(10, D_ITERS - i)
+                v = ",".join(["1000"] * n + ["0"] * (10 - n))
+                u(f"VS1_SWEEP_S c=1 m={m} z={z} i={i} n={n} v={v}", 10011)
+            t += 10 ** 6
+    u("VS1_D_END fails=0 live=0 opened=5 closed=5 released_windows=1")
     return L
 
 
@@ -825,6 +1006,63 @@ def self_test():
         got[j] = got[j].replace("vfs_parked=0", "vfs_parked=1")
         pexpect(ok, got, "F16", f"VFS at base+{extra - 30} with one parked grant release", "lanes")
     pexpect(False, [x.replace(" vfs_parked=0", "") for x in lanes], "F16", "a checkpoint without vfs_parked", "lanes")
+    # VFS-SESSION1 (3/3): the delegated-session rules.
+    def dexpect(ok, lines, rule, why):
+        nonlocal n
+        n += 1
+        f, _ = grade(lines, 0, "off", None, "any", "lanes", "on")
+        got = [r for r, _ in f]
+        if ok and f:
+            raise AssertionError(f"{why}: unexpected failures {f}")
+        if not ok and rule not in got:
+            raise AssertionError(f"{why}: expected {rule}, got {f}")
+        return got
+    k = next(i for i, x in enumerate(lanes) if "VP1_SEAL" in x)
+    with_d = lambda d: lanes[:k] + d + lanes[k:]
+    good = direct_lines()
+    dexpect(True, with_d(good), None, "a good direct witness")
+    dexpect(False, lanes, "DIRECT", "the direct witness missing")
+    sub = lambda a, b_, once=True: [x.replace(a, b_, 1) if a in x else x for x in good]
+    dexpect(False, with_d(sub("vfs_d_req=0", "vfs_d_req=1")), "DIRECT", "VFS took a request (the relay control)")
+    dexpect(False, with_d(sub("tag=rd_inline st=0 n=64 ok=1", "tag=rd_inline st=0 n=64 ok=0")), "DIRECT",
+            "a wrong byte (the wrong-bytes control)")
+    dexpect(False, with_d(sub("tag=rd_reg st=0 n=4000 ok=1 req=1 pay=0 copy=0 maps=0",
+                               "tag=rd_reg st=0 n=4000 ok=1 req=1 pay=0 copy=0 maps=1")), "DIRECT",
+            "a mapping syscall in a steady-state registered transfer")
+    dexpect(False, with_d(sub("tag=rd_reg st=0 n=4000 ok=1 req=1 pay=0", "tag=rd_reg st=0 n=4000 ok=1 req=1 pay=4000")),
+            "DIRECT", "file bytes in a registered transfer's IPC")
+    dexpect(False, with_d(sub("d_maps_steady=0", "d_maps_steady=1")), "DIRECT", "the backend mapped in steady state")
+    dexpect(False, with_d(sub("tag=cur_100 st=0 n=100 ok=1 req=1 pay=100 copy=100 maps=0 lat=100 at=100",
+                               "tag=cur_100 st=0 n=100 ok=1 req=1 pay=100 copy=100 maps=0 lat=100 at=0")),
+            "D_SEMANTICS", "a cursor that did not advance")
+    dexpect(False, with_d(sub("tag=stale_reg st=65540 as_expected=1", "tag=stale_reg st=0 as_expected=0")),
+            "D_FAILURES", "a retired registration served (the no-generation control)")
+    dexpect(False, with_d(sub("d_opened=1 d_closed=1", "d_opened=1 d_closed=0")), "D_FAILURES",
+            "a failed OPEN handoff left the backend session")
+    dexpect(False, with_d(sub("d_released_windows=1", "d_released_windows=0")), "D_FAILURES",
+            "an exited owner's window kept")
+    dexpect(False, with_d([x for x in good if "VS1_D_SWEEP m=4 z=8192" not in x]), "SWEEP", "a missing sweep cell")
+    dexpect(False, with_d(sub("VS1_D_SWEEP m=3 z=4096 ok=32 bad=0 errs=0 bytes=131072 t0",
+                               "VS1_D_SWEEP m=3 z=4096 ok=31 bad=1 errs=0 bytes=131072 t0")), "SWEEP", "a bad sweep op")
+    # init's seal failing on direct checks alone is the direct rules' finding, never SEAL; a direct
+    # check failing while every line looks right is still reported (DIRECT).
+    sealed_d = [x.replace("VP1_SEAL result=ok fails=0", "VP1_SEAL result=fail fails=1") for x in with_d(
+        sub("vfs_d_req=0", "vfs_d_req=1"))]
+    sealed_d.insert(-1, "USER_LOG tid=1 msg=VP1_CHECK name=d_no_vfs ok=0")
+    assert "SEAL" not in dexpect(False, sealed_d, "DIRECT", "a seal failed on d_no_vfs")
+    quiet_fail = [x.replace("VP1_SEAL result=ok fails=0", "VP1_SEAL result=fail fails=1") for x in with_d(good)]
+    quiet_fail.insert(-1, "USER_LOG tid=1 msg=VP1_CHECK name=d_rereg ok=0")
+    assert set(dexpect(False, quiet_fail, "DIRECT", "a direct check without a failing line")) == {"DIRECT"}
+    # Under VFS-PERF1's wrong-bytes control the relay sweep's bad reads are BYTES, not SWEEP; without
+    # that control they are SWEEP.
+    corrupt = sub("VS1_D_SWEEP m=1 z=512 ok=32 bad=0", "VS1_D_SWEEP m=1 z=512 ok=30 bad=2")
+    f, _ = grade(with_d(corrupt), 0, "off", None, "any", "lanes", "on", "vfs-perf-witness,vfs-perf-nc-wrong-bytes")
+    assert {r for r, _ in f} == {"BYTES"}, f
+    n += 1
+    dexpect(False, with_d(corrupt), "SWEEP", "bad relayed reads without the control")
+    other = [x.replace("VP1_SEAL result=ok fails=0", "VP1_SEAL result=fail fails=1") for x in with_d(good)]
+    other.insert(-1, "USER_LOG tid=1 msg=VP1_CHECK name=client_ready ok=0")
+    dexpect(False, other, "SEAL", "a non-direct check")
     print(f"grade-vfs-perf self-test ok ({n} cases)")
 
 
@@ -837,6 +1075,7 @@ def main(argv):
     ap.add_argument("--trace-expect", choices=("on", "off", "ungated"), default="ungated")
     ap.add_argument("--console-expect", choices=("verbose", "quiet", "any"), default="any")
     ap.add_argument("--progress-expect", choices=("lanes", "sync", "none"), default="none")
+    ap.add_argument("--direct-expect", choices=("on", "none"), default="none")
     ap.add_argument("--features", default="")
     ap.add_argument("--binary-trace-strings", type=int)
     ap.add_argument("--samples-out")
@@ -846,7 +1085,7 @@ def main(argv):
         self_test()
         return 0
     fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings, a.console_expect,
-                       a.progress_expect)
+                       a.progress_expect, a.direct_expect, a.features)
     rows = summarize(out)
     report(rows, out)
     if a.samples_out:

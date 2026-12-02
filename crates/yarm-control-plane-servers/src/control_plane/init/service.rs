@@ -280,6 +280,14 @@ fn spawn_v5_cap(
 ) -> Option<(u64, u64)> {
     let (pid, service_send_cap, granted) =
         spawn_v5_cap_with_grant(pm_send, pm_recv, image_id, service_caps, parent_pid)?;
+    // VFS-SESSION1: PM provisions every ramfs (image 11) with an admin endpoint; its SEND end is
+    // kept, keyed by the instance's service capability, for the instance's mount registration.
+    if image_id == RAMFS_IMAGE_ID
+        && let Some(cap) = granted
+    {
+        record_ramfs_admin(service_send_cap, cap);
+        return Some((pid, service_send_cap));
+    }
     if let Some(cap) = granted {
         // Only the VFS spawn carries a grant; any other is unexpected and is logged, not used.
         yarm_user_rt::user_log!(
@@ -424,6 +432,90 @@ pub(super) struct MountRegistration {
     /// `VFS_MOUNT_STATUS_*`, or `None` when no reply could be obtained (`reason` says why).
     pub status: Option<u32>,
     pub reason: &'static str,
+}
+
+const RAMFS_IMAGE_ID: u64 = 11;
+const RAMFS_ADMIN_SLOTS: usize = 16;
+/// VFS-SESSION1 — `(service SEND, admin SEND)` of the ramfs instances init spawned (a ring: the
+/// benchmark's client instances also get one, and only mounts use theirs).
+static RAMFS_ADMIN: [[core::sync::atomic::AtomicU64; 2]; RAMFS_ADMIN_SLOTS] =
+    [const { [const { core::sync::atomic::AtomicU64::new(0) }; 2] }; RAMFS_ADMIN_SLOTS];
+static RAMFS_ADMIN_NEXT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+/// VFS-SESSION1 — VFS's thread group (its first thread's id), named to every ramfs mount.
+pub(super) static VFS_TGID: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+fn record_ramfs_admin(service_send: u64, admin_send: u64) {
+    use core::sync::atomic::Ordering::SeqCst;
+    let i = RAMFS_ADMIN_NEXT.fetch_add(1, SeqCst) % RAMFS_ADMIN_SLOTS;
+    RAMFS_ADMIN[i][1].store(admin_send, SeqCst);
+    RAMFS_ADMIN[i][0].store(service_send, SeqCst);
+}
+
+/// The admin SEND capability PM gave with the ramfs instance whose service SEND is
+/// `service_send`, taken (it goes to VFS once).
+pub(super) fn take_ramfs_admin(service_send: u64) -> Option<u64> {
+    use core::sync::atomic::Ordering::SeqCst;
+    RAMFS_ADMIN.iter().find_map(|e| {
+        (service_send != 0 && e[0].load(SeqCst) == service_send).then(|| {
+            e[0].store(0, SeqCst);
+            e[1].swap(0, SeqCst)
+        })
+    })
+}
+
+/// VFS-SESSION1 — prepare a ramfs mount for delegated sessions before its registration: stage
+/// the backend's admin SEND with VFS for `prefix` (VFS records it at the commit, and hands copies
+/// only to session holders), and name VFS to the backend (`VFS_BACKEND_OP_TRUST_VFS`, init only).
+pub(super) fn prepare_ramfs_sessions(
+    vfs_admin_send: Option<u64>,
+    prefix: &[u8],
+    backend_send: u64,
+    reply_recv_cap: u64,
+) -> bool {
+    use yarm_ipc_abi::file_session_abi::VFS_BACKEND_OP_TRUST_VFS;
+    let admin = take_ramfs_admin(backend_send);
+    let staged = match (vfs_admin_send, admin) {
+        (Some(vfs_admin), Some(cap)) => yarm_user_rt::ipc::Message::with_header(
+            0,
+            yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_ADMIN,
+            yarm_user_rt::ipc::Message::FLAG_CAP_TRANSFER,
+            Some(cap),
+            prefix,
+        )
+        .ok()
+        // SAFETY: init's own mount-admin SEND capability; a transfer of init's admin copy.
+        .is_some_and(|m| unsafe { yarm_user_rt::syscall::ipc_send(vfs_admin, &m) }.is_ok()),
+        _ => false,
+    };
+    let vfs_tgid = VFS_TGID.load(core::sync::atomic::Ordering::SeqCst);
+    let trusted = vfs_tgid != 0
+        && yarm_user_rt::ipc::Message::with_header(
+            0,
+            VFS_BACKEND_OP_TRUST_VFS,
+            0,
+            None,
+            &vfs_tgid.to_le_bytes(),
+        )
+        .ok()
+        .and_then(|m| {
+            // SAFETY: init's own backend SEND capability and reply endpoint.
+            unsafe { yarm_user_rt::syscall::ipc_call(backend_send, reply_recv_cap, &m) }.ok()?;
+            // SAFETY: init's own reply endpoint.
+            let r = unsafe { yarm_user_rt::syscall::ipc_recv_v2(reply_recv_cap) }.ok()??;
+            yarm_ipc_abi::vfs_abi::VfsCompletion::decode(r.message.as_slice())
+                .ok()
+                .map(|(c, _)| c.status == 0)
+        })
+        .unwrap_or(false);
+    yarm_user_rt::user_log!(
+        "INIT_RAMFS_SESSIONS prefix={} admin_send={} staged={} vfs_tgid={} trusted={}",
+        alloc::string::String::from_utf8_lossy(prefix),
+        admin.unwrap_or(0),
+        staged as u8,
+        vfs_tgid,
+        trusted as u8
+    );
+    staged && trusted
 }
 
 /// VFS-SESSION1 — stage a lane endpoint for `prefix` with VFS (a transfer of init's copy of the
@@ -622,10 +714,12 @@ fn register_ramfs_mount_with_vfs(
         ramfs_send_cap
     );
     let flags = if mount_config.readonly { 1 } else { 0 };
-    // VFS-SESSION1: the ramfs mount gets its own VFS lane (ramfs's spare reply endpoint).
+    // VFS-SESSION1: the ramfs mount gets its own VFS lane (ramfs's spare reply endpoint), and
+    // delegated sessions (its admin endpoint staged with VFS; VFS named to it).
     if let Some(ep) = request_lane_endpoint(ramfs_send_cap, reply_recv_cap) {
         let _ = stage_lane_with_vfs(vfs_admin_send, prefix, ep);
     }
+    let _ = prepare_ramfs_sessions(vfs_admin_send, prefix, ramfs_send_cap, reply_recv_cap);
     let r = register_mount_with_vfs(
         vfs_send_cap,
         vfs_admin_send,
@@ -10782,6 +10876,7 @@ pub fn run() {
     );
     // VFS-SESSION1: VFS's lanes start at its first mount commit once it has this.
     let _ = arm_vfs_lanes(vfs_recv_cap, vfs_admin_send);
+    VFS_TGID.store(vfs_child_tid, core::sync::atomic::Ordering::SeqCst);
 
     // --- Spawn driver_manager (image_id=7) ---
     // No service caps required at spawn time. VFS-backed late services are

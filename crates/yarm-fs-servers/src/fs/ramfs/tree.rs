@@ -356,6 +356,61 @@ impl RamFsBackend {
         Ok(bytes.len())
     }
 
+    /// VFS-SESSION1 — pread: up to `out.len()` bytes at `offset`; the handle's cursor is
+    /// neither read nor moved. Past the end reads 0 bytes.
+    pub fn read_at(&mut self, fd: u64, offset: usize, out: &mut [u8]) -> Result<usize, RamFsError> {
+        let fd_idx = self.fd_index(fd)?;
+        let node_idx = self.fds[fd_idx].node;
+        if self.nodes[node_idx].kind == RamFsNodeKind::Directory {
+            return Err(RamFsError::IsDirectory);
+        }
+        let data = self.nodes[node_idx].data.as_slice();
+        let start = offset.min(data.len());
+        let len = core::cmp::min(out.len(), data.len() - start);
+        out[..len].copy_from_slice(&data[start..start + len]);
+        self.metrics.read_count += 1;
+        self.metrics.bytes_read += len as u64;
+        Ok(len)
+    }
+
+    /// VFS-SESSION1 — pwrite: `bytes` at `offset`, growing the file (the gap reads as zeroes);
+    /// the handle's cursor is neither read nor moved.
+    pub fn write_at(&mut self, fd: u64, offset: usize, bytes: &[u8]) -> Result<usize, RamFsError> {
+        let fd_idx = self.fd_index(fd)?;
+        let node_idx = self.fds[fd_idx].node;
+        if self.nodes[node_idx].kind == RamFsNodeKind::Directory {
+            return Err(RamFsError::IsDirectory);
+        }
+        let end = offset
+            .checked_add(bytes.len())
+            .ok_or(RamFsError::Capacity)?;
+        let current_len = self.nodes[node_idx].data.len();
+        let growth = end.saturating_sub(current_len);
+        if self.used_bytes().saturating_add(growth) > self.limits.max_bytes {
+            return Err(RamFsError::Capacity);
+        }
+        if end > current_len {
+            self.nodes[node_idx].data.resize(end, 0);
+        }
+        self.nodes[node_idx].data[offset..end].copy_from_slice(bytes);
+        self.metrics.write_count += 1;
+        self.metrics.bytes_written += bytes.len() as u64;
+        Ok(bytes.len())
+    }
+
+    /// VFS-SESSION1 — the handle's cursor and its file's length.
+    pub fn handle_position(&self, fd: u64) -> Result<(usize, usize), RamFsError> {
+        let i = self.fd_index(fd)?;
+        Ok((self.fds[i].offset, self.nodes[self.fds[i].node].data.len()))
+    }
+
+    /// VFS-SESSION1 — move the handle's cursor (a sequential direct transfer advances it).
+    pub fn set_handle_position(&mut self, fd: u64, offset: usize) -> Result<(), RamFsError> {
+        let i = self.fd_index(fd)?;
+        self.fds[i].offset = offset;
+        Ok(())
+    }
+
     pub fn write_zeroes(&mut self, fd: u64, len: usize) -> Result<usize, RamFsError> {
         let bytes = alloc::vec![0u8; len];
         self.write_bytes(fd, bytes.as_slice())

@@ -6,6 +6,7 @@
 
 use super::*;
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use alloc::vec;
 use alloc::vec::Vec;
 use yarm_ipc_abi::vfs_abi::{VFS_OP_DUP, VFS_STATUS_OK, VfsCompletion};
 
@@ -29,6 +30,10 @@ struct FakeBackend {
     files: BTreeMap<Vec<u8>, Vec<u8>>,
     next: u64,
     open: BTreeMap<u64, (Vec<u8>, usize)>,
+    /// VFS-SESSION1: live delegated sessions (id → owner tgid, incarnation, rights, path) and
+    /// the ids VFS closed.
+    sessions: BTreeMap<u32, (u64, u64, u32, Vec<u8>)>,
+    sessions_closed: Vec<u32>,
 }
 
 impl FakeBackend {
@@ -40,6 +45,8 @@ impl FakeBackend {
                 .collect(),
             next: HANDLE_BASE,
             open: BTreeMap::new(),
+            sessions: BTreeMap::new(),
+            sessions_closed: Vec::new(),
         }
     }
 
@@ -78,6 +85,48 @@ impl FakeBackend {
                 let out = bytes[*off..*off + n].to_vec();
                 *off += n;
                 (ok(VFS_OP_READ, n as u64, a.fd, &out), None)
+            }
+            VFS_BACKEND_OP_SESSION_OPEN => {
+                let r = SessionOpenRequest::decode(req.as_slice()).unwrap();
+                match self.files.get(r.path) {
+                    Some(b) => {
+                        let id = self.sessions.len() as u32 + self.sessions_closed.len() as u32 + 1;
+                        self.sessions.insert(
+                            id,
+                            (r.owner_tgid, r.owner_incarnation, r.rights, r.path.to_vec()),
+                        );
+                        let g = SessionGrant {
+                            session: yarm_ipc_abi::file_session_abi::SessionRef {
+                                id,
+                                generation: 5,
+                            },
+                            epoch: 77,
+                            instance: 0,
+                        };
+                        (
+                            ok(VFS_BACKEND_OP_SESSION_OPEN, b.len() as u64, 0, &g.encode()),
+                            None,
+                        )
+                    }
+                    None => (
+                        error(VFS_BACKEND_OP_SESSION_OPEN, VFS_STATUS_ERR_INVALID_PATH, 0),
+                        None,
+                    ),
+                }
+            }
+            VFS_OP_CLOSE
+                if session_of_handle(ReadWriteArgs::decode(req.as_slice()).unwrap().fd)
+                    .is_some() =>
+            {
+                let a = ReadWriteArgs::decode(req.as_slice()).unwrap();
+                let s = session_of_handle(a.fd).unwrap();
+                match self.sessions.remove(&s.id) {
+                    Some(_) => {
+                        self.sessions_closed.push(s.id);
+                        (ok(VFS_OP_CLOSE, 0, a.fd, &[]), None)
+                    }
+                    None => (error(VFS_OP_CLOSE, VFS_STATUS_ERR_BAD_FD, a.fd), None),
+                }
             }
             VFS_OP_CLOSE => {
                 let a = ReadWriteArgs::decode(req.as_slice()).unwrap();
@@ -1080,4 +1129,152 @@ fn vl1_operations_without_a_grant_release_nothing() {
     );
     assert!(w.io.relinquished.is_empty());
     assert_eq!(w.router.held_grants_held(), 0);
+}
+
+// ── VFS-SESSION1 (3/3): delegated sessions ────────────────────────────────────────────────────
+
+impl World {
+    /// `VFS_OP_OPEN_SESSION` of `path` by `s`; `(fd, grant, transferred reach)` or the status.
+    fn open_session(
+        &mut self,
+        s: SessionId,
+        path: &[u8],
+        flags: u64,
+    ) -> Result<(u64, SessionGrant, Option<u64>), u32> {
+        let (b, n) = OpenAtInlinePath {
+            dirfd: 0,
+            flags,
+            mode: 0,
+            path,
+        }
+        .encode()
+        .unwrap();
+        let (c, data, cap) = self
+            .send(s, s.thread_group_id, request(VFS_OP_OPEN_SESSION, &b[..n]))
+            .ok_or(u32::MAX)?;
+        if c.status != VFS_STATUS_OK {
+            return Err(c.status);
+        }
+        Ok((c.value, SessionGrant::decode(&data).unwrap(), cap))
+    }
+
+    fn admin_reach(&mut self, s: SessionId, fd: u64) -> Result<Option<u64>, u32> {
+        let (c, _, cap) = self
+            .send(
+                s,
+                s.thread_group_id,
+                request(
+                    VFS_OP_SESSION_ADMIN_REACH,
+                    &ReadWriteArgs::new(fd, 0, 0).encode(),
+                ),
+            )
+            .unwrap();
+        if c.status == VFS_STATUS_OK {
+            Ok(cap)
+        } else {
+            Err(c.status)
+        }
+    }
+
+    fn instance_of(&self, path: &[u8]) -> u64 {
+        self.mounts.route_instance(path).map(|(_, i, _)| i).unwrap()
+    }
+}
+
+const RW: u64 = SESSION_RIGHT_READ | SESSION_RIGHT_WRITE;
+
+#[test]
+fn vs1_open_session_binds_the_authenticated_owner_and_hands_the_reach_only_when_asked() {
+    let mut w = World::new();
+    let (fd, g, reach) = w.open_session(P1, FILE_B, RW | OPEN_F_WANT_REACH).unwrap();
+    assert_eq!(reach, Some(CAP_B), "the backend SEND capability, as a copy");
+    assert_eq!(
+        g.instance,
+        w.instance_of(FILE_B),
+        "VFS names the backend instance"
+    );
+    assert_eq!((g.session.id, g.session.generation), (1, 5));
+    let (owner_tgid, owner_inc, rights, path) = w.io.backends[&CAP_B].sessions[&1].clone();
+    assert_eq!(
+        (owner_tgid, owner_inc),
+        (P1.thread_group_id, P1.incarnation),
+        "the kernel-named caller"
+    );
+    assert_eq!((rights as u64, path.as_slice()), (RW, FILE_B));
+    // A second session of the same process on the same instance needs no second reach.
+    let (_, _, reach2) = w.open_session(P1, FILE_B, SESSION_RIGHT_READ).unwrap();
+    assert_eq!(reach2, None);
+    // No rights at all is refused before the backend is asked.
+    let before = w.calls(VFS_BACKEND_OP_SESSION_OPEN);
+    assert_eq!(
+        w.open_session(P1, FILE_B, OPEN_F_WANT_REACH).map(|_| ()),
+        Err(VFS_STATUS_ERR_PERMISSION)
+    );
+    assert_eq!(w.calls(VFS_BACKEND_OP_SESSION_OPEN), before);
+    // A path no mount serves is refused at routing.
+    assert!(w.open_session(P1, b"/nowhere/f", RW).is_err());
+    let _ = fd;
+}
+
+#[test]
+fn vs1_closing_the_descriptor_ends_the_backend_session_and_its_handle_is_tagged() {
+    let mut w = World::new();
+    let (fd, g, _) = w.open_session(P1, FILE_B, RW | OPEN_F_WANT_REACH).unwrap();
+    w.close(P1, fd).unwrap();
+    let closes = handles_forwarded(&w, VFS_OP_CLOSE);
+    assert_eq!(
+        closes,
+        vec![(CAP_B, session_handle(g.session))],
+        "VFS's CLOSE names the tagged handle"
+    );
+    assert_eq!(w.io.backends[&CAP_B].sessions_closed, vec![g.session.id]);
+    assert!(w.zero());
+    // The descriptor is gone: another close is refused without reaching the backend.
+    assert_eq!(w.close(P1, fd), Err(VFS_STATUS_ERR_BAD_FD));
+    assert_eq!(handles_forwarded(&w, VFS_OP_CLOSE).len(), 1);
+}
+
+#[test]
+fn vs1_an_undeliverable_open_reply_rolls_the_backend_session_back() {
+    let mut w = World::new();
+    // The client's reply capability is refused (its deadline expired, or it exited).
+    let rc = w.next_reply;
+    w.io.refuse_reply.insert(rc);
+    assert!(w.open_session(P1, FILE_B, RW | OPEN_F_WANT_REACH).is_err());
+    assert_eq!(w.calls(VFS_BACKEND_OP_SESSION_OPEN), 1);
+    assert_eq!(
+        w.io.backends[&CAP_B].sessions_closed,
+        vec![1],
+        "the session did not outlive the handoff"
+    );
+    assert!(w.io.backends[&CAP_B].sessions.is_empty());
+    assert!(w.zero(), "and VFS keeps no descriptor for it");
+}
+
+#[test]
+fn vs1_the_admin_reach_goes_only_to_a_session_holder_on_that_instance() {
+    let mut w = World::new();
+    let inst_b = w.instance_of(FILE_B);
+    assert!(w.router.set_backend_admin(inst_b, 0xAD_0001));
+    let (fd, _, _) = w.open_session(P1, FILE_B, RW | OPEN_F_WANT_REACH).unwrap();
+    assert_eq!(w.admin_reach(P1, fd), Ok(Some(0xAD_0001)));
+    // Another process naming the same number: not its descriptor.
+    assert_eq!(w.admin_reach(P2, fd), Err(VFS_STATUS_ERR_BAD_FD));
+    // An ordinary (non-session) descriptor gets no reach.
+    let plain = w.open(P1, FILE_B).unwrap();
+    assert_eq!(w.admin_reach(P1, plain), Err(VFS_STATUS_ERR_BAD_FD));
+    // A session on an instance with no admin endpoint staged: unsupported.
+    let (fa, _, _) = w.open_session(P1, FILE_A, RW | OPEN_F_WANT_REACH).unwrap();
+    assert_eq!(w.admin_reach(P1, fa), Err(VFS_STATUS_ERR_UNSUPPORTED));
+}
+
+#[test]
+fn vs1_a_dead_owners_sessions_are_ended_by_vfs_reclaim() {
+    let mut w = World::new();
+    let (_, g, _) = w.open_session(P2, FILE_B, RW | OPEN_F_WANT_REACH).unwrap();
+    w.io.dead.insert((P2.thread_group_id, P2.incarnation));
+    // Any request runs the housekeeping that reclaims P2.
+    let _ = w.statx(P1, FILE_A);
+    assert_eq!(w.io.backends[&CAP_B].sessions_closed, vec![g.session.id]);
+    assert!(w.io.backends[&CAP_B].sessions.is_empty());
 }

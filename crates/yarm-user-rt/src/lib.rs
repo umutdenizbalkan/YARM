@@ -4,6 +4,8 @@
 #![no_std]
 
 mod arch;
+// VFS-SESSION1 — the client half of a delegated file session (direct client↔backend I/O).
+pub mod file_session;
 pub mod recv_v3_draft;
 // U9-VM-ENTRY1 §4 — the minimal userspace witness for NR 3 / NR 13 / NR 14, which had no live
 // issuer anywhere in the system before this mission.
@@ -272,6 +274,30 @@ pub mod syscall {
     /// VFS-PERF1 (`debug-log-count`): NR 15 calls this process has made through [`debug_log`].
     #[cfg(feature = "debug-log-count")]
     static DEBUG_LOG_CALLS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+    /// VFS-SESSION1 (`debug-log-count`): this process's mapping syscalls — NR 13 (anonymous and
+    /// object-mode maps), NR 4 (region releases, which unmap) and map-intent receives (which map
+    /// a received region) — so a witness can show a steady state that maps and unmaps nothing.
+    #[cfg(feature = "debug-log-count")]
+    static MAP_OPS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+    #[inline(always)]
+    fn note_map_op() {
+        #[cfg(feature = "debug-log-count")]
+        MAP_OPS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// VFS-SESSION1: this process's mapping syscalls so far (`debug-log-count`; 0 without it).
+    pub fn map_ops() -> u64 {
+        #[cfg(feature = "debug-log-count")]
+        {
+            MAP_OPS.load(core::sync::atomic::Ordering::Relaxed)
+        }
+        #[cfg(not(feature = "debug-log-count"))]
+        {
+            0
+        }
+    }
 
     /// VFS-PERF1: this process's NR 15 calls so far (`debug-log-count`; 0 without it).
     pub fn debug_log_calls() -> u64 {
@@ -991,6 +1017,7 @@ pub mod syscall {
         }
         let args = [cleanup_cap as usize, base, len, 0, 0, 0];
         // SAFETY: architecture syscall ABI entry.
+        note_map_op();
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_TRANSFER_RELEASE_NR, args) };
         #[cfg(target_arch = "x86_64")]
         {
@@ -1023,6 +1050,7 @@ pub mod syscall {
         const SYSCALL_VM_ANON_MAP_NR: usize = 13;
         let args = [0, addr, len, prot, 0, 0];
         // SAFETY: architecture syscall ABI entry.
+        note_map_op();
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_VM_ANON_MAP_NR, args) };
         #[cfg(target_arch = "x86_64")]
         {
@@ -1062,6 +1090,7 @@ pub mod syscall {
         const SYSCALL_VM_ANON_MAP_NR: usize = 13;
         let args = [0, addr, len, prot, VM_ANON_F_OBJECT, 0];
         // SAFETY: architecture syscall ABI entry.
+        note_map_op();
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_VM_ANON_MAP_NR, args) };
         #[cfg(target_arch = "x86_64")]
         if ret.error != 0 {
@@ -1108,6 +1137,7 @@ pub mod syscall {
         }
         let intent = SYSCALL_RECV_MAP_INTENT_READ | if write { 0x2 } else { 0 };
         let args = [recv_ep as usize, window, window_len, 0, intent, 0];
+        note_map_op();
         // SAFETY: architecture syscall ABI entry; the window is the caller's.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_IPC_RECV_TIMEOUT_NR, args) };
         #[cfg(target_arch = "x86_64")]
@@ -1148,6 +1178,7 @@ pub mod syscall {
         }
         let args = [cleanup_cap as usize, 0, 0, 0, 0, 0];
         // SAFETY: architecture syscall ABI entry.
+        note_map_op();
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_TRANSFER_RELEASE_NR, args) };
         #[cfg(target_arch = "x86_64")]
         {
@@ -1989,11 +2020,12 @@ pub mod syscall {
                     let _ = yield_now();
                 }
                 other => {
-                    if attempt > 1 {
+                    if attempt > 1 || other.is_err() {
                         crate::user_log!(
-                            "USER_RT_REPLY_SETTLED attempts={} ok={}",
+                            "USER_RT_REPLY_SETTLED attempts={} ok={} err={:?}",
                             attempt,
-                            other.is_ok() as u8
+                            other.is_ok() as u8,
+                            other.err()
                         );
                     }
                     return other;

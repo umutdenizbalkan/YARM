@@ -330,7 +330,16 @@ pub fn fd_witness_stat_reply(svc: &RamFsService, msg: &Message) -> Option<Messag
     Message::with_header(0, 0, 0, None, &bytes[..len]).ok()
 }
 
-fn run_resident_service_loop(svc: &mut RamFsService) {
+/// VFS-SESSION1: this instance's epoch (its start time; distinct per instance).
+fn session_epoch() -> u64 {
+    yarm_user_rt::syscall::clock_gettime(1)
+        .ok()
+        .and_then(|t| t.as_ns())
+        .unwrap_or(0)
+        | 1
+}
+
+fn run_resident_service_loop(svc: &mut RamFsService, readonly: bool) {
     #[cfg(feature = "vfs-mount-witness")]
     match seed_witness_file(svc) {
         Ok(n) => yarm_user_rt::user_log!("RAMFS_WITNESS_SEEDED path=/ram/vc1b-witness len={}", n),
@@ -370,6 +379,22 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
         // VFS-SESSION1: ramfs makes no calls of its own, so its reply endpoint is spare: it is
         // given to VFS as this mount's lane, once (`VFS_BACKEND_OP_LANE_EP`).
         let mut lane_ep = ctx.process_manager_reply_recv_cap;
+        // VFS-SESSION1: delegated file sessions (`session.rs`). Registered windows arrive on the
+        // admin endpoint PM provisions for this image; without one, registration is refused and
+        // inline sessions still work.
+        let mut direct = super::session::DirectServer::new(session_epoch());
+        direct.readonly = readonly;
+        let mut direct_os = super::session::SyscallDirectOs {
+            reg: crate::common::regio::SyscallRegOs {
+                admin_recv: ctx.service_admin_recv_ep.unwrap_or(0),
+            },
+        };
+        yarm_user_rt::user_log!(
+            "RAMFS_SESSION_READY epoch={} admin_recv={} readonly={}",
+            direct.epoch(),
+            ctx.service_admin_recv_ep.unwrap_or(0),
+            readonly as u8
+        );
         loop {
             // SAFETY: ramfs_srv owns its startup-provided service recv endpoint.
             match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
@@ -422,6 +447,17 @@ fn run_resident_service_loop(svc: &mut RamFsService) {
                                 sent.is_ok() as u8
                             );
                         }
+                        continue;
+                    }
+                    // VFS-SESSION1: a session message (VFS's open or close of a session, the
+                    // administrator's TRUST_VFS, or an owner's direct I/O) is served here.
+                    if let Some(r) =
+                        direct.handle(&mut direct_os, svc.backend_mut(), &msg, reply_cap)
+                    {
+                        #[cfg(feature = "vfs-perf-witness")]
+                        perf.note_direct(&direct);
+                        // SAFETY: the one-shot reply capability of this request.
+                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
                         continue;
                     }
                     #[cfg(feature = "vfs-fd-witness")]
@@ -487,7 +523,7 @@ pub fn run_resident(config: RamFsStartupConfig) {
                     summary.handled
                 );
                 yarm_user_rt::user_log!("RAMFS_SRV_READY");
-                run_resident_service_loop(&mut svc);
+                run_resident_service_loop(&mut svc, mount_config.readonly);
             }
             Err(err) => {
                 yarm_user_rt::user_log!("RAMFS_MOUNT_FAILED reason={:?}", err);

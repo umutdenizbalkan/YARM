@@ -75,6 +75,11 @@ pub const VS1_TARGET_B_OPEN: u64 = 2;
 pub const VS1_TARGET_A: u64 = 3;
 /// The ordinary mount-A file `VS1_TARGET_A` reads.
 pub const VS1_A_PATH: &[u8] = b"/ram/vp1-f1";
+/// VFS-SESSION1: a STATX of mount B's hold path (B's instance holds it like A's).
+pub const VS1_TARGET_B_HOLD: u64 = 4;
+pub const VS1_B_HOLD_PATH: &[u8] = b"/ram/b/vp1-hold";
+/// VFS-SESSION1 (`VS1_OP_ABANDON` only): a delegated-session OPEN of mount B's session file.
+pub const VS1_TARGET_B_SESSION: u64 = 5;
 
 /// VFS-SESSION1 (`vfs-session-witness`): init asks an instance for its counts: `[openat, statx,
 /// stalled_until_ns]`.
@@ -176,6 +181,7 @@ pub fn seed_perf_files(svc: &mut RamFsService) -> Result<(), super::tree::RamFsE
         }
         backend.close_fd(fd)?;
     }
+    super::session_witness::seed_direct_file(backend)?;
     Ok(())
 }
 
@@ -193,7 +199,18 @@ struct Summary {
     requests: u64,
 }
 
+/// VFS-SESSION1: the instance's delegated-session client (its file shadow is 12 KiB: static,
+/// not on the server's stack). The instance is single-threaded; only its service loop uses it.
+struct DirectCell(core::cell::UnsafeCell<super::session_witness::DirectClient>);
+// SAFETY: one thread (the instance's service loop) ever touches it.
+unsafe impl Sync for DirectCell {}
+static DIRECT_CLIENT: DirectCell = DirectCell(core::cell::UnsafeCell::new(
+    super::session_witness::DirectClient::new(),
+));
+
 pub struct PerfState {
+    /// VFS-SESSION1: this instance's session server counters, as of its last session message.
+    direct_counters: [u64; 15],
     recv: u64,
     vfs: Option<u64>,
     idx: u64,
@@ -215,6 +232,7 @@ pub struct PerfState {
 impl PerfState {
     pub const fn new(recv: u64) -> Self {
         Self {
+            direct_counters: [0; 15],
             recv,
             vfs: None,
             idx: 0,
@@ -235,7 +253,7 @@ impl PerfState {
     pub fn on_message(&mut self, received: &ReceivedMessage) -> bool {
         let msg = &received.message;
         if received.sender_tid == INIT_TID
-            && ((0x7601..=0x7607).contains(&msg.opcode) || (0x7609..=0x760B).contains(&msg.opcode))
+            && ((0x7601..=0x7607).contains(&msg.opcode) || (0x7609..=0x760D).contains(&msg.opcode))
         {
             self.from_init(received);
             return true;
@@ -314,9 +332,53 @@ impl PerfState {
         response
     }
 
+    /// VFS-SESSION1: record the session server's counters after one of its messages.
+    pub fn note_direct(&mut self, d: &super::session::DirectServer) {
+        let c = &d.counters;
+        self.direct_counters = [
+            c.opened,
+            c.closed,
+            c.swept,
+            c.inline_reads,
+            c.inline_writes,
+            c.reg_reads,
+            c.reg_writes,
+            c.inline_bytes_out,
+            c.inline_bytes_in,
+            c.window_bytes,
+            c.refused_stale,
+            c.refused_owner,
+            c.refused_right,
+            c.refused_reg,
+            (d.live_sessions() as u64) | (c.released_windows << 32),
+        ];
+    }
+
     fn from_init(&mut self, received: &ReceivedMessage) {
         let msg = &received.message;
         match msg.opcode {
+            super::session_witness::VS1_OP_DIRECT_COUNTERS => {
+                if let Some(r) = received.reply_cap {
+                    let mut w = [0u64; 16];
+                    w[..15].copy_from_slice(&self.direct_counters);
+                    w[15] = yarm_user_rt::syscall::map_ops();
+                    reply_words(r, &w);
+                }
+            }
+            super::session_witness::VS1_OP_DIRECT => {
+                let w = words::<5>(msg.as_slice());
+                // SAFETY: the single-threaded service loop is the only user (`DirectCell`).
+                let client = unsafe { &mut *DIRECT_CLIENT.0.get() };
+                let out = client.command(self.vfs, self.recv, self.idx, w);
+                if let Some(r) = received.reply_cap {
+                    reply_words(r, &out);
+                }
+                if w[0] == super::session_witness::D_EXIT {
+                    // SAFETY: no pointer arguments; ends this single-threaded process, its
+                    // sessions and registered windows left to their owners' reclamation.
+                    let _ = unsafe { yarm_user_rt::syscall::exit_current_task() };
+                }
+            }
             VP1_OP_CLIENT_SETUP => {
                 self.vfs = received.transferred_cap;
                 self.idx = words::<1>(msg.as_slice())[0];
@@ -356,14 +418,38 @@ impl PerfState {
                     VS1_A_PATH
                 };
                 let (mut timed_out, mut busy, mut other, mut sent) = (0u64, 0u64, 0u64, 0u64);
-                let request = yarm_ipc_abi::vfs_abi::StatxInlinePath {
-                    dirfd: 0,
-                    flags: 0,
-                    mask_or_buf: 0,
-                    path,
-                }
-                .encode()
-                .and_then(|(b, n)| Message::with_header(0, VFS_OP_STATX, 0, None, &b[..n]).ok());
+                let request = if target == VS1_TARGET_B_SESSION {
+                    // A delegated-session OPEN (read/write, asking for the reach) whose reply is
+                    // abandoned: VFS must roll the backend's session back (VFS.md §3.7).
+                    yarm_ipc_abi::vfs_abi::OpenAtInlinePath {
+                        dirfd: 0,
+                        flags: yarm_ipc_abi::file_session_abi::SESSION_RIGHT_READ
+                            | yarm_ipc_abi::file_session_abi::SESSION_RIGHT_WRITE
+                            | yarm_ipc_abi::file_session_abi::OPEN_F_WANT_REACH,
+                        mode: 0,
+                        path: super::session_witness::VS1_DIRECT_PATH,
+                    }
+                    .encode()
+                    .and_then(|(b, n)| {
+                        Message::with_header(
+                            0,
+                            yarm_ipc_abi::file_session_abi::VFS_OP_OPEN_SESSION,
+                            0,
+                            None,
+                            &b[..n],
+                        )
+                        .ok()
+                    })
+                } else {
+                    yarm_ipc_abi::vfs_abi::StatxInlinePath {
+                        dirfd: 0,
+                        flags: 0,
+                        mask_or_buf: 0,
+                        path,
+                    }
+                    .encode()
+                    .and_then(|(b, n)| Message::with_header(0, VFS_OP_STATX, 0, None, &b[..n]).ok())
+                };
                 if let (Some(vfs), Some(m)) = (self.vfs, request) {
                     for _ in 0..count.min(16) {
                         // SAFETY: the transferred VFS SEND capability and this instance's endpoint.
@@ -451,6 +537,7 @@ impl PerfState {
                 let path = match target {
                     VP1_TARGET_HOLD => VP1_HOLD_PATH,
                     VS1_TARGET_A => VS1_A_PATH,
+                    VS1_TARGET_B_HOLD => VS1_B_HOLD_PATH,
                     _ => VP1_B_PATH,
                 };
                 let (Some(vfs), Some(r)) = (self.vfs, received.reply_cap) else {

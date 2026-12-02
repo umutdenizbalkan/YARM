@@ -474,6 +474,74 @@ line that can therefore appear inside a measured phase). The witness's ledger ch
 parked count from its counter query and account those slots separately: they are grant copies, not
 reply capabilities.
 
+### 3.7 Delegated file sessions (VFS-SESSION1)
+
+An already-open file's I/O can go from the client straight to the backend that holds it, with no
+VFS hop. ABI: `yarm_ipc_abi::file_session_abi`; backend: `yarm_fs_servers::ramfs::session`
+(`DirectServer`); client: `yarm_user_rt::file_session` (`DirectFile`, `Window`); VFS:
+`Router::open_session` / `session_admin_reach`.
+
+**Open (through VFS).** `VFS_OP_OPEN_SESSION` (40) carries an `OpenAtInlinePath` whose `flags` hold
+the rights (`SESSION_RIGHT_READ`/`_WRITE`) and `OPEN_F_WANT_REACH`. VFS resolves and canonicalizes
+the path, routes it to its mount (the mount authority of §3.2), reserves a client descriptor
+(§3.3), and asks the backend `VFS_BACKEND_OP_SESSION_OPEN` (42) for the owner the kernel named
+(NR 21 op 0: thread group and process incarnation) — never one the client claims. The backend
+accepts this only from VFS (the thread group init named once with `VFS_BACKEND_OP_TRUST_VFS`, 44).
+VFS's descriptor for the session has the backend handle `session_handle(id, generation)` (the tag
+bit 63), so the client's close, a dead owner's reclaim (§3.3) and an OPEN's rollback all reach the
+backend as an ordinary `VFS_OP_CLOSE` of that handle and end the session. The reply is the
+descriptor and a `SessionGrant` (session id/generation, backend epoch, VFS's instance), plus — only
+when asked — a copy of VFS's SEND capability to the backend's endpoint (the reach). A reply that
+cannot be delivered rolls the session back at the backend before VFS forgets it.
+
+**Authority, per use.** ABI v16 creates no endpoints at run time, so a session is not a private
+endpoint: every session's owner shares the backend's one service endpoint. Each direct request is
+authenticated on its own: the backend asks the kernel who sent it (NR 21 op 0 on the request's
+reply capability) and serves it only if that is the session's owner (thread group *and*
+incarnation), the `(id, generation)` names a live slot, and the session holds the right. The reach
+is a SEND capability and cannot be revoked from the owner's CNode; nothing depends on it. The
+events that end a session's authority are the backend's own: its close (`STALE` after), the
+owner's exit (a new incarnation never matches; VFS's reclaim then ends the session), the slot's
+reuse (a new generation) and the backend's replacement (another endpoint; slot generations start
+from the instance's epoch, `first_generation`). Threads of the owner share the session and its
+one cursor (one OFD); a fork child is another thread group and is refused (`NOT_OWNER`) — it opens
+its own session.
+
+**Inline I/O.** One frame: 128 payload bytes. `DIRECT_OP_READ`: a 24-byte `DirectIo` request, a
+completion of 24 bytes plus at most 104 data bytes. `DIRECT_OP_WRITE`: the 24-byte header plus at
+most 104 data bytes. `DIRECT_F_EXPLICIT_OFFSET` = pread/pwrite (the cursor neither read nor moved);
+without it the session cursor is used and advanced. Reads past EOF are short (0 at EOF). Copies:
+backend file→frame, kernel frame→client buffer, wrapper→caller (READ); the reverse for WRITE.
+
+**Registered windows.** The owner maps an NR 13 object-mode buffer, asks VFS for a copy of the
+backend's ADMIN SEND (`VFS_OP_SESSION_ADMIN_REACH`, 41: only for the holder of a session
+descriptor on that backend instance; init stages it with the mount, `VFS_OP_MOUNT_STAGE_ADMIN`, PM
+provisions the endpoint for the ramfs image) and registers the buffer with STORAGE-TRANSPORT1's
+ticketed `regio` protocol (`common::regio`, now shared by ramfs and the block stack). A transfer
+(`DIRECT_OP_READ_REG`/`_WRITE_REG`, a 48-byte `DirectRegIo`) names the session id/generation, the
+registration id/generation, a request id (echoed in the completion's `fd`), the direction, the
+window offset, the length and the file offset; the backend copies between the file and its own
+mapping of the window — the one copy — and the completion carries no data. No mapping or unmapping
+happens per transfer. Access discipline (F15): a transfer takes `&mut Window`, so the owner cannot
+read the window or start a second transfer on it while one is in flight; the call returns only
+after the completion; unregistering consumes the window; the backend serves one request at a time,
+so a close from another thread lands before or after a transfer, never inside it, and the
+backend's own mapping keeps the pages valid either way. An owner's windows are released with its
+last session (`RegTable::release_owner`), since a session server cannot ask the kernel whether the
+owner lives (NR 21 op 1 is the SystemServer's).
+
+**Live witness** (`scripts/qemu-vfs-perf-smoke.sh`, rules DIRECT, D_SEMANTICS, D_FAILURES, SWEEP;
+init `vs1_direct.rs`, client `ramfs/session_witness.rs`): with mount A held, a client's inline and
+registered READ/WRITE on mount B, every byte checked against the client's shadow of the file, each
+one request and one completion, VFS's own counters unchanged (no request, no backend call, no
+reply), no file byte in IPC for registered transfers, no mapping syscall in client or backend in
+steady state; cursor, pread, EOF and separate-OFD semantics; `NO_RIGHT`, `STALE`, `NOT_OWNER`, a
+retired registration refused; an OPEN whose reply is abandoned rolled back; an exited owner's
+session and window reclaimed; and a sweep (103/104/105/512/4096/8192 bytes) of relay through VFS,
+direct inline, registered with one registration, and registered per operation. Controls:
+`nc-direct-relay`, `nc-direct-bytes`, `nc-direct-nogen`. Threads, fork, backend replacement and
+close-during-transfer are hosted-tested (`ramfs::session` tests), not live.
+
 ---
 
 ## 4. Fd / mount table semantics

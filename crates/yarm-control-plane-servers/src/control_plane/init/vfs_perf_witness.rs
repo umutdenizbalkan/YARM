@@ -134,6 +134,9 @@ fn words(p: &[u8]) -> [u64; 8] {
     out
 }
 
+#[path = "vs1_direct.rs"]
+mod direct;
+
 struct Bench {
     vfs: u64,
     vfs_tid: u64,
@@ -841,6 +844,7 @@ pub(super) fn run(
     if let Some(ep) = super::request_lane_endpoint(b_send, pm_recv) {
         let _ = super::stage_lane_with_vfs(vfs_admin_send, b"/ram/b", ep);
     }
+    let b_sessions = super::prepare_ramfs_sessions(vfs_admin_send, b"/ram/b", b_send, pm_recv);
     let reg = super::register_mount_with_vfs(vfs, vfs_admin_send, pm_recv, b_send, 0, b"/ram/b");
     yarm_user_rt::user_log!(
         "VP1_MOUNT_B tid={} status={} reason={}",
@@ -940,6 +944,8 @@ pub(super) fn run(
         b.abandon_round(round);
     }
     b.abandon_exit(pm_send, pm_recv);
+    // VFS-SESSION1 (3/3): delegated file sessions on mount B (`vs1_direct.rs`).
+    b.direct(pm_send, pm_recv, b_sessions);
     yarm_user_rt::user_log!(
         "VP1_SEAL result={} fails={} b_tid={} a_tid={}",
         if b.fails == 0 { "ok" } else { "fail" },

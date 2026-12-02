@@ -77,6 +77,15 @@ vfs-nc-sync-router = []
 # refused NR 7 leaves in the replier's CNode (finding F16, as before VFS-SESSION1). The F16 rule of
 # the abandon witness must fail on it. Kernel only; accepted and inert in the server packages.
 vfs-nc-f16-leak = []
+# VFS-SESSION1 (3/3) controls of the delegated-session witness (default off, never in a product
+# build): `vfs-session-nc-relay` sends the client's direct reads through VFS instead (the DIRECT
+# rule must fail: VFS took part); `vfs-session-nc-wrong-bytes` has ramfs corrupt the first byte of
+# every inline READ completion (the DIRECT rule must fail: a byte check).
+vfs-session-nc-relay = []
+vfs-session-nc-wrong-bytes = []
+# ... and `vfs-session-nc-no-generation`: the registration table (common::regio) stops checking a
+# registration's generation, so a retired window name is served (D_FAILURES must fail).
+vfs-session-nc-no-generation = []
 # VFS-PERF1 — the VFS benchmark (default off): init's driver (control plane), ramfs's fixture, hold
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ
 # completion and the clients stop checking bytes, so only the grader's digest can catch it.
@@ -137,10 +146,12 @@ riscv-exit-current-task-oracle = []
 #   nc-poll-once      blkcache's backend exchange polls once and takes whatever arrives (F11);
 #   nc-cache-echo     registered writes are absorbed by blkcache's cache and never reach the device;
 #   nc-no-generation  a registration's generation is not checked (stale requests are served).
-storage-transport-witness = []
+#                     The table lives in yarm-fs-servers since VFS-SESSION1, so the control
+#                     reaches it there.
+storage-transport-witness = ["yarm-fs-servers/storage-transport-witness"]
 storage-transport-nc-poll-once = ["storage-transport-witness"]
 storage-transport-nc-cache-echo = ["storage-transport-witness"]
-storage-transport-nc-no-generation = ["storage-transport-witness"]
+storage-transport-nc-no-generation = ["storage-transport-witness", "yarm-fs-servers/storage-transport-nc-no-generation"]
 default = ["hosted-dev"]
 hosted-dev = []
 

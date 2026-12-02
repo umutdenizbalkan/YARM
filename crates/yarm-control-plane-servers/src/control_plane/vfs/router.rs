@@ -40,6 +40,11 @@ use yarm_fs_servers::common::fd_space::Counts;
 use yarm_fs_servers::common::fd_space::{
     BackendClose, BackendRef, CloseOutcome, FdSpace, ReserveError, ResolveError, SessionId,
 };
+use yarm_ipc_abi::file_session_abi::{
+    OPEN_F_WANT_REACH, SESSION_RIGHT_READ, SESSION_RIGHT_WRITE, SessionGrant, SessionOpenRequest,
+    VFS_BACKEND_OP_SESSION_OPEN, VFS_OP_OPEN_SESSION, VFS_OP_SESSION_ADMIN_REACH, session_handle,
+    session_of_handle,
+};
 use yarm_ipc_abi::vfs_abi::{
     FileGrantRoArgs, OpenAtInlinePath, ReadWriteArgs, StatxInlinePath, VFS_INLINE_READ_MAX,
     VFS_OP_CLOSE, VFS_OP_FILE_GRANT_RO, VFS_OP_OPENAT, VFS_OP_READ, VFS_OP_READ_BULK, VFS_OP_STATX,
@@ -165,6 +170,10 @@ pub(crate) struct Router {
     /// made for (instance, backend handle) is closed — by the client's CLOSE, the session's
     /// reclaim, or a close retry.
     held_grants: Locked<yarm_user_rt::grant_release::HeldGrants<(u64, u64), 16>>,
+    /// VFS-SESSION1: each mount instance's backend ADMIN SEND capability (staged by the
+    /// administrator with the mount), handed — as a copy — only to a client that holds a direct
+    /// session on that instance (`VFS_OP_SESSION_ADMIN_REACH`).
+    backend_admin: Locked<[Option<(u64, u64)>; 8]>,
 }
 
 /// What one fd or path operation answers, with the request's own grant state (VFS-SESSION1: never
@@ -225,7 +234,20 @@ impl Router {
             keep_relayed_grants: false,
             held_grants: Locked::new(yarm_user_rt::grant_release::HeldGrants::new()),
             grant_releases: Locked::new(yarm_user_rt::grant_release::PendingReleases::new()),
+            backend_admin: Locked::new([None; 8]),
         }
+    }
+
+    /// VFS-SESSION1: record mount `instance`'s backend admin SEND capability.
+    pub(crate) fn set_backend_admin(&self, instance: u64, cap: u64) -> bool {
+        self.backend_admin
+            .with_lock(|a| match a.iter_mut().find(|x| x.is_none()) {
+                Some(slot) => {
+                    *slot = Some((instance, cap));
+                    true
+                }
+                None => false,
+            })
     }
 
     #[cfg(test)]
@@ -300,6 +322,10 @@ impl Router {
         self.housekeeping(io, mounts, session);
         let answer: Answer = match op {
             VFS_OP_OPENAT => return self.openat(io, mounts, session, caller_tid, msg, reply_cap),
+            VFS_OP_OPEN_SESSION => {
+                return self.open_session(io, mounts, session, caller_tid, msg, reply_cap);
+            }
+            VFS_OP_SESSION_ADMIN_REACH => self.session_admin_reach(session, msg).into(),
             VFS_OP_STATX => self.statx(io, mounts, msg).into(),
             VFS_OP_READ => self.read(io, mounts, session, msg).into(),
             VFS_OP_CLOSE => self.close(io, mounts, session, caller_tid, msg).into(),
@@ -405,7 +431,9 @@ impl Router {
         };
         match msg.opcode {
             VFS_OP_STATX => by_path(StatxInlinePath::decode(msg.as_slice())?.path),
-            VFS_OP_OPENAT => by_path(OpenAtInlinePath::decode(msg.as_slice())?.path),
+            VFS_OP_OPENAT | VFS_OP_OPEN_SESSION => {
+                by_path(OpenAtInlinePath::decode(msg.as_slice())?.path)
+            }
             VFS_OP_READ | VFS_OP_CLOSE => by_fd(ReadWriteArgs::decode(msg.as_slice()).ok()?.fd),
             VFS_OP_FILE_GRANT_RO => by_fd(FileGrantRoArgs::decode(msg.as_slice()).ok()?.fd),
             _ => None,
@@ -899,6 +927,163 @@ impl Router {
         self.log_state("rollback");
         if inject {
             let _ = io.reply_client(reply_cap, &error(VFS_OP_OPENAT, VFS_STATUS_ERR_BACKEND, 0));
+        }
+    }
+
+    /// VFS-SESSION1 — open `path` as a delegated session (`file_session_abi`): the same route,
+    /// capacity and rollback as OPENAT, but the backend opens a session for the authenticated
+    /// caller and VFS's descriptor names it by [`session_handle`]. The reply carries the grant and,
+    /// when asked, a copy of VFS's SEND capability to the backend (the reach).
+    fn open_session<I: RouterIo, M: MountView>(
+        &self,
+        io: &mut I,
+        mounts: &M,
+        session: SessionId,
+        caller_tid: u64,
+        msg: &Message,
+        reply_cap: u64,
+    ) {
+        let op = VFS_OP_OPEN_SESSION;
+        let args = OpenAtInlinePath::decode(msg.as_slice());
+        let (norm, backend, label) = match Self::route_path(mounts, op, args.map(|a| a.path)) {
+            Ok(r) => r,
+            Err(reply) => {
+                let _ = io.reply_client(reply_cap, &reply);
+                return;
+            }
+        };
+        let args = args.expect("decoded above");
+        let rights = args.flags & (SESSION_RIGHT_READ | SESSION_RIGHT_WRITE);
+        let want_reach = args.flags & OPEN_F_WANT_REACH != 0;
+        // The backend refuses rights its mount does not allow (a read-only ramfs, WRITE).
+        if rights == 0 {
+            let _ = io.reply_client(reply_cap, &error(op, VFS_STATUS_ERR_PERMISSION, 0));
+            return;
+        }
+        let r = match self.fds.with_lock(|f| f.reserve(session, backend)) {
+            Ok(r) => r,
+            Err(_) => {
+                let _ = io.reply_client(reply_cap, &error(op, VFS_STATUS_ERR_NO_FD, 0));
+                return;
+            }
+        };
+        let Some((bytes, len)) = (SessionOpenRequest {
+            owner_tgid: session.thread_group_id,
+            owner_incarnation: session.incarnation,
+            rights: rights as u32,
+            path: norm.as_bytes(),
+        })
+        .encode() else {
+            self.fds.with_lock(|f| f.abort(r));
+            let _ = io.reply_client(reply_cap, &error(op, VFS_STATUS_ERR_INVALID_PATH, 0));
+            return;
+        };
+        let expect = VfsCompletionExpect {
+            op: VFS_BACKEND_OP_SESSION_OPEN,
+            fd: 0,
+            requested: 0,
+        };
+        let grant = match Self::forward(
+            io,
+            backend,
+            label.as_str(),
+            &request(VFS_BACKEND_OP_SESSION_OPEN, &bytes[..len]),
+            expect,
+        ) {
+            Forwarded::Ok { data, len, .. } => SessionGrant::decode(&data[..len]),
+            Forwarded::Status(s) => {
+                self.fds.with_lock(|f| f.abort(r));
+                let _ = io.reply_client(reply_cap, &error(op, s, 0));
+                return;
+            }
+            _ => None,
+        };
+        let Some(mut grant) = grant else {
+            self.fds.with_lock(|f| f.abort(r));
+            let n = self.unknown_backend_opens.fetch_add(1, Relaxed) + 1;
+            yarm_user_rt::user_log!(
+                "VFS_OPEN_BACKEND_STATE_UNKNOWN reason=session instance={} unknown_backend_opens={}",
+                backend.instance,
+                n
+            );
+            let _ = io.reply_client(reply_cap, &error(op, VFS_STATUS_ERR_BACKEND, 0));
+            return;
+        };
+        grant.instance = backend.instance;
+        let handle = session_handle(grant.session);
+        let fd = self.fds.with_lock(|f| f.commit(r, handle));
+        vfs_trace!(
+            "VFS_SESSION_OPEN tgid={} incarnation={} tid={} client_fd={} instance={} target={} session={} generation={} reach={}",
+            session.thread_group_id,
+            session.incarnation,
+            caller_tid,
+            fd,
+            backend.instance,
+            label.as_str(),
+            grant.session.id,
+            grant.session.generation,
+            want_reach as u8
+        );
+        let inject = self.fail_reply_path == Some(norm.as_bytes());
+        let target_cap = if inject {
+            reply_cap.wrapping_add(1 << 16)
+        } else {
+            reply_cap
+        };
+        let reply = completion(
+            VfsCompletion::ok(op, fd, 0),
+            &grant.encode(),
+            want_reach.then_some(backend.cap),
+        );
+        if io.reply_client(target_cap, &reply) {
+            return;
+        }
+        // The client was not told: the backend session must not outlive the failed handoff.
+        let closed = match self.fds.with_lock(|f| f.close(session, fd)) {
+            Ok(Some(c)) => {
+                let r = self.backend_close(io, mounts, c);
+                self.fds.with_lock(|f| f.close_settled(c, r.outcome));
+                Some(r.outcome)
+            }
+            _ => None,
+        };
+        yarm_user_rt::user_log!(
+            "VFS_SESSION_OPEN_ROLLBACK tgid={} client_fd={} instance={} session={} generation={} injected={} close={:?}",
+            session.thread_group_id,
+            fd,
+            backend.instance,
+            grant.session.id,
+            grant.session.generation,
+            inject as u8,
+            closed
+        );
+        if inject {
+            let _ = io.reply_client(reply_cap, &error(op, VFS_STATUS_ERR_BACKEND, 0));
+        }
+    }
+
+    /// VFS-SESSION1 — a copy of the backend admin capability, for the holder of a session
+    /// descriptor on that backend only.
+    fn session_admin_reach(&self, session: SessionId, msg: &Message) -> Message {
+        let op = VFS_OP_SESSION_ADMIN_REACH;
+        let Ok(args) = ReadWriteArgs::decode(msg.as_slice()) else {
+            return error(op, VFS_STATUS_ERR_CODEC, 0);
+        };
+        let Ok(target) = self.fds.with_lock(|f| f.resolve(session, args.fd)) else {
+            return error(op, VFS_STATUS_ERR_BAD_FD, args.fd);
+        };
+        if session_of_handle(target.handle).is_none() {
+            return error(op, VFS_STATUS_ERR_BAD_FD, args.fd);
+        }
+        let cap = self.backend_admin.with_lock(|a| {
+            a.iter()
+                .flatten()
+                .find(|(i, _)| *i == target.backend.instance)
+                .map(|(_, c)| *c)
+        });
+        match cap {
+            Some(c) => completion(VfsCompletion::ok(op, 0, args.fd), &[], Some(c)),
+            None => error(op, VFS_STATUS_ERR_UNSUPPORTED, args.fd),
         }
     }
 

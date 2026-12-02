@@ -988,7 +988,11 @@ pub const ST1_WITNESS_OP_REAP_EXITED_CHILD: u16 = 0x5352;
 /// STORAGE-TRANSPORT1 — the images PM spawns (through VFS, NR 29) with an admin endpoint: blkcache
 /// (8) and the block service (9). The admin endpoint is where a buffer owner sends the region it
 /// registers; the SEND end goes to the requester (init) with the spawn reply.
-const BLOCK_ADMIN_IMAGE_IDS: [u64; 2] = [8, 9];
+///
+/// VFS-SESSION1 adds ramfs (11): a delegated file session's owner registers its windows there
+/// (`file_session_abi`); init stages the SEND end with VFS for the mount's prefix, and VFS hands a
+/// copy only to a client holding a session on that mount.
+const BLOCK_ADMIN_IMAGE_IDS: [u64; 3] = [8, 9, 11];
 
 /// VFS-CORRECT1B — the image whose spawn PM provisions with a mount-admin endpoint: the VFS
 /// router. Mount policy stays in userspace: PM decides which service gets an admin endpoint, and

@@ -442,6 +442,17 @@ fn drain_mount_admin_endpoint(
             );
             continue;
         }
+        if m.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_ADMIN {
+            let staged = cap.is_some_and(|c| world.stage_admin(m.as_slice(), c));
+            yarm_user_rt::user_log!(
+                "VFS_MOUNT_STAGE_ADMIN sender_tid={} prefix={} admin_send={} staged={}",
+                m.sender_tid.0,
+                alloc::string::String::from_utf8_lossy(m.as_slice()),
+                cap.unwrap_or(0),
+                staged as u8
+            );
+            continue;
+        }
         if m.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_LANE {
             let staged = cap.is_some_and(|c| world.stage_lane(m.as_slice(), c));
             yarm_user_rt::user_log!(
@@ -679,6 +690,16 @@ pub(crate) fn commit_mount(
                 table.len(),
                 instance
             );
+            if let Some(admin_send) = world.take_staged_admin(prefix) {
+                let recorded = world.router.set_backend_admin(instance, admin_send);
+                yarm_user_rt::user_log!(
+                    "VFS_MOUNT_BACKEND_ADMIN prefix={} instance={} admin_send={} recorded={}",
+                    prefix_str,
+                    instance,
+                    admin_send,
+                    recorded as u8
+                );
+            }
             if world.self_send.load(core::sync::atomic::Ordering::SeqCst) != 0
                 && let Some(lane) = world.start_lane_for(prefix, instance)
             {

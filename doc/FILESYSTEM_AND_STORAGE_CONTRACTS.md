@@ -392,7 +392,8 @@ virtio, not DMA, not a VFS direct session, not a ring, and nothing here is a thr
 those belong to later passes. Wire records: `crates/yarm-ipc-abi/src/regio_abi.rs` (both hops),
 `blkcache_abi.rs` (`BLKCACHE_OP_REG_*`, `READ_REG`, `WRITE_REG`, `SET_BACKEND_ADMIN`,
 `REPLACE_BACKEND`), `block_abi.rs` (`BLK_OP_REG_*`, `READ_REG`, `WRITE_REG`). Server side:
-`crates/yarm-driver-servers/src/drivers/regio.rs` (registration table, shared by both servers),
+`crates/yarm-fs-servers/src/fs/common/regio.rs` (registration table, shared by both servers and,
+since VFS-SESSION1, by ramfs's delegated sessions; `drivers::regio` re-exports it),
 `blkcache/cache.rs` (correlation, staging, cache), `virtio_blk/service.rs`.
 
 ```text
@@ -502,12 +503,20 @@ larger frame locally with the kernel's `InvalidArgs`.
 - A multi-threaded owner that releases its buffer from another thread while blkcache is copying
   into it would revoke blkcache's window mid-copy; the liveness check narrows but does not close
   that window. Owners release only between their own requests.
-- Every timed-out request leaves one dead reply capability in the block service's CNode (F16,
-  `doc/KERNEL_UNLOCK_DEFERRED_DEFECTS.md`).
+- ~~Every timed-out request leaves one dead reply capability in the block service's CNode~~ (F16):
+  repaired by VFS-SESSION1 (2a/3) — the kernel frees the replier's dead slot on the refused reply
+  (`doc/KERNEL_UNLOCK_DEFERRED_DEFECTS.md`).
 - PM's reap request (`ST1_WITNESS_OP_REAP_EXITED_CHILD`, PM-private, outside the frozen process
   ABI) exists only in `storage-transport-witness` builds; nothing else reaps a fork child.
 
 ---
+
+**VFS-SESSION1.** The registration table moved to `yarm_fs_servers::common::regio` unchanged, and
+ramfs's delegated file sessions register client windows with the same ticketed protocol
+(`doc/VFS.md` §3.7). Two additions: `RegTable::release_owner` releases every registration of an
+owner whose last session ended (a server without NR 21 op 1); `vfs-session-nc-no-generation` is the
+session witness's own stale-registration control (it implies nothing else, unlike
+`storage-transport-nc-no-generation`, which now also reaches the moved table).
 
 ## 10. Optional-FS smoke markers (do not rename / remove)
 

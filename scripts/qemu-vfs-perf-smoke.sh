@@ -36,6 +36,14 @@
 #            nc-f16-leak       the sync-verbose image plus `vfs-nc-f16-leak`: the kernel keeps the
 #                              dead reply capability of every refused reply (F16 unrepaired); the
 #                              abandon witness's F16 rule must fail
+#   VFS-SESSION1 (3/3) — every profile also runs the delegated-session witness (--direct-expect
+#   on); its controls, each the sync-quiet image plus one feature, must fail one rule and only it:
+#            nc-direct-relay   `vfs-session-nc-relay`: the client's direct reads go through VFS
+#                              (DIRECT: VFS took part)
+#            nc-direct-bytes   `vfs-session-nc-wrong-bytes`: ramfs corrupts every inline READ's
+#                              first byte (DIRECT: a byte check)
+#            nc-direct-nogen   `vfs-session-nc-no-generation`: a retired window name is served
+#                              (D_FAILURES: stale registration)
 #
 # Trace mode, proven per run: VFS's `VFS_REQUEST_TRACE mode=` line, VFS's own NR 15 counter over
 # every phase, the per-request markers inside each phase, and the trace format strings present in
@@ -77,6 +85,7 @@ esac
 
 CONSOLE=verbose
 PROGRESS=lanes
+DIRECT=on
 case "$PROFILE" in
   off)            FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
   on)             FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=on; EXPECT_RULE= ;;
@@ -87,6 +96,9 @@ case "$PROFILE" in
   nc-console-leak) FEATURES=vfs-perf-witness; TRACE=off; CONSOLE=quiet; EXPECT_RULE=CONSOLE ;;
   nc-sync-router) FEATURES=vfs-perf-witness,console-quiet,vfs-nc-sync-router; TRACE=off; CONSOLE=quiet; PROGRESS=sync; EXPECT_RULE=PROGRESS ;;
   nc-f16-leak)    FEATURES=vfs-perf-witness,vfs-nc-f16-leak; TRACE=off; EXPECT_RULE=F16 ;;
+  nc-direct-relay) FEATURES=vfs-perf-witness,console-quiet,vfs-session-nc-relay; TRACE=off; CONSOLE=quiet; EXPECT_RULE=DIRECT ;;
+  nc-direct-bytes) FEATURES=vfs-perf-witness,console-quiet,vfs-session-nc-wrong-bytes; TRACE=off; CONSOLE=quiet; EXPECT_RULE=DIRECT ;;
+  nc-direct-nogen) FEATURES=vfs-perf-witness,console-quiet,vfs-session-nc-no-generation; TRACE=off; CONSOLE=quiet; EXPECT_RULE=D_FAILURES ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it
@@ -113,7 +125,7 @@ if (( fail )); then
   echo "$SEAL result=fail reason=build"
   exit 1
 fi
-echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE progress_expect=$PROGRESS" >"$LOGDIR/features.txt"
+echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE progress_expect=$PROGRESS direct_expect=$DIRECT" >"$LOGDIR/features.txt"
 # The built VFS binary's own evidence: how many per-request trace format strings it carries (0 when
 # the trace is compiled out).
 VFS_BIN="build-$ARCH/rootfs/sbin/vfs_server"
@@ -172,7 +184,7 @@ python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
 CORE_ARG=(--core-rc "$core_rc")
 [[ "$FEATURES" == *console-quiet* ]] && CORE_ARG=()
 python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" "${CORE_ARG[@]}" \
-  --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" --progress-expect "$PROGRESS" \
+  --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" --progress-expect "$PROGRESS" --direct-expect "$DIRECT" \
   --binary-trace-strings "$trace_strings" \
   --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
 rc=${PIPESTATUS[0]}
