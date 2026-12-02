@@ -16621,6 +16621,24 @@ impl SharedKernel {
     ///
     /// `false` means the authority is spent or gone: a competitor settled the terminal, or the
     /// record was recycled. Reads only; mutates nothing.
+    /// VFS-SESSION1 (F16) — rank 3 read: is reply-record incarnation `(index, generation)`
+    /// permanently dead (`reply_incarnation_dead`)? An index outside the table is not a record
+    /// at all and reads `false`, so nothing is ever freed on its account. Reads only.
+    pub(crate) fn reply_record_dead_split_read(&self, index: usize, generation: u64) -> bool {
+        self.with_ipc_split_mut(|ipc| {
+            match (ipc.reply_caps.get(index), ipc.reply_cap_generations.get(index)) {
+                (Some(record), Some(slot_generation)) => {
+                    crate::kernel::boot::reply_incarnation_dead(
+                        record.as_ref(),
+                        *slot_generation,
+                        generation,
+                    )
+                }
+                _ => false,
+            }
+        })
+    }
+
     pub(crate) fn reply_record_externally_invokable_split_read(
         &self,
         index: usize,

@@ -184218,6 +184218,9 @@ mod u9_ipc_residual2_closure {
         "fn nr7_queued_reply_lane(",
         "fn nr7_refuse_preflight(",
         "fn nr7_refuse(",
+        // VFS-SESSION1 (F16): frees the replier's dead slot after a refusal; answers no trap
+        // (it returns whether a slot was freed), so it has nothing to fall through with.
+        "fn nr7_reclaim_dead_reply_slot(",
     ];
 
     /// **THE closure guard.** No function in the family can express a fall-through.
@@ -224538,5 +224541,227 @@ mod vc1c_ipc_caller_session {
             crate::kernel::syscall::dispatch(&mut s, &mut f),
             Err(SyscallError::WrongObject)
         );
+    }
+}
+
+
+// ── VFS-SESSION1 (F16): a refused reply frees the replier's dead reply-authority slot ──────────
+mod vs1_f16_dead_reply_slot {
+    use super::*;
+
+    fn occupied(state: &KernelState, tid: u64) -> usize {
+        let cnode = state.task_cnode(tid).expect("cnode");
+        state.with_capability_state(|cap| {
+            cap.cnode_spaces
+                .iter()
+                .flatten()
+                .find(|s| s.id == cnode)
+                .map(|s| crate::kernel::boot::kernel_ref(&s.cspace).occupied_slots())
+                .expect("space")
+        })
+    }
+
+    fn object_of(state: &KernelState, tid: u64, cap: CapId) -> CapObject {
+        let cnode = state.task_cnode(tid).expect("cnode");
+        state.with_capability_state(|c| {
+            c.cnode_spaces
+                .iter()
+                .flatten()
+                .find(|s| s.id == cnode)
+                .and_then(|s| crate::kernel::boot::kernel_ref(&s.cspace).get(cap))
+                .map(|c| c.object)
+                .expect("the capability resolves")
+        })
+    }
+
+    fn record(reservation: ReplyRecordReservation) -> ReplyCapRecord {
+        ReplyCapRecord {
+            reservation,
+            caller_tid: ThreadId(1),
+            caller_asid: crate::kernel::vm::Asid(0),
+            reply_endpoint: CapObject::Kernel,
+            responder_tid: None,
+            replier_asid: None,
+            caller_cap_id: CapId(0),
+            waiter_cap_id: None,
+        }
+    }
+
+    #[test]
+    fn the_dead_predicate_is_exactly_vacant_recycled_consumed_or_cancelled() {
+        assert!(reply_incarnation_dead(None, 3, 3), "vacant");
+        let available = record(ReplyRecordReservation::Available);
+        let reserved = record(ReplyRecordReservation::Reserved);
+        let consumed = record(ReplyRecordReservation::Consumed);
+        let cancelled = record(ReplyRecordReservation::Cancelled);
+        assert!(reply_incarnation_dead(Some(&available), 4, 3), "recycled");
+        assert!(reply_incarnation_dead(Some(&reserved), 4, 3), "recycled while reserved");
+        assert!(!reply_incarnation_dead(Some(&available), 3, 3), "live");
+        assert!(
+            !reply_incarnation_dead(Some(&reserved), 3, 3),
+            "an in-flight reservation may still be restored to Available"
+        );
+        assert!(reply_incarnation_dead(Some(&consumed), 3, 3), "past the barrier");
+        assert!(reply_incarnation_dead(Some(&cancelled), 3, 3), "rolling back to vacant");
+    }
+
+    /// The baseline reproducer: before the repair, the replier's slot stayed occupied after the
+    /// refusal (occupancy `base + 1`), for the replier's lifetime.
+    #[test]
+    fn a_refused_reply_after_the_caller_exits_frees_the_replier_slot() {
+        let mut state = Bootstrap::init().expect("init");
+        state.register_task(1).expect("task1");
+        let (_eid, _send_cap, recv_cap_global) = state.create_endpoint(4).expect("endpoint");
+        let recv_cap = state
+            .grant_capability_task_to_task(0, recv_cap_global, 1)
+            .expect("dup recv cap");
+        let replier = state.current_tid().expect("replier");
+        let base = occupied(&state, replier);
+        let reply_cap = state
+            .create_reply_cap_for_caller(ThreadId(1), recv_cap, None)
+            .expect("create reply cap");
+        assert_eq!(occupied(&state, replier), base + 1, "the replier holds the one-shot");
+        let token = state.exit_task(1, 11).expect("exit");
+        state.restart_task(1, token).expect("restart");
+        let reply = Message::new(9, b"late").expect("reply");
+        assert_eq!(
+            state.ipc_reply(reply_cap, reply),
+            Err(KernelError::StaleCapability),
+            "the refusal itself is unchanged"
+        );
+        assert_eq!(occupied(&state, replier), base, "the dead slot was freed");
+        // A repeat names a freed slot: refused as a reply after a successful one already is.
+        let again = Message::new(9, b"again").expect("reply");
+        assert_eq!(
+            state.ipc_reply(reply_cap, again),
+            Err(KernelError::InvalidCapability)
+        );
+        assert_eq!(occupied(&state, replier), base);
+    }
+
+    #[test]
+    fn many_abandoned_requests_leave_the_replier_flat() {
+        let mut state = Bootstrap::init().expect("init");
+        let (_eid, _send_cap, recv_cap_global) = state.create_endpoint(4).expect("endpoint");
+        let replier = state.current_tid().expect("replier");
+        let base = occupied(&state, replier);
+        for round in 0..64u64 {
+            let tid = 100 + round;
+            state.register_task(tid).expect("caller");
+            let recv_cap = state
+                .grant_capability_task_to_task(0, recv_cap_global, tid)
+                .expect("dup recv cap");
+            let reply_cap = state
+                .create_reply_cap_for_caller(ThreadId(tid), recv_cap, None)
+                .expect("create reply cap");
+            state.exit_task(tid, 1).expect("caller exits");
+            let reply = Message::new(9, b"late").expect("reply");
+            assert_eq!(
+                state.ipc_reply(reply_cap, reply),
+                Err(KernelError::StaleCapability)
+            );
+            assert_eq!(occupied(&state, replier), base, "round {round}");
+        }
+    }
+
+    #[test]
+    fn a_live_record_is_never_freed_and_still_replies() {
+        let mut state = Bootstrap::init().expect("init");
+        state.register_task(1).expect("task1");
+        let (_eid, _send_cap, recv_cap_global) = state.create_endpoint(4).expect("endpoint");
+        let recv_cap = state
+            .grant_capability_task_to_task(0, recv_cap_global, 1)
+            .expect("dup recv cap");
+        let replier = state.current_tid().expect("replier");
+        let reply_cap = state
+            .create_reply_cap_for_caller(ThreadId(1), recv_cap, None)
+            .expect("create reply cap");
+        let object = object_of(&state, replier, reply_cap);
+        let before = occupied(&state, replier);
+        assert!(
+            !state.reclaim_dead_reply_slot(replier, reply_cap, object),
+            "an Available record is live"
+        );
+        assert_eq!(occupied(&state, replier), before);
+        state
+            .ipc_reply(reply_cap, Message::new(9, b"ok").expect("reply"))
+            .expect("the live reply is delivered");
+    }
+
+    #[test]
+    fn a_stale_capability_never_frees_the_slot_that_reused_its_index() {
+        let mut state = Bootstrap::init().expect("init");
+        state.register_task(1).expect("task1");
+        let (_eid, _send_cap, recv_cap_global) = state.create_endpoint(4).expect("endpoint");
+        let recv_cap = state
+            .grant_capability_task_to_task(0, recv_cap_global, 1)
+            .expect("dup recv cap");
+        let replier = state.current_tid().expect("replier");
+        let old_cap = state
+            .create_reply_cap_for_caller(ThreadId(1), recv_cap, None)
+            .expect("old reply cap");
+        let old_object = object_of(&state, replier, old_cap);
+        let token = state.exit_task(1, 12).expect("exit");
+        state.restart_task(1, token).expect("restart");
+        assert_eq!(
+            state.ipc_reply(old_cap, Message::new(9, b"x").expect("m")),
+            Err(KernelError::StaleCapability)
+        );
+        // A new one-shot (its slot may reuse the freed index under a new generation).
+        let recv_cap = state
+            .grant_capability_task_to_task(0, recv_cap_global, 1)
+            .expect("dup recv cap after restart");
+        let new_cap = state
+            .create_reply_cap_for_caller(ThreadId(1), recv_cap, None)
+            .expect("new reply cap");
+        let with_new = occupied(&state, replier);
+        // Replaying the old (dead) identity frees nothing: the slot generation or object differs.
+        assert!(!state.reclaim_dead_reply_slot(replier, old_cap, old_object));
+        assert_eq!(occupied(&state, replier), with_new);
+        state
+            .ipc_reply(new_cap, Message::new(9, b"fresh").expect("m"))
+            .expect("the new one-shot still replies");
+    }
+
+    /// Source guard: both NR 7 routes free the slot on a refusal against a dead incarnation, and
+    /// only through the dead predicate and the exact `fast_revoke_reply_slot` owner.
+    #[test]
+    fn both_nr7_routes_reclaim_through_the_dead_predicate() {
+        let split = include_str!("../syscall_split.rs");
+        let body = split
+            .split("fn try_split_ipcreply_direct_into_frame(")
+            .nth(1)
+            .and_then(|r| r.split("\nfn nr7_refuse_preflight(").next())
+            .expect("split NR 7 body");
+        assert_eq!(
+            body.matches("nr7_reclaim_dead_reply_slot(shared,").count(),
+            2,
+            "the pre-lock refusal and the declined-transaction settle"
+        );
+        let helper = split
+            .split("fn nr7_reclaim_dead_reply_slot(")
+            .nth(1)
+            .and_then(|r| r.split("\n}\n").next())
+            .expect("helper");
+        let dead = helper.find("reply_record_dead_split_read").expect("dead check");
+        let revoke = helper
+            .find("revoke_reply_authority_slot_split")
+            .expect("revoke seam");
+        assert!(dead < revoke, "the predicate gates the revoke");
+        let broad = include_str!("ipc_state.rs");
+        let reply = broad
+            .split("pub fn ipc_reply(&mut self, reply_cap: CapId, msg: Message)")
+            .nth(1)
+            .expect("broad reply");
+        let resolve = reply.find("self.resolve_reply_index(capability.object)").expect("resolve");
+        let reclaim = reply.find("self.reclaim_dead_reply_slot(").expect("reclaim");
+        assert!(resolve < reclaim && reclaim < reply.find("let replier_tid").expect("next"));
+        let owner = broad
+            .split("pub(crate) fn reclaim_dead_reply_slot(")
+            .nth(1)
+            .and_then(|r| r.split("\n    }\n").next())
+            .expect("owner");
+        assert!(owner.contains("reply_incarnation_dead("));
+        assert!(owner.contains("self.fast_revoke_reply_cap_in_cnode(cnode, reply_cap, object)"));
     }
 }

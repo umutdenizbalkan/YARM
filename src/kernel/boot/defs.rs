@@ -425,6 +425,35 @@ impl ReplyRecordReservation {
     }
 }
 
+/// VFS-SESSION1 (F16) — can the reply-record INCARNATION `generation` never again authorize a
+/// reply? `record` is what the slot holds now and `slot_generation` its current generation.
+///
+/// Dead: the slot is vacant (every reservation bumps the generation, so a vacant slot can only
+/// be refilled under a new one), the slot was recycled under another generation, or the record
+/// is `Consumed` (past the one-shot barrier, which no path reverses) or `Cancelled` (the last
+/// step before vacancy). NOT dead: `Available`, and `Reserved`, which an in-flight transaction
+/// may still restore to `Available`. A capability naming a dead incarnation is garbage: freeing
+/// the slot that holds it changes no outcome a reply could still have.
+pub(crate) fn reply_incarnation_dead(
+    record: Option<&ReplyCapRecord>,
+    slot_generation: u64,
+    generation: u64,
+) -> bool {
+    match record {
+        None => true,
+        Some(_) if slot_generation != generation => true,
+        Some(r) => matches!(
+            r.reservation,
+            ReplyRecordReservation::Consumed | ReplyRecordReservation::Cancelled
+        ),
+    }
+}
+
+/// VFS-SESSION1 (F16) — reply-authority slots freed because the reply they could have carried
+/// was refused against a dead record (both NR 7 routes).
+pub(crate) static DEAD_REPLY_SLOTS_RECLAIMED: core::sync::atomic::AtomicU64 =
+    core::sync::atomic::AtomicU64::new(0);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ReplyCapRecord {
     /// Stage 199A2B2 — the slot's reservation lifecycle (single-authority; see

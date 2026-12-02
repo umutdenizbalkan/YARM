@@ -8756,6 +8756,12 @@ fn try_split_ipcreply_direct_into_frame(
                 tid.unwrap_or(0),
                 facts.terminal
             );
+            // VFS-SESSION1 (F16): the record, the caller and the terminal stay untouched (the
+            // `mutations=0` above); the one thing freed is the replier's own slot holding a
+            // capability to a permanently dead incarnation, and only when it is dead.
+            if let Some(t) = tid {
+                nr7_reclaim_dead_reply_slot(shared, t, reply_cap, rec_idx, rec_gen);
+            }
             frame.set_err(crate::kernel::syscall::SyscallError::WrongObject.code());
             return Ok(());
         }
@@ -9334,7 +9340,7 @@ fn try_split_ipcreply_direct_into_frame(
         disposition,
         crate::kernel::direct_disposition::DirectDisposition::DeclinedBeforeMutation
     ) {
-        return nr7_settle_declined_transaction(
+        let settled = nr7_settle_declined_transaction(
             shared,
             cpu,
             frame,
@@ -9348,6 +9354,11 @@ fn try_split_ipcreply_direct_into_frame(
             &payload[..len],
             &outcome,
         );
+        // VFS-SESSION1 (F16): an `authority_settled` refusal leaves a dead incarnation; free the
+        // replier's slot for it. Every other disposition leaves a live record (or one the queued
+        // lane already consumed and reclaimed), and the predicate frees nothing for those.
+        nr7_reclaim_dead_reply_slot(shared, tid, reply_cap, rec_idx, rec_gen);
+        return settled;
     }
     crate::kernel::direct_ipc_counters::note_disposition(&REPLY_COUNTERS, disposition);
     // Same shared encoder as the NR6 twin: legacy `handle_ipc_reply` ends with the identical
@@ -9389,6 +9400,50 @@ fn try_split_ipcreply_direct_into_frame(
 /// which is the opposite of the classifier's order. The existing DIRECT3-CAP-FINAL §7 refusal
 /// (a record that is no longer externally invokable) is unchanged and is applied by the caller
 /// before this function is reached; everything else that used to decline is resolved here.
+/// VFS-SESSION1 (F16) — the split twin of `KernelState::reclaim_dead_reply_slot`: after a
+/// refused NR 7, free the replier's slot `reply_cap` if (and only if) reply-record incarnation
+/// `(rec_idx, rec_gen)` is permanently dead. Rank 3 read, then rank 2 and rank 4 in sequence
+/// (`task_cnode_split`), then rank 4 alone through the shared `fast_revoke_reply_slot`
+/// (`revoke_reply_authority_slot_split`); no lock is held across another. Exact: the slot goes
+/// only if its generation is `reply_cap`'s and it names this `Reply` object.
+#[cfg(not(feature = "hosted-dev"))]
+fn nr7_reclaim_dead_reply_slot(
+    shared: &SharedKernel,
+    tid: u64,
+    reply_cap: crate::kernel::capabilities::CapId,
+    rec_idx: usize,
+    rec_gen: u64,
+) -> bool {
+    // The `vfs-nc-f16-leak` control keeps the dead slot (the behaviour before the repair).
+    if cfg!(feature = "vfs-nc-f16-leak") || !shared.reply_record_dead_split_read(rec_idx, rec_gen)
+    {
+        return false;
+    }
+    let Some(cnode) = shared.task_cnode_split(tid) else {
+        return false;
+    };
+    let freed = shared.revoke_reply_authority_slot_split(
+        cnode,
+        reply_cap,
+        crate::kernel::capabilities::CapObject::Reply {
+            index: rec_idx,
+            generation: rec_gen,
+        },
+    );
+    if freed {
+        crate::kernel::boot::DEAD_REPLY_SLOTS_RECLAIMED
+            .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+        crate::yarm_log!(
+            "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid={} cap={} record_index={} record_generation={}",
+            tid,
+            reply_cap.0,
+            rec_idx,
+            rec_gen
+        );
+    }
+    freed
+}
+
 #[cfg(not(feature = "hosted-dev"))]
 fn nr7_refuse_preflight(
     shared: &SharedKernel,

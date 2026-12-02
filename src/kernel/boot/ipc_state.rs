@@ -6484,6 +6484,62 @@ impl KernelState {
         }
     }
 
+    /// VFS-SESSION1 (F16) — **free the replier's slot for a dead reply authority.**
+    ///
+    /// A reply refused because its record incarnation is permanently dead (`reply_incarnation_dead`:
+    /// vacant, recycled, consumed or cancelled — a caller's deadline, a caller's exit, an endpoint
+    /// destruction, or a reply that already completed) used to leave the capability in the
+    /// replier's CNode for the replier's lifetime, and no user syscall could remove it (NR 22
+    /// takes MemoryObjects only). That slot is now freed here, through the same exact
+    /// `fast_revoke_reply_slot` the successful reply uses: it removes the slot only if the slot's
+    /// generation equals `reply_cap`'s AND the slot names `object`, so a recycled slot or an
+    /// already-freed one is never touched, and a repeat is a no-op. A record that may still
+    /// become invokable (`Available`, `Reserved`) frees nothing. Returns whether a slot was freed.
+    pub(crate) fn reclaim_dead_reply_slot(
+        &mut self,
+        replier_tid: u64,
+        reply_cap: CapId,
+        object: CapObject,
+    ) -> bool {
+        let CapObject::Reply { index, generation } = object else {
+            return false;
+        };
+        // The `vfs-nc-f16-leak` control keeps the dead slot (the behaviour before the repair).
+        if cfg!(feature = "vfs-nc-f16-leak") {
+            return false;
+        }
+        let dead = self.with_ipc_state(|ipc| {
+            match (ipc.reply_caps.get(index), ipc.reply_cap_generations.get(index)) {
+                (Some(record), Some(slot_generation)) => super::reply_incarnation_dead(
+                    record.as_ref(),
+                    *slot_generation,
+                    generation,
+                ),
+                _ => false,
+            }
+        });
+        if !dead {
+            return false;
+        }
+        // The replier's own CNode, found as the successful reply finds it (`current_task_cnode`
+        // is `task_cnode(current_tid)`).
+        let freed = match self.task_cnode(replier_tid) {
+            Some(cnode) => self.fast_revoke_reply_cap_in_cnode(cnode, reply_cap, object),
+            None => false,
+        };
+        if freed {
+            super::DEAD_REPLY_SLOTS_RECLAIMED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            crate::yarm_log!(
+                "IPCREPLY_DEAD_SLOT_RECLAIMED route=broad replier_tid={} cap={} record_index={} record_generation={}",
+                replier_tid,
+                reply_cap.0,
+                index,
+                generation
+            );
+        }
+        freed
+    }
+
     fn resolve_reply_index(&self, object: CapObject) -> Result<usize, KernelError> {
         match object {
             CapObject::Reply { index, generation } => self.with_ipc_state(|ipc| {
@@ -7241,7 +7297,14 @@ impl KernelState {
         }
         let slot = match self.resolve_reply_index(capability.object) {
             Ok(slot) => slot,
-            Err(err) => return Err(err),
+            Err(err) => {
+                // VFS-SESSION1 (F16): a refused reply whose record incarnation is dead frees the
+                // replier's slot holding it; the refusal itself is unchanged.
+                if err == KernelError::StaleCapability {
+                    self.reclaim_dead_reply_slot(current_tid, reply_cap, capability.object);
+                }
+                return Err(err);
+            }
         };
         let replier_tid = ThreadId(self.current_tid().ok_or(KernelError::TaskMissing)?);
         // Stage 199A2A: resolve the CURRENT replier's incarnation ASID before the

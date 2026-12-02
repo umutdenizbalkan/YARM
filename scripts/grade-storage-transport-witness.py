@@ -58,6 +58,12 @@ runs init (client) -> blkcache -> the memory-backed block service. Rules:
             replacement the object, page, reference and mapping counts equal warm (the old staging
             went, a new one came); after the cache replacement and after the owner exit they are
             exactly twice warm (one staging per blkcache instance) — the child's buffer is gone.
+  F16       (VFS-SESSION1) every reply the first block service could not deliver — its caller's
+            deadline or exit had settled the record — freed the dead reply capability it held:
+            one kernel IPCREPLY_DEAD_SLOT_RECLAIMED replier_tid=<block service> per
+            VIRTIO_BLK_REPLY_REFUSED of it, at every checkpoint. So the block service's CNode
+            equals warm at every steady step (STORAGE-TRANSPORT1 accounted one leaked slot per
+            refusal instead; the LEDGER expectation is refusals minus reclaims, which is now zero).
 """
 import argparse
 import re
@@ -279,11 +285,15 @@ def grade(text, core_rc):
     ledgers = {}
     refused_at = {}
     refused = 0
+    reclaimed_at = {}
+    reclaimed = 0
     last = None
     cnodes = {}
     for l in lines:
         if "VIRTIO_BLK_REPLY_REFUSED" in l and vb_pid and f"tid={vb_pid} " in l:
             refused += 1
+        if "IPCREPLY_DEAD_SLOT_RECLAIMED " in l and vb_pid and f"replier_tid={vb_pid} " in l:
+            reclaimed += 1
         if "ST1_LEDGER " in l:
             d = kv(l)
             if d.get("tid") == "1":
@@ -299,6 +309,7 @@ def grade(text, core_rc):
             else:
                 ledgers[tag] = (dict(last), dict(cnodes))
                 refused_at[tag] = refused
+                reclaimed_at[tag] = reclaimed
             last = None
     missing = [t for t in ORDER if t not in ledgers]
     if missing:
@@ -314,12 +325,21 @@ def grade(text, core_rc):
                     fail("LEDGER", f"{tag}: {f}={got.get(f)} warm={warm.get(f)}")
             for pid in pids:
                 want = warm_c.get(pid)
-                # F16: each reply the block service could not deliver (its caller's deadline
-                # had settled the record) leaves that dead reply capability in its CNode.
+                # F16: a reply the block service could not deliver (its caller's deadline had
+                # settled the record) left that dead reply capability in its CNode unless the
+                # kernel reclaimed it; VFS-SESSION1 reclaims each (rule F16 below).
                 if pid == vb_pid and want is not None:
-                    want = str(int(want) + refused_at[tag] - refused_at["warm"])
+                    want = str(int(want) + (refused_at[tag] - refused_at["warm"])
+                               - (reclaimed_at[tag] - reclaimed_at["warm"]))
                 if got_c.get(pid) != want:
                     fail("LEDGER", f"{tag}: cnode pid={pid} occupied={got_c.get(pid)} expected={want}")
+        for tag in ORDER:
+            if (reclaimed_at[tag] - reclaimed_at["warm"]) != (refused_at[tag] - refused_at["warm"]):
+                fail("F16", f"{tag}: the block service refused {refused_at[tag] - refused_at['warm']} "
+                            f"replies since warm and the kernel freed "
+                            f"{reclaimed_at[tag] - reclaimed_at['warm']} dead reply slots of it")
+        if refused == 0:
+            fail("F16", "no refused block-service reply: the witness did not exercise F16")
         for f in COUNTS:
             if ledgers["backend_replaced"][0].get(f) != warm.get(f):
                 fail("LEDGER", f"backend_replaced: {f}={ledgers['backend_replaced'][0].get(f)} warm={warm.get(f)}")
@@ -366,23 +386,26 @@ def _fixture():
              "stale_after_reuse=Stale fresh=Ok")
     cp("refusals")
     L += ["ST1_LATE_BEGIN delay_ms=1500", "BLKCACHE_ST_TIMED_OUT request_id=0x1 slot=0 quarantined=1",
+          "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=7 record_index=2 record_generation=5",
           "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=7 err=WrongObject",
           "BLKCACHE_ST_QUARANTINE_LIFTED request_id=0x1 by=later_completion",
           "ST1_LATE a_status=TimedOut a_wrote_nothing=1 b_status=Ok b_data_ok=1 a_data_absent=1"]
-    cp("late", vb_extra=1)
+    cp("late")
     L += ["ST1_QUEUE_BEGIN delay_ms=4400", "BLKCACHE_ST_TIMED_OUT request_id=0x2 slot=0 quarantined=1",
           "IPCCALL_PARK_SPLIT_PUBLISHED tid=8 endpoint=18 endpoint_generation=1 reply_cap=9 record_index=3 "
           "record_generation=1 result=blocking_publication_pending",
+          "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=9 record_index=3 record_generation=1",
           "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=9 err=WrongObject",
           "BLKCACHE_ST_QUARANTINE_LIFTED request_id=0x2 by=later_completion",
           "ST1_QUEUE c_status=TimedOut flood_sent=8 flood_err=TimedOut d_status=Ok d_data_ok=1 d_ms=2900",
           "ST1_QUEUE_AFTER e_status=Ok e_data_ok=1"]
-    cp("queue", vb_extra=1)
+    cp("queue")
     L.append("ST1_PARTIAL overlap_refused=1 over_limit_refused=1 write_only_refused=1 exec_refused=1 held_intact=1")
     cp("partial")
     L += ["ST1_BACKEND_REPLACE_BEGIN", "PM_ELF_ZC_DONE image_id=9 zc_pages=3",
           "BLKCACHE_ST_STAGING_RELEASED reason=backend_replaced",
           "BLKCACHE_ST_STAGING_READY backend_epoch=0xb reg_id=1 generation=1",
+          "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=8 record_index=4 record_generation=2",
           "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=8 err=WrongObject",
           "ST1_BACKEND_REPLACE new_tid=20 f_status=TimedOut replaced=1 admin=1 seeded=1 g_status=Ok "
           "g_from_new_device=1 h_status=Ok h_from_new_device=1"]
@@ -442,12 +465,22 @@ def self_test():
     j = max(n for n in range(i) if "ST1_LEDGER " in lines[n])
     lines[j] = re.sub(r"objects=\d+ pages=\d+", "objects=3 pages=6", lines[j])
     assert "LEDGER" in {r for r, _ in grade("\n".join(lines), 0)}
-    # F16 accounting: the block service's CNode may exceed warm by its refused replies, no more.
+    # F16: a refusal whose dead slot was not freed — the unrepaired kernel. Its CNode grows by
+    # one, which LEDGER accepts (refusals minus reclaims); F16 does not.
+    lines = good.splitlines()
+    k = next(n for n, l in enumerate(lines) if "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=9 " in l)
+    del lines[k]
+    for n, l in enumerate(lines):
+        if n > k and "pid=9 occupied=10" in l:
+            lines[n] = l.replace("occupied=10", "occupied=11")
+    got = {r for r, _ in grade("\n".join(lines), 0)}
+    assert "F16" in got and "LEDGER" not in got, got
+    # LEDGER accounting: the block service's CNode may not exceed warm by an unexplained slot.
     lines = good.splitlines()
     i = next(n for n, l in enumerate(lines) if "ST1_CHECKPOINT tag=partial" in l)
     j = max(n for n in range(i) if "pid=9 occupied=" in lines[n])
-    lines[j] = lines[j].replace("occupied=12", "occupied=13")
-    assert "occupied=13" in lines[j]
+    lines[j] = lines[j].replace("occupied=10", "occupied=11")
+    assert "occupied=11" in lines[j]
     assert "LEDGER" in {r for r, _ in grade("\n".join(lines), 0)}
     print("[self-test] ok")
 
