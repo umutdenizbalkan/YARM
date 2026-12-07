@@ -951,3 +951,70 @@ fn vp1_each_spawn_and_delivery_is_owed_exactly() {
     });
     assert!(census_of(&failed, PERF).0 > 0);
 }
+
+// ── VFS-SESSION1: the witnesses' exited clients and VFS's parked full-queue sends ────────────
+
+fn vs1_shape(v: &mut Vec<String>) {
+    v.push("USER_LOG tid=10002 msg=VFS_SRV_ENTRY".to_owned());
+    v.push(
+        "USER_LOG tid=10002 msg=VFS_LANE_START lane=1 tid=10020 reply_ep=7 instance=3".to_owned(),
+    );
+    for rep in 0..3 {
+        v.push(format!(
+            "USER_LOG tid=1 msg=VS1_FULL_D rep={rep} part=1 flood_accepted=8 full=1 vfs_in_send=1"
+        ));
+        v.push(format!(
+            "IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 endpoint=21 endpoint_generation=1 reply_cap=9 \
+             record_generation={rep} result=blocking_publication_pending"
+        ));
+        v.push(format!(
+            "{D} nr=6 cpu=0 result=post_work_committed finalized=0"
+        ));
+    }
+    for t in [10030, 10031, 10032] {
+        v.push(format!("SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}"));
+        v.push(format!("{D} nr=29 cpu=0 result=ok"));
+        v.push(format!(
+            "{D} nr=16 cpu=0 result=queue_advance_committed outgoing={t} captured=0 committed=0 a0=0"
+        ));
+    }
+    v.push(
+        "USER_LOG tid=1 msg=VS1_ABANDON round=exit mode=exit x_tid=10030 y_tid=10031 x_sent=1 y_sent=1"
+            .to_owned(),
+    );
+    v.push("USER_LOG tid=1 msg=VS1_D_EXIT x_tid=10032 open=0 reg=0 exit=0".to_owned());
+}
+
+#[test]
+fn vs1_the_benchmark_image_owes_its_exited_clients_and_parked_sends() {
+    let vs1 = edit(FIX_PERF, vs1_shape);
+    let (n, out) = smoke_of(&vs1, PERF);
+    assert_eq!(n, 0, "{out}");
+    assert!(
+        out.contains("RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=12 nr12=0 nr16=3 nr6=6"),
+        "{out}"
+    );
+    // An exit nobody named, a park by a thread that is not VFS's, and a named client that never
+    // exited each fail, even where a total still adds up.
+    let stray_exit = edit(&vs1, |v| {
+        let i = at(v, "outgoing=10032");
+        v[i] = v[i].replace("outgoing=10032", "outgoing=10009");
+    });
+    assert!(census_of(&stray_exit, PERF).0 > 0);
+    let foreign_park = edit(&vs1, |v| {
+        let i = at(v, "IPCCALL_PARK_SPLIT_PUBLISHED tid=10020");
+        v[i] = v[i].replace("tid=10020", "tid=10012");
+    });
+    assert!(census_of(&foreign_park, PERF).0 > 0);
+    let no_exit = edit(&vs1, |v| {
+        let i = at(v, "outgoing=10031");
+        v.remove(i);
+    });
+    assert!(census_of(&no_exit, PERF).0 > 0);
+    // Without the witness's own lines the extra spawns and exits are owed by no one.
+    let unnamed = edit(&vs1, |v| {
+        let i = at(v, "msg=VS1_D_EXIT ");
+        v.remove(i);
+    });
+    assert!(census_of(&unnamed, PERF).0 > 0);
+}

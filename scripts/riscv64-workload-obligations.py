@@ -31,8 +31,14 @@ image. These witness images do more, or less, by design:
                      through PM (four more NR 29, `result=ok`): the healthy mount B and three
                      benchmark clients. Its clients' calls may reach VFS blocked on another CPU and
                      take the NR 6 deliver route (`finalized=1`, each with its
-                     IPCCALL_DELIVER_SPLIT_OK). No fork, no exit, no parked call. Nothing else
-                     changes.
+                     IPCCALL_DELIVER_SPLIT_OK). No fork. VFS-SESSION1's witnesses add, each named
+                     by init: the exit round's two clients (VS1_ABANDON round=exit x_tid y_tid) and
+                     the direct witness's exit-test client (VS1_D_EXIT x_tid), each one more
+                     image-11 NR 29 and one NR 16 (the client exits); and, per full-queue
+                     repetition (VS1_FULL_D part=1), one parked call by a VFS thread on the stalled
+                     mount's full endpoint (IPCCALL_PARK_SPLIT_PUBLISHED, its NR 6 dispatch
+                     `result=post_work_committed finalized=0`: NR 6 has no send timeout, F18).
+                     Nothing else changes.
 
 The workload is never chosen by a caller. It is derived from the boot's verified ARTIFACT_BINDING
 line (scripts/artifact-provenance.py `verify`): the features the bound kernel and initramfs were
@@ -88,9 +94,11 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
   perf LOG                  the VFS benchmark's extra obligations: exactly nine SPAWN_FROM_MO_OK and
                             nine NR 29 `result=ok` (the core five, mount B named by init's VP1_MOUNT_B
                             tid status=0 and the three clients named by its VP1_CLIENT tid, each one
-                            image-11 spawn); init's VP1_SEAL result=ok; NR 6 dispatches only on the
-                            deliver route, one `finalized=1` per IPCCALL_DELIVER_SPLIT_OK, and no
-                            parked call; no NR 12 or NR 16 dispatch.
+                            image-11 spawn), plus one per exited client init names (VS1_ABANDON
+                            round=exit, VS1_D_EXIT); init's VP1_SEAL result=ok; NR 6 dispatches on
+                            the deliver route, one `finalized=1` per IPCCALL_DELIVER_SPLIT_OK, and
+                            exactly one parked call (`finalized=0`) by a VFS thread per full-queue
+                            repetition; no NR 12; exactly one NR 16 per exited client, by it.
   --self-test               the rules on synthetic boots.
 """
 import importlib.util
@@ -435,30 +443,44 @@ def perf(lines):
     facts.update(init=init, spawned=",".join(str(x) for x in tids))
     if len(tids) != PERF_SPAWNS or len(set(tids)) != PERF_SPAWNS:
         fails.append(f"SPAWN: init named {tids}, expected mount B and three distinct clients")
+    # VFS-SESSION1: the clients init's witnesses start and let exit, and its full-queue repetitions.
+    exited = [f.get(k) for t, f in user(lines, "VS1_ABANDON") if t == init and f.get("mode") == "exit"
+              for k in ("x_tid", "y_tid")]
+    exited += [f.get("x_tid") for t, f in user(lines, "VS1_D_EXIT") if t == init]
+    full_reps = [f for t, f in user(lines, "VS1_FULL_D") if t == init and f.get("part") == "1"]
+    vfs = {t for t, _ in user(lines, "VFS_SRV_ENTRY")} | {f.get("tid") for _, f in user(lines, "VFS_LANE_START")}
+    if None in exited or len(set(exited)) != len(exited) or set(exited) & set(tids):
+        fails.append(f"SPAWN: init named exited clients {exited}, expected distinct new clients")
+    want = CORE_IMAGE_SPAWNS + PERF_SPAWNS + len(exited)
     oks = kernel(lines, "SPAWN_FROM_MO_OK ")
-    if len(oks) != CORE_IMAGE_SPAWNS + PERF_SPAWNS:
-        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected {CORE_IMAGE_SPAWNS + PERF_SPAWNS} "
-                     f"(the core image's {CORE_IMAGE_SPAWNS}, mount B and three clients)")
-    for t in tids:
+    if len(oks) != want:
+        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected {want} (the core image's "
+                     f"{CORE_IMAGE_SPAWNS}, mount B, three clients and {len(exited)} exited clients)")
+    for t in tids + exited:
         if [o.get("image_id") for o in oks if o.get("spawned_tid") == t] != ["11"]:
             fails.append(f"SPAWN: {t} is not exactly one image-11 NR 29 spawn")
     d29 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=29 ")]
     ok29 = [x for x in d29 if re.fullmatch(DISPATCH + r"nr=29 cpu=\d+ result=ok", x)]
-    if len(d29) != len(ok29) or len(ok29) != CORE_IMAGE_SPAWNS + PERF_SPAWNS:
-        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} total={len(d29)}, expected "
-                     f"{CORE_IMAGE_SPAWNS + PERF_SPAWNS}, all ok")
+    if len(d29) != len(ok29) or len(ok29) != want:
+        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} total={len(d29)}, expected {want}, all ok")
     d6 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=6 ")]
     deliv6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x)]
+    park6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=0", x)]
     delivers = [x for x in lines if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
-    parks = [x for x in lines if x.startswith("IPCCALL_PARK_SPLIT_PUBLISHED ")]
-    if len(deliv6) != len(d6) or len(deliv6) != len(delivers) or parks:
-        fails.append(f"DELIVER: NR 6 dispatches {len(d6)} ({len(deliv6)} `finalized=1`) for "
-                     f"{len(delivers)} IPCCALL_DELIVER_SPLIT_OK and {len(parks)} parked calls: expected "
-                     f"one `finalized=1` per delivery and no park")
-    for nr in ("12", "16"):
-        if any(x.startswith(DISPATCH + f"nr={nr} ") for x in lines):
-            fails.append(f"FORK/EXIT: an NR {nr} dispatch in a benchmark boot, which neither forks nor exits")
-    facts.update(nr29_ok=len(oks), nr6=len(d6))
+    parks = [kv(x) for x in lines if x.startswith("IPCCALL_PARK_SPLIT_PUBLISHED ")]
+    if len(deliv6) + len(park6) != len(d6) or len(deliv6) != len(delivers) or len(park6) != len(parks) \
+            or len(parks) != len(full_reps) or any(p.get("tid") not in vfs for p in parks):
+        fails.append(f"DELIVER: NR 6 dispatches {len(d6)} ({len(deliv6)} `finalized=1`, {len(park6)} "
+                     f"`finalized=0`) for {len(delivers)} IPCCALL_DELIVER_SPLIT_OK and parked calls by "
+                     f"{[p.get('tid') for p in parks]}: expected one `finalized=1` per delivery and one park by "
+                     f"a VFS thread {sorted(vfs)} per full-queue repetition ({len(full_reps)})")
+    if any(x.startswith(DISPATCH + "nr=12 ") for x in lines):
+        fails.append("FORK/EXIT: an NR 12 dispatch in a benchmark boot, which never forks")
+    out16 = sorted(kv(x).get("outgoing") for x in lines if x.startswith(DISPATCH + "nr=16 "))
+    if out16 != sorted(exited):
+        fails.append(f"FORK/EXIT: NR 16 dispatches by {out16}, expected exactly one by each exited client "
+                     f"{sorted(exited)}")
+    facts.update(nr29_ok=len(oks), nr6=len(d6), exited=",".join(exited) or "-", parks=len(parks))
     return fails, facts
 
 
@@ -784,6 +806,42 @@ def self_test():
         ("not a benchmark boot", lambda x: x.__delitem__(slice(0, len(x)))),
     ):
         expect(False, perf(pmut(fn)), why)
+    # VFS-SESSION1: three exited clients named by init, one park by a VFS lane per full-queue rep.
+    D = DISPATCH
+    vs = list(pg[:-1]) + ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY",
+                          "USER_LOG tid=10002 msg=VFS_LANE_START lane=1 tid=10020 reply_ep=7 instance=3"]
+    for rep in range(3):
+        vs += [f"USER_LOG tid=1 msg=VS1_FULL_D rep={rep} part=1 flood_accepted=8 full=1 vfs_in_send=1",
+               f"IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 endpoint=21 endpoint_generation=1 reply_cap=9 "
+               f"record_generation={rep} result=blocking_publication_pending",
+               f"{D}nr=6 cpu=0 result=post_work_committed finalized=0"]
+    for t in (10030, 10031, 10032):
+        vs += [f"SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok",
+               f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing={t} captured=0 committed=0 a0=0"]
+    vs += ["USER_LOG tid=1 msg=VS1_ABANDON round=exit mode=exit x_tid=10030 y_tid=10031 x_sent=1 y_sent=1",
+           "USER_LOG tid=1 msg=VS1_D_EXIT x_tid=10032 open=0 reg=0 exit=0", pg[-1]]
+    expect(True, perf(vs), "VFS-SESSION1's exited clients and full-queue parks, each named")
+
+    def vmut(fn):
+        x = list(vs)
+        fn(x)
+        return x
+    for why, fn in (
+        ("a park by a thread that is not VFS's", psub("IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 endpoint=21 "
+                                                       "endpoint_generation=1 reply_cap=9 record_generation=0",
+                                                       "tid=10020", "tid=10012")),
+        ("a park more than the full-queue repetitions", lambda x: x.extend([
+            "IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 endpoint=21 endpoint_generation=1 reply_cap=9 "
+            "record_generation=7 result=blocking_publication_pending",
+            f"{D}nr=6 cpu=0 result=post_work_committed finalized=0"])),
+        ("an exited client that did not exit", pdrop("outgoing=10031")),
+        ("an exit by a process init did not name", lambda x: x.append(
+            f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10009 captured=0 committed=0 a0=0")),
+        ("an exited client spawned from another image",
+         psub("spawned_tid=10032", "image_id=11", "image_id=9")),
+        ("an exited client init never named", pdrop("VS1_D_EXIT")),
+    ):
+        expect(False, perf(vmut(fn)), why)
     expect(False, perf(sg), "a storage boot graded as a benchmark boot")
     expect(False, st1(pg), "a benchmark boot graded as a storage boot")
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")
