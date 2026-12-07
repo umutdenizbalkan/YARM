@@ -138,7 +138,10 @@ echo "vfs_server=$VFS_BIN trace_format_strings=$trace_strings sha256=$(sha256sum
 
 # The x86_64 and RISC-V core smokes run QEMU to TIMEOUT_SECS; a watcher stops this boot's QEMU
 # VP1_STOP_AFTER_SEAL_SECS after VP1_SEAL reaches the log, and says so in stop.txt. AArch64 stops
-# on TERMINAL_IDLE_MARKER itself.
+# on TERMINAL_IDLE_MARKER itself, and its core smoke bounds QEMU by IDLE_MAX_SECS (default 180 s,
+# sized for the plain boot): it gets the same TIMEOUT_SECS bound as the other ports, so a verbose
+# benchmark or control boot is not cut off while it still runs (VFS-SESSION1 dev boot
+# k2dev2-aarch64-nc-f16-leak: stopped at 180 s mid-benchmark, status=124).
 STOP_AFTER=${VP1_STOP_AFTER_SEAL_SECS:-30}
 watcher_pid=
 if [[ "$ARCH" != "aarch64" && "$STOP_AFTER" != "0" ]]; then
@@ -163,6 +166,7 @@ env \
   LOGFILE="$BOOT_LOG" \
   SMOKE_LOG="$LOGDIR/smoke.log" \
   TIMEOUT_SECS="$TIMEOUT_SECS" \
+  IDLE_MAX_SECS="$TIMEOUT_SECS" \
   TERMINAL_IDLE_MARKER="VP1_SEAL" \
   WITNESS_EXTRA_INSTANCES="11=6" \
   "$SMOKE" >"$LOGDIR/core-smoke.log" 2>&1
