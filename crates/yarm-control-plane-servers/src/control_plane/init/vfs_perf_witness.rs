@@ -563,20 +563,41 @@ impl Bench {
         // Client 0 → VFS → A: VFS's sender to A parks on the full endpoint.
         let s0 = self.oneshot(0, VS1_TARGET_A);
         let t_s0 = now_ns();
-        sleep_ns(20_000_000);
+        // VFS's sender to A must be seen parked in NR 6 before B is asked: read VFS's counters until
+        // it shows (backend sends begun minus returned), at most until half of B's window has gone.
+        // On a quiet console the first read sees it; through a slow serial console client 0's
+        // request can still be on its way to the lane (VFS-SESSION1 dev k2dev5-riscv64, verbose).
         let mut vc = [NONE8];
-        let t_vq0 = now_ns();
-        let vq = self.call(self.vfs, VP1_OP_VFS_COUNTERS, &[]);
-        let t_vq1 = now_ns();
-        self.collect_until(&[self.vfs_tid], &mut vc, now_ns() + 200_000_000);
+        let mut vq = false;
+        let (mut t_vq0, mut t_vq1, mut reads) = (0, 0, 0u32);
+        let reads_until = t_full + WATCHDOG_NS / 2;
+        loop {
+            sleep_ns(20_000_000);
+            vc = [NONE8];
+            t_vq0 = now_ns();
+            vq = self.call(self.vfs, VP1_OP_VFS_COUNTERS, &[]);
+            t_vq1 = now_ns();
+            self.collect_until(
+                &[self.vfs_tid],
+                &mut vc,
+                now_ns() + 200_000_000 * TIME_SCALE,
+            );
+            reads += 1;
+            let parked = vc[0].is_some_and(|w| w[2].wrapping_sub(w[3]) != 0);
+            // Stop on the first unanswered read too: at most one reply stays outstanding (below).
+            if parked || !vq || vc[0].is_none() || now_ns() >= reads_until {
+                break;
+            }
+        }
         let t_vq2 = now_ns();
         yarm_user_rt::user_log!(
-            "VS1_FULL_STEPS rep={} s0_ms={} vq_send_ms={} vq_reply_ms={} vq_answered={}",
+            "VS1_FULL_STEPS rep={} s0_ms={} vq_send_ms={} vq_reply_ms={} vq_answered={} reads={}",
             rep,
             t_s0.saturating_sub(t_full) / 1_000_000,
             t_vq1.saturating_sub(t_vq0) / 1_000_000,
             t_vq2.saturating_sub(t_vq1) / 1_000_000,
-            vc[0].is_some() as u8
+            vc[0].is_some() as u8,
+            reads
         );
         // Backend sends begun minus backend sends returned: senders parked in NR 6 now.
         let in_send = vc[0].map(|w| w[2].wrapping_sub(w[3])).unwrap_or(u64::MAX);
