@@ -325,7 +325,7 @@ impl Bench {
         let s = self.call(
             c2.1,
             VS1_OP_ABANDON,
-            &[VS1_TARGET_B_SESSION, 1, 30_000_000, 0],
+            &[VS1_TARGET_B_SESSION, 1, 30_000_000 * TIME_SCALE, 0],
         );
         let mut ab = [NONE8];
         self.collect_until(&[c2.0], &mut ab, now_ns() + SETTLE_NS);
@@ -375,7 +375,7 @@ impl Bench {
         let r = self.d(x, [D_REG, 0, 1, 0, 0]);
         let bc0 = self.bc();
         let e = self.d(x, [D_EXIT, 0, 0, 0, 0]);
-        sleep_ns(100_000_000);
+        sleep_ns(100_000_000 * TIME_SCALE);
         // Any request through mount B's lane runs VFS's housekeeping there (dead-session reclaim).
         let s = self.oneshot(1, VP1_TARGET_B);
         let mut sr = [NONE8];

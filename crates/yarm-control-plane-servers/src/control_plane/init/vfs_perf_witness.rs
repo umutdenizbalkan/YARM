@@ -95,6 +95,14 @@ const SETTLE_NS: u64 = 5_000_000_000 * TIME_SCALE;
 pub const ABANDON_ROUNDS: u64 = 3;
 pub const ABANDON_PER_CLIENT: u64 = 3;
 pub const ABANDON_TIMEOUT_NS: u64 = 50_000_000 * TIME_SCALE;
+/// The exit round's held client X: its receive deadline, after which it exits. It must outlast
+/// VFS's dispatch of X's request to the held mount (a verbose RISC-V image takes longer than 20 ms
+/// to get there, and X's request then never reaches A).
+pub const EXIT_DEADLINE_NS: u64 = 20_000_000 * TIME_SCALE;
+/// The exit round's wait for Y's request to queue behind X's before A is released.
+pub const EXIT_QUEUE_WAIT_NS: u64 = 100_000_000 * TIME_SCALE;
+/// `Bench::settle_vfs`'s poll period: VFS is idle when its counters do not move across one period.
+pub const SETTLE_POLL_NS: u64 = 50_000_000 * TIME_SCALE;
 use yarm_fs_servers::ramfs::perf_witness::VS1_OP_ABANDON;
 
 /// The kernel ledger at init's refused `CapRelinquish(0)` (VS1_LEDGER lines), then the tag.
@@ -297,7 +305,7 @@ impl Bench {
     fn settle_vfs(&mut self) -> [u64; 8] {
         let mut prev = self.vfs_counters();
         for _ in 0..40 {
-            sleep_ns(50_000_000);
+            sleep_ns(SETTLE_POLL_NS);
             let now = self.vfs_counters();
             // The query itself is neither counted nor logged by VFS, so equal counters mean idle.
             if now == prev {
@@ -399,7 +407,7 @@ impl Bench {
         let sx = self.call(
             fresh[0].1,
             VS1_OP_ABANDON,
-            &[VP1_TARGET_HOLD, 1, 20_000_000, 1],
+            &[VP1_TARGET_HOLD, 1, EXIT_DEADLINE_NS, 1],
         );
         let mut rx = [NONE8; 2];
         self.collect_until(&[self.a_tid, fresh[0].0], &mut rx, now_ns() + SETTLE_NS);
@@ -408,7 +416,7 @@ impl Bench {
         let sy = self.call(fresh[1].1, VS1_OP_ABANDON, &[VS1_TARGET_A, 1, 0, 1]);
         let mut ry = [NONE8];
         self.collect_until(&[fresh[1].0], &mut ry, now_ns() + SETTLE_NS);
-        sleep_ns(100_000_000);
+        sleep_ns(EXIT_QUEUE_WAIT_NS);
         let released = self.call(self.a_send, VP1_OP_HOLD_RELEASE, &[]);
         let mut rel = [NONE8];
         self.collect_until(&[self.a_tid], &mut rel, now_ns() + SETTLE_NS);
