@@ -157,6 +157,21 @@ if [[ "$ARCH" != "aarch64" && "$STOP_AFTER" != "0" ]]; then
   ) &
   watcher_pid=$!
 fi
+# Lines this image produces ON PURPOSE that the AArch64 core smoke's blocker scan flags (WrongObject,
+# InvalidCapability), all consequences of the callers the progress witness abandons:
+#   * VFS's late reply to each (the timeout and exit rounds, the direct witness's timed-out OPEN
+#     handoff) is refused by the kernel, and VFS logs that twice (the runtime's settled reply and
+#     VFS's own refusal);
+#   * in the exit round, whose two callers exit before VFS answers, VFS's caller-session lookup for
+#     each fails, and a late reply whose record the kernel already recycled is refused pre-lock
+#     (terminal=IdentityMismatch).
+# grade-vfs-perf.py's REFUSED rule requires every one from VFS's threads, exactly one refused reply
+# per abandoned caller and one session failure per exited caller (inside the exit round) under
+# lanes, so this exclusion cannot hide anything else.
+REFUSED_LATE='USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(WrongObject\)$'
+REFUSED_LATE+='|VFS_CLIENT_REPLY_REFUSED reply_cap=[0-9]+ err=WrongObject$'
+REFUSED_LATE+='|VFS_CALLER_SESSION_FAIL reply_cap=[0-9]+ err=InvalidCapability$'
+REFUSED_LATE+='|IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=[0-9]+ record_generation=[0-9]+ replier_tid=[0-9]+ terminal=IdentityMismatch reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok$'
 note "booting QEMU -smp $SMP"
 env \
   KERNEL_IMAGE="$DEST" \
@@ -169,6 +184,7 @@ env \
   IDLE_MAX_SECS="$TIMEOUT_SECS" \
   TERMINAL_IDLE_MARKER="VP1_SEAL" \
   WITNESS_EXTRA_INSTANCES="11=6" \
+  WITNESS_BLOCKER_EXCLUDE_REGEX="$REFUSED_LATE" \
   "$SMOKE" >"$LOGDIR/core-smoke.log" 2>&1
 core_rc=$?
 [[ -n "$watcher_pid" ]] && kill "$watcher_pid" 2>/dev/null

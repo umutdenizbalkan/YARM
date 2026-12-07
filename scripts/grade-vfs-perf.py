@@ -68,6 +68,22 @@ from before the witness):
            (7 requests to a held lane of 1 running + 4 waiting: 5 abandoned, 2 refused BUSY).
   TRUNCATED  no witness line (VP1_*/VS1_*) fills the kernel's printk record (PRB_MSG_MAX = 192
            bytes, `USER_LOG tid=<t> msg=` included): such a line was cut, and its tail fields lost.
+  REFUSED  (with --progress-expect lanes) VFS's late replies to the callers the witness abandons on
+           purpose are refused by the kernel: every failed settled reply in the boot
+           (USER_RT_REPLY_SETTLED ok=0) and every VFS_CLIENT_REPLY_REFUSED comes from VFS's threads
+           with WrongObject, and both number exactly the abandoned callers (each timeout
+           round's timed_out, the exit round's x_sent + y_sent, the direct witness's timed-out OPEN
+           handoff). In the exit round (between VS1_CHECKPOINT tag=abandon_exit_before and its
+           VS1_ABANDON round=exit), whose callers exit before VFS answers: VFS's caller-session
+           lookup for one that already exited fails (VFS_CALLER_SESSION_FAIL err=InvalidCapability)
+           and a late reply whose record the kernel already recycled is refused pre-lock
+           (IPCREPLY_DIRECT_REFUSED_PRE_LOCK replier_tid=<VFS> terminal=IdentityMismatch); each at
+           most x_sent + y_sent (which happens depends on timing), and neither outside that window.
+           Not graded under `sync`: that control's image is console-quiet (its core smoke is not
+           graded, so nothing is excused), and behind the synchronous router the backends' own
+           replies are refused too.
+           The AArch64 core smoke's blocker scan flags these (WrongObject, InvalidCapability); the
+           smoke excuses exactly these four line forms, and this rule is what bounds them.
 
 Output: per kind and concurrency, operations/s, bytes/s, p50/p99 latency and the sample count;
 per completed operation, VFS's NR 15 calls and IPC legs; the blocking repetitions.
@@ -371,6 +387,8 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
                                   unloaded_ns=g(u, "lat")))
     if progress_expect != "none":
         grade_progress(b, progress_expect, fail, out)
+        if progress_expect == "lanes":
+            grade_refused(b, fail, out)
     if direct_expect != "none":
         grade_direct(b, fail, out, relay_corrupted="vfs-perf-nc-wrong-bytes" in features.split(","),
                      blocked_vfs=progress_expect == "sync")
@@ -514,6 +532,47 @@ def grade_direct(b, fail, out, relay_corrupted=False, blocked_vfs=False):
 
 LANE_QUEUE_DEPTH = 4
 ABANDON_SENT = 7
+
+
+def grade_refused(b, fail, out):
+    """REFUSED (see the rule list at the top)."""
+    settled = [(t, f) for _, t, g, f in b.user if g == "USER_RT_REPLY_SETTLED" and f.get("ok") == "0"]
+    refused = [(t, f) for _, t, g, f in b.user if g == "VFS_CLIENT_REPLY_REFUSED"]
+    stray = [(t, f.get("err")) for t, f in settled if t not in b.vfs_tids or f.get("err") != "Some(WrongObject)"]
+    stray += [(t, f.get("err")) for t, f in refused if t not in b.vfs_tids or f.get("err") != "WrongObject"]
+    if stray:
+        fail("REFUSED", f"failed or refused replies other than VFS's WrongObject: {stray[:6]}")
+    abandoned = 0
+    for _, f in b.tag("VS1_ABANDON", "1"):
+        if f.get("mode") == "timeout":
+            abandoned += int(f.get("timed_out", 0))
+        elif f.get("mode") == "exit":
+            abandoned += int(f.get("x_sent", 0)) + int(f.get("y_sent", 0))
+    for _, f in b.tag("VS1_D_HANDOFF", "1"):
+        abandoned += int(f.get("timed_out", 0))
+    sess = [(i, t, f) for i, t, g, f in b.user if g == "VFS_CALLER_SESSION_FAIL"]
+    mism = [(i, kv(l[l.index("IPCREPLY_DIRECT_REFUSED_PRE_LOCK "):]))
+            for i, l in enumerate(b.lines)
+            if "IPCREPLY_DIRECT_REFUSED_PRE_LOCK " in l and "terminal=IdentityMismatch" in l]
+    if any(t not in b.vfs_tids or f.get("err") != "InvalidCapability" for _, t, f in sess) \
+            or any(f.get("replier_tid") not in b.vfs_tids or f.get("err") != "WrongObject" for _, f in mism):
+        fail("REFUSED", f"caller-session failures {[(t, f.get('err')) for _, t, f in sess][:4]} / identity "
+                        f"refusals {[(f.get('replier_tid'), f.get('err')) for _, f in mism][:4]} not VFS's")
+    out["refused"] = dict(settled=len(settled), refused=len(refused), abandoned=abandoned,
+                          session_fail=len(sess), identity_mismatch=len(mism))
+    if not len(settled) == len(refused) == abandoned:
+        fail("REFUSED", f"{len(settled)} failed settled replies and {len(refused)} refused client "
+                        f"replies for {abandoned} abandoned callers")
+    lo = next((i for i, _, g, f in b.user if g == "VS1_CHECKPOINT"
+               and f.get("tag") == "abandon_exit_before"), None)
+    ex = [(i, f) for i, f in b.tag("VS1_ABANDON", "1") if f.get("mode") == "exit"]
+    exited = int(ex[0][1].get("x_sent", 0)) + int(ex[0][1].get("y_sent", 0)) if ex else 0
+    hi = ex[0][0] if ex else None
+    inside = lambda i: lo is not None and hi is not None and lo < i < hi
+    if len(sess) > exited or not all(inside(i) for i, _, _ in sess):
+        fail("REFUSED", f"{len(sess)} caller-session failures (at most {exited}, inside the exit round)")
+    if len(mism) > exited or not all(inside(i) for i, _ in mism):
+        fail("REFUSED", f"{len(mism)} identity-mismatch reply refusals (at most {exited}, inside the exit round)")
 
 
 def grade_progress(b, expect, fail, out):
@@ -805,8 +864,13 @@ def synthetic(trace="ungated", lat=1000, console="none", progress="none"):
             u(f"VS1_ABANDON round={rnd} mode=timeout sent=7 timed_out={to} busy={busy} other=0 acked=1 released=1 "
               f"vfs_nr7={to + busy} vfs_backend_calls={to}")
         cp("abandon_exit_before", 0)
+        L.extend(["USER_LOG tid=10002 msg=VFS_CALLER_SESSION_FAIL reply_cap=65566 err=InvalidCapability"] * 2)
+        L.append("IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=1 record_generation=9 replier_tid=10002 "
+                 "terminal=IdentityMismatch reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok")
         cp("abandon_exit", 0, 2)
         u("VS1_ABANDON round=exit mode=exit x_tid=10020 y_tid=10021 x_sent=1 y_sent=1 acked=1 released=1")
+        # VFS's late replies to the abandoned callers, each refused (REFUSED).
+        L.extend(["USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)", "USER_LOG tid=10002 msg=VFS_CLIENT_REPLY_REFUSED reply_cap=65553 err=WrongObject"] * (3 * to + 2))
     u("VP1_SEAL result=ok fails=0 b_tid=10008 a_tid=10006")
     return L
 
@@ -828,6 +892,7 @@ def direct_lines():
     for tag, st in D_FAIL_STATUS.items():
         u(f"VS1_D_FAIL tag={tag} st={st} as_expected=1")
     u("VS1_D_HANDOFF held=1 timed_out=1 d_opened=1 d_closed=1 live_before=1 live_after=1")
+    L.extend(["USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)", "USER_LOG tid=10002 msg=VFS_CLIENT_REPLY_REFUSED reply_cap=65553 err=WrongObject"])
     u("VS1_D_EXIT x_tid=10017 open=0 reg=0 exit=0 d_closed=1 d_released_windows=1 live_before=2 live_after=1")
     t = 10 ** 9
     for z in D_SIZES:
@@ -1073,6 +1138,52 @@ def self_test():
     corrupt = sub("VS1_D_SWEEP m=1 z=512 ok=32 bad=0", "VS1_D_SWEEP m=1 z=512 ok=30 bad=2")
     f, _ = grade(with_d(corrupt), 0, "off", None, "any", "lanes", "on", "vfs-perf-witness,vfs-perf-nc-wrong-bytes")
     assert {r for r, _ in f} == {"BYTES"}, f
+    # REFUSED: VFS's late replies to the abandoned callers, refused WrongObject, exactly one per
+    # abandoned caller under lanes; any other failed reply fails it on every profile.
+    lanes_ok = synthetic("off", progress="lanes")
+    f, out_r = grade(lanes_ok, 0, "off", None, "any", "lanes")
+    assert not f and out_r["refused"] == dict(settled=17, refused=17, abandoned=17, session_fail=2,
+                                              identity_mismatch=1), (f, out_r.get("refused"))
+    n += 1
+    one_less = list(lanes_ok)
+    del one_less[max(i for i, x in enumerate(one_less) if "VFS_CLIENT_REPLY_REFUSED" in x)]
+    f, _ = grade(one_less, 0, "off", None, "any", "lanes")
+    assert {r for r, _ in f} == {"REFUSED"}, f
+    n += 1
+    for stray in ("USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)",
+                  "USER_LOG tid=10008 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)",
+                  "USER_LOG tid=10006 msg=VFS_CLIENT_REPLY_REFUSED reply_cap=1 err=WrongObject"):
+        f, _ = grade(lanes_ok + [stray], 0, "off", None, "any", "lanes")
+        assert "REFUSED" in {r for r, _ in f}, (stray, f)
+        n += 1
+    # The exit round's caller-session failures and identity refusals: VFS's, inside the window, counted.
+    sf = [i for i, x in enumerate(lanes_ok) if "VFS_CALLER_SESSION_FAIL" in x]
+    f, _ = grade([x for i, x in enumerate(lanes_ok) if i not in sf], 0, "off", None, "any", "lanes")
+    assert not f, f  # timing: the callers may exit after VFS's lookups
+    n += 1
+    f, _ = grade(lanes_ok[:sf[0]] + [lanes_ok[sf[0]]] * 3 + lanes_ok[sf[0] + 1:], 0, "off", None, "any", "lanes")
+    assert {r for r, _ in f} == {"REFUSED"}, f
+    n += 1
+    moved = list(lanes_ok)
+    line = moved.pop(sf[0])
+    moved.insert(next(i for i, x in enumerate(moved) if "VS1_ABANDON_BEGIN" in x), line)
+    f, _ = grade(moved, 0, "off", None, "any", "lanes")
+    assert {r for r, _ in f} == {"REFUSED"}, f
+    n += 1
+    mi = next(i for i, x in enumerate(lanes_ok) if "terminal=IdentityMismatch" in x)
+    f, _ = grade(lanes_ok[:mi] + [lanes_ok[mi]] * 3 + lanes_ok[mi + 1:], 0, "off", None, "any", "lanes")
+    assert {r for r, _ in f} == {"REFUSED"}, f
+    n += 1
+    f, _ = grade([x.replace("replier_tid=10002 terminal=IdentityMismatch", "replier_tid=10006 terminal=IdentityMismatch")
+                  for x in lanes_ok], 0, "off", None, "any", "lanes")
+    assert {r for r, _ in f} == {"REFUSED"}, f
+    n += 1
+    # Not graded under the synchronous-router control (quiet image; backends' replies refused too).
+    sync_extra = synthetic("off", progress="sync") + [
+        "USER_LOG tid=10006 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)"]
+    f, _ = grade(sync_extra, 0, "off", None, "any", "sync")
+    assert "REFUSED" not in {r for r, _ in f}, f
+    n += 1
     # The synchronous-router control: VFS is blocked behind held A, so A's recovery inside the
     # direct window, VFS's counter queries and the OPEN-through-VFS handoff cannot happen there
     # (nothing reaches the backend, nothing leaks). Only PROGRESS fails; graded as lanes, the same
