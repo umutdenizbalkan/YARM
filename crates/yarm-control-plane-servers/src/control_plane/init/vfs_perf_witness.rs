@@ -50,6 +50,10 @@
 //!   outstanding. The kernel ledger at init's NR 22 probe (`VS1_LEDGER_CNODE`, before and after
 //!   each round) gives VFS's occupied CNode slots: refused replies must not grow them.
 //!
+//! Every bound of the progress, abandon and direct witnesses is stretched by [`TIME_SCALE`] in an
+//! instrumented (verbose) image, where each kernel line goes through the serial console; a quiet
+//! image (`console-quiet`) uses them as written (`VS1_PROGRESS_BEGIN time_scale=`).
+//!
 //! The verdict is scripts/grade-vfs-perf.py; init's own `VP1_SEAL` covers only what init can see.
 
 use yarm_fs_servers::ramfs::perf_witness::{
@@ -57,7 +61,7 @@ use yarm_fs_servers::ramfs::perf_witness::{
     VP1_OP_CLIENT_SETUP, VP1_OP_DUMP, VP1_OP_HOLD_ARM, VP1_OP_HOLD_RELEASE, VP1_OP_ONESHOT,
     VP1_OP_PING, VP1_OP_RUN, VP1_OP_VFS_COUNTERS, VP1_READ_LEN, VP1_SAMPLES, VP1_TARGET_B,
     VP1_TARGET_HOLD, VP1_WARMUP, VS1_HOLD_MODE_RECEIVING, VS1_HOLD_MODE_STALL, VS1_OP_COUNTS,
-    VS1_OP_FLOOD, VS1_STALL_NS, VS1_TARGET_A, VS1_TARGET_B_OPEN,
+    VS1_OP_FLOOD, VS1_STALL_BASE_NS, VS1_TARGET_A, VS1_TARGET_B_OPEN, vs1_time_scale,
 };
 use yarm_user_rt::ipc::Message;
 
@@ -70,22 +74,27 @@ pub const HOLD_NS: u64 = 300_000_000;
 pub const START_DELAY_NS: u64 = 20_000_000;
 /// VFS-SESSION1: repetitions of each progress variant.
 pub const PROGRESS_REPS: u64 = 3;
+/// 1 on the quiet benchmark console, `VS1_VERBOSE_TIME_SCALE` in an instrumented image: every
+/// progress, abandon and direct-witness bound below is stretched by it (see `vs1_time_scale`).
+pub const TIME_SCALE: u64 = vs1_time_scale(cfg!(feature = "console-quiet"));
+/// A's stall as ramfs computes it in the same image (same feature list, same scale).
+pub const STALL_NS: u64 = VS1_STALL_BASE_NS * TIME_SCALE;
 /// The coordinator's bound on mount B's two operations while A is held or stalled: from A's
 /// acknowledgement (held) or from the moment A's queue is proven full (full-queue). In the
 /// full-queue variant it is also cut short [`STALL_MARGIN_NS`] before A's stall ends, so B must
 /// finish while A is still not receiving whatever the fill took.
-pub const WATCHDOG_NS: u64 = 1_000_000_000;
+pub const WATCHDOG_NS: u64 = 1_000_000_000 * TIME_SCALE;
 /// How long before the end of A's stall the full-queue bound closes at the latest.
-pub const STALL_MARGIN_NS: u64 = 200_000_000;
+pub const STALL_MARGIN_NS: u64 = 200_000_000 * TIME_SCALE;
 /// At most this many flood frames (A's endpoint holds fewer).
 pub const FLOOD_MAX: u32 = 256;
 /// Bound on every other wait of the progress witness.
-const SETTLE_NS: u64 = 5_000_000_000;
+const SETTLE_NS: u64 = 5_000_000_000 * TIME_SCALE;
 /// VFS-SESSION1 (F16): abandon rounds, each client's requests per round, and how long a client
 /// waits for a reply before abandoning it.
 pub const ABANDON_ROUNDS: u64 = 3;
 pub const ABANDON_PER_CLIENT: u64 = 3;
-pub const ABANDON_TIMEOUT_NS: u64 = 50_000_000;
+pub const ABANDON_TIMEOUT_NS: u64 = 50_000_000 * TIME_SCALE;
 use yarm_fs_servers::ramfs::perf_witness::VS1_OP_ABANDON;
 
 /// The kernel ledger at init's refused `CapRelinquish(0)` (VS1_LEDGER lines), then the tag.
@@ -574,8 +583,7 @@ impl Bench {
         let s1 = self.oneshot(1, VP1_TARGET_B);
         let s2 = self.oneshot(2, VS1_TARGET_B_OPEN);
         let mut r = [NONE8; 2];
-        let bound =
-            (t_full + WATCHDOG_NS).min((t_ack + VS1_STALL_NS).saturating_sub(STALL_MARGIN_NS));
+        let bound = (t_full + WATCHDOG_NS).min((t_ack + STALL_NS).saturating_sub(STALL_MARGIN_NS));
         self.collect_until(&[c1, c2], &mut r, bound);
         let t_observed = now_ns();
         let b_done = r[0].is_some() && r[1].is_some();
@@ -918,11 +926,12 @@ pub(super) fn run(
         b.blocking(rep);
     }
     yarm_user_rt::user_log!(
-        "VS1_PROGRESS_BEGIN reps={} watchdog_ns={} stall_ns={} flood_max={} b_tid={}",
+        "VS1_PROGRESS_BEGIN reps={} watchdog_ns={} stall_ns={} flood_max={} time_scale={} b_tid={}",
         PROGRESS_REPS,
         WATCHDOG_NS,
-        VS1_STALL_NS,
+        STALL_NS,
         FLOOD_MAX,
+        TIME_SCALE,
         b_tid
     );
     for rep in 0..PROGRESS_REPS {

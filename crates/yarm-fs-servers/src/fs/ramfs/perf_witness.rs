@@ -94,7 +94,25 @@ pub const VS1_HOLD_MODE_RECEIVING: u64 = 0;
 /// Stop receiving for `VS1_STALL_NS` after acknowledging the held request, so the endpoint can
 /// fill; the held reply still waits for the release.
 pub const VS1_HOLD_MODE_STALL: u64 = 1;
-pub const VS1_STALL_NS: u64 = 3_000_000_000;
+pub const VS1_STALL_NS: u64 = VS1_STALL_BASE_NS * vs1_time_scale(cfg!(feature = "console-quiet"));
+/// A's stall on a quiet console; [`vs1_time_scale`] stretches it in an instrumented image.
+pub const VS1_STALL_BASE_NS: u64 = 3_000_000_000;
+/// VFS-SESSION1: the progress, abandon and direct witnesses' time bounds are calibrated on the
+/// quiet benchmark console. An instrumented (verbose) image prints every kernel line through the
+/// serial console, which on RISC-V TCG makes one VFS operation take 0.7-2 s of guest time
+/// (dev boot k2dev3-riscv64-nc-f16-leak: B's OPEN 2.1 s against a 1 s window). Such an image
+/// stretches every bound by [`VS1_VERBOSE_TIME_SCALE`]; a quiet image (`console-quiet`), which
+/// carries the acceptance claims, keeps them as they are. Each package computes the scale from its
+/// own `console-quiet` feature (the artifact build passes one feature list to every package), so
+/// ramfs's stall and init's bounds always agree within one image.
+pub const VS1_VERBOSE_TIME_SCALE: u64 = 8;
+pub const fn vs1_time_scale(console_quiet: bool) -> u64 {
+    if console_quiet {
+        1
+    } else {
+        VS1_VERBOSE_TIME_SCALE
+    }
+}
 
 const INIT_TID: u64 = 1;
 const CLOCK_MONOTONIC: usize = 1;
@@ -836,5 +854,28 @@ mod tests {
         // the 192-byte record with the kernel's `USER_LOG tid=NNNNN msg=` prefix.
         let line = 36 + VP1_DUMP_PER_LINE * 11;
         assert!(line + 24 <= 192, "{line}");
+    }
+
+    #[test]
+    fn vs1_witness_bounds_stretch_only_in_an_instrumented_image() {
+        assert_eq!(vs1_time_scale(true), 1);
+        assert_eq!(vs1_time_scale(false), VS1_VERBOSE_TIME_SCALE);
+        let quiet = cfg!(feature = "console-quiet");
+        assert_eq!(VS1_STALL_NS, VS1_STALL_BASE_NS * if quiet { 1 } else { 8 });
+        // init's bounds are scaled the same way from its own package's feature (vfs_perf_witness.rs).
+        let src = include_str!(
+            "../../../../yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs"
+        );
+        for c in [
+            "const WATCHDOG_NS: u64 =",
+            "const STALL_MARGIN_NS: u64 =",
+            "const SETTLE_NS: u64 =",
+            "const ABANDON_TIMEOUT_NS: u64 =",
+            "const STALL_NS: u64 =",
+        ] {
+            let def = src.lines().find(|l| l.contains(c)).expect(c);
+            assert!(def.contains("TIME_SCALE"), "{def}");
+        }
+        assert!(src.contains("vs1_time_scale(cfg!(feature = \"console-quiet\"))"));
     }
 }

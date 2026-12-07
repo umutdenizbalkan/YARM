@@ -464,7 +464,11 @@ backend A holding a request (A acknowledges it), mount B completes its STATX and
 reaches B's backend (B's own OPENAT count rises) before the coordinator (init) releases A; the same
 with A's endpoint provably full and VFS's sender to A parked on it (`VS1_FULL`); a fresh STATX of A
 after each (recovery); and abandon rounds that keep VFS's CNode occupancy flat (`VS1_LEDGER_CNODE`).
-The `vfs-nc-sync-router` image fails the PROGRESS rule and only it.
+The `vfs-nc-sync-router` image fails the PROGRESS rule and only it. The witness's bounds (B's
+window, A's stall, the abandon timeout, every settle wait) are calibrated on the quiet benchmark
+console; an instrumented (verbose) image stretches them all by 8 (`VS1_PROGRESS_BEGIN
+time_scale=8`), because there every kernel line goes through the serial console and on RISC-V one
+VFS operation takes 0.7-2 s of guest time. The acceptance claims rest on the quiet images.
 
 **Grant releases under lanes.** A relayed grant reply can now reach its client before the client
 blocks on its reply endpoint; the kernel then queues it (`QueueUnblocked`), and until the client's
