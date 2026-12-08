@@ -1,0 +1,8 @@
+k2dev2 start 2026-12-02T17:34:55Z C=8a2cddfe1468
+k2dev2-aarch64-W_life rc=0 secs=29 free=6.8G
+k2dev2-aarch64-W_fd rc=0 secs=67 free=6.8G
+k2dev2-aarch64-W_st1 rc=0 secs=72 free=6.7G
+k2dev2-aarch64-W_1b rc=0 secs=50 free=6.7G
+k2dev2-aarch64-nc-sync-router rc=0 secs=144 free=6.6G
+k2dev2-aarch64-nc-f16-leak rc=1 secs=400 free=6.3G
+k2dev2 INTERRUPTED: container restart during k2dev2-aarch64-nc-direct-relay (found on resume 2026-12-07); continued as k2dev3 at 2d2b71ea

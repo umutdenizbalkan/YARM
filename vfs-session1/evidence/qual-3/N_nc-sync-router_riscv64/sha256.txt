@@ -1,0 +1,3 @@
+8816c27c0dd02c9c58692666f826c3505b22bdd59775bb0f876bf15c6152f2b1  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-sync-router_riscv64/boot.log
+0a5afa3cbf4439164e2448f8bebdcfc9d559dd68890b54e8c8fb4aca4dbd3219  build-riscv64/yarm-riscv64.bin
+9944b81be18d983105304a8b7c663f415376750dde035217c2c1b58cb8cadff8  build-riscv64/initramfs-core.cpio

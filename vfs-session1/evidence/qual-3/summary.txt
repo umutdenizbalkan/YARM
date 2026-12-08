@@ -1,0 +1,163 @@
+vs1 qual qual-3 mode=qual start 2026-12-07T13:42:51Z C=b1e2aa3e BASE=34522275c1f5fc126be80f2f9cd6a9b386d2c060 FROM=X ONLY_ARCH=all ARCHS=riscv64 aarch64 x86_64 runner=c4f92a923f754bf6
+candidate tree fcc668591b013d2345a92c03690557f5185546f2 parent c290b5d6645c50f6130c020b17a8e6603dc74a1b
+=== X_scope [b1e2aa3e6348 porcelain=0]: bash -c git diff --stat 34522275c1f5fc126be80f2f9cd6a9b386d2c060 b1e2aa3e | tail -3; git diff --name-only 34522275c1f5fc126be80f2f9cd6a9b386d2c060 b1e2aa3e (start 13:42:51)
+X_scope rc=0 secs=0 free=15G
+=== H1_fmt [b1e2aa3e6348 porcelain=0]: cargo fmt --all -- --check (start 13:42:51)
+H1_fmt rc=0 secs=8 free=15G
+=== H2_hosted_lib [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 (start 13:42:59)
+H2_hosted_lib rc=0 secs=226 free=12G
+=== H3_integration [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1 (start 13:46:45)
+H3_integration rc=0 secs=294 free=11G
+=== H4_crate_user_rt [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib (start 13:51:39)
+H4_crate_user_rt rc=0 secs=2 free=11G
+=== H4_crate_fs_servers [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib (start 13:51:41)
+H4_crate_fs_servers rc=0 secs=6 free=11G
+=== H4_crate_fs_servers_perf [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness -- --test-threads=1 (start 13:51:47)
+H4_crate_fs_servers_perf rc=0 secs=6 free=11G
+=== H4_crate_fs_servers_nogen [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-session-nc-no-generation -- --test-threads=1 regio (start 13:51:53)
+H4_crate_fs_servers_nogen rc=0 secs=6 free=11G
+=== H4_crate_ipc_abi [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-ipc-abi --lib (start 13:51:59)
+H4_crate_ipc_abi rc=0 secs=2 free=11G
+=== H4_crate_driver_servers [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib (start 13:52:01)
+H4_crate_driver_servers rc=0 secs=4 free=11G
+=== H4_crate_driver_servers_witness [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib --features storage-transport-witness (start 13:52:05)
+H4_crate_driver_servers_witness rc=0 secs=5 free=11G
+=== H4_crate_control_plane [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-control-plane-servers --lib --no-fail-fast (start 13:52:10)
+H4_crate_control_plane rc=101 secs=7 free=11G
+=== H4_check_control_plane_features [b1e2aa3e6348 porcelain=0]: bash -c for f in "" vfs-request-trace vfs-perf-witness vfs-perf-witness,vfs-request-trace vfs-perf-witness,vfs-perf-nc-wrong-bytes vfs-perf-witness,vfs-nc-sync-router vfs-perf-witness,vfs-session-nc-relay vfs-perf-witness,vfs-session-nc-wrong-bytes; do echo "features=[$f]"; env -u CARGO_TARGET_DIR cargo check -q -p yarm-control-plane-servers ${f:+--features $f} || exit 1; done (start 13:52:17)
+H4_check_control_plane_features rc=0 secs=21 free=9.9G
+=== H5_test_vfs_perf_scope [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vfs_perf_scope (start 13:52:38)
+H5_test_vfs_perf_scope rc=0 secs=5 free=9.9G
+=== H5_test_console_quiet_scope [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vs1_console_quiet_scope (start 13:52:43)
+H5_test_console_quiet_scope rc=0 secs=1 free=9.9G
+=== H5_test_riscv_census [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test riscv_split_census (start 13:52:44)
+H5_test_riscv_census rc=0 secs=4 free=9.9G
+=== H5_test_d2_checker [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test d2_publish_race_checker (start 13:52:48)
+H5_test_d2_checker rc=0 secs=0 free=9.9G
+=== H5_test_aarch64_reply_grader [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test aarch64_reply_grader (start 13:52:48)
+H5_test_aarch64_reply_grader rc=0 secs=24 free=16G
+=== H5_focused_guards [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 u6_ stage196a r04_consumer stage199d_runqueue_withdrawal reap stage29_whitelist syscall_abi (start 13:53:12)
+H5_focused_guards rc=0 secs=1 free=16G
+=== H5_vs1_kernel_repairs [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 vs1_k1 vs1_k2 cap_relinquish u3_ordinary_cap_sender_wake (start 13:53:13)
+H5_vs1_kernel_repairs rc=0 secs=1 free=16G
+=== H6_perf_grader_self_test [b1e2aa3e6348 porcelain=0]: python3 -I scripts/grade-vfs-perf.py --self-test (start 13:53:14)
+H6_perf_grader_self_test rc=0 secs=4 free=16G
+=== H6_perf_report_self_test [b1e2aa3e6348 porcelain=0]: python3 -I scripts/vfs-perf-report.py --self-test (start 13:53:18)
+H6_perf_report_self_test rc=0 secs=1 free=16G
+=== H6_helper_self_test [b1e2aa3e6348 porcelain=0]: python3 -I scripts/riscv64-workload-obligations.py --self-test (start 13:53:19)
+H6_helper_self_test rc=0 secs=0 free=16G
+=== H6_checker_self_test [b1e2aa3e6348 porcelain=0]: bash -c python3 -I scripts/check-d2-publish-race.py --self-test scripts/fixtures/d2-publish-race/*.txt (start 13:53:19)
+H6_checker_self_test rc=0 secs=0 free=16G
+=== H6_storage_grader_self_test [b1e2aa3e6348 porcelain=0]: python3 -I scripts/grade-storage-transport-witness.py --self-test (start 13:53:19)
+H6_storage_grader_self_test rc=0 secs=0 free=16G
+=== H6_lifetime_grader_self_test [b1e2aa3e6348 porcelain=0]: python3 -I scripts/grade-vfs-lifetime-witness.py --self-test (start 13:53:19)
+H6_lifetime_grader_self_test rc=0 secs=0 free=16G
+=== H6_grader_self_test_fd [b1e2aa3e6348 porcelain=0]: python3 -I scripts/grade-vfs-fd-witness.py --self-test (start 13:53:19)
+H6_grader_self_test_fd rc=0 secs=1 free=16G
+=== H6_grader_self_test_mount [b1e2aa3e6348 porcelain=0]: python3 -I scripts/grade-vfs-mount-witness.py --self-test (start 13:53:20)
+H6_grader_self_test_mount rc=0 secs=0 free=16G
+=== H6_grader_self_test_correct [b1e2aa3e6348 porcelain=0]: python3 -I scripts/grade-vfs-correct-witness.py --self-test (start 13:53:20)
+H6_grader_self_test_correct rc=0 secs=0 free=16G
+=== G1_contract_gate [b1e2aa3e6348 porcelain=0]: bash scripts/check-current-contracts.sh (start 13:53:20)
+G1_contract_gate rc=0 secs=9 free=16G
+=== G2_doc_enforcement_abi [b1e2aa3e6348 porcelain=0]: bash scripts/check-contract-doc-enforcement.sh (start 13:53:29)
+G2_doc_enforcement_abi rc=0 secs=1 free=16G
+=== G3_proc_vfs_codec_freeze [b1e2aa3e6348 porcelain=0]: bash scripts/check-proc-vfs-codec-freeze.sh (start 13:53:30)
+G3_proc_vfs_codec_freeze rc=0 secs=1 free=16G
+=== G4_service_arch_boundary [b1e2aa3e6348 porcelain=0]: bash scripts/check-service-arch-boundary.sh (start 13:53:31)
+G4_service_arch_boundary rc=0 secs=0 free=16G
+=== G5_service_domain_ownership [b1e2aa3e6348 porcelain=0]: bash scripts/check-service-domain-ownership.sh (start 13:53:31)
+G5_service_domain_ownership rc=0 secs=0 free=16G
+=== G6_kernel_arch_boundary [b1e2aa3e6348 porcelain=0]: bash scripts/check-kernel-arch-boundary.sh (start 13:53:31)
+G6_kernel_arch_boundary rc=0 secs=0 free=16G
+=== G7_tid_allocation_policy [b1e2aa3e6348 porcelain=0]: bash scripts/check-tid-allocation-policy.sh (start 13:53:31)
+G7_tid_allocation_policy rc=0 secs=1 free=16G
+=== G8_shell_syntax [b1e2aa3e6348 porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 13:53:32)
+G8_shell_syntax rc=0 secs=0 free=16G
+=== B_core_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-riscv64-artifacts.sh (start 13:53:32)
+B_core_riscv64 rc=0 secs=6 free=16G
+=== S_core_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-riscv64/yarm-riscv64.bin INITRAMFS_IMAGE=build-riscv64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_riscv64.boot.log SMOKE_LOG=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_riscv64.smoke.log TIMEOUT_SECS=900 scripts/qemu-riscv64-core-smoke.sh (start 13:53:38)
+S_core_strict_smp2_riscv64 rc=0 secs=913 free=16G
+=== S_core_identity_riscv64 [b1e2aa3e6348 porcelain=0]: bash -c sha256sum build-riscv64/yarm-riscv64.bin build-riscv64/initramfs-core.cpio /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_riscv64.boot.log* (start 14:08:51)
+S_core_identity_riscv64 rc=0 secs=0 free=16G
+=== P1_quiet_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P1_quiet_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-quiet (start 14:08:52)
+P1_quiet_strict_smp2_riscv64 rc=0 secs=119 free=16G
+=== P2_verbose_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P2_verbose_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 14:10:51)
+P2_verbose_strict_smp2_riscv64 rc=0 secs=5236 free=15G
+=== P3_quiet_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P3_quiet_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-quiet (start 15:38:15)
+P3_quiet_strict_smp2_riscv64 rc=0 secs=104 free=16G
+=== P4_verbose_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P4_verbose_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:39:59)
+P4_verbose_strict_smp2_riscv64 rc=0 secs=6506 free=15G
+=== N_nc-sync-router_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-sync-router_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-sync-router (start 17:28:34)
+N_nc-sync-router_strict_smp2_riscv64 rc=0 secs=171 free=16G
+=== N_nc-f16-leak_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-f16-leak_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-f16-leak (start 17:31:25)
+N_nc-f16-leak_strict_smp2_riscv64 rc=0 secs=6052 free=15G
+=== N_nc-direct-relay_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-direct-relay_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-direct-relay (start 19:12:25)
+N_nc-direct-relay_strict_smp2_riscv64 rc=0 secs=113 free=16G
+=== W_st1_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_st1_riscv64 scripts/qemu-storage-transport-witness-smoke.sh riscv64 2 witness (start 19:14:18)
+W_st1_strict_smp2_riscv64 rc=0 secs=123 free=15G
+=== W_life_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_life_riscv64 scripts/qemu-vfs-lifetime-witness-smoke.sh riscv64 2 witness (start 19:16:21)
+W_life_strict_smp2_riscv64 rc=0 secs=1262 free=15G
+=== W_fd_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_fd_riscv64 scripts/qemu-vfs-fd-witness-smoke.sh riscv64 2 wide (start 19:37:24)
+W_fd_strict_smp2_riscv64 rc=1 secs=2111 free=15G
+=== W_1b_strict_smp2_riscv64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_1b_riscv64 scripts/qemu-vfs-mount-witness-smoke.sh riscv64 2 wide (start 20:12:38)
+W_1b_strict_smp2_riscv64 rc=0 secs=1733 free=15G
+=== B_core_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-aarch64-artifacts.sh (start 20:41:33)
+B_core_aarch64 rc=0 secs=6 free=15G
+=== S_core_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-aarch64/yarm-aarch64.bin INITRAMFS_IMAGE=build-aarch64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_aarch64.boot.log SMOKE_LOG=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_aarch64.smoke.log TIMEOUT_SECS=900 scripts/qemu-aarch64-core-smoke.sh (start 20:41:39)
+S_core_strict_smp2_aarch64 rc=0 secs=16 free=15G
+=== S_core_identity_aarch64 [b1e2aa3e6348 porcelain=0]: bash -c sha256sum build-aarch64/yarm-aarch64.bin build-aarch64/initramfs-core.cpio /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_aarch64.boot.log* (start 20:41:55)
+S_core_identity_aarch64 rc=0 secs=0 free=15G
+=== P1_quiet_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P1_quiet_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-quiet (start 20:41:55)
+P1_quiet_strict_smp2_aarch64 rc=0 secs=76 free=15G
+=== P2_verbose_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P2_verbose_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-verbose (start 20:43:11)
+P2_verbose_strict_smp2_aarch64 rc=0 secs=931 free=15G
+=== P3_quiet_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P3_quiet_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-quiet (start 20:58:46)
+P3_quiet_strict_smp2_aarch64 rc=0 secs=71 free=15G
+=== P4_verbose_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P4_verbose_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-verbose (start 20:59:57)
+P4_verbose_strict_smp2_aarch64 rc=0 secs=947 free=15G
+=== N_nc-sync-router_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-sync-router_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-sync-router (start 21:15:48)
+N_nc-sync-router_strict_smp2_aarch64 rc=0 secs=128 free=15G
+=== N_nc-f16-leak_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-f16-leak_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-f16-leak (start 21:17:56)
+N_nc-f16-leak_strict_smp2_aarch64 rc=0 secs=1066 free=15G
+=== N_nc-direct-relay_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-direct-relay_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-direct-relay (start 21:35:47)
+N_nc-direct-relay_strict_smp2_aarch64 rc=0 secs=77 free=15G
+=== W_st1_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_st1_aarch64 scripts/qemu-storage-transport-witness-smoke.sh aarch64 2 witness (start 21:37:04)
+W_st1_strict_smp2_aarch64 rc=0 secs=49 free=15G
+=== W_life_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_life_aarch64 scripts/qemu-vfs-lifetime-witness-smoke.sh aarch64 2 witness (start 21:37:53)
+W_life_strict_smp2_aarch64 rc=0 secs=33 free=15G
+=== W_fd_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_fd_aarch64 scripts/qemu-vfs-fd-witness-smoke.sh aarch64 2 wide (start 21:38:26)
+W_fd_strict_smp2_aarch64 rc=0 secs=49 free=15G
+=== W_1b_strict_smp2_aarch64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_1b_aarch64 scripts/qemu-vfs-mount-witness-smoke.sh aarch64 2 wide (start 21:39:16)
+W_1b_strict_smp2_aarch64 rc=0 secs=26 free=15G
+=== B_core_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 21:39:42)
+B_core_x86_64 rc=0 secs=7 free=15G
+=== S_core_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-x86_64/kernel_boot.elf INITRAMFS_IMAGE=build-x86_64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_x86_64.boot.log SMOKE_LOG=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_x86_64.smoke.log TIMEOUT_SECS=900 scripts/qemu-x86_64-core-smoke.sh (start 21:39:49)
+S_core_strict_smp2_x86_64 rc=0 secs=905 free=15G
+=== S_core_identity_x86_64 [b1e2aa3e6348 porcelain=0]: bash -c sha256sum build-x86_64/kernel_boot.elf build-x86_64/initramfs-core.cpio /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/S_core_x86_64.boot.log* (start 21:54:54)
+S_core_identity_x86_64 rc=0 secs=0 free=15G
+=== P1_quiet_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P1_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-quiet (start 21:54:55)
+P1_quiet_strict_smp2_x86_64 rc=0 secs=147 free=15G
+=== P2_verbose_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P2_verbose_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-verbose (start 21:57:22)
+P2_verbose_strict_smp2_x86_64 rc=0 secs=804 free=9.0G
+=== P3_quiet_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P3_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-quiet (start 22:11:25)
+P3_quiet_strict_smp2_x86_64 rc=0 secs=129 free=15G
+=== P4_verbose_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/P4_verbose_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-verbose (start 22:13:34)
+P4_verbose_strict_smp2_x86_64 rc=0 secs=725 free=8.6G
+=== N_nc-sync-router_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-sync-router_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-sync-router (start 22:26:17)
+N_nc-sync-router_strict_smp2_x86_64 rc=0 secs=204 free=14G
+=== N_nc-f16-leak_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-f16-leak_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-f16-leak (start 22:29:41)
+N_nc-f16-leak_strict_smp2_x86_64 rc=0 secs=1515 free=7.7G
+=== N_nc-direct-relay_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-direct-relay_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-direct-relay (start 22:55:39)
+N_nc-direct-relay_strict_smp2_x86_64 rc=0 secs=129 free=14G
+=== N_nc-direct-bytes_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-direct-bytes_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-direct-bytes (start 22:57:48)
+N_nc-direct-bytes_strict_smp2_x86_64 rc=0 secs=129 free=14G
+=== N_nc-direct-nogen_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-direct-nogen_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-direct-nogen (start 22:59:57)
+N_nc-direct-nogen_strict_smp2_x86_64 rc=0 secs=127 free=14G
+=== N_nc-console-leak_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-console-leak_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-console-leak (start 23:02:04)
+N_nc-console-leak_strict_smp2_x86_64 rc=0 secs=691 free=7.7G
+=== N_nc-trace-leak_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-trace-leak_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-trace-leak (start 23:14:10)
+N_nc-trace-leak_strict_smp2_x86_64 rc=0 secs=710 free=7.1G
+=== N_nc-wrong-bytes_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-wrong-bytes_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-wrong-bytes (start 23:26:36)
+N_nc-wrong-bytes_strict_smp2_x86_64 rc=0 secs=658 free=6.9G
+=== W_st1_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/W_st1_x86_64 scripts/qemu-storage-transport-witness-smoke.sh x86_64 2 witness (start 23:38:05)

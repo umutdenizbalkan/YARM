@@ -1,0 +1,16 @@
+P2_verbose_strict_smp2_aarch64 (qual-2) — host activity during the step; result kept.
+
+What happened: while this step ran, a dry run of the evidence-pack script (vs1_pack.sh, copying and
+gzipping qual-1 and the dev runs into a scratch directory, then deleting it) ran on the host for
+3 min 5 s of wall time (14.5 s user, 4.3 s sys), ending before 10:56:45 UTC, so starting no earlier
+than about 10:53:00. The predeclaration says nothing else runs on the host while a qual-2 step runs.
+
+Timing of the step (file mtimes, UTC): build 10:41:19; boot.log last written 10:49:54 (QEMU killed
+by the smoke after VP1_SEAL, the log's last line "terminating on signal 15"); core-smoke.rc and
+artifact binding 10:55:48; grade-perf.txt and samples.json 10:56:01.
+
+Disposition: the guest's benchmark samples are all taken before VP1_SEAL, and QEMU had exited at
+10:49:54, before the dry run began. The overlap covered only the post-boot core smoke analysis and
+grading of the saved log, which measure nothing. Grade: VFS_PERF_GRADE result=ok failures=0; core
+smoke rc=0. The step is KEPT for both pass/fail and C-1 timing. No further host work runs during
+qual-2 steps (the pack is run only after the qualification).

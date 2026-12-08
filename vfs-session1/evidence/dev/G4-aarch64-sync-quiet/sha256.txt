@@ -1,0 +1,3 @@
+90e92972d749fdd8eabf99b5764b9d4a7548c05db1149b7572a0e81ec883caea  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/G4-aarch64-sync-quiet/boot.log
+9141ebe518a5af71cc7bdc1e8a3e70081c2d859a45ae44417854bbc2b7ce9c26  build-aarch64/yarm-aarch64.bin
+44a2c358d2358d10d99573cb0a41aed96c8879d80a201a4e4fd3aac26f497ed8  build-aarch64/initramfs-core.cpio

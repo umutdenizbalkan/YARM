@@ -1,0 +1,12 @@
+k2dev5-riscv64-sync-verbose (dev, 018e9af5 = 3h verbose time scale) — rc=1. Kept.
+The boot finished (VP1_SEAL at 5141 s of a 9000 s bound). With the ×8 verbose scale every held
+repetition passed (b_before_release=1), and every full-queue repetition served B before A's stall
+ended, with exact abandon arithmetic (5 timed out, 2 busy). Remaining failures:
+1. PROGRESS full reps: vfs_in_send=0. Init read VFS's counters once, 20 ms after client 0's
+   request, before that request reached VFS's lane send on the full endpoint (slow verbose console).
+   Fixed in c290b5d6 (3j): init re-reads until the parked send shows (≤ half of B's window).
+2. CORE: the RISC-V core smoke's workload census still described VFS-PERF1 (9 NR 29, no exit, no
+   park); VFS-SESSION1's witnesses add three exited clients and three parked full-queue sends.
+   Fixed in b3067742 (3i): the census derives them from init's lines and ties each to it; regrade
+   of this boot with the 3i checker: result=ok exited=10015,10016,10017 parks=3.
+Rerun as k2dev6-riscv64-sync-verbose at c290b5d6.

@@ -1,0 +1,5 @@
+k2dev2-aarch64-nc-f16-leak (dev, 8a2cddfe) — rc=1, control NOT reached. Kept.
+The AArch64 core smoke stopped QEMU at its IDLE_MAX_SECS default (180 s; core-smoke.log
+status=124) while the verbose control image was still in its benchmark phases (log ends mid-line
+on live IPC traffic, no VP1_SEAL). The perf smoke never passed its TIMEOUT_SECS to the AArch64
+bound. Fixed in the smoke (VFS-SESSION1 3f/3: IDLE_MAX_SECS="$TIMEOUT_SECS"); rerun as k2dev3.

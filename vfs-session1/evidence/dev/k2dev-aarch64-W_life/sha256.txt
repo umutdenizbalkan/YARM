@@ -1,0 +1,4 @@
+3cdf118edbaf214a72e7b7760a0de08076865a69a2c4840e781e4fc10689155c  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev-aarch64-W_life/boot.log
+17ed654db1a588c94dd5afdf3ff1efaba0642b86de4e171d9022e79ed4e2db84  build-aarch64/yarm-aarch64.bin
+43d1b72ec23c4a6d8a8c06e06c4306d1a2cd5ae76584c74942e394c130e2668f  build-aarch64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin

@@ -1,0 +1,32 @@
+VFS-SESSION1 (3j/3): the full-queue witness reads VFS's parked send until it shows
+
+Image change (init's benchmark witness only).
+
+In each full-queue repetition, init sends client 0's STATX to the
+stalled mount A, then waited a fixed 20 ms and read VFS's counters once.
+Backend sends begun minus returned (`vfs_in_send`) must show VFS's
+sender parked in NR 6 on A's full endpoint before B is asked; the
+PROGRESS rule requires it.
+
+On a verbose RISC-V image (dev k2dev5-riscv64-sync-verbose, 3h), client
+0's request was still on its way through VFS's lane after 20 ms:
+- all three repetitions read vfs_in_send=0;
+- A's queue was provably full (`full=1`, 8 frames accepted), and B was
+  served 0.6-1.5 s after issue, before A's stall ended (24 s with the
+  verbose scale).
+The witness looked too early.
+
+Init now re-reads the counters every 20 ms until the parked send shows:
+- it stops at the first unanswered read, so at most one counters reply
+  stays outstanding, as before;
+- it stops when half of B's window (WATCHDOG_NS / 2, from the
+  proven-full point) has gone, so B keeps the other half;
+- `VS1_FULL_STEPS ... reads=` records how many reads it took.
+A quiet image sees the parked send on its first read, as before. If VFS
+never parks there, vfs_in_send stays 0 and the rule still fails.
+
+cargo check of yarm-control-plane-servers with vfs-perf-witness, with
+and without console-quiet.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

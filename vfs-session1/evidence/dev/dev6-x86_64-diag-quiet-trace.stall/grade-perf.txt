@@ -1,0 +1,29 @@
+VFS_PERF trace_mode=on console_mode=quiet lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+[fail] PARAMS: 0 VP1_BEGIN lines
+[fail] SEAL: VP1_SEAL missing failed checks []
+[fail] COUNTS: r=0 k=statx n=1: no BEGIN/END
+[fail] COUNTS: r=0 k=statx n=3: no BEGIN/END
+[fail] COUNTS: r=0 k=read n=1: no BEGIN/END
+[fail] COUNTS: r=0 k=read n=3: no BEGIN/END
+[fail] COUNTS: r=0 k=open n=1: no BEGIN/END
+[fail] COUNTS: r=0 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=0 k=cal n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=statx n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=statx n=3: no BEGIN/END
+[fail] COUNTS: r=1 k=read n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=read n=3: no BEGIN/END
+[fail] COUNTS: r=1 k=open n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=1 k=cal n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=statx n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=statx n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=read n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=read n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=open n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=cal n=1: no BEGIN/END
+[fail] BLOCK: rep=0: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] BLOCK: rep=1: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] BLOCK: rep=2: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] PROGRESS_FORM: 0 VS1_PROGRESS_BEGIN lines
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=on console=quiet result=fail failures=27

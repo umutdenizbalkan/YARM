@@ -1,0 +1,60 @@
+VFS-SESSION1 (3c/3): NR 22 plans again when a neighbour's release moves its links (VS1-K2)
+
+Kernel repair, isolated from the grader change that comes with it.
+
+The defect: NR 22 (CapRelinquish) plans from a snapshot of the
+delegation-link table and commits in a separate rank-4 acquisition. The
+commit re-checks every planned link by content and refuses whole
+(`Moved` -> WouldBlock) when one changed. Another holder's release of the
+same grant chain, committing in between, rewrites exactly those links:
+the source's release removes or re-parents the link naming the relay's
+slot as its dest. Nothing was mutated and nothing was pending on the
+slot, yet the caller was told to retry later, and the grant-release
+contract parks such a slot until the holder's next request.
+
+Live, x86_64 SMP2, VFS-SESSION1 qual-1 (W_life): VFS's lane thread
+released its relay copy on one CPU while initramfs released the source
+copy on the other.
+- `CAP_RELINQUISH_REFUSED tid=10007 cap=131082 reason=moved`.
+- VFS parked the release (`step=Deferred parked=1`) and settled it at its
+  next request.
+- The witness's success_2 checkpoint saw VFS still holding the grant.
+Before the lanes, VFS released on the thread that also served its next
+request, and the window was not observed.
+
+The repair: `run_relinquish` runs the whole transaction (plan, checks,
+commit; now `relinquish_attempt`) again while the commit finds the links
+moved, at most RELINQUISH_ATTEMPTS (4) times in all, logging
+`CAP_RELINQUISH_REPLAN tid= cap= attempt=`.
+- Each attempt is the complete fresh transaction a caller would have
+  retried.
+- Every other refusal is answered at once, as before.
+- WouldBlock for a moved table now means it moved under every attempt.
+- Each concurrent rewrite is another release's committed progress, so
+  the bound is a fairness cap.
+
+Recorded, not reached: the commit re-checks the planned links but does
+not look for a link added since the plan (a new delegated child of the
+same slot). No holder grants from a slot while releasing it.
+
+Tests (hosted, kernel cap_relinquish_tests):
+- vs1_k2_baseline_one_attempt_refuses_when_the_source_releases_between_plan_and_commit:
+  the defect's shape, kept. One transaction answers Moved.
+- vs1_k2_nr22_plans_again_when_the_source_releases_between_plan_and_commit:
+  the live interleaving made deterministic. The source's real NR 22
+  runs on the split route between the relay's plan and commit. The
+  relay's release completes on the second plan (its child becomes a
+  root), the recipient still resolves, and the last release reclaims.
+- vs1_k2_a_table_that_moves_under_every_attempt_still_answers_moved_and_mutates_nothing
+- vs1_k2_a_table_that_settles_within_the_bound_commits
+- vs1_k2_only_a_moved_table_is_planned_again: Unresolvable,
+  HasLocalChildren and OutOfMemory are final (one commit), plus a source
+  guard on the loop's shape.
+
+Docs:
+- doc/KERNEL_UNLOCK_DEFERRED_DEFECTS.md records VS1-K2;
+- doc/VFS.md §3.6 records the lane race;
+- the NR 22 contract comment names the bound.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

@@ -1,0 +1,11 @@
+vs1 qual qual-3r1 mode=qual start 2026-12-07T23:40:27Z C=b1e2aa3e BASE=34522275c1f5fc126be80f2f9cd6a9b386d2c060 FROM=W_st1_strict_smp2_x86_64 ONLY_ARCH=x86_64 ARCHS=x86_64 aarch64 riscv64 runner=c4f92a923f754bf6
+candidate tree fcc668591b013d2345a92c03690557f5185546f2 parent c290b5d6645c50f6130c020b17a8e6603dc74a1b
+=== W_st1_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3r1/W_st1_x86_64 scripts/qemu-storage-transport-witness-smoke.sh x86_64 2 witness (start 23:40:28)
+W_st1_strict_smp2_x86_64 rc=0 secs=96 free=13G
+=== W_life_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3r1/W_life_x86_64 scripts/qemu-vfs-lifetime-witness-smoke.sh x86_64 2 witness (start 23:42:04)
+W_life_strict_smp2_x86_64 rc=0 secs=1215 free=13G
+=== W_fd_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3r1/W_fd_x86_64 scripts/qemu-vfs-fd-witness-smoke.sh x86_64 2 wide (start 00:02:20)
+W_fd_strict_smp2_x86_64 rc=0 secs=1833 free=12G
+=== W_1b_strict_smp2_x86_64 [b1e2aa3e6348 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3r1/W_1b_x86_64 scripts/qemu-vfs-mount-witness-smoke.sh x86_64 2 wide (start 00:32:54)
+W_1b_strict_smp2_x86_64 rc=0 secs=1521 free=12G
+vs1 qual qual-3r1 done 2026-12-08T00:58:16Z

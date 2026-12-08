@@ -1,0 +1,1 @@
+DISPOSITION: diagnostic verbose boot, TIMEOUT_SECS=500 too short for a verbose run; used only to trace the lane path (requests flowed).

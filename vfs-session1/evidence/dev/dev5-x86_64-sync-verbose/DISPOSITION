@@ -1,0 +1,1 @@
+DISPOSITION: diagnostic verbose boot; passed the point where dev4 stalled, stopped by hand during the first STATX phase (verbose is too slow for the 900 s budget). Diagnostic only.

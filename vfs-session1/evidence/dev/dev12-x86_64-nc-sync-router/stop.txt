@@ -1,0 +1,1 @@
+stopped qemu pid=1795 30s after VP1_SEAL at 2026-12-02T04:04:27Z

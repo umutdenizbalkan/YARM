@@ -1,0 +1,3 @@
+589cced9b13d75ab2acdd38259a9cb54c25d09b1ecee7d7e22eb31472554a726  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev3-riscv64-nc-f16-leak/boot.log
+536192676377ec642933fb405c3b0f7148f45bbd9e99f1853077d0d214b0883a  build-riscv64/yarm-riscv64.bin
+f22e1c4c1656829c6961b1d114b58a79bbe09da4784d6edb5b4820eb21c57e32  build-riscv64/initramfs-core.cpio

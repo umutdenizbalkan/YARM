@@ -1,0 +1,19 @@
+[vfs-perf] building x86_64 artifacts with vfs-perf-witness,timer-contract-witness
+[vfs-perf] booting QEMU -smp 2
+scripts/qemu-vfs-perf-smoke.sh: line 191: echo: write error: No space left on device
+[vfs-perf] stopped qemu pid=32207 30s after VP1_SEAL at 2026-12-07T05:52:08Z
+tr: write error: No space left on device
+OSError: [Errno 28] No space left on device
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+VFS_PERF trace_mode=ungated console_mode=none lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  File "/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-q/scripts/grade-vfs-perf.py", line 1262, in <module>
+tee: /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev5-x86_64-sync-verbose/grade-perf.txt: No space left on device
+    sys.exit(main(sys.argv[1:]))
+             ^^^^^^^^^^^^^^^^^^
+  File "/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-q/scripts/grade-vfs-perf.py", line 1250, in main
+    with open(a.samples_out, "w") as fh:
+OSError: [Errno 28] No space left on device
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-verbose result=fail grade_rc=1

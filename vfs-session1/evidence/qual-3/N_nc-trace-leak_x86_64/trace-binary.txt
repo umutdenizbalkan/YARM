@@ -1,0 +1,1 @@
+vfs_server=build-x86_64/rootfs/sbin/vfs_server trace_format_strings=7 sha256=73c78afc8c3955c5f4d10b3e29e27d11725c2442cd4dc61660051532bac7aa1e

@@ -1,0 +1,22 @@
+VFS-SESSION1 (2f/3): bound the full-queue witness from the fill, not the ack
+
+The full-queue progress repetition (`VS1_FULL`) let B's two operations
+run until a fixed 1 s after A acknowledged the held STATX. That window
+also covered init filling A's endpoint, and on a loaded host the fill
+alone took up to ~785 ms. So B could be correct and still land after
+the bound.
+
+Dev boots showed it: init's steps after the fill took at most 3 ms
+(`VS1_FULL_STEPS`, added here), B completed within ~6 ms of issue, and
+the repetition still failed `full_b` because client 1 issued ~595 ms
+after the fill.
+
+The bound now starts when the queue is proven full, and is cut short
+`STALL_MARGIN_NS` (200 ms) before A's stall ends. A's stall
+(`VS1_STALL_NS`) is 3 s instead of 1.5 s, so the bound always closes
+while A is still not receiving. The grader's rule is unchanged: B's
+completions must precede A's recorded stall end, and the watchdog must
+not fire.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

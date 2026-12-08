@@ -1,0 +1,26 @@
+[vfs-perf] booting QEMU -smp 2
+VFS_PERF trace_mode=off console_mode=quiet lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=232.4 bytes/s=0 p50=4017899 p99=7721974 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.02 suppressed/op=285.8 console_lines/sample=0.0
+  statx n=3 samples=1152 ops/s=238.7 bytes/s=0 p50=11953139 p99=20307277 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.01 suppressed/op=282.9 console_lines/sample=0.0
+  read  n=1 samples=384 ops/s=212.7 bytes/s=13612 p50=4284656 p99=8798946 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=1.0 user_log_lines/op=1.01 suppressed/op=287.9 console_lines/sample=1.2
+  read  n=3 samples=1152 ops/s=222.0 bytes/s=14210 p50=12769364 p99=22987098 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.992 console_lines/op=1.0 user_log_lines/op=1.01 suppressed/op=287.8 console_lines/sample=1.2
+  open  n=1 samples=384 ops/s=108.2 bytes/s=0 p50=4346278 p99=8352032 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.5 user_log_lines/op=0.52 suppressed/op=288.6 console_lines/sample=1.2
+  open  n=3 samples=1152 ops/s=112.0 bytes/s=0 p50=12472180 p99=24034201 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.499 console_lines/op=0.5 user_log_lines/op=0.51 suppressed/op=287.4 console_lines/sample=1.2
+  cal   n=1 samples=384 ops/s=8253.6 bytes/s=0 p50=55847 p99=176679 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=0.0
+  close n=1 samples=384 ops/s=108.2 bytes/s=0 p50=4370057 p99=8315565 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.5 user_log_lines/op=0.52 suppressed/op=288.6 console_lines/sample=1.2
+  close n=3 samples=1152 ops/s=112.0 bytes/s=0 p50=12554534 p99=24779497 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.499 console_lines/op=0.5 user_log_lines/op=0.51 suppressed/op=287.4 console_lines/sample=1.2
+  residual_by_source/op user:RAMFS_OPEN_OK=0.251 user:RAMFS_READ_OK=0.249 user:USER_RT_RECV_AFTER_SYSCALL=0.003 kconsole=0.003 user:SUPERVISOR_CONTROL_WAIT_DONE=0.002 user:SUPERVISOR_TICK_ADVANCE=0.002 user:SUPERVISOR_EVENT_LOOP_TICK=0.002 user:SUPERVISOR_CONTROL_POLL_BEGIN=0.002
+  block rep=0 b_after_release=0 b_wait=4501339 b_done-release=-796808475 unloaded=4181532
+  block rep=1 b_after_release=0 b_wait=4005883 b_done-release=-778943857 unloaded=4220566
+  block rep=2 b_after_release=0 b_wait=4715365 b_done-release=-781663599 unloaded=3720064
+  progress held rep=0 served_while_held=1 reached_b=1 watchdog=0 b_statx=5119950 b_open=11998389 release-b=1574792
+  progress held rep=1 served_while_held=1 reached_b=1 watchdog=0 b_statx=6819531 b_open=22250389 release-b=2747299
+  progress held rep=2 served_while_held=1 reached_b=1 watchdog=0 b_statx=9649633 b_open=22045496 release-b=2466840
+  progress full rep=0 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=5291080 b_open=13539808 stall_end-b=1581563045
+  progress full rep=1 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=4885499 b_open=13019391 stall_end-b=1583196143
+  progress full rep=2 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=5419188 b_open=13863801 stall_end-b=1581100417
+[fail] SEAL: VP1_SEAL missing failed checks []
+[fail] F16: checkpoints [('abandon_before0', 13), ('abandon0', 13), ('abandon1', 13), ('abandon2', 13)] (expected tags ['abandon_before0', 'abandon0', 'abandon1', 'abandon_exit_before0', 'abandon_exit0']) reclaimed=[0, 5, 10, 15] parked=[0, 0, 0, 0]
+[fail] DIRECT: VS1_D_BEGIN/VS1_D_END missing (the direct witness did not run to its end)
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=quiet result=fail failures=3
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-quiet result=fail grade_rc=1

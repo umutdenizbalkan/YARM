@@ -1,0 +1,3 @@
+6a49689748e8bd8f7bb0f7ce27a3ecdd7b6dff890b067e0267ab61bf5e9a7e71  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-f16-leak_riscv64/boot.log
+536192676377ec642933fb405c3b0f7148f45bbd9e99f1853077d0d214b0883a  build-riscv64/yarm-riscv64.bin
+4a4d0f126ad055b9f9bf165c9c74138b65555612ecfce408d5f2ece69c6ddd61  build-riscv64/initramfs-core.cpio

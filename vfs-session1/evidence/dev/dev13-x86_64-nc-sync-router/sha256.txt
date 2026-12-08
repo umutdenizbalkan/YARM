@@ -1,0 +1,3 @@
+df88eb8d200cdfc65a8ef76c1107a83f347bf479aa9ecb5eae7ed54da5ec11b5  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/dev13-x86_64-nc-sync-router/boot.log
+7de87cf05a3a7b1ac67b46c44084e3d9cd15fa0cca3f11e622699bbb03f6c9ae  build-x86_64/kernel_boot.elf
+786f7379f9bbe8b4cead0b8d5b7d48c0bb62b3cb2844af617be366ce546efeb1  build-x86_64/initramfs-core.cpio

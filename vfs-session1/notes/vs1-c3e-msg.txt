@@ -1,0 +1,45 @@
+VFS-SESSION1 (3e/3): fd and lifetime witnesses excuse and count the settled-reply line
+
+Smoke and grader only; no image change.
+
+VFS-SESSION1 (2b) gave servers `ipc_reply_settled`. It retries NR 7
+while the kernel answers WouldBlock and logs a reply that ends in an
+error:
+
+  USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability)
+
+The fd-isolation and grant-lifetime witnesses each inject stale replies
+on purpose. Each injection now prints this line next to the pre-lock
+refusal their smokes already excuse:
+- fd witness: one line, from VFS;
+- lifetime witness: two lines, from initramfs and VFS.
+
+The AArch64 core smoke's blocker scan flags InvalidCapability, and the
+x86_64 and RISC-V scans do not. So the AArch64 witness boots failed
+CORE on this line alone. Dev boot k2dev-aarch64-W_life: every witness
+check passed, and the only blockers were the two lines.
+
+Changes:
+- Both smokes add exactly this line to the lines they pass to the core
+  smoke's blocker exclusion (`attempts=1`, `ok=0`, InvalidCapability,
+  anchored).
+- Both graders require it once per injection, from the replier the
+  kernel refused:
+  - fd grader (FAILREPLY): exactly one, from the pre-lock refusal's
+    replier_tid;
+  - lifetime grader (INJECTED): one per stale-reply refusal, the same
+    set of TIDs.
+  An exclusion therefore cannot hide a second occurrence or another
+  server's failed reply.
+
+Self-tests:
+- fd: the line missing, or doubled, fails FAILREPLY;
+- lifetime: the line missing, extra, or from another replier fails
+  INJECTED.
+The synthetic clean boots carry the lines.
+
+Regrades: qual-1 W_fd x86_64 still passes; dev k2dev x86_64 and
+aarch64 W_life pass the lifetime grader.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

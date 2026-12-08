@@ -1,0 +1,11 @@
+k2dev3-riscv64-nc-f16-leak (dev, 2d2b71ea) — rc=0 (control credited: F16 failed), but the boot did
+NOT finish: QEMU reached TIMEOUT_SECS=4800 in the direct witness's size sweep (last line
+VS1_D_SWEEP m=4 z=8192; no VS1_D_END, no VP1_SEAL). The progress repetitions also failed their
+bounds: B's STATX and OPEN completed (b_statx_delta=1 b_openat_delta=1) but after the 1 s watchdog
+(B's OPEN 2.1 s from issue; held reps b_before_release=0 watchdog=1; full reps the same).
+Cause: the verbose (instrumented) RISC-V image prints every kernel line through the serial console;
+one VFS operation takes 0.7-2 s of guest time. The witness bounds were calibrated on quiet consoles.
+Not a VFS progress defect (B was served, by lanes, while A was held; it was only slow).
+Action: verbose images stretch the progress/abandon/direct witness bounds by 8 (quiet images, which
+carry the acceptance claims, are unchanged), and qual-2's runner gives RISC-V benchmark/control
+boots a longer QEMU bound. Rechecked live in dev before qual-2.

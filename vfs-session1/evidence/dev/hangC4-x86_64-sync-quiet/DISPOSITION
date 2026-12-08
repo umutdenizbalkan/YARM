@@ -1,0 +1,1 @@
+hangC4: pass (stall watchdog build); no lost-reply hang; VFS_STALL lines are the deliberate A holds.

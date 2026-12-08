@@ -1,0 +1,29 @@
+VFS-SESSION1: record (docs only)
+
+doc/KERNEL_UNLOCKING.md gains the VFS-SESSION1 section after VFS-PERF1:
+- the commits from 34522275 to the tested candidate 67739b1c and what
+  each changes, with the two kernel defects the lanes exposed (VS1-K1,
+  VS1-K2) and the witness, smoke and grader repairs after qual-1 (3b-3l);
+- the acceptance results, live on three ports: a healthy mount
+  completes STATX and a fresh OPEN while another is held or has a full
+  queue (36/36 + 36/36 repetitions); direct RAMFS I/O with one request
+  and one completion per operation, zero VFS payload forwards, zero
+  steady-state maps and zero file bytes in IPC for registered windows
+  (72/72 operations); F16 flat; every control detected for its rule;
+- the predeclared comparisons C-1 (console cost, quiet vs verbose) and
+  C-2 (relay vs inline vs registered, 103-8192 bytes), with sample
+  counts, ranges, p50/p99, ops/s, bytes/s, the clock, placement and
+  timing overhead, and OPEN, registration, warm I/O and teardown
+  accounted separately;
+- the qualification runs (qual-1, qual-2 superseded; qual-3, qual-3r1
+  after a container restart, and qual-3b binding qual-3 to 67739b1c by
+  rebuilding every other image byte-identical), D2 over 40 boots, the
+  inherited failures, the corrections to the predeclarations, and the
+  limits: VS1-K2's repair is hosted-only evidence, F18 is contained per
+  lane rather than bounded.
+
+No code change; the tested candidate stays 67739b1c. Doc gates
+(current contracts, doc enforcement, codec freeze) pass.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

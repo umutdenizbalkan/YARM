@@ -1,0 +1,28 @@
+[fact] holders: initramfs=10000 vfs=10002 pm=3 init=1
+[fact] warm: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=45
+[fact] warm_occupied: initramfs=2 vfs=9 pm=45
+[fact] holder_pid: 10012
+[fact] cp_success_1: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=50 pm_occupied=52
+[fact] cp_success_2: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=55 pm_occupied=59
+[fact] cp_success_3: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop1_undelivered: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop1_rejected: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop2_undelivered: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop2_rejected: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_nr29_refused: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_holder_exit: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=87 pm_occupied=66
+[fact] retained_holder_exit: one grant in exited holder pid=10012 (released at reap)
+[fact] cp_after: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=92 pm_occupied=73
+[fact] retained_after: one grant in exited holder pid=10012 (released at reap)
+[fact] survival_uses: 9
+[fact] failpaths_live: hop1_undelivered,hop1_rejected,hop2_undelivered,hop2_rejected,nr29_refused
+[fact] injected: stale_reply_refusals=2 vfs_refused=1 pm_image14=5 zc_fail_image14=5
+[fail] RECLAIM: success_2 not at baseline: (1, 1, 1, [('10002', 1)])
+[fail] RECLAIM: success_2 vfs occupied 10 != warm 9
+[fail] SURVIVAL: image 11 mo 15 refs=1 initramfs_released=1 vfs_released=0 pm_reclaimed=1
+[fail] SURVIVAL: image 11 mo 16 refs=2 initramfs_released=1 vfs_released=0 pm_reclaimed=0
+[fail] SURVIVAL: image 11 mo 17 refs=1 initramfs_released=1 vfs_released=0 pm_reclaimed=1
+[fail] SURVIVAL: image 11 mo 26 refs=1 initramfs_released=1 vfs_released=0 pm_reclaimed=1
+[fail] SURVIVAL: image 12 mo 28 refs=1 initramfs_released=1 vfs_released=0 pm_reclaimed=1
+[fail] NOREFUSAL: CAP_RELINQUISH_REFUSED tid=10007 cap=131082 reason=moved
+VFS_LIFETIME_WITNESS_SEAL arch=x86_64 smp=2 result=fail failures=8

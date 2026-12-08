@@ -1,0 +1,9 @@
+dev9 x86_64 sync-quiet — grade FAIL, failures=1 (F16 at abandon_exit_before0: VFS 12 slots vs base 11). All PROGRESS (held 3/3, full 3/3)
+and the three timeout abandon rounds passed; TRACE and TRUNCATED clean.
+Disposition: witness accounting defect. Between the last timeout round and the exit round's first checkpoint, PM spawned the two exit-round
+clients, each spawn relaying a FILE_GRANT_RO through VFS. On the descriptor's close, VFS's release of its grant copy was DEFERRED (NR 22
+WouldBlock: a queued cap-bearing reply still derived from it — a reply that reached PM before PM blocked, kernel QueueUnblocked) and parked
+per VFS-LIFETIME1, to be retried at VFS's next request; the line VFS_GRANT_RELEASE_RETRY settled=1 follows the checkpoint. The slot is a
+grant copy, not a reply capability. Fix: VFS's counter query reports its parked releases (8th word); each checkpoint now follows a settled
+counter snapshot and logs vfs_parked=; F16 compares occupancy net of parked copies (self-tests: +1 with 1 parked passes, +2 with 1 fails).
+Also: the exit round's first checkpoint now settles VFS first (it did not).

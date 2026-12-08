@@ -1,0 +1,13 @@
+qual-3b (candidate 67739b1c) — every step rc=0:
+  X_scope_3l (diff b1e2aa3e..67739b1c = vfs_fd_witness.rs only), H1_fmt, H4_check_fd_witness,
+  H6 fd/correct grader self-tests, W_fd strict SMP2 on riscv64 / aarch64 / x86_64 (VFS_FD_WITNESS_SMOKE
+  result=ok each), I_identity (IDENTITY compares=41 result=ok).
+
+Correction to predeclared.txt: it says the identity check covers "28 feature groups ... covering 37
+boots". The groups are 28 as stated; the boots are 35 (12 benchmark boots P1-P4 x 3 ports, 14 controls,
+W_st1/W_life/W_1b x 3 ports), i.e. every qual-3/qual-3r1 boot with an artifact binding except the W_fd
+boots, which is what the script selects. 35 boot compares + 6 default-image files (kernel and initramfs
+x 3 ports) = 41. The "37" was an arithmetic slip in the text; no boot was left out.
+
+Verdict (as predeclared): 67739b1c is qualified by qual-3 + qual-3r1 (bound to its images by
+I_identity) + qual-3b.

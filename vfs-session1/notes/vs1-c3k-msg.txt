@@ -1,0 +1,50 @@
+VFS-SESSION1 (3k/3): the exit round's deadline and the witnesses' fixed waits stretch too
+
+Image change (init's benchmark witnesses only; a quiet image computes
+the same values, TIME_SCALE = 1).
+
+3h (018e9af5) multiplied the progress, abandon and direct witnesses'
+bounds by TIME_SCALE (8 in an instrumented image) but left literals in
+the exit round and the direct witness. qual-2's verbose RISC-V benchmark
+boot (P2_verbose_strict_smp2_riscv64) failed on one of them:
+
+- In the exit round, client X sends its request to the held mount A
+  with a fixed 20 ms receive deadline, then exits.
+- On the verbose RISC-V image the 20 ms ran out before VFS's dispatcher
+  received the request. VFS's caller-session query then found the reply
+  record settled (`VFS_CALLER_SESSION_FAIL ... err=InvalidCapability`,
+  once by the dispatcher and once by the router's fallback,
+  `VFS_SESSION_UNKNOWN op=22 sender_tid=10015`), so the request never
+  reached A.
+- A acknowledged nothing and released nothing:
+  `VS1_ABANDON round=exit ... acked=0 released=0`, init's
+  abandon_exit_protocol check failed, and the REFUSED rule counted X's
+  two lookups on top of Y's (4 lines, at most 2).
+- Every other qual-2 benchmark boot shows acked=1 released=1 (x86_64
+  and AArch64 P1-P4, RISC-V P1 and P3), and the P2 boot passed every
+  other rule.
+
+VFS behaved as specified: it answered a caller whose own deadline had
+already settled the reply. The witness asked for an outcome it did not
+wait long enough to produce.
+
+Now, each multiplied by TIME_SCALE:
+- EXIT_DEADLINE_NS (20 ms): X's deadline;
+- EXIT_QUEUE_WAIT_NS (100 ms): the wait for Y's request to queue behind
+  X's before A is released;
+- SETTLE_POLL_NS (50 ms): settle_vfs's poll period (VFS is idle when its
+  counters do not move across one period);
+- the direct witness's handoff deadline (30 ms) and its wait after the
+  owner's exit (100 ms).
+Every outcome still happens while the mount is held, because init
+releases A (B) only after collecting the client's timed-out answer.
+Poll periods that stop at a scaled bound (the full-queue re-read, 20 ms)
+and VFS-PERF1's own HOLD_NS are unchanged.
+
+cargo check of yarm-control-plane-servers with vfs-perf-witness, with
+and without console-quiet (no new warnings); cargo fmt --check;
+vfs_perf_scope and vs1_console_quiet_scope pass. doc/VFS.md §3.6 lists
+the scaled bounds.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

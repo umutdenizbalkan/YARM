@@ -1,0 +1,31 @@
+[vfs-perf] building x86_64 artifacts with vfs-perf-witness,console-quiet
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=26565 30s after VP1_SEAL at 2026-12-02T03:54:13Z
+VFS_PERF trace_mode=off console_mode=quiet lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=443.1 bytes/s=0 p50=2173485 p99=2777969 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.02 suppressed/op=235.7 console_lines/sample=0.0
+  statx n=3 samples=1152 ops/s=430.8 bytes/s=0 p50=6476869 p99=9875323 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=234.7 console_lines/sample=0.0
+  read  n=1 samples=384 ops/s=362.6 bytes/s=23209 p50=2424179 p99=3766905 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=1.0 user_log_lines/op=0.99 suppressed/op=236.5 console_lines/sample=1.1
+  read  n=3 samples=1152 ops/s=379.8 bytes/s=24305 p50=7217007 p99=13525968 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.993 console_lines/op=1.0 user_log_lines/op=1.01 suppressed/op=236.7 console_lines/sample=1.2
+  open  n=1 samples=384 ops/s=191.2 bytes/s=0 p50=2467059 p99=4201296 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.5 user_log_lines/op=0.51 suppressed/op=234.9 console_lines/sample=1.2
+  open  n=3 samples=1152 ops/s=211.7 bytes/s=0 p50=6745558 p99=11482154 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.500 console_lines/op=0.5 user_log_lines/op=0.50 suppressed/op=234.7 console_lines/sample=1.1
+  cal   n=1 samples=384 ops/s=8892.7 bytes/s=0 p50=52576 p99=102868 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=0.0
+  close n=1 samples=384 ops/s=191.2 bytes/s=0 p50=2363284 p99=4004710 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.5 user_log_lines/op=0.51 suppressed/op=234.9 console_lines/sample=1.2
+  close n=3 samples=1152 ops/s=211.7 bytes/s=0 p50=6599133 p99=11190713 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.500 console_lines/op=0.5 user_log_lines/op=0.50 suppressed/op=234.7 console_lines/sample=1.1
+  residual_by_source/op user:RAMFS_OPEN_OK=0.251 user:RAMFS_READ_OK=0.249 kconsole=0.003 user:USER_RT_RECV_AFTER_SYSCALL=0.002 user:SUPERVISOR_CONTROL_WAIT_DONE=0.001 user:SUPERVISOR_TICK_ADVANCE=0.001 user:SUPERVISOR_EVENT_LOOP_TICK=0.001 user:SUPERVISOR_CONTROL_POLL_BEGIN=0.001
+  block rep=0 b_after_release=0 b_wait=2226721 b_done-release=-455503149 unloaded=2342996
+  block rep=1 b_after_release=0 b_wait=2152019 b_done-release=-371561944 unloaded=2078385
+  block rep=2 b_after_release=0 b_wait=2266399 b_done-release=-406313987 unloaded=2143278
+  progress held rep=0 served_while_held=1 reached_b=1 watchdog=0 b_statx=2823142 b_open=6688997 release-b=1323069
+  progress held rep=1 served_while_held=1 reached_b=1 watchdog=0 b_statx=2603258 b_open=6423946 release-b=1343001
+  progress held rep=2 served_while_held=1 reached_b=1 watchdog=0 b_statx=2841373 b_open=6549122 release-b=1122013
+  progress full rep=0 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=4007476 b_open=9088345 stall_end-b=787604373
+  progress full rep=1 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=4028051 b_open=7995987 stall_end-b=789404971
+  progress full rep=2 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=5069218 b_open=12267216 stall_end-b=783316795
+  abandon abandon0 vfs_occupied=11 base=11 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon1 vfs_occupied=11 base=11 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon2 vfs_occupied=11 base=11 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon_exit_before0 vfs_occupied=12 base=11 dead_slots_freed=0 abandoned=0 
+  abandon abandon_exit0 vfs_occupied=11 base=11 dead_slots_freed=2 abandoned=2 
+[fail] F16: abandon_exit_before0: VFS occupies 12 CNode slots, 11 before the abandon rounds (kernel freed 0 dead reply slots, 0 replies abandoned)
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=quiet result=fail failures=1
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-quiet result=fail grade_rc=1

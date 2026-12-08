@@ -1,0 +1,5 @@
+H4_crate_control_plane (qual-2, c290b5d6) — rc=101: 289 passed, 2 failed. The two failures are the
+inherited sup_l5b_crash_test_binary_and_staging_are_test_gated and
+sup_l6b_runtime_handoff_markers_and_guardrails_are_wired, the same tests and lines as qual-1's
+H4_crate_control_plane (97975533) and as at the base: not caused by VFS-SESSION1 (recorded in the
+VFS-SESSION1 record). No other failure.

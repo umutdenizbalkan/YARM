@@ -1,0 +1,46 @@
+VFS-SESSION1 qualification qual-3b — predeclared before any qual-3b step
+========================================================================
+
+Candidate: 67739b1c (branch wip/vfs-session1) = b1e2aa3e + 3l:
+  67739b1c VFS-SESSION1 (3l/3): the fd witness's fork window outlasts the child on RISC-V
+3l changes one file, crates/yarm-control-plane-servers/src/control_plane/init/vfs_fd_witness.rs
+(CHILD_WINDOW_NS 3 s -> 15 s), compiled only with feature vfs-fd-witness (init/service.rs:4747),
+i.e. only into the W_fd images (qemu-vfs-fd-witness-smoke.sh).
+
+Basis: qual-3 + qual-3r1 qualified b1e2aa3e: every step passed except
+  - H4_crate_control_plane (inherited sup_l5b/sup_l6b; DISPOSITION), and
+  - W_fd_strict_smp2_riscv64 (the fork window; DISPOSITION), which 3l repairs;
+  - qual-3's W_st1_strict_smp2_x86_64 was interrupted by a container restart (DISPOSITION) and
+    passed in qual-3r1, which also ran W_life, W_fd, W_1b on x86_64.
+
+qual-3b steps (runner vs1_qual3b.sh sha256 93e7f63bf20193706c4bdf63903e8581ed555dda251d86829abbdab916753fe8, copied here):
+  1. X_scope_3l: git diff b1e2aa3e..67739b1c names exactly that one file (fails otherwise).
+  2. Hosted: H1_fmt; H4_check_fd_witness (cargo check of yarm-control-plane-servers with both fd
+     smoke profiles' witness features); H6 fd and correct grader self-tests.
+  3. Live, strict SMP2, in this order: W_fd riscv64, aarch64, x86_64 (wide profile, same smoke,
+     same 1800 s bound as qual-3). Pass: VFS_FD_WITNESS_SMOKE ... result=ok (fd and correct graders,
+     strict core smoke with D2).
+  4. I_identity (vs1_identity.sh sha256 833bdfb57e1bac8e4a478d66025ba5cd8c5589aea51d347e6200ca9ddb3ab7ca, copied here): at
+     67739b1c, rebuild every image of qual-3/qual-3r1 except the W_fd images (28 feature groups on 3
+     ports, covering 37 boots, plus the 3 default images), each with the feature list its artifact
+     binding records and the build script its smoke used; pass iff every kernel and initramfs (and
+     rootfs init, where recorded) is byte-identical to the hashes recorded by those boots (default
+     images: the S_core_identity logs). Builds were shown reproducible across commits: the default
+     images of qual-2 (c290b5d6) and qual-3 (b1e2aa3e) hash identically.
+
+Verdict rule: if every step passes, 67739b1c is qualified by qual-3 + qual-3r1 (bound to its images
+by I_identity) + qual-3b (W_fd on three ports, hosted). If I_identity finds any difference, no
+qual-3 result carries over for that image: that image's steps are rerun at 67739b1c in a new named
+run, predeclared then. A failed W_fd gets a DISPOSITION and is not rerun in place.
+
+Paired comparisons C-1 and C-2 use qual-3's benchmark boots (P1-P4 per port), whose images I_identity
+binds to 67739b1c.
+
+Nothing else runs on the host while a qual-3b step runs. Interruptions: as qual-3 (a new named run
+qual-3br1 ... from the interrupted step).
+
+Files at the candidate: vfs_fd_witness.rs sha256 ffb6e966740e295835ba7cafc2c867baf22dfaaadcb2ec92843823f429990029;
+scripts/grade-vfs-fd-witness.py sha256 6572a9215fa42c01d511c00045a299e4c362fc3f1146391371b5cd056da19ebc;
+scripts/qemu-vfs-fd-witness-smoke.sh sha256 34d05a4285d8e7d70d2a699e93e0213ac93cbb3aaaf642c257618666c97054d2.
+
+Written 2026-12-08T01:01:10Z, before any qual-3b step.

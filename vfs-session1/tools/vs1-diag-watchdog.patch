@@ -1,0 +1,487 @@
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs b/crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs
+index 8aa2f8ee..347cc761 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs
+@@ -154,6 +154,11 @@ pub(crate) struct Lane {
+     tid: AtomicU64,
+     instances: Locked<[u64; MAX_LANE_INSTANCES]>,
+     counters: Locked<LaneCounters>,
++    /// Where this lane is (a [`Stage`] value), the opcode it works on and since when: read only
++    /// by the stall watchdog.
++    stage: AtomicU32,
++    stage_op: AtomicU32,
++    stage_since: AtomicU64,
+ }
+ 
+ impl Lane {
+@@ -166,6 +171,9 @@ impl Lane {
+             reply_ep: AtomicU64::new(0),
+             tid: AtomicU64::new(0),
+             instances: Locked::new([0; MAX_LANE_INSTANCES]),
++            stage: AtomicU32::new(0),
++            stage_op: AtomicU32::new(0),
++            stage_since: AtomicU64::new(0),
+             counters: Locked::new(LaneCounters {
+                 admitted: 0,
+                 refused_busy: 0,
+@@ -193,10 +201,16 @@ pub(crate) struct World {
+     lanes: [Lane; MAX_LANES],
+     busy: Locked<[Option<(SessionId, u32)>; BUSY_SESSIONS]>,
+     staged_lanes: Locked<[Option<StagedLane>; MAX_LANES]>,
++    /// VFS-SESSION1: backend ADMIN SEND capabilities staged per prefix, taken at commit.
++    staged_admins: Locked<[Option<StagedLane>; MAX_LANES]>,
+     /// The SEND capability for VFS's own endpoint (0 until the administrator gave it).
+     pub self_send: AtomicU64,
+     pub admin_recv: Option<u64>,
+     generation: AtomicU64,
++    /// The dispatcher's [`Stage`], opcode and since when (for the stall watchdog).
++    disp_stage: AtomicU32,
++    disp_op: AtomicU32,
++    disp_since: AtomicU64,
+ }
+ 
+ impl World {
+@@ -208,12 +222,23 @@ impl World {
+             lanes: [const { Lane::new() }; MAX_LANES],
+             busy: Locked::new([None; BUSY_SESSIONS]),
+             staged_lanes: Locked::new([None; MAX_LANES]),
++            staged_admins: Locked::new([None; MAX_LANES]),
+             self_send: AtomicU64::new(0),
+             admin_recv,
+             generation: AtomicU64::new(1),
++            disp_stage: AtomicU32::new(0),
++            disp_op: AtomicU32::new(0),
++            disp_since: AtomicU64::new(0),
+         }
+     }
+ 
++    /// Record where the dispatcher is (for the stall watchdog; two relaxed stores and a clock read).
++    pub(crate) fn note_dispatcher(&self, stage: Stage, op: u16) {
++        self.disp_stage.store(stage as u32, SeqCst);
++        self.disp_op.store(op as u32, SeqCst);
++        self.disp_since.store(lane_now_ns(), SeqCst);
++    }
++
+     /// The lane serving `instance`: its own, or lane 0.
+     pub(crate) fn lane_of(&self, instance: u64) -> usize {
+         for (i, lane) in self.lanes.iter().enumerate().skip(1) {
+@@ -276,6 +301,37 @@ impl World {
+             })
+     }
+ 
++    /// Record a backend ADMIN SEND capability the administrator staged for `prefix`.
++    pub(crate) fn stage_admin(&self, prefix: &[u8], cap: u64) -> bool {
++        if prefix.len() > 32 {
++            return false;
++        }
++        let mut p = [0u8; 32];
++        p[..prefix.len()].copy_from_slice(prefix);
++        self.staged_admins
++            .with_lock(|s| match s.iter_mut().find(|x| x.is_none()) {
++                Some(slot) => {
++                    *slot = Some(StagedLane {
++                        prefix: p,
++                        len: prefix.len(),
++                        reply_ep: cap,
++                    });
++                    true
++                }
++                None => false,
++            })
++    }
++
++    /// After `prefix` was committed: the backend ADMIN SEND capability staged for it, if any.
++    pub(crate) fn take_staged_admin(&self, prefix: &[u8]) -> Option<u64> {
++        self.staged_admins.with_lock(|s| {
++            let slot = s
++                .iter_mut()
++                .find(|x| matches!(x, Some(l) if &l.prefix[..l.len] == prefix))?;
++            slot.take().map(|l| l.reply_ep)
++        })
++    }
++
+     /// After `prefix` was committed as `instance`: start the lane staged for it, if any. Returns
+     /// the lane index.
+     pub(crate) fn start_lane_for(&'static self, prefix: &[u8], instance: u64) -> Option<usize> {
+@@ -331,6 +387,7 @@ pub(crate) fn admit(world: &World, lane: usize, mut job: Job) -> Admission {
+ 
+ /// Perform every reply a lane posted (the dispatcher's half of the outbox).
+ pub(crate) fn drain_outboxes(world: &World) {
++    world.note_dispatcher(Stage::Draining, 0);
+     for l in &world.lanes {
+         let posted = l.outbox.with_lock(|o| match *o {
+             Outbox::Posted { cap, msg } => Some((cap, msg)),
+@@ -436,6 +493,42 @@ fn session_alive(s: SessionId) -> Option<bool> {
+     }
+ }
+ 
++/// Where a lane or the dispatcher is, for the stall watchdog's report.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++#[repr(u32)]
++pub(crate) enum Stage {
++    /// A lane waiting for a job / the dispatcher in its receive.
++    Idle = 0,
++    /// Working on a job or request without a system call that waits.
++    Working = 1,
++    /// A lane's backend call is sent and its blocking receive is waiting for the reply.
++    BackendCall = 2,
++    /// A lane's reply is posted; the wake is not yet delivered.
++    Posted = 3,
++    /// A lane's wake is delivered; waiting for the dispatcher's drain.
++    Woken = 4,
++    /// The dispatcher is performing posted replies.
++    Draining = 5,
++}
++
++impl Lane {
++    fn note(&self, stage: Stage, op: u16) {
++        self.stage.store(stage as u32, SeqCst);
++        self.stage_op.store(op as u32, SeqCst);
++        self.stage_since.store(lane_now_ns(), SeqCst);
++    }
++}
++
++/// How long a lane waits for its backend's reply before it reports the wait (and again each time).
++const LANE_WAIT_REPORT_NS: u64 = 2_000_000_000;
++
++fn lane_now_ns() -> u64 {
++    yarm_user_rt::syscall::clock_gettime(1)
++        .ok()
++        .and_then(|t| t.as_ns())
++        .unwrap_or(0)
++}
++
+ // ── a lane ──────────────────────────────────────────────────────────────────────────────────
+ 
+ struct LaneIo {
+@@ -459,6 +552,8 @@ impl RouterIo for LaneIo {
+             backend.instance,
+             self.lane
+         );
++        self.world.lanes[self.lane].note(Stage::BackendCall, request.opcode);
++        let call_t0 = lane_now_ns();
+         // SAFETY: VFS's backend capability and this lane's own reply endpoint.
+         if let Err(err) =
+             unsafe { yarm_user_rt::syscall::ipc_call(backend.cap, self.reply_ep, request) }
+@@ -472,8 +567,23 @@ impl RouterIo for LaneIo {
+             return CallResult::NotDelivered;
+         }
+         super::service::vp1_note(super::service::Vp1Event::BackendRecv);
++        // A blocking receive, never a timed one: a receive deadline on the reply endpoint is the
++        // kernel's deadline for the reply itself (it settles the record), so a bounded wait here
++        // would abandon a slow backend's answer.
+         // SAFETY: this lane's own reply endpoint; only this thread receives on it.
+-        match unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply_ep) } {
++        let got = unsafe { yarm_user_rt::syscall::ipc_recv_v2(self.reply_ep) };
++        self.world.lanes[self.lane].note(Stage::Working, request.opcode);
++        let call_ns = lane_now_ns().saturating_sub(call_t0);
++        if call_ns >= SLOW_CALL_NS {
++            yarm_user_rt::user_log!(
++                "VFS_BACKEND_SLOW lane={} op={} ms={} instance={}",
++                self.lane,
++                request.opcode,
++                call_ns / 1_000_000,
++                backend.instance
++            );
++        }
++        match got {
+             Ok(Some(received)) => {
+                 vfs_trace!(
+                     "VFS_BACKEND_REPLY op={} len={} sender_tid={} transferred_cap={} lane={}",
+@@ -504,6 +614,7 @@ impl RouterIo for LaneIo {
+     fn reply_client(&mut self, reply_cap: u64, reply: &Message) -> bool {
+         let l = &self.world.lanes[self.lane];
+         let mut seen = l.outbox_word.load(SeqCst);
++        l.note(Stage::Posted, reply.opcode);
+         l.outbox.with_lock(|o| {
+             *o = Outbox::Posted {
+                 cap: reply_cap,
+@@ -518,6 +629,8 @@ impl RouterIo for LaneIo {
+         // dispatcher has already drained it on another message's account. A lost wake would
+         // otherwise park this lane, and the client, until some other message arrived.
+         let mut woken = wake.is_none() || self_send == 0;
++        let posted_at = lane_now_ns();
++        let mut woken_at = posted_at;
+         loop {
+             let done = l.outbox.with_lock(|o| match *o {
+                 Outbox::Done(ok) => {
+@@ -527,6 +640,7 @@ impl RouterIo for LaneIo {
+                 _ => None,
+             });
+             if let Some(ok) = done {
++                l.note(Stage::Working, reply.opcode);
+                 return ok;
+             }
+             if !woken {
+@@ -535,7 +649,11 @@ impl RouterIo for LaneIo {
+                     let r =
+                         unsafe { yarm_user_rt::syscall::ipc_send_timeout_ticks(self_send, m, 1) };
+                     match r {
+-                        Ok(()) => woken = true,
++                        Ok(()) => {
++                            woken = true;
++                            woken_at = lane_now_ns();
++                            l.note(Stage::Woken, reply.opcode);
++                        }
+                         Err(err) => {
+                             let n = l.counters.with_lock(|c| {
+                                 c.wake_retries += 1;
+@@ -554,12 +672,28 @@ impl RouterIo for LaneIo {
+                 }
+                 continue;
+             }
+-            let _ = yarm_user_rt::syscall::futex_wait(
++            // Bounded: a wake reported delivered must be answered by the dispatcher's drain. If
++            // the reply is still posted after the bound, the wake was lost — report it (always-on,
++            // rare) and send another.
++            let r = yarm_user_rt::syscall::futex_wait_timeout(
+                 l.outbox_word.as_ptr(),
+                 seen,
+                 FutexScope::Private,
++                core::time::Duration::from_nanos(LANE_WAIT_REPORT_NS),
+             );
+             seen = l.outbox_word.load(SeqCst);
++            let still_posted = l.outbox.with_lock(|o| matches!(*o, Outbox::Posted { .. }));
++            if still_posted && lane_now_ns().saturating_sub(woken_at) >= LANE_WAIT_REPORT_NS {
++                yarm_user_rt::user_log!(
++                    "VFS_LANE_WAKE_LOST lane={} posted_ms={} woken_ms={} wait={:?}",
++                    self.lane,
++                    (lane_now_ns() - posted_at) / 1_000_000,
++                    (lane_now_ns() - woken_at) / 1_000_000,
++                    r.map(|_| ())
++                );
++                woken = false;
++                l.note(Stage::Posted, reply.opcode);
++            }
+         }
+     }
+ 
+@@ -600,10 +734,12 @@ fn lane_loop(world: &'static World, lane: usize) -> ! {
+             j
+         });
+         let Some(job) = job else {
++            l.note(Stage::Idle, 0);
+             let _ =
+                 yarm_user_rt::syscall::futex_wait(l.job_word.as_ptr(), seen, FutexScope::Private);
+             continue;
+         };
++        l.note(Stage::Working, job.msg.opcode);
+         match job.kind {
+             // A job admitted for a mount instance this lane no longer serves (the mount was
+             // replaced between admission and now) is refused BUSY without touching any backend:
+@@ -703,9 +839,115 @@ extern "C" fn lane_body() -> ! {
+     LANE_STARTED.fetch_add(1, SeqCst);
+     let _ = yarm_user_rt::syscall::futex_wake(LANE_STARTED.as_ptr(), 1, FutexScope::Private);
+     // SAFETY: the dispatcher leaked `World` for the life of the process before starting a lane.
++    if lane == WATCHDOG_INDEX {
++        // SAFETY: as for a lane.
++        watchdog_loop(unsafe { &*world })
++    }
+     lane_loop(unsafe { &*world }, lane)
+ }
+ 
++const WATCHDOG_INDEX: usize = usize::MAX - 1;
++const STALL_REPORT_NS: u64 = 3_000_000_000;
++/// The watchdog's period. Longer than the report threshold, so a stall is reported (with the
++/// stage it is stuck in) before the watchdog's own next wake-up could perturb it.
++const WATCHDOG_PERIOD_NS: u64 = 5_000_000_000;
++/// A backend call slower than this is reported when it returns (always-on, rare).
++const SLOW_CALL_NS: u64 = 500_000_000;
++static mut WATCHDOG_STACK: [u8; 16 * 1024] = [0; 16 * 1024];
++static mut WATCHDOG_TLS: [u8; 256] = [0; 256];
++static WATCHDOG_SLEEP: AtomicU32 = AtomicU32::new(0);
++
++/// VFS-SESSION1 diagnostics: a thread that never touches IPC. Once a second it looks at every
++/// running lane's stage and the dispatcher's; a non-idle stage held for 3 s is reported once
++/// (always-on, rare: it fires only when a request is stuck), with the dispatcher's stage beside
++/// it, so a stall names where the request sits.
++pub(crate) fn spawn_watchdog(world: &'static World) -> bool {
++    LANE_START_WORLD.store(world as *const World as usize, SeqCst);
++    LANE_START_INDEX.store(WATCHDOG_INDEX, SeqCst);
++    let before = LANE_STARTED.load(SeqCst);
++    // SAFETY: the watchdog's own static stack and TLS, used by no one else; it never exits.
++    let (stack, tls) = unsafe {
++        (
++            core::ptr::addr_of_mut!(WATCHDOG_STACK) as usize,
++            core::ptr::addr_of_mut!(WATCHDOG_TLS) as usize,
++        )
++    };
++    let top = (stack + 16 * 1024) & !0xF;
++    // SAFETY: a valid entry and a writable stack that outlives the thread.
++    match unsafe { yarm_user_rt::syscall::spawn_thread(tls, top, lane_entry()) } {
++        Ok(_) => {}
++        Err(err) => {
++            yarm_user_rt::user_log!("VFS_WATCHDOG_SPAWN_FAIL err={:?}", err);
++            return false;
++        }
++    }
++    while LANE_STARTED.load(SeqCst) == before {
++        let _ =
++            yarm_user_rt::syscall::futex_wait(LANE_STARTED.as_ptr(), before, FutexScope::Private);
++    }
++    true
++}
++
++fn watchdog_loop(world: &'static World) -> ! {
++    let mut reported = [0u64; MAX_LANES];
++    let mut disp_reported = 0u64;
++    loop {
++        let _ = yarm_user_rt::syscall::futex_wait_timeout(
++            WATCHDOG_SLEEP.as_ptr(),
++            0,
++            FutexScope::Private,
++            core::time::Duration::from_nanos(WATCHDOG_PERIOD_NS),
++        );
++        let now = lane_now_ns();
++        let ds = world.disp_stage.load(SeqCst);
++        let dsince = world.disp_since.load(SeqCst);
++        let dop = world.disp_op.load(SeqCst);
++        let mut any = false;
++        for (i, l) in world.lanes.iter().enumerate() {
++            if l.reply_ep.load(SeqCst) == 0 {
++                continue;
++            }
++            let st = l.stage.load(SeqCst);
++            let since = l.stage_since.load(SeqCst);
++            if st == Stage::Idle as u32 || now.saturating_sub(since) < STALL_REPORT_NS {
++                continue;
++            }
++            if reported[i] == since {
++                continue;
++            }
++            reported[i] = since;
++            any = true;
++            let (queued, running) = l.queue.with_lock(|q| (q.len, q.running.is_some()));
++            yarm_user_rt::user_log!(
++                "VFS_STALL lane={} stage={} op={} age_ms={} queued={} running={} outbox_word={} disp_stage={} disp_op={} disp_age_ms={}",
++                i,
++                st,
++                l.stage_op.load(SeqCst),
++                now.saturating_sub(since) / 1_000_000,
++                queued,
++                running as u8,
++                l.outbox_word.load(SeqCst),
++                ds,
++                dop,
++                now.saturating_sub(dsince) / 1_000_000
++            );
++        }
++        if !any
++            && ds != Stage::Idle as u32
++            && now.saturating_sub(dsince) >= STALL_REPORT_NS
++            && disp_reported != dsince
++        {
++            disp_reported = dsince;
++            yarm_user_rt::user_log!(
++                "VFS_STALL_DISPATCHER stage={} op={} age_ms={}",
++                ds,
++                dop,
++                now.saturating_sub(dsince) / 1_000_000
++            );
++        }
++    }
++}
++
+ // The kernel starts a thread with its 16-byte-aligned stack top in `rsp`; a Rust function on
+ // x86_64 expects `rsp ≡ 8 mod 16` (entered by a `call`), so this trampoline makes that call.
+ #[cfg(target_arch = "x86_64")]
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/vfs/locked.rs b/crates/yarm-control-plane-servers/src/control_plane/vfs/locked.rs
+index 322c0fb3..ee01f976 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/vfs/locked.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/vfs/locked.rs
+@@ -29,8 +29,31 @@ impl<T> Locked<T> {
+         }
+     }
+ 
++    #[track_caller]
+     pub(crate) fn with_lock<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+-        self.mutex.lock();
++        // Bounded slices: a lock held for seconds is a defect (critical sections never wait), so
++        // the wait is reported with the waiter's call site (always-on, rare).
++        // Without a clock (hosted tests) the bounded wait cannot be armed: fall back to the
++        // plain lock, which is uncontended there.
++        let mut waited = 0u32;
++        loop {
++            match self.mutex.lock_timeout(core::time::Duration::from_secs(2)) {
++                yarm_user_rt::futex_sync::LockOutcome::Acquired => break,
++                yarm_user_rt::futex_sync::LockOutcome::Failed(_) => {
++                    self.mutex.lock();
++                    break;
++                }
++                yarm_user_rt::futex_sync::LockOutcome::TimedOut => {}
++            }
++            waited += 1;
++            let at = core::panic::Location::caller();
++            yarm_user_rt::user_log!(
++                "VFS_LOCK_WAIT at={}:{} waited_s={}",
++                at.file().rsplit('/').next().unwrap_or(""),
++                at.line(),
++                waited * 2
++            );
++        }
+         // SAFETY: the mutex is held until after `f` returns; see the type's contract.
+         let r = f(unsafe { &mut *self.value.get() });
+         self.mutex.unlock();
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs b/crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs
+index 10816b27..c461c7a7 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs
+@@ -442,6 +442,17 @@ fn drain_mount_admin_endpoint(
+             );
+             continue;
+         }
++        if m.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_ADMIN {
++            let staged = cap.is_some_and(|c| world.stage_admin(m.as_slice(), c));
++            yarm_user_rt::user_log!(
++                "VFS_MOUNT_STAGE_ADMIN sender_tid={} prefix={} admin_send={} staged={}",
++                m.sender_tid.0,
++                alloc::string::String::from_utf8_lossy(m.as_slice()),
++                cap.unwrap_or(0),
++                staged as u8
++            );
++            continue;
++        }
+         if m.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_MOUNT_STAGE_LANE {
+             let staged = cap.is_some_and(|c| world.stage_lane(m.as_slice(), c));
+             yarm_user_rt::user_log!(
+@@ -679,6 +690,16 @@ pub(crate) fn commit_mount(
+                 table.len(),
+                 instance
+             );
++            if let Some(admin_send) = world.take_staged_admin(prefix) {
++                let recorded = world.router.set_backend_admin(instance, admin_send);
++                yarm_user_rt::user_log!(
++                    "VFS_MOUNT_BACKEND_ADMIN prefix={} instance={} admin_send={} recorded={}",
++                    prefix_str,
++                    instance,
++                    admin_send,
++                    recorded as u8
++                );
++            }
+             if world.self_send.load(core::sync::atomic::Ordering::SeqCst) != 0
+                 && let Some(lane) = world.start_lane_for(prefix, instance)
+             {
+@@ -882,6 +903,7 @@ pub fn run() {
+     );
+ 
+     loop {
++        world.note_dispatcher(super::lanes::Stage::Idle, 0);
+         // Receive client request; recv_v2 opcode/payload are sourced from kernel
+         // out-meta decode (no userspace raw-lane/opcode-prefix heuristics).
+         let received = match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
+@@ -891,6 +913,7 @@ pub fn run() {
+                 continue;
+             }
+         };
++        world.note_dispatcher(super::lanes::Stage::Working, received.message.opcode);
+         let Some(client_reply_cap) = received.reply_cap else {
+             // A lane's wake (from one of VFS's own threads) or a stray send: either way the
+             // outboxes are drained below.
+@@ -958,6 +981,7 @@ pub fn run() {
+                     && super::lanes::spawn_lane(world, 0, backend_reply_recv_cap)
+                 {
+                     lanes_running = true;
++                    let _ = super::lanes::spawn_watchdog(world);
+                     yarm_user_rt::user_log!(
+                         "VFS_DISPATCH_MODE mode=lanes lane0_reply_ep={} self_send={}",
+                         backend_reply_recv_cap,

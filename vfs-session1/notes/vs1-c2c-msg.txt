@@ -1,0 +1,20 @@
+VFS-SESSION1 (2c/3): keep the broad-lock census and VS1 scope guards exact
+
+The serial integration suite on 2b found three guards stale:
+
+- tests/broad_lock_census_guard.rs counts every `.with(|` as a broad
+  SharedKernel acquisition. VFS's `Locked<T>::with` (a user-space futex
+  mutex in the VFS process, not a kernel lock) matched it 59 times. The
+  method is renamed `with_lock`, so the census again counts only what it
+  is about; no kernel callsite changed.
+- tests/vfs_perf_scope.rs pinned the benchmark's extra image-11
+  instances at 4; checkpoint 2 adds two (mount B's lane witness clients),
+  so the pin is 6.
+- tests/vs1_console_quiet_scope.rs allowed only sync-quiet to build the
+  quiet console. The sync-router control is now sync-quiet plus its one
+  control feature; the guard accepts exactly that shape for nc-* control
+  profiles (sync-quiet plus a single vfs-nc-*/vfs-session-nc-* feature)
+  and still refuses the quiet console anywhere else.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

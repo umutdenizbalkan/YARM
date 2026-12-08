@@ -1,0 +1,1 @@
+dev12 nc-f16-leak: CONTROL DETECTED as intended (rule F16): with the repair off, VFS's CNode grew (16 slots vs 11) and the kernel freed 0 dead reply slots for the abandoned replies.

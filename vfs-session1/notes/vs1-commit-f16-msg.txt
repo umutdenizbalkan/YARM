@@ -1,0 +1,53 @@
+VFS-SESSION1 (2a/3): free the replier's dead reply capability on a refused NR 7 (F16)
+
+Prerequisite of the bounded VFS dispatch. Finding F16: a reply refused because
+its record is settled (the caller's deadline, the caller's exit, an endpoint
+destruction) left the reply capability in the replier's CNode for the replier's
+lifetime, and no user syscall could remove it (NR 22 takes MemoryObjects only).
+A server that answers abandoned requests - VFS after a client times out or
+exits - lost one CNode slot per abandoned request.
+
+The refusal now frees that slot, and only that slot:
+
+* the dead predicate (`reply_incarnation_dead`, defs.rs) is exactly: slot
+  vacant, slot recycled under another generation, or record Consumed or
+  Cancelled. Available and Reserved (an in-flight transaction may restore it)
+  are live and free nothing;
+* the removal is the successful reply's own exact `fast_revoke_reply_slot`
+  (slot generation equal to the CapId's AND the slot names this Reply object),
+  so a recycled slot or an already-freed one is never touched and a repeat is
+  a no-op;
+* the refusal itself is unchanged (same error, record/caller/terminal
+  untouched). A second reply on the freed capability is refused
+  InvalidCapability, as a reply after a successful one already is.
+
+Paths fixed:
+* split NR 7, DIRECT3-CAP-FINAL section 7 pre-lock refusal (record not externally
+  invokable): `nr7_reclaim_dead_reply_slot` after the refusal line;
+* split NR 7, declined transaction settled as `authority_settled`: the same
+  helper after `nr7_settle_declined_transaction` (it frees nothing for a
+  disposition that left the record live);
+* broad `ipc_reply`, `resolve_reply_index` -> StaleCapability:
+  `KernelState::reclaim_dead_reply_slot`.
+Not changed: a reply whose capability does not resolve as a Reply
+(ReplyCapUnresolved) has no object identity to free.
+
+Lock order (split): rank 3 read, then rank 2 / rank 4 in sequence
+(task_cnode_split), then rank 4 alone (revoke_reply_authority_slot_split);
+never nested. Counter DEAD_REPLY_SLOTS_RECLAIMED; marker
+IPCREPLY_DEAD_SLOT_RECLAIMED route=split|broad.
+
+Evidence (hosted): vs1_f16_dead_reply_slot (6 tests: the predicate, a refusal
+after caller exit frees the slot, 64 abandoned requests leave the replier flat,
+a live record is never freed, a stale CapId never frees the slot that reused
+its index, both routes call through the predicate); the closure guard lists the
+new helper. The same 64-request reproducer on the unrepaired base leaks 64
+slots. STORAGE-TRANSPORT1's grader accounted one leaked slot per
+VIRTIO_BLK_REPLY_REFUSED; it now requires one freed slot per refusal (rule F16)
+and a flat block-service CNode.
+
+Negative control `vfs-nc-f16-leak` (default off, kernel only): keeps the dead
+slot, the behaviour before this commit.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

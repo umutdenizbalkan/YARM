@@ -1,0 +1,3 @@
+a24505324def13b77dbbbd1c6625368f555d20ddddb0c32ad42539d6e9d04cac  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-1/N_nc-sync-router_x86_64/boot.log
+86a9e2d1f1f778aefa9393f3e8445b6ccb0d08414ab3e0244f95ee88ce0487c1  build-x86_64/kernel_boot.elf
+22610efe5a9183b9d1e9515b7188c47983501b434499635a5eba7215e03ce905  build-x86_64/initramfs-core.cpio

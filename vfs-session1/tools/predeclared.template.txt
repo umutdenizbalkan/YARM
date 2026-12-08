@@ -1,0 +1,58 @@
+VFS-SESSION1 qualification — predeclared before any qualification boot
+=======================================================================
+
+Candidate: @CANDIDATE@ (branch wip/vfs-session1), parent chain from 34522275 (ABI v16).
+Runner: scripts/vs1_qual.sh sha256 @RUNNER_SHA@ (copied into the evidence pack).
+Grader: scripts/grade-vfs-perf.py sha256 @GRADER_SHA@; smoke: scripts/qemu-vfs-perf-smoke.sh sha256 @SMOKE_SHA@.
+
+Platform
+- QEMU TCG, -smp 2, strict (QEMU_SMOKE_STRICT=1), on the session's x86_64 host. Ports: x86_64,
+  aarch64, riscv64.
+- Clock: the guest's CLOCK_MONOTONIC (NR clock_gettime), read by each client around each operation.
+- CPU placement: the kernel's home-CPU placement; nothing is pinned by the benchmark. Two CPUs.
+- Timing overhead: two clock reads per sample (reported by the CAL phase of each boot).
+
+Order (one step at a time; nothing else runs on the host while a measurement boots)
+1. Hosted: fmt; kernel lib (--test-threads=1); integration tests; crate libs (user-rt, fs-servers
+   incl. vfs-perf-witness and vfs-session-nc-no-generation regio, ipc-abi, driver-servers incl.
+   storage-transport-witness, control-plane); control-plane feature checks; scope tests (vfs_perf,
+   console quiet, riscv census, d2 checker, aarch64 reply grader, focused kernel guards); grader and
+   checker self-tests; contract/boundary gates; shell syntax.
+2. Per port, in this order: default image build and strict core smoke (D2 included); P1 quiet,
+   P2 verbose, P3 quiet, P4 verbose (sync-quiet / sync-verbose profiles, interleaved); controls
+   nc-sync-router, nc-f16-leak, nc-direct-relay; x86_64 only: nc-direct-bytes, nc-direct-nogen,
+   nc-console-leak, nc-trace-leak, nc-wrong-bytes; regressions W_st1 (storage transport), W_life
+   (grant lifetime), W_fd (fd isolation), W_1b (authorized mount, driver_manager launch).
+
+Paired comparisons (predeclared; interleaved within one run, per port)
+- C-1 console: sync verbose (P2, P4) vs sync quiet (P1, P3): per kind (STATX, OPEN+CLOSE, READ
+  4 KiB) p50/p99 latency, ops/s, bytes/s; ranges over the two boots of each mode; sample counts.
+- C-2 path: within each quiet boot, the SWEEP: relay through VFS vs direct inline vs registered
+  (amortized, one registration) vs registered (per operation), sizes 103/104/105/512/4096/8192
+  bytes, 32 iterations each; p50/p99, ops/s, bytes/s; copy counts.
+- OPEN, registration, warm I/O and teardown are accounted separately (VS1_D_* lines).
+
+Pass criteria (each live benchmark boot)
+- VFS_PERF_GRADE result=ok: PERF1 rules, CONSOLE (quiet: effective mode, emitted/dropped records,
+  residual output recorded), PROGRESS/PROGRESS_FORM (A held, and A's queue full with VFS's sender
+  provably in NR 6, while B completes STATX and a fresh OPEN; recovery), F16 (abandoned replies
+  leave VFS's CNode flat), TRUNCATED, TRACE, DIRECT, D_SEMANTICS, D_FAILURES, SWEEP.
+- Core smoke strict pass with D2.
+
+Controls (each must FAIL its named rule, for its intended reason, and pass the others it should)
+- nc-sync-router  -> PROGRESS  (synchronous router: B blocked behind A)
+- nc-f16-leak     -> F16       (dead reply slots kept)
+- nc-direct-relay -> DIRECT    (file bytes relayed through VFS)
+- nc-direct-bytes -> DIRECT    (wrong bytes detected against the shadow)
+- nc-direct-nogen -> D_FAILURES (stale registration honoured)
+- nc-console-leak -> CONSOLE; nc-trace-leak -> TRACE; nc-wrong-bytes -> BYTES (PERF1's controls)
+
+Dispositions
+- Every failed or aborted step keeps its logs and gets a DISPOSITION.txt; nothing is rerun in
+  place. A rerun is a new run directory, named, with the reason.
+
+Live vs hosted vs source claims
+- Live: everything graded from boot logs above.
+- Hosted: ramfs::session tests (threads, fork, backend replacement, close during transfer),
+  regio, router vs1_ tests, VS1-K1 kernel tests.
+- Source: guards (census, scope, VS1-K1 lane guard).

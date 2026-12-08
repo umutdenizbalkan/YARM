@@ -1,0 +1,1 @@
+hangE3: pass (5 s stall watchdog + lane-0 slow-call log + full-queue bound anchored at the fill; kernel WITHOUT the VS1-K1 repair). full_b passes with the new bound.

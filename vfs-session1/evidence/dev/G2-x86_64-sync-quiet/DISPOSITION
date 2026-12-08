@@ -1,0 +1,1 @@
+G2-x86_64: pass (strict SMP2, sync-quiet). The final candidate tree: 2e (VS1-K1, kernel and runtime halves) + 2f + C3 without diagnostics. No VFS_BACKEND_REPLY_RECV_FAIL, no malformed completion. Quiet image: core-smoke rc recorded (1), not graded.

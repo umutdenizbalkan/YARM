@@ -1,0 +1,55 @@
+VFS-SESSION1 (3i/3): the RISC-V census owes the benchmark image its witnesses' clients and parks
+
+Smoke, obligation checker and census test only; no image change.
+
+The RISC-V core smoke reconciles every split dispatch of a benchmark
+image against VFS-PERF1's workload:
+- nine NR 29 (the core five, mount B, three clients);
+- NR 6 only on the deliver route;
+- no parked call;
+- no fork, no exit.
+
+VFS-SESSION1's witnesses add, each by design:
+- the exit round's two clients and the direct witness's exit-test
+  client, each spawned from image 11 and then exited (one NR 29 and one
+  NR 16 each);
+- one call per full-queue repetition, by VFS's lane to the stalled mount,
+  parked on its full endpoint (`IPCCALL_PARK_SPLIT_PUBLISHED`, NR 6
+  `result=post_work_committed finalized=0`; NR 6 has no send timeout,
+  F18).
+
+A quiet image's core rc is not graded, so this surfaced only on the first
+verbose RISC-V benchmark boot to finish (dev k2dev5-riscv64-sync-verbose,
+3h). It failed three core checks:
+- SpawnFromMemoryObject 12, expected 9;
+- the perf obligations (12 spawns, 3 exits, 3 parks);
+- split dispatches outside the retired set (the exits).
+
+The census now derives the extra work from init's own lines and ties
+each item to it:
+- NR 29 owed is 4 + 2 per `VS1_ABANDON round=exit` + 1 per `VS1_D_EXIT`;
+  each named client (x_tid, y_tid, x_tid) is exactly one image-11 spawn;
+- the NR 16 dispatches are exactly one by each named client (outgoing=)
+  and join the sum only through those obligations;
+- parked calls number exactly the full-queue repetitions
+  (`VS1_FULL_D part=1`), each by a VFS thread (VFS_SRV_ENTRY /
+  VFS_LANE_START), with the NR 6 dispatches split exactly into
+  `finalized=1` (one per delivery) and `finalized=0` (one per park);
+- still no fork.
+A boot without those lines is graded exactly as before (the VFS-PERF1
+fixture still owes nine and no exit).
+
+Tests:
+- riscv64-workload-obligations self-test: 101 cases. The VFS-SESSION1
+  shape passes; a park by another thread, an extra park, a named client
+  that never exited, an exit by an unnamed process, a client from another
+  image and an unnamed exit each fail.
+- riscv_split_census
+  vs1_the_benchmark_image_owes_its_exited_clients_and_parked_sends:
+  nr29_owed=12 nr16=3 nr6=6, and four failing variants. The suite: 26
+  passed.
+- Regrade of the k2dev5 boot with the checker: result=ok exited=10015,
+  10016,10017 parks=3.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

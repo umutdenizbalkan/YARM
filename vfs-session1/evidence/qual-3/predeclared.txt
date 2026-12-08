@@ -1,0 +1,87 @@
+VFS-SESSION1 qualification qual-3 — predeclared before any qual-3 step
+=====================================================================
+
+Candidate: b1e2aa3e (branch wip/vfs-session1), parent chain from 34522275 (ABI v16).
+Supersedes qual-2 (candidate c290b5d6), which ran hosted, x86_64 and AArch64 in full (all OK) and
+RISC-V core, P1 and P3 (OK) and P2 verbose (FAILED: the exit round's unscaled 20 ms deadline; see
+qual-2/P2_verbose_strict_smp2_riscv64.DISPOSITION.txt), and was stopped during RISC-V P4
+(qual-2/STOPPED.DISPOSITION.txt). qual-2 superseded qual-1 (candidate 97975533). Commits since
+97975533:
+  74eabe56 VFS-SESSION1 (3b/3): grade the sync-router control's direct consequences
+  f5c93e82 VFS-SESSION1 (3c/3): NR 22 plans again when a neighbour's release moves its links (VS1-K2)
+  3424e9fc VFS-SESSION1 (3d/3): lifetime grader names VFS as a process
+  8a2cddfe VFS-SESSION1 (3e/3): fd and lifetime witnesses excuse and count the settled-reply line
+  2d2b71ea VFS-SESSION1 (3f/3): the AArch64 benchmark boot gets the smoke's own time bound
+  9f8227ed VFS-SESSION1 (3g/3): the benchmark smoke excuses, and the grader bounds, the abandoned callers' refusals
+  018e9af5 VFS-SESSION1 (3h/3): the witnesses' time bounds stretch in an instrumented image
+  b3067742 VFS-SESSION1 (3i/3): the RISC-V census owes the benchmark image its witnesses' clients and parks
+  c290b5d6 VFS-SESSION1 (3j/3): the full-queue witness reads VFS's parked send until it shows
+  b1e2aa3e VFS-SESSION1 (3k/3): the exit round's deadline and the witnesses' fixed waits stretch too
+qual-3 reruns every step on the new candidate: no result is carried forward from qual-1 or qual-2.
+
+Runner: vs1_qual.sh sha256 c4f92a923f754bf64e05af954b1505ce4a2904bb0d3effc2349e64646fc0928b (copied here). Same steps as qual-2; run with
+ARCHS="riscv64 aarch64 x86_64", so the port whose verbose images take longest and failed in qual-2
+runs first.
+Grader: scripts/grade-vfs-perf.py sha256 4c633b0cf73356dca41a0504971e78ea5e6f316d16ae8909ba581f983984580d
+Smoke: scripts/qemu-vfs-perf-smoke.sh sha256 5412ae64ae5cf50aa4547b04212b2659e5908fd1742a7eace275029753d5fbf5
+Lifetime grader: scripts/grade-vfs-lifetime-witness.py sha256 7fbca587cc40e9d038bf891a0580079749f136b25ce168178a468e427f8a7350
+fd grader: scripts/grade-vfs-fd-witness.py sha256 6572a9215fa42c01d511c00045a299e4c362fc3f1146391371b5cd056da19ebc
+RISC-V obligations: scripts/riscv64-workload-obligations.py sha256 d4f2d7c45e46013c272ddc7a80c6776663d7c23d0f6d3dd61a9edc958653143a
+Report: scripts/vfs-perf-report.py sha256 26076543771a5d0d9464213f9ae67b50872d198447dc20a21a4af6b5641bee0e (C-1); vs1-direct-report.py
+sha256 80f018fafcd003ef87f9a3a6141fdf4073c1e021a234c24f51a34cdc9591844c (C-2, copied here; unchanged since qual-1, written before any qual-2 boot).
+
+Benchmark files (sha256 at the candidate):
+1d4ebcddcad51c2de44241e037b17f280e40da8cb3bd3e72eb85f468e357a3a9  crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs
+e30918833fa59f805683ba8d621d40414b5b103997baa6bc5fb9303d12f5515e  crates/yarm-fs-servers/src/fs/ramfs/session_witness.rs
+7033953b594010134ab972a23f9a5f52f8f594e5a7025690c0faf23af75cea16  crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs
+00b107e9906fae1dac3f587208a7cb54073d9145fc9631f05727a5d0a3ac66a2  crates/yarm-control-plane-servers/src/control_plane/init/vs1_direct.rs
+
+Platform
+- QEMU TCG, -smp 2, strict (QEMU_SMOKE_STRICT=1), on the session's x86_64 host. Ports: x86_64,
+  aarch64, riscv64.
+- Clock: the guest's CLOCK_MONOTONIC, read by each client around each operation.
+- CPU placement: the kernel's home-CPU placement; nothing pinned. Two CPUs.
+- Timing overhead: two clock reads per sample (the CAL phase of each boot).
+
+Order (one step at a time; nothing else runs on the host while a qual-3 step runs: no builds, no
+packing, no other boots; only reading logs)
+1. Hosted (as qual-1, plus the VS1-K1/K2 named tests).
+2. Per port, in the order riscv64, aarch64, x86_64: default image build and strict core smoke (D2); P1 quiet, P2 verbose, P3 quiet,
+   P4 verbose (interleaved); controls nc-sync-router, nc-f16-leak, nc-direct-relay; x86_64 only:
+   nc-direct-bytes, nc-direct-nogen, nc-console-leak, nc-trace-leak, nc-wrong-bytes; regressions
+   W_st1, W_life, W_fd, W_1b.
+
+Paired comparisons (as qual-1)
+- C-1 console: sync verbose (P2, P4) vs sync quiet (P1, P3), per kind (STATX, OPEN+CLOSE, READ 4 KiB):
+  p50/p99, ops/s, bytes/s; ranges over the two boots of each mode; sample counts
+  (vfs-perf-report.py over P1-P4 samples.json).
+- C-2 path, quiet boots (P1, P3): the SWEEP, relay through VFS vs direct inline vs registered
+  (amortized) vs registered (per operation), 103/104/105/512/4096/8192 bytes, 32 iterations each;
+  ops/s pooled over the boots' windows, p50/p99 per-boot ranges, requests/payload/copies/maps per op
+  (vs1-direct-report.py); OPEN, registration, warm I/O and teardown accounted separately.
+
+Pass criteria
+- Each benchmark boot: VFS_PERF_GRADE result=ok (every rule of the grader above, REFUSED included);
+  a verbose image's core smoke strict pass with D2 (a quiet image's core rc is recorded, not graded).
+- In a verbose image the progress/abandon/direct witness bounds are stretched ×8 (time_scale=8);
+  the acceptance claims rest on the quiet images (time_scale=1).
+- Core smokes, regressions: their own strict pass.
+
+Controls (each must fail its named rule; nc-sync-router PROGRESS and nothing else; other rules a
+control fails are reported. Observed in qual-2: nc-direct-relay also fails D_SEMANTICS (the relayed
+semantic operations) on x86_64 and AArch64)
+- nc-sync-router -> PROGRESS; nc-f16-leak -> F16; nc-direct-relay -> DIRECT;
+  nc-direct-bytes -> DIRECT; nc-direct-nogen -> D_FAILURES; nc-console-leak -> CONSOLE;
+  nc-trace-leak -> TRACE; nc-wrong-bytes -> BYTES.
+
+Dispositions: every failed or aborted step keeps its logs and gets a DISPOSITION.txt; nothing is
+rerun in place; a rerun is a new named run.
+
+Live vs hosted vs source: as qual-1 (live = graded from boot logs; hosted = cargo test; source =
+guards).
+
+Interruptions: a step cut short by a container restart gets a DISPOSITION and is rerun, with every
+later step, in a new named run directory (qual-3r1, qual-3r2, ...) with the same runner, candidate,
+ARCHS and FROM=<that step>; steps already finished in qual-3 are not rerun.
+
+Written 2026-12-07T13:42:48Z, before any qual-3 step.

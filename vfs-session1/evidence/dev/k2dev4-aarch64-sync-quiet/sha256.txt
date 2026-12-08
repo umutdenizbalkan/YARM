@@ -1,0 +1,3 @@
+505eb60c8544b9722598766559f0873edd476e8a447eef5f12cab8b81e749a39  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev4-aarch64-sync-quiet/boot.log
+f8e4a5dc98d895df300359226aead542fd17669ac6af5bdebeb4bba5c5fb8c24  build-aarch64/yarm-aarch64.bin
+44a2c358d2358d10d99573cb0a41aed96c8879d80a201a4e4fd3aac26f497ed8  build-aarch64/initramfs-core.cpio

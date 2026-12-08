@@ -1,0 +1,1 @@
+hangF3: pass. Kernel WITH the VS1-K1 kernel half (queued NR 7 wakes a taken waiter through the undelivered-waiter wake), runtime half NOT yet; clean C3 (no diagnostics), full-queue bound at the fill.

@@ -1,0 +1,1 @@
+hang0: HUNG at boot during client spawns (PM's CLOSE op 11 via VFS lane 0 to initramfs: initramfs received it, PM never got the reply; no lane backend-wait line, so lane 0 held initramfs's reply; no failed-reply line). Same signature as c3dev3/dev4/dev6. Under investigation.

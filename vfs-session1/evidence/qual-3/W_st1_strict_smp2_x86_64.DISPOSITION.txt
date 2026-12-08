@@ -1,0 +1,13 @@
+W_st1_strict_smp2_x86_64 (qual-3, candidate b1e2aa3e) — INTERRUPTED by a container restart; no result.
+
+The step started at 23:38 UTC (its build finished and QEMU had logged ~135 KB of boot output) when
+the session's container restarted (uptime 0 at 23:39:28). The runner, its smoke and QEMU died with
+it; the step wrote no rc line to summary.txt. Its partial directory W_st1_x86_64/ is kept as is,
+ungraded.
+
+The step before it (N_nc-wrong-bytes_strict_smp2_x86_64, rc=0, control detected for BYTES) had
+finished, and its post-step compression completed: every .gz in its directory passes gzip -t.
+
+Disposition, as predeclared for interruptions: this step and every later step (W_st1, W_life,
+W_fd, W_1b on x86_64) run in qual-3r1 with the same runner, candidate b1e2aa3e, ONLY_ARCH=x86_64
+and FROM=W_st1_strict_smp2_x86_64. Steps already finished in qual-3 are not rerun.

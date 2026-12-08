@@ -1,0 +1,1 @@
+k2dev2-aarch64-nc-direct-relay (dev, 8a2cddfe) — no rc: the container restarted during this step (k2dev2.log has no line for it); the runner and QEMU were gone on resume. Not graded. Rerun as k2dev3.

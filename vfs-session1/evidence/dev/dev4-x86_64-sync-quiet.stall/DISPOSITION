@@ -1,0 +1,1 @@
+DISPOSITION: stalled at PM's OPENAT of ext4_srv through VFS lane 0 (the first lane job); stopped by hand after ~5 min idle. Under diagnosis with a verbose boot (dev5). Note: files outside the lane code were being edited while this image built.

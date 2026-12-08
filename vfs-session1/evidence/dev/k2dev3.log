@@ -1,0 +1,11 @@
+k2dev3 start 2026-12-07T00:38:57Z C=2d2b71ea63ed
+k2dev3-aarch64-nc-f16-leak rc=0 secs=740 free=5.5G
+k2dev3-aarch64-nc-direct-relay rc=0 secs=63 free=6.0G
+k2dev3-riscv64-W_life rc=0 secs=1246 free=5.7G
+k2dev3-riscv64-W_fd rc=0 secs=2078 free=5.6G
+k2dev3-riscv64-W_st1 rc=0 secs=137 free=5.9G
+k2dev3-riscv64-W_1b rc=0 secs=1735 free=5.5G
+k2dev3-riscv64-nc-sync-router rc=0 secs=182 free=5.8G
+k2dev3-riscv64-nc-f16-leak rc=0 secs=4906 free=4.8G
+k2dev3-riscv64-nc-direct-relay rc=0 secs=118 free=5.6G
+k2dev3 done 2026-12-07T03:45:56Z

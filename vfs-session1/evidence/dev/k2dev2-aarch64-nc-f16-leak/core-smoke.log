@@ -1,0 +1,69 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=81cf7fb4a23fa7f1cbe7ec1f7ee3f20e1a9242e30d9969f2a1f62a636b06c9e8 kernel_features=vfs-nc-f16-leak,vfs-perf-witness kernel_resolved_features=vfs-nc-f16-leak,vfs-perf-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-q/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=0 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=6b6ec5e364baf51c450af7eca4385dd44dda81eff332c1e20a82ec025866d92f initramfs_features=vfs-nc-f16-leak,vfs-perf-witness initramfs_compile_env=none source=clean:2ce87639a60251af9daa8f405a98967542707713 required=kernel=vfs-perf-witness,vfs-nc-f16-leak,initramfs=vfs-perf-witness,vfs-nc-f16-leak result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[err] aarch64 core: terminal idle marker never observed within 180s (hang?)
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected)
+[ok] U9-RX4: REPLY won the terminal of record_index=0 record_generation=1 (queued route, cap 65538) — commit=1 resume=1 one-shot revoked, no timeout win
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=35062)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=43427)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=35026)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: AArch64 queued-plain reply-cap + framing witness chain complete
+D2_PUBLISH_RACE_CHECK verdict=ok races=1 split=1 broad=0 recovered=1 defects=0 unverified=0 lost_records=0
+  race line=13608 tid=10007 route=split wait_gen=1 record=None sender=10006 recovered=1
+[ok] BAD / BOOT BLOCKERS: empty
+[ok] aarch64 Stage 195A: DebugLog split-dispatch live (NR 27 removed; queue-advancing Yield inert)
+[info] FAT smoke marker count: INIT_FAT_SPAWN_BEGIN=0
+[info] FAT smoke marker count: INIT_FAT_SPAWN_SKIPPED=1
+[info] FAT smoke marker count: INIT_FAT_SPAWN_OK=0
+[info] FAT smoke marker count: PM_IMAGE_ID_10_FAT_SRV=0
+[info] FAT smoke marker count: FAT_CONFIG_FOUND=0
+[info] FAT smoke marker count: FAT_BLOCK_BACKEND_STARTUP_CAP=0
+[info] FAT smoke marker count: FAT_MOUNT_READY=0
+[info] FAT smoke marker count: FAT_MOUNT_FAILED=0
+[info] FAT smoke marker count: VFS_MOUNT_REGISTER_FAT_OK=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_BEGIN=1
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_SKIPPED=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_OK=1
+[info] RAMFS smoke marker count: PM_IMAGE_ID_11_RAMFS_SRV=5
+[info] RAMFS smoke marker count: RAMFS_CONFIG_FOUND=0
+[info] RAMFS smoke marker count: RAMFS_CONFIG_DEFAULT=5
+[info] RAMFS smoke marker count: RAMFS_MOUNT_READY=5
+[info] RAMFS smoke marker count: RAMFS_MOUNT_FAILED=0
+[info] RAMFS smoke marker count: VFS_MOUNT_REGISTER_RAMFS_OK=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_BEGIN=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_SKIPPED=0
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_OK=1
+[info] EXT4 smoke marker count: PM_IMAGE_ID_12_EXT4_SRV=1
+[info] EXT4 smoke marker count: EXT4_SRV_READY=2
+[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled
+[warn] boot shell and init-server markers not detected (status=124)
+[info] last 20 log lines from /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev2-aarch64-nc-f16-leak/boot.log
+YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10008
+YARM_LOCK_SPLIT_IPC_RECV nr=2 phase=cap_plan result=ok endpoint_idx=22
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+YARM_SPLIT_RECV_PROBE step=outcome result=fallback
+IPC_RECV_ENTER tid=10008 cap=65543
+YARM_RECV_CORE_ADAPTER kind=legacy_full_path is_kernel_task=false
+IPC_RECV_AFTER_CAP_OK tid=10008 cap=65543 endpoint=Endpoint { index: 22, generation: 1 }
+SCHED_BLOCK tid=10008
+D2_RECV_WAITER_TASK_BLOCKED tid=10008 wait_gen=6578
+IPC_RECV_BLOCKED_STATE_SAVE tid=10008 cap=65543 payload_ptr=0x47c040 payload_len=130 meta_ptr=0x47bfc0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=22 tid=10008 asid=6 recv_cap=65543
+D2_RECV_WAITER_PUBLISHED tid=10008
+IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=10008 caller_asid=6 record_index=6 record_generation=4824 replier_tid=10006 blocked_recv_generation=6578 finite_deadline=0 deadline_reserved=0 result=
+IPC_RECV_BLOCK_REGISTER endpoint=22 tid=10008
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10008 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10008 endpoint=22 wait_gen=6578 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=2 cpu=0 result=queue_advance_committed outgoing=10008 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOqemu-system-aarch64: terminating on signal 15 from pid 20433 (bash)

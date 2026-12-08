@@ -1,0 +1,4 @@
+[integrity] build-start=2026-12-02T16:45:00Z epoch=1796229900 commit=97975533200a15fd37834e39e42e1b2a65c2a83d out_dir=build-aarch64
+[info] building yarm/kernel_boot for targets/aarch64-yarm-none.json
+   Compiling compiler_builtins v0.1.160 (/root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/compiler-builtins/compiler-builtins)
+   Compiling core v0.0.0 (/root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core)

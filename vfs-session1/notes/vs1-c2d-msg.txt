@@ -1,0 +1,60 @@
+VFS-SESSION1 (2e/3): wake a receiver the queued NR 7 commit took (VS1-K1)
+
+Kernel prerequisite for VFS's lanes, isolated from the VFS changes so it
+can be reviewed and qualified on its own.
+
+The defect: NR 7's split route picks the queued mode when the caller has
+not yet armed its receive. A caller that published itself as its reply
+endpoint's waiter between that classification and the commit is taken
+out of the waiter table by the commit, which queues the reply in the same
+acquisition. The lane then "woke" it with a bare scheduler enqueue
+(`sr_enqueue_committed_receiver_split`, result discarded). That leaves
+the task Blocked, which the dispatcher refuses (BlockedUnfinalized), with
+nothing in its frame and no longer anyone's waiter, so nothing wakes it
+again: NR 7 returned Ok and the caller never receives the reply.
+
+Live, x86_64 SMP2, the VFS-SESSION1 benchmark image: about one boot in
+four or five hung at start-up. Every capture had VFS lane 0 (a non-main
+thread calling initramfs on the other CPU) still in its blocking receive
+on its reply endpoint after initramfs's reply had returned Ok
+(`VFS_STALL lane=0 stage=2`, initramfs's grant logged as delivered). The
+path is common to every split NR 7.
+
+The repair: the taken waiter is woken through the undelivered-waiter
+wake, the same owner the send side uses for the same race. The take-free
+half of `wake_waiter_for_endpoint_split` becomes
+`wake_taken_endpoint_waiter_split`. A recv-v2 waiter still blocked in
+that receive (exact tid and ASID) gets the canonical WouldBlock in its
+saved context, so its runtime receives again and finds the queued reply.
+`wake_tid_to_runnable_split` then makes it Runnable and places it. A
+failed wake is logged (`IPC_REPLY_QUEUED_WAKE_FAILED`).
+
+The runtime half. The user runtime did not honour "receive again":
+`ipc_recv_v2` turned WouldBlock into `Ok(None)`, and a reply waiter (VFS's
+lane) read that as "no reply" and abandoned its call. The reply then
+stayed queued and was received by the NEXT call: one live boot with the
+kernel half alone answered VFS's OPENAT with the previous CLOSE's
+completion, then each later call with the one before it. The blocking
+`ipc_recv_v2` (and `ipc_recv` through it) now receives again on
+WouldBlock, yielding between attempts as the server loops already did, and
+counts it (`RECV_UNDELIVERED_RETRIES`). It never returns `Ok(None)` now.
+The same contract already stood behind the send-side undelivered wake.
+Timed receives are unchanged: they fold WouldBlock into their timeout
+answer, and a zero-tick poll must still return.
+
+Tests (hosted):
+- vs1_k1_a_waiter_taken_by_the_queued_reply_commit_is_woken_with_would_block
+- vs1_k1_baseline_a_bare_enqueue_leaves_the_taken_receiver_blocked: the
+  defect's shape, kept as a reproducer.
+- vs1_k1_the_queued_reply_lane_wakes_through_the_undelivered_waiter_wake:
+  source guard.
+- yarm-user-rt vs1_k1_recv_again_tests: only WouldBlock receives again,
+  and the blocking receive never answers None (source).
+- u3_ordinary_cap_sender_wake's one-wake-body guard follows the moved
+  wake: still exactly three callers of the one body, and the take is
+  still under rank 3 before the wake.
+
+doc/KERNEL_UNLOCK_DEFERRED_DEFECTS.md records the defect and repair.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

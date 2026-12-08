@@ -1,0 +1,24 @@
+[vfs-perf] building aarch64 artifacts with vfs-perf-witness,vfs-nc-f16-leak
+[vfs-perf] booting QEMU -smp 2
+VFS_PERF trace_mode=off console_mode=verbose lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=36.6 bytes/s=0 p50=24559952 p99=51623472 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=381.3 user_log_lines/op=1.19 suppressed/op=0.0 console_lines/sample=429.0
+  statx n=3 samples=1152 ops/s=37.2 bytes/s=0 p50=76461968 p99=136439744 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=370.3 user_log_lines/op=1.18 suppressed/op=0.0 console_lines/sample=416.6
+  read  n=1 samples=384 ops/s=37.5 bytes/s=2402 p50=24409808 p99=47694320 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=390.7 user_log_lines/op=2.15 suppressed/op=0.0 console_lines/sample=445.7
+  read  n=3 samples=1152 ops/s=36.3 bytes/s=2325 p50=79193952 p99=133439264 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.993 console_lines/op=389.4 user_log_lines/op=2.20 suppressed/op=0.0 console_lines/sample=444.2
+  open  n=1 samples=384 ops/s=19.1 bytes/s=0 p50=24636256 p99=48157072 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=380.0 user_log_lines/op=1.66 suppressed/op=0.0 console_lines/sample=855.0
+  open  n=3 samples=768 ops/s=18.8 bytes/s=0 p50=76478752 p99=139276688 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.500 console_lines/op=374.3 user_log_lines/op=1.67 suppressed/op=0.0 console_lines/sample=842.1
+  cal   n=1 samples=256 ops/s=952.3 bytes/s=0 p50=514752 p99=1197296 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=24.3
+  close n=1 samples=384 ops/s=19.1 bytes/s=0 p50=23944592 p99=45061632 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=380.0 user_log_lines/op=1.66 suppressed/op=0.0 console_lines/sample=855.0
+  close n=3 samples=768 ops/s=18.8 bytes/s=0 p50=76248736 p99=144300144 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.500 console_lines/op=374.3 user_log_lines/op=1.67 suppressed/op=0.0 console_lines/sample=842.1
+  residual_by_source/op kernel=378.550 user:RAMFS_READ_OK=0.285 user:USER_RT_RECV_AFTER_SYSCALL=0.262 user:RAMFS_OPEN_OK=0.215 user:SUPERVISOR_CONTROL_WAIT_DONE=0.131 user:SUPERVISOR_TICK_ADVANCE=0.131 user:SUPERVISOR_EVENT_LOOP_TICK=0.131 user:SUPERVISOR_CONTROL_POLL_BEGIN=0.131
+[fail] CORE: core smoke rc=1
+[fail] SEAL: VP1_SEAL missing failed checks []
+[fail] COUNTS: r=2 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=cal n=1: no BEGIN/END
+[fail] BLOCK: rep=0: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] BLOCK: rep=1: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] BLOCK: rep=2: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] PROGRESS_FORM: 0 VS1_PROGRESS_BEGIN lines
+[fail] DIRECT: VS1_D_BEGIN/VS1_D_END missing (the direct witness did not run to its end)
+VFS_PERF_GRADE arch=aarch64 smp=2 trace=off console=verbose result=fail failures=9
+VFS_PERF_SMOKE arch=aarch64 smp=2 profile=nc-f16-leak result=fail control_detected=0 rule=F16 grade_rc=1

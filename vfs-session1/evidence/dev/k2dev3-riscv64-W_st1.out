@@ -1,0 +1,5 @@
+[storage-transport-witness] building riscv64 artifacts with storage-transport-witness
+[storage-transport-witness] booting QEMU -smp 2
+[storage-transport-witness] stopped qemu pid=17581 30s after ST1_WITNESS_DONE at 2026-12-07T01:50:04Z
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=ok failures=0
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=riscv64 smp=2 profile=witness result=ok

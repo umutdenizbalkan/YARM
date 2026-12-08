@@ -1,0 +1,83 @@
+VFS-SESSION1 (3/3): delegated RAMFS file sessions (inline + registered)
+
+An already-open RAMFS file's I/O goes from the client straight to the
+backend: no VFS hop, no VFS payload forward. Contract: doc/VFS.md §3.7.
+
+ABI (`yarm_ipc_abi::file_session_abi`, ABI v16, no new syscalls):
+- VFS_OP_OPEN_SESSION (40), VFS_OP_SESSION_ADMIN_REACH (41).
+- Backend VFS_BACKEND_OP_SESSION_OPEN (42) and VFS_BACKEND_OP_TRUST_VFS
+  (44).
+- Direct ops 0x4401..0x4413: inline READ/WRITE (24-byte header, at most
+  104 data bytes per frame), registered READ_REG/WRITE_REG (48-byte
+  DirectRegIo), CLOSE.
+- Session handles carry tag bit 63.
+- VFS_OP_MOUNT_STAGE_ADMIN (34) stages a mount's backend ADMIN SEND.
+
+Open, through VFS:
+- VFS routes and canonicalizes the path, reserves the client
+  descriptor, and asks the backend to open a session for the owner the
+  kernel names (NR 21 op 0: thread group and incarnation), never one the
+  client claims.
+- The backend trusts that request only from the VFS thread group init
+  named.
+- The session's backend handle sits in VFS's descriptor, so close, a
+  dead owner's reclaim and an OPEN rollback end it as an ordinary CLOSE.
+- The reply carries the descriptor, a SessionGrant (id, generation,
+  backend epoch, instance) and, when asked, a copy of VFS's SEND
+  capability to the backend.
+
+Authority, per request: `ramfs::session::DirectServer` authenticates
+every direct request through NR 21 op 0 on its reply capability. It
+serves the request only for the session's owner (thread group and
+incarnation), a live (id, generation) and the right held. Slot
+generations start from the instance's epoch (`first_generation`), so a
+replaced backend never honours an old grant. Threads of the owner share
+the session and its cursor (one OFD); a fork child is NOT_OWNER.
+
+Registered windows (ST1):
+- STORAGE-TRANSPORT1's ticketed `regio` protocol moves to
+  `yarm_fs_servers::common::regio`; drivers re-export it.
+- The owner obtains the backend's ADMIN SEND from VFS (only for the
+  holder of a session on that instance), registers an NR 13 object-mode
+  buffer, and transfers with full descriptors (session, registration
+  id/generation, request id, direction, window offset, length, file
+  offset).
+- The backend copies between the file and its own mapping: one copy, no
+  file bytes in IPC, no per-transfer map or unmap.
+- F15 access discipline: `&mut Window` per transfer, and unregister
+  consumes the window.
+- An owner's windows are released with its last session
+  (`RegTable::release_owner`).
+
+Client runtime: `yarm_user_rt::file_session` (DirectFile, Window).
+`map_ops()` counts NR 13/NR 4/probe calls for the zero-map witness.
+`ipc_reply_settled` logs an attempt count above one, or an error.
+
+Wiring: PM provisions an admin endpoint for the ramfs image (11). Init
+stages it per ramfs mount (`prepare_ramfs_sessions`, STAGE_ADMIN +
+TRUST_VFS). VFS records it at commit (`set_backend_admin`).
+
+Live witness (init `vs1_direct.rs`, ramfs `session_witness.rs`; grader
+rules DIRECT, D_SEMANTICS, D_FAILURES, SWEEP):
+- With mount A held, inline and registered READ/WRITE on mount B are
+  byte-checked against the client's shadow, one request and one
+  completion each, with VFS's counters unchanged, no file bytes in IPC
+  for registered I/O, and no steady-state map/unmap.
+- Semantics: cursor, pread, EOF, separate OFDs.
+- Failures: NO_RIGHT, STALE, NOT_OWNER, a retired registration, an
+  abandoned OPEN rolled back, an exited owner's session and window
+  reclaimed.
+- Sweep over 103/104/105/512/4096/8192 bytes: relay through VFS, direct
+  inline, registered once (amortized) and registered per operation.
+- Controls:
+  - `vfs-session-nc-relay` (data relayed through VFS) must fail DIRECT;
+  - `vfs-session-nc-wrong-bytes` must fail DIRECT;
+  - `vfs-session-nc-no-generation` (stale registration honoured) must
+    fail D_FAILURES.
+
+Docs: VFS.md §3.7; FILESYSTEM_AND_STORAGE_CONTRACTS.md §9A; three
+deferred-defect entries (F16 repaired, F18 mitigated, the queued-call
+behaviour seen under the synchronous control).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

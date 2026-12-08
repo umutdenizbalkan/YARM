@@ -1,0 +1,16 @@
+qual-2 (candidate c290b5d6) — STOPPED at 13:38:39 UTC by the operator, during
+P4_verbose_strict_smp2_riscv64 (started ~13:36; QEMU had run about 1 min; its partial directory
+P4_verbose_riscv64/ is kept as is, ungraded).
+
+Reason: P2_verbose_strict_smp2_riscv64 failed on a witness defect (see its DISPOSITION) that needs
+an image change in init's benchmark witness. P4 and nc-f16-leak on RISC-V are verbose images of the
+same defect, and the remaining steps would qualify a candidate that is about to be replaced.
+
+Completed and kept (results as recorded in summary.txt):
+- hosted, gates and self-tests: all OK (H4_crate_control_plane dispositioned: inherited);
+- x86_64: every step (core, P1-P4, the 8 controls, W_st1, W_life, W_fd, W_1b) OK;
+- aarch64: every step OK (P2 has a host-activity DISPOSITION; result kept);
+- riscv64: B_core, S_core (D2 ok), P1 quiet, P3 quiet OK; P2 verbose FAILED (witness defect).
+Not run: riscv64 P4 (stopped), nc-sync-router, nc-f16-leak, nc-direct-relay, W_st1, W_life, W_fd, W_1b.
+
+Next: qual-3 on the repaired candidate, predeclared before any qual-3 step.

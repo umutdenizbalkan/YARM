@@ -1,0 +1,18 @@
+[vfs-perf] building riscv64 artifacts with vfs-perf-witness,console-quiet
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=31935 30s after VP1_SEAL at 2026-12-01T20:42:21Z
+VFS_PERF trace_mode=off console_mode=quiet lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=823.0 bytes/s=0 p50=823400 p99=6046700 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.3 user_log_lines/op=0.28 suppressed/op=137.9 console_lines/sample=0.3
+  statx n=3 samples=1152 ops/s=797.0 bytes/s=0 p50=2588900 p99=13109500 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.3 user_log_lines/op=0.28 suppressed/op=130.5 console_lines/sample=0.4
+  read  n=1 samples=384 ops/s=453.7 bytes/s=29034 p50=1564300 p99=8333700 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=1.5 user_log_lines/op=1.46 suppressed/op=139.5 console_lines/sample=1.7
+  read  n=3 samples=1152 ops/s=457.3 bytes/s=29269 p50=5451100 p99=19372600 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=1.5 user_log_lines/op=1.48 suppressed/op=132.4 console_lines/sample=1.7
+  open  n=1 samples=384 ops/s=325.1 bytes/s=0 p50=1517800 p99=6835000 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.9 user_log_lines/op=0.84 suppressed/op=137.8 console_lines/sample=1.9
+  open  n=3 samples=1152 ops/s=322.8 bytes/s=0 p50=4126700 p99=13506000 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.000 console_lines/op=0.9 user_log_lines/op=0.84 suppressed/op=130.5 console_lines/sample=1.9
+  cal   n=1 samples=384 ops/s=8220.1 bytes/s=0 p50=51100 p99=137800 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=0.0
+  close n=1 samples=384 ops/s=325.1 bytes/s=0 p50=801100 p99=5272200 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.9 user_log_lines/op=0.84 suppressed/op=137.8 console_lines/sample=1.9
+  close n=3 samples=1152 ops/s=322.8 bytes/s=0 p50=3442400 p99=11074500 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.000 console_lines/op=0.9 user_log_lines/op=0.84 suppressed/op=130.5 console_lines/sample=1.9
+  block rep=0 b_after_release=1 b_wait=312187900 b_done-release=5243000 unloaded=2543800
+  block rep=1 b_after_release=1 b_wait=309836300 b_done-release=1923300 unloaded=1010500
+  block rep=2 b_after_release=1 b_wait=312149200 b_done-release=8355100 unloaded=1032600
+VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=quiet result=ok failures=0
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-quiet result=ok

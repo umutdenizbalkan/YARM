@@ -1,0 +1,27 @@
+W_life_strict_smp2_x86_64 (qual-1, candidate 97975533) — rc=1, FAILED. Kept as is.
+
+Grade (grade-lifetime.txt): RECLAIM x2, SURVIVAL x5, NOREFUSAL x1.
+
+Two causes, separated by regrading the same boot (regrade-pid-attribution.txt):
+
+1. Grader attribution (SURVIVAL on mo 15, 17, 26, 28: "vfs_released=0"). The lifetime grader named
+   VFS by the TID of its first VFS_GRANT_ line (10002, VFS's main thread) and matched
+   CAP_RELINQUISH_OK by tid. VFS-SESSION1's lanes arm lazily when the second mount registers;
+   from then on VFS's lane 0 thread (tid 10007, same process pid 10002) makes the releases
+   (CAP_RELINQUISH_OK tid=10007 pid=10002 ...). The releases happened; the grader did not count
+   them. Fixed in the grader: VFS is identified as a process (pid) and releases are matched by
+   the line's pid. Regrade: these four SURVIVAL failures disappear.
+
+2. A kernel behaviour exposed by the lanes: finding VS1-K2 (doc/KERNEL_UNLOCK_DEFERRED_DEFECTS.md).
+   Boot log lines ~22350-22400: initramfs's NR 22 (CPU 0) committed between VFS lane's NR 22 plan
+   and commit (CPU 1); the relay's commit found its planned parent link moved and refused
+   (CAP_RELINQUISH_REFUSED tid=10007 cap=131082 reason=moved). VFS parked the release
+   (step=Deferred parked=1) and settled it at its next request (VFS_GRANT_RELEASE_RETRY settled=1),
+   so the success_2 checkpoint saw VFS holding one slice (RECLAIM x2), mo 16 was used with
+   cap_refcount=2 (SURVIVAL), and NOREFUSAL saw the refusal. Remaining after the regrade: exactly
+   these four.
+
+Disposition: candidate defect. Repaired in VFS-SESSION1 (3c/3) (kernel: NR 22 runs its whole
+transaction again, at most 4 attempts, while the commit finds the links moved) and the grader fix
+above as a separate grader-only commit. qual-1 is superseded by a full qualification of the
+repaired candidate (qual-2).

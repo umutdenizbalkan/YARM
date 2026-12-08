@@ -1,0 +1,19 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=687152aa7acee3073f7de4c6a885445d5d33ca18543bfcedd838abc967cf6f88 kernel_features=console-quiet,vfs-perf-witness,vfs-session-nc-relay kernel_resolved_features=console-quiet,vfs-perf-witness,vfs-session-nc-relay kernel_nofp=pass kernel_cargo=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-q/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=1 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=ae0ac15fefe86c6a5134e90617bfe86fc8e0058bca6c77d6f14bbd326177e1fd initramfs_features=console-quiet,vfs-perf-witness,vfs-session-nc-relay initramfs_compile_env=none source=clean:fcc668591b013d2345a92c03690557f5185546f2 required=kernel=vfs-perf-witness,console-quiet,vfs-session-nc-relay,initramfs=vfs-perf-witness,console-quiet,vfs-session-nc-relay result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[ok] aarch64 core: terminal idle (VP1_SEAL) reached — QEMU stopped intentionally
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected)
+[error] U9-RX4: the witnessed reply terminal (tid 2, finite deadline) is armed exactly once -- got 0
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[error] U9-RX4: the blocking IpcRecv route publishes and defers -- expected at least 1, got 0: IPC_RECV_BLOCK_SPLIT_DONE
+[error] U9-RX4: the broad dispatcher is skipped for a published block -- expected at least 1, got 0: QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+[error] U9-RX4: the existing D2-recv drain resumes a replacement -- expected at least 1, got 0: D2_RECV_GENUINE_DISPATCH_DONE result=switch
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[error] U9-RX4 AArch64 reply-cap witness FAILED

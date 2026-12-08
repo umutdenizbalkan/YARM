@@ -1,0 +1,1 @@
+c3dev3: HUNG at start-up (27 rule failures follow from no benchmark). In hindsight VS1-K1: VFS lane 0 blocked in its reply receive after initramfs's reply was accepted (same signature as hang0/hangB1/hangE1). Dev boot, kernel without the repair.

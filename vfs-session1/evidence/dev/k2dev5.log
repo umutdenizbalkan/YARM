@@ -1,0 +1,8 @@
+k2dev5 start 2026-12-07T04:02:46Z C=018e9af51a04
+k2dev5-riscv64-sync-verbose rc=1 secs=5141 free=4.0G
+k2dev5-aarch64-sync-verbose rc=0 secs=861 free=4.4G
+k2dev5-x86_64-sync-verbose rc=1 secs=764 free=0
+k2dev5-riscv64-nc-f16-leak rc=1 secs=0 free=0
+k2dev5-riscv64-sync-quiet rc=1 secs=0 free=0
+k2dev5 done 2026-12-07T05:55:44Z
+k2dev5 STOPPED 2026-12-07T05:56:04Z after its x86_64 verbose boot: its RISC-V steps were at 018e9af5, superseded by k2dev6 at c290b5d6

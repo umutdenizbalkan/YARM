@@ -1,0 +1,3 @@
+420d395213c8a56d37491e4e4d40e5491ad224e4ed572b8feeb8bc3558b8152e  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/dev12-x86_64-nc-f16-leak/boot.log
+36630a4ea66e35ee26e343ec0f25150f4e27259f6dc91e802fe5a8ba7d0eb187  build-x86_64/kernel_boot.elf
+3de8b5866a7de858a42fff0cb27dc29d934de65267d4682c7b8aef8e90504a89  build-x86_64/initramfs-core.cpio

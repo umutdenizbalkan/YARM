@@ -1,0 +1,9 @@
+dev8 x86_64 sync-quiet (C2 tree, lane-0-first fix) — grade FAIL, failures=10. Disposition: witness/grader defects, not a progress failure.
+1. PROGRESS/PROGRESS_FORM (9): VS1_PROGRESS_T and VS1_FULL_T/_D lines exceeded the kernel printk record (PRB_MSG_MAX=192 bytes incl. the
+   "USER_LOG tid=1 msg=" prefix) and were cut; release/a_done/stalled_until/watchdog fields lost, so the grader read -1. Measured values
+   in the surviving fields show B served while A held (b_before_release=1, deltas 1) and while A's queue was full (vfs_in_send=1).
+   Fix: each record split into part=1/part=2 lines, grader merges parts; new TRUNCATED rule (fails this log: 9 lines).
+2. TRACE (1): one VFS_GRANT_RELEASE_RETRY (always-on recovery line, lane tid 10008) inside r=0 statx n=1. Under lanes a READ grant's
+   release can park while the dispatcher's reply carrying it is in flight; the retry ran at the next request. Fix: TRACE accepts in-phase
+   NR 15 calls only when each is an always-on recovery line from a VFS thread (dispatcher + VFS_LANE_START tids); reported per phase.
+Regrade of this log with the fixed grader: TRACE passes; only TRUNCATED/PROGRESS remain (expected, from the cut lines).

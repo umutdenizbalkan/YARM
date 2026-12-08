@@ -1,0 +1,30 @@
+P2_verbose_strict_smp2_riscv64 (qual-2, candidate c290b5d6) — FAILED; a witness defect; result kept as a failure.
+
+Grade: VFS_PERF_GRADE arch=riscv64 console=verbose result=fail failures=3
+  [fail] CORE: core smoke rc=1
+  [fail] SEAL: VP1_SEAL failed checks ['abandon_exit_protocol']
+  [fail] REFUSED: 4 caller-session failures (at most 2, inside the exit round)
+Every other rule passed (PROGRESS, F16, DIRECT, D_SEMANTICS, D_FAILURES, SWEEP, ...), and the
+abandon timeout rounds and the exit round's F16 slots were clean (vfs_occupied=13=base).
+
+Cause (from the boot log; source):
+- In the exit round, init's client X sends a request to the held mount A with a literal 20 ms
+  receive deadline (init/vfs_perf_witness.rs:402, `&[VP1_TARGET_HOLD, 1, 20_000_000, 1]`). 3h
+  (018e9af5) multiplied the witnesses' bounds by TIME_SCALE but missed this literal.
+- On the verbose RISC-V image (time_scale=8), X's 20 ms ran out before VFS's dispatcher received the
+  request. VFS's caller-session query then found the record settled:
+    VFS_CALLER_SESSION_FAIL reply_cap=235995141 err=InvalidCapability   (dispatcher's lookup)
+    VFS_CALLER_SESSION_FAIL reply_cap=235995141 err=InvalidCapability   (router's fallback lookup)
+    VFS_SESSION_UNKNOWN op=22 sender_tid=10015 status=8
+  so the request never reached A: A never acknowledged a held request (acked=0) and the release
+  found nothing held (released=0): `VS1_ABANDON round=exit ... acked=0 released=0`,
+  `VP1_CHECK name=abandon_exit_protocol ok=0`.
+- Y (queued, exits at once) produced its own two lines, as designed. 4 lines = 2 callers x 2
+  lookups; the REFUSED bound (2 lines = Y alone) failed because X failed too.
+- CORE rc=1 follows from the failed seal check (the core smoke requires VP1_SEAL result=ok).
+- Every other qual-2 boot of this round shows acked=1 released=1 (x86_64 and AArch64 P1-P4, RISC-V
+  P1 and P3).
+
+Not a VFS or kernel defect: VFS answered a caller whose deadline had already settled its reply, as
+specified. Repair: 3k scales the exit-round deadline (and the remaining fixed waits of the witnesses)
+by TIME_SCALE; quiet images are unchanged.

@@ -1,0 +1,3 @@
+979455752c436ca8c8765060a83da2955a0b607ff6e7c09db2d6b74f80cee9d0  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-1/N_nc-wrong-bytes_x86_64/boot.log
+098a25bc2cd8d468caf0bf0c66fbc4898a8cca2e2e17abce35231d2562806aca  build-x86_64/kernel_boot.elf
+13e04f8adca72c1e28875e8e706532ab8dded9a58bef26f3d94c610a02a4ed5c  build-x86_64/initramfs-core.cpio

@@ -1,0 +1,1 @@
+features=vfs-perf-witness,console-quiet,vfs-nc-sync-router,timer-contract-witness trace_expect=off console_expect=quiet progress_expect=sync direct_expect=on

@@ -1,0 +1,1 @@
+dev12-x86_64-sync-verbose: build failed — ENVIRONMENT, not code: the session's disk allowance was exhausted ('No space left on device' in build.log) by verbose runs' multi-GB smoke.log files and stale build trees. Freed (rebuildable targets removed, logs gzipped); rerun as dev13.

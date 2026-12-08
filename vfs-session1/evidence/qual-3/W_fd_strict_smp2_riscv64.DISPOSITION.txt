@@ -1,0 +1,30 @@
+W_fd_strict_smp2_riscv64 (qual-3, candidate b1e2aa3e) — FAILED; a witness time bound; result kept as a failure.
+
+Grade (grade-fd.txt): VFS_FD_WITNESS_SEAL arch=riscv64 smp=2 wide=1 result=fail fails=8
+  FAIL FORK: the child had not exited when init woke
+  FAIL FORK: parent open_b_after_child_exit=u64::MAX parent_read_after=0 parent_closed=0
+  FAIL FINAL: final counts open_a=u64::MAX
+  FAIL CORE: seal fails=3 (fork_session_own_files, fork_session_reclaimed_on_exit,
+             final_backend_counts) -> core smoke rc=1 (and the correct-witness grade fails on CORE)
+Every other fd-witness case passed (collision, canonical paths, boundary, full table, failed-reply
+rollback, thread shares session); VFS's state at the end: descriptors=0 ofds=0 sessions=0.
+
+Cause (boot log; source init/vfs_fd_witness.rs, VFS-CORRECT1C's fork case):
+- After fork, init (the parent) and the child share init's single reply endpoint, so the two must
+  not call VFS at once. The parent sleeps CHILD_WINDOW_NS = 3 s (CLOCK_MONOTONIC) and only then
+  calls VFS; the grader checks that the child's exit came first.
+- On this RISC-V image the child's five VFS requests (two OPENs, two READs, one STATX) took longer
+  than 3 s: VC1C_CHILD_CAPS at log line 209171, VC1C_FORK_PARENT_WAKE at 215723, the child's
+  VC1C_CHILD at 216131 and VC1C_CHILD_EXIT at 216158 (the parent woke with ~94% of the child's
+  lines logged, i.e. after about 3.2 s of child work).
+- The parent's STATX then raced the child's last request on the shared reply endpoint: its replies
+  crossed (u64::MAX = no matching reply), and the later counts read wrong.
+- First RISC-V W_fd boot on VFS-SESSION1's lanes (qual-1 and qual-2 did not reach RISC-V W_fd;
+  VFS-PERF1's RISC-V W_fd passed with the same 3 s window before the lanes). Each VFS request now
+  takes extra hops (dispatcher -> lane -> backend -> outbox -> dispatcher), each logged by this
+  instrumented image. x86_64 and AArch64 W_fd passed in qual-2 with the same witness.
+
+Not a VFS or kernel defect: the shared reply endpoint is the witness's own arrangement, and the
+grader caught the ordering violation as designed. Repair: 3l lengthens CHILD_WINDOW_NS to 15 s. The
+file is compiled only into images with feature vfs-fd-witness (the W_fd images), so every other
+image of qual-3 is unchanged by 3l (to be shown by rebuilding and comparing hashes; qual-3b).

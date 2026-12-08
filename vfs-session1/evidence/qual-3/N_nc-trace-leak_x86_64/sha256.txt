@@ -1,0 +1,3 @@
+b7816cb33a339cfdea3cef900b628881a264921e6e8dda07d3e148c023925b02  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3/N_nc-trace-leak_x86_64/boot.log
+7d9afae12f9a244f460a9e5168e96bbe2a669779f159b643dd93a8e514187e02  build-x86_64/kernel_boot.elf
+673d348f5990f06259dc45fac2d59bfc98b6bcb6dcd722c9a3dd41afc47f13fe  build-x86_64/initramfs-core.cpio

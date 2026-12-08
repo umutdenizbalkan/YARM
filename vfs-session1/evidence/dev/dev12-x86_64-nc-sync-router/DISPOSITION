@@ -1,0 +1,13 @@
+dev12 nc-sync-router (verbose build, C2 c5f2e698) — control NOT accepted (control_detected=0): PROGRESS failed as intended (held 3/3 and
+full 3/3: B not served, watchdog fired; reached_b=0), but 9 other failures. Disposition — grader/profile defects plus one pre-existing
+kernel behaviour, none a progress or reclamation defect:
+1. CORE rc=1: U9-RX4 guard counted one IPC_RECV_CAP_MATERIALIZE_FAILED. Trace: exit-round client Y (tid 10015) made its call while the
+   synchronous VFS was blocked on A (IPCCALL_QUEUED_SPLIT_OK record 7/28 queued at VFS's endpoint), then exited; its record was freed;
+   VFS's later receive of the queued message found the record slot empty (YARM_D5_SPLIT_RECORD_ROLLBACK reason=slot_empty) and the kernel
+   failed the receive closed (WrongObject). Not caused by the F16 reclaim (the preceding IPCREPLY_DEAD_SLOT_RECLAIMED freed a different,
+   exactly-matched slot generation). Pre-existing: a call queued behind a dead caller fails the server's receive instead of being purged.
+   Recorded as a finding; the control now runs quiet (sync-quiet + vfs-nc-sync-router), differing from sync-quiet only in the router.
+2. SEAL (full_a joins progress_b/full_b), PROGRESS_FORM x6 (B's STATX status / A's status unset when the watchdog fired) and F16 exit
+   round (1 reply slot freed for "2 abandoned": Y's call never left VFS's queue, so it never held a slot): grader treated the sync control
+   as if lanes. Fixed: under --progress-expect sync, full_a joins the seal's progress checks; a repetition whose watchdog fired is not
+   form-checked on the waited-for statuses; the exit round expects 1 abandoned reply. Regrade of this log: PROGRESS only (7 lines).

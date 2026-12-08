@@ -1,0 +1,1 @@
+DISPOSITION: diagnostic (quiet + VFS request trace, temporary profile). Reproduced the stall: lane 0 forwarded PM's OPENAT to initramfs, initramfs received it, lane 0 never received a reply. Hypothesis: initramfs's NR 7 answered WouldBlock (caller not yet blocked) and the server dropped the error. Stopped by hand.

@@ -1,0 +1,7 @@
+k2dev-aarch64-W_life (dev, 3424e9fc) — rc=1, FAILED on CORE only. Kept.
+Every lifetime-witness check passed. The AArch64 core smoke's blocker scan flagged exactly two lines,
+USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(InvalidCapability) from initramfs (10000) and VFS
+(10002): the user runtime's settled-reply log of the witness's two deliberate stale replies (new in
+VFS-SESSION1 2b; x86_64 and RISC-V scans do not flag InvalidCapability). Fixed in 8a2cddfe (3e:
+smoke excuses exactly that line, grader counts one per stale-reply refusal from the refused
+replier). Rerun as k2dev2-aarch64-W_life.

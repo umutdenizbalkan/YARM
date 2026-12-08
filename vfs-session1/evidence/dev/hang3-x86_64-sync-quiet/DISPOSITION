@@ -1,0 +1,1 @@
+hang3: not a boot — refused by artifact-provenance verify because I edited lanes.rs/locked.rs in the same tree while the loop ran (SKIP_BUILD image no longer matched the sources). Environment/operator error; no result.

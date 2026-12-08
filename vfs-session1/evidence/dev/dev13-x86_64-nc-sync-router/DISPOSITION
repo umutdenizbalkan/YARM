@@ -1,0 +1,1 @@
+dev13 nc-sync-router: CONTROL DETECTED as intended (rule PROGRESS): behind the synchronous router B was not served while A was held or full (progress_b, full_a, full_b).

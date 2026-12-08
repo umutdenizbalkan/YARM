@@ -1,0 +1,61 @@
+VFS-SESSION1 (3g/3): the benchmark smoke excuses, and the grader bounds, the abandoned callers' refusals
+
+Smoke and grader only; no image change.
+
+The progress witness abandons callers on purpose. The timeout and exit
+rounds and the direct witness's timed-out OPEN handoff leave VFS
+answering callers that are gone. Every benchmark and control image of
+VFS-SESSION1 therefore logs:
+- a refused late reply per abandoned caller, twice (the runtime's
+  `USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)` and VFS's
+  `VFS_CLIENT_REPLY_REFUSED ... err=WrongObject`);
+- in the exit round, whose two callers exit before VFS answers:
+  - `VFS_CALLER_SESSION_FAIL ... err=InvalidCapability` for a caller
+    that already exited;
+  - a pre-lock `terminal=IdentityMismatch ... err=WrongObject` refusal
+    when the kernel already recycled the reply record.
+
+The x86_64 and RISC-V core smokes do not flag these. The AArch64 blocker
+scan does, so every core-graded (verbose) AArch64 benchmark image would
+fail CORE. Dev k2dev3-aarch64-nc-f16-leak showed exactly these lines
+after 3f let it finish. The earlier AArch64 benchmark boots were quiet
+images, whose core rc is not graded.
+
+Measured on saved boots of these images (qual-1 x86_64 P1-P4 and
+controls; dev AArch64 and RISC-V):
+- refused replies = failed settled replies = abandoned callers = 18
+  (3 x 5 + 2 + 1) on every lanes boot;
+- session failures 0 or 2, identity refusals 0 or 2, depending on
+  timing, all inside the exit round.
+
+The smoke passes exactly these four line forms to the core smoke's
+blocker exclusion (WITNESS_BLOCKER_EXCLUDE_REGEX, anchored).
+
+The new grader rule REFUSED (under --progress-expect lanes) bounds them:
+- every failed settled reply and every refused client reply comes from
+  VFS's threads with WrongObject;
+- they number exactly the abandoned callers;
+- session failures and identity refusals come from VFS, are inside the
+  exit round, and are at most its exited callers.
+So the exclusion cannot hide anything else.
+
+It is not graded under `sync`: that control is a quiet image (nothing
+excused), and behind the synchronous router the backends' own replies
+are refused too.
+
+Self-test: 90 cases (was 79), including:
+- a missing refusal;
+- an error other than WrongObject;
+- another thread's failed reply or refusal;
+- three session failures;
+- a session failure outside the exit round;
+- three identity refusals;
+- another replier's identity refusal;
+- the sync control ungraded.
+
+Regrade of every saved boot of this candidate's images: no verdict
+changes (qual-1 P1-P4 and x86_64 controls, dev G0-G5, k2dev, the dev
+AArch64 controls). The two sync-router controls are PROGRESS only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

@@ -1,0 +1,2 @@
+[vfs-perf] building aarch64 artifacts with vfs-perf-witness,console-quiet,vfs-session-nc-relay
+[vfs-perf] booting QEMU -smp 2

@@ -1,0 +1,14 @@
+VFS_PERF trace_mode=off console_mode=verbose lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=69.6 bytes/s=0 p50=12858160 p99=24934816 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=233.9 user_log_lines/op=0.63 suppressed/op=0.0 console_lines/sample=263.2
+  statx n=3 samples=1152 ops/s=73.3 bytes/s=0 p50=39280512 p99=68844800 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=229.5 user_log_lines/op=0.60 suppressed/op=0.0 console_lines/sample=258.2
+  read  n=1 samples=384 ops/s=66.4 bytes/s=4252 p50=13359056 p99=29701088 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=244.5 user_log_lines/op=1.67 suppressed/op=0.0 console_lines/sample=278.9
+  read  n=3 samples=1152 ops/s=63.4 bytes/s=4057 p50=42851328 p99=83760736 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.986 console_lines/op=259.3 user_log_lines/op=1.69 suppressed/op=0.0 console_lines/sample=295.7
+  open  n=1 samples=384 ops/s=33.2 bytes/s=0 p50=13589568 p99=28401616 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=233.8 user_log_lines/op=1.16 suppressed/op=0.0 console_lines/sample=526.1
+  open  n=3 samples=1152 ops/s=33.7 bytes/s=0 p50=42246912 p99=74831472 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.000 console_lines/op=239.5 user_log_lines/op=1.15 suppressed/op=0.0 console_lines/sample=538.9
+  cal   n=1 samples=384 ops/s=1055.5 bytes/s=0 p50=426224 p99=1085696 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=23.8
+  close n=1 samples=384 ops/s=33.2 bytes/s=0 p50=12861392 p99=26825664 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=233.8 user_log_lines/op=1.16 suppressed/op=0.0 console_lines/sample=526.1
+  close n=3 samples=1152 ops/s=33.7 bytes/s=0 p50=41520656 p99=72856880 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=1.000 console_lines/op=239.5 user_log_lines/op=1.15 suppressed/op=0.0 console_lines/sample=538.9
+  block rep=0 b_after_release=1 b_wait=367533472 b_done-release=25226640 unloaded=16184144
+  block rep=1 b_after_release=1 b_wait=372804352 b_done-release=27719696 unloaded=11246288
+  block rep=2 b_after_release=1 b_wait=349305872 b_done-release=25683296 unloaded=15827616
+VFS_PERF_GRADE arch=aarch64 smp=2 trace=off console=verbose result=ok failures=0

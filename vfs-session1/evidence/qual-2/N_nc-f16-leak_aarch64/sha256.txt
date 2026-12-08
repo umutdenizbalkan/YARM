@@ -1,0 +1,3 @@
+a038c084312e834b098c5c761162b6bb95729f7e8e45420e5b6cec9015807b25  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-2/N_nc-f16-leak_aarch64/boot.log
+81cf7fb4a23fa7f1cbe7ec1f7ee3f20e1a9242e30d9969f2a1f62a636b06c9e8  build-aarch64/yarm-aarch64.bin
+341fdc2e14b6fb30ee106666feae081b427c79c1900d8fd6fad8d109154308a0  build-aarch64/initramfs-core.cpio

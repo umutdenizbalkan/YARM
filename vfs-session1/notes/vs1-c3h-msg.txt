@@ -1,0 +1,50 @@
+VFS-SESSION1 (3h/3): the witnesses' time bounds stretch in an instrumented image
+
+Image change (init's and ramfs's benchmark witnesses only; the
+production path is untouched).
+
+The progress, abandon and direct witnesses bound their waits in guest
+time, calibrated on the quiet benchmark console:
+- B's window while A is held (WATCHDOG_NS, 1 s);
+- A's stall (VS1_STALL_NS, 3 s) and the full-queue margin;
+- the abandon timeout (50 ms);
+- every settle wait (5 s).
+
+An instrumented (verbose) image prints every kernel line through the
+serial console. On RISC-V TCG one VFS operation then takes 0.7-2 s of
+guest time. Dev boot k2dev3-riscv64-nc-f16-leak (verbose):
+- B's STATX and OPEN completed while A was held (both counters rose),
+  but B's OPEN took 2.1 s against the 1 s window: held and full-queue
+  repetitions recorded b_before_release=0 watchdog=1;
+- an abandon round saw 6 time-outs where the admission arithmetic
+  expects 5;
+- the boot ran out of its 4800 s QEMU bound in the direct witness's
+  size sweep.
+qual-2's verbose RISC-V benchmark boots (P2, P4) would fail the same
+way. x86_64 and AArch64 verbose images fit (qual-1 P2/P4 x86_64; dev
+k2dev4-aarch64-sync-verbose).
+
+Now every one of those bounds is multiplied by TIME_SCALE:
+- 1 with `console-quiet`;
+- VS1_VERBOSE_TIME_SCALE = 8 without it.
+Each package computes the scale from its own `console-quiet` feature
+(`vs1_time_scale(cfg!(...))`), and the artifact build passes one feature
+list to every package. So ramfs's stall and init's bounds always agree
+within an image; init no longer imports ramfs's stall value but
+recomputes it (STALL_NS). VS1_PROGRESS_BEGIN logs the scale
+(time_scale=).
+
+Quiet images keep their bounds unchanged, and they carry the acceptance
+claims (VFS.md §3.6 says so). In a verbose image the checks are the same
+with looser time bounds. The grader reads only the logged times and
+outcomes, so it is unchanged.
+
+Test: yarm-fs-servers
+vs1_witness_bounds_stretch_only_in_an_instrumented_image (with and
+without console-quiet), plus a source guard that init's five bounds use
+TIME_SCALE. yarm-control-plane-servers lib (vfs-perf-witness): 289
+passed. The 2 failures are the inherited sup_l5b/sup_l6b, as in qual-1.
+vfs_perf_scope and vs1_console_quiet_scope pass.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

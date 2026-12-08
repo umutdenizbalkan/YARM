@@ -1,0 +1,1 @@
+c3dev1: FAIL (one direct check, d_no_vfs: VFS saw the admin-reach request inside the measured direct window). Witness ordering defect, repaired by taking the registration before the A hold and the VFS counter snapshot. Dev boot on the C3 work tree before the final candidate.

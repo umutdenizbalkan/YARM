@@ -1,0 +1,30 @@
+VFS-SESSION1 (3d/3): lifetime grader names VFS as a process
+
+Grader-only.
+
+VFS-LIFETIME1's grader identified VFS by the TID of its first
+VFS_GRANT_ line and matched CAP_RELINQUISH_OK lines by `tid`. Since
+VFS-SESSION1, VFS's lanes arm when the second mount registers, and from
+then on lane 0, a thread of the same process, makes VFS's releases:
+`CAP_RELINQUISH_OK tid=10007 pid=10002 ...`. In qual-1's W_life
+(x86_64), four SURVIVAL findings ("vfs_released=0", mo 15/17/26/28) came
+only from that: the releases happened, and the grader did not count them.
+
+Now:
+- VFS is the process whose threads log VFS_ lines, taken from the pid
+  those threads' NR 22 lines name. That pid also keys VFS's CNode in the
+  ledger.
+- SURVIVAL matches initramfs's, VFS's and PM's releases by the line's
+  `pid`.
+
+Self-test cases added:
+- the later releases coming from VFS's lane thread grade clean;
+- the same releases attributed to another process fail SURVIVAL
+  (vfs_released=0).
+
+Regrade of qual-1's W_life boot: only the four findings of VS1-K2 remain
+(RECLAIM x2 at success_2, SURVIVAL mo 16 refs=2, NOREFUSAL `moved`),
+which 3c repairs.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

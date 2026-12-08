@@ -1,0 +1,3 @@
+a371fa1d772aa58071cc045a804a127e801a560de8ead7a7f03e36376ecf536b  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/hangF2-x86_64-sync-quiet/boot.log
+70454807e0096fe1d37a763a215007be9842ba72c9df863b483e7c9137c6678b  build-x86_64/kernel_boot.elf
+3ad3ed56c63289ed2b20015899eeb9b764e27246b655630a7a6505e1797e0bc2  build-x86_64/initramfs-core.cpio

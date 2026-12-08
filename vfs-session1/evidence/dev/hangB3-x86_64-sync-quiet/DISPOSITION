@@ -1,0 +1,1 @@
+hangB3: pass (round B: lost-wake re-send + lock-wait report build). No VFS_LANE_WAKE_LOST / VFS_LOCK_WAIT; 18 VFS_CLIENT_REPLY_REFUSED = the deliberate abandon rounds (WrongObject on timed-out callers).

@@ -1,0 +1,6 @@
+k2dev start 2026-12-02T16:47:50Z C=3424e9fc72ec
+k2dev-x86_64-W_life rc=0 secs=1236
+k2dev-aarch64-W_life rc=1 secs=122
+k2dev-riscv64-W_life rc=0 secs=1312
+k2dev-x86_64-sync-quiet rc=0 secs=140
+k2dev done 2026-12-02T17:34:43Z

@@ -1,0 +1,1 @@
+dev1-x86_64-sync-quiet: artifact build failed at the kernel marker integrity check (required diagnostic strings absent from a console-quiet kernel, as intended). Disposition: failed; the check now skips required-marker presence for console-quiet kernels (feature recorded in provenance). Rerun as dev2.

@@ -1,0 +1,3 @@
+[vfs-perf] building riscv64 artifacts with vfs-perf-witness,console-quiet
+[vfs-perf][fail] artifact build failed
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-quiet result=fail reason=build

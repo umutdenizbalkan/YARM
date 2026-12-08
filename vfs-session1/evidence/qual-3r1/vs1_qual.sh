@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# VFS-SESSION1 qualification of candidate C (committed; parent chain from 34522275, ABI v16).
+# Adapted from VFS-PERF1's vp1_qual.sh. qual-3 adds ARCHS (the port order; qual-3 runs riscv64 first). qual-2 adds H5_vs1_kernel_repairs (VS1-K1/K2 named tests) and gives RISC-V benchmark/control boots a 9000 s QEMU bound (a verbose RISC-V image with every witness needs more than 4800 s; dev k2dev3/k2dev5). Steps run in order, one at a time (no other load runs while a measurement boots);
+# every log is kept and nothing is rerun in place. Every live step is STRICT (QEMU_SMOKE_STRICT=1)
+# and SMP2; each image is built from C by the step that boots it, which records the bound
+# kernel/initramfs hashes beside its logs. After each live step, files over 5 MB in its directory
+# are gzipped in place (gzip -1, lossless; the x86_64 core smoke's xtrace is ~0.9 GB per boot).
+set -u
+S=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad
+C=${C:?candidate}
+RUN=${RUN:?run name}
+MODE=${MODE:-qual}
+FROM=${FROM:-X}
+ONLY_ARCH=${ONLY_ARCH:-}
+ARCHS=${ARCHS:-x86_64 aarch64 riscv64}
+SKIP_HOSTED=${SKIP_HOSTED:-0}
+O=$S/vs1-evidence/$RUN
+W=$S/vs1-q
+SUM=$O/summary.txt
+mkdir -p $O
+BASE=$(git -C $W rev-parse 34522275)
+started=0
+skip() { [[ $started == 1 ]] && return 1; [[ "$1" == "$FROM"* ]] && { started=1; return 1; }; return 0; }
+# gzip finished steps' large files: only inside step directories (depth >= 2) unless asked.
+squeeze() { find "$O" -mindepth "${1:-2}" -type f -size +5M ! -name '*.gz' -exec gzip -1 {} \; ; return 0; }
+step() {
+  local name=$1; shift
+  skip $name && return 0
+  local por; por=$(git -C $W status --porcelain | grep -v '^?? doc/YARM_' | wc -l)
+  echo "=== $name [$(git -C $W rev-parse --short=12 HEAD) porcelain=$por]: $* (start $(date -u +%H:%M:%S))" >> $SUM
+  local t0=$SECONDS
+  ( cd $W && "$@" ) > $O/$name.log 2>&1
+  local rc=$?
+  echo "$name rc=$rc secs=$((SECONDS - t0)) free=$(df -h /tmp | awk 'NR==2{print $4}')" >> $SUM
+  squeeze 2
+}
+CT="env -u CARGO_TARGET_DIR cargo test -q"
+STRICT="env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1"
+echo "vs1 qual $RUN mode=$MODE start $(date -u +%FT%TZ) C=$C BASE=$BASE FROM=$FROM ONLY_ARCH=${ONLY_ARCH:-all} ARCHS=$ARCHS runner=$(sha256sum $0 | cut -c1-16)" >> $SUM
+git -C $W checkout -q --detach $C || { echo "cannot check out $C" >> $SUM; exit 1; }
+[[ "$(git -C $W status --porcelain | grep -v '^?? doc/YARM_' | wc -l)" == 0 ]] || { echo "candidate worktree not clean" >> $SUM; exit 1; }
+echo "candidate tree $(git -C $W rev-parse HEAD^{tree}) parent $(git -C $W rev-parse HEAD^)" >> $SUM
+
+
+if [[ -z "$ONLY_ARCH" && "$SKIP_HOSTED" != 1 ]]; then
+# ── scope ──
+step X_scope bash -c "git diff --stat $BASE $C | tail -3; git diff --name-only $BASE $C"
+# ── hosted ──
+step H1_fmt cargo fmt --all -- --check
+step H2_hosted_lib env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1
+step H3_integration env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1
+step H4_crate_user_rt $CT -p yarm-user-rt --lib
+step H4_crate_fs_servers $CT -p yarm-fs-servers --lib
+step H4_crate_fs_servers_perf $CT -p yarm-fs-servers --lib --features vfs-perf-witness -- --test-threads=1
+step H4_crate_fs_servers_nogen $CT -p yarm-fs-servers --lib --features vfs-session-nc-no-generation -- --test-threads=1 regio
+step H4_crate_ipc_abi $CT -p yarm-ipc-abi --lib
+step H4_crate_driver_servers $CT -p yarm-driver-servers --lib
+step H4_crate_driver_servers_witness $CT -p yarm-driver-servers --lib --features storage-transport-witness
+step H4_crate_control_plane $CT -p yarm-control-plane-servers --lib --no-fail-fast
+step H4_check_control_plane_features bash -c 'for f in "" vfs-request-trace vfs-perf-witness vfs-perf-witness,vfs-request-trace vfs-perf-witness,vfs-perf-nc-wrong-bytes vfs-perf-witness,vfs-nc-sync-router vfs-perf-witness,vfs-session-nc-relay vfs-perf-witness,vfs-session-nc-wrong-bytes; do echo "features=[$f]"; env -u CARGO_TARGET_DIR cargo check -q -p yarm-control-plane-servers ${f:+--features $f} || exit 1; done'
+step H5_test_vfs_perf_scope $CT --test vfs_perf_scope
+step H5_test_console_quiet_scope $CT --test vs1_console_quiet_scope
+step H5_test_riscv_census $CT --test riscv_split_census
+step H5_test_d2_checker $CT --test d2_publish_race_checker
+step H5_test_aarch64_reply_grader $CT --test aarch64_reply_grader
+step H5_focused_guards $CT --lib -- --test-threads=1 u6_ stage196a r04_consumer stage199d_runqueue_withdrawal reap stage29_whitelist syscall_abi
+step H5_vs1_kernel_repairs $CT --lib -- --test-threads=1 vs1_k1 vs1_k2 cap_relinquish u3_ordinary_cap_sender_wake
+step H6_perf_grader_self_test python3 -I scripts/grade-vfs-perf.py --self-test
+step H6_perf_report_self_test python3 -I scripts/vfs-perf-report.py --self-test
+step H6_helper_self_test python3 -I scripts/riscv64-workload-obligations.py --self-test
+step H6_checker_self_test bash -c "python3 -I scripts/check-d2-publish-race.py --self-test scripts/fixtures/d2-publish-race/*.txt"
+step H6_storage_grader_self_test python3 -I scripts/grade-storage-transport-witness.py --self-test
+step H6_lifetime_grader_self_test python3 -I scripts/grade-vfs-lifetime-witness.py --self-test
+step H6_grader_self_test_fd python3 -I scripts/grade-vfs-fd-witness.py --self-test
+step H6_grader_self_test_mount python3 -I scripts/grade-vfs-mount-witness.py --self-test
+step H6_grader_self_test_correct python3 -I scripts/grade-vfs-correct-witness.py --self-test
+step G1_contract_gate bash scripts/check-current-contracts.sh
+step G2_doc_enforcement_abi bash scripts/check-contract-doc-enforcement.sh
+step G3_proc_vfs_codec_freeze bash scripts/check-proc-vfs-codec-freeze.sh
+step G4_service_arch_boundary bash scripts/check-service-arch-boundary.sh
+step G5_service_domain_ownership bash scripts/check-service-domain-ownership.sh
+step G6_kernel_arch_boundary bash scripts/check-kernel-arch-boundary.sh
+step G7_tid_allocation_policy bash scripts/check-tid-allocation-policy.sh
+step G8_shell_syntax bash -c 'for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done'
+fi
+
+# ── live, strict SMP2, per architecture ──
+for t in ${ONLY_ARCH:-$ARCHS}; do
+  case $t in
+    x86_64) K=build-x86_64/kernel_boot.elf; SM=scripts/qemu-x86_64-core-smoke.sh; TC=900; TW=2400;;
+    aarch64) K=build-aarch64/yarm-aarch64.bin; SM=scripts/qemu-aarch64-core-smoke.sh; TC=900; TW=2400;;
+    riscv64) K=build-riscv64/yarm-riscv64.bin; SM=scripts/qemu-riscv64-core-smoke.sh; TC=900; TW=9000;;
+  esac
+  # default image: the ordinary boot (core, D2, census).
+  if [[ $t == x86_64 ]]; then
+    step B_core_$t env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS="--no-default-features --features timer-contract-witness" scripts/build-qemu-$t-artifacts.sh
+  else
+    step B_core_$t env -u CARGO_TARGET_DIR scripts/build-qemu-$t-artifacts.sh
+  fi
+  step S_core_strict_smp2_$t $STRICT KERNEL_IMAGE=$K INITRAMFS_IMAGE=build-$t/initramfs-core.cpio QEMU_SMP=2 LOGFILE=$O/S_core_$t.boot.log SMOKE_LOG=$O/S_core_$t.smoke.log TIMEOUT_SECS=$TC $SM
+  step S_core_identity_$t bash -c "sha256sum $K build-$t/initramfs-core.cpio $O/S_core_$t.boot.log*"
+  squeeze 1
+  # the benchmark, paired console comparison interleaved quiet / verbose / quiet / verbose; every boot
+  # also runs the progress, F16 and delegated-session witnesses (relay vs direct within each boot)
+  step P1_quiet_strict_smp2_$t $STRICT TIMEOUT_SECS=$TW LOGDIR=$O/P1_quiet_$t scripts/qemu-vfs-perf-smoke.sh $t 2 sync-quiet
+  step P2_verbose_strict_smp2_$t $STRICT TIMEOUT_SECS=$TW LOGDIR=$O/P2_verbose_$t scripts/qemu-vfs-perf-smoke.sh $t 2 sync-verbose
+  step P3_quiet_strict_smp2_$t $STRICT TIMEOUT_SECS=$TW LOGDIR=$O/P3_quiet_$t scripts/qemu-vfs-perf-smoke.sh $t 2 sync-quiet
+  step P4_verbose_strict_smp2_$t $STRICT TIMEOUT_SECS=$TW LOGDIR=$O/P4_verbose_$t scripts/qemu-vfs-perf-smoke.sh $t 2 sync-verbose
+  # controls on every port: synchronous blocking, F16 unrepaired, VFS data relay
+  for c in nc-sync-router nc-f16-leak nc-direct-relay; do
+    step N_${c}_strict_smp2_$t $STRICT TIMEOUT_SECS=$TW LOGDIR=$O/N_${c}_$t scripts/qemu-vfs-perf-smoke.sh $t 2 $c
+  done
+  # x86_64 only: wrong bytes (direct), stale registration, and the earlier passes' controls
+  if [[ $t == x86_64 ]]; then
+    for c in nc-direct-bytes nc-direct-nogen nc-console-leak nc-trace-leak nc-wrong-bytes; do
+      step N_${c}_strict_smp2_$t $STRICT TIMEOUT_SECS=$TW LOGDIR=$O/N_${c}_$t scripts/qemu-vfs-perf-smoke.sh $t 2 $c
+    done
+  fi
+  # regressions: storage transport, file-grant survival and reclamation, fd isolation and the
+  # 300-byte read, the 192-byte mount read and the driver_manager launch
+  step W_st1_strict_smp2_$t $STRICT TIMEOUT_SECS=1200 LOGDIR=$O/W_st1_$t scripts/qemu-storage-transport-witness-smoke.sh $t 2 witness
+  step W_life_strict_smp2_$t $STRICT TIMEOUT_SECS=1200 LOGDIR=$O/W_life_$t scripts/qemu-vfs-lifetime-witness-smoke.sh $t 2 witness
+  step W_fd_strict_smp2_$t $STRICT TIMEOUT_SECS=1800 LOGDIR=$O/W_fd_$t scripts/qemu-vfs-fd-witness-smoke.sh $t 2 wide
+  step W_1b_strict_smp2_$t $STRICT TIMEOUT_SECS=1500 LOGDIR=$O/W_1b_$t scripts/qemu-vfs-mount-witness-smoke.sh $t 2 wide
+  squeeze 1
+done
+echo "vs1 qual $RUN done $(date -u +%FT%TZ)" >> $SUM

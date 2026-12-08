@@ -1,0 +1,3 @@
+c361ff2c06e1a5dede07ba109a39c04f1dceef5d8025ece85865d6539eddd5d7  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-1/N_nc-direct-relay_x86_64/boot.log
+2070fa28adf408c798c0b1cf518aaa627532210854a3d478671cdd51508a59c6  build-x86_64/kernel_boot.elf
+a4a9adb970d2c43078e19db3f740eb95fc84717ae6ae4dc8136d347ea8e2c060  build-x86_64/initramfs-core.cpio

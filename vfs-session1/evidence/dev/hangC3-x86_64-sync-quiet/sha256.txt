@@ -1,0 +1,3 @@
+54c4e780dfdb83d2b58aad5bc5b4d93bc1629655295da6317479b71d26690066  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/hangC3-x86_64-sync-quiet/boot.log
+a643eaa7116052c61a1bed1d61630fe6d7153bf7a7de8f3a9eba6b8df0447c9b  build-x86_64/kernel_boot.elf
+4042b2acb576b656208461aa65182541539611911975390ffb73bd53bd835b55  build-x86_64/initramfs-core.cpio

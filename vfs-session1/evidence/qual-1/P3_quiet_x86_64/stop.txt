@@ -1,0 +1,2 @@
+stopped qemu pid=12693 30s after VP1_SEAL at 2026-12-02T13:49:26Z
+stopped qemu pid=12695 30s after VP1_SEAL at 2026-12-02T13:49:26Z

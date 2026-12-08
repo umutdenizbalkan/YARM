@@ -1,0 +1,1 @@
+DISPOSITION: hang at first STATX phase: lane wake NR 1 to VFS's synchronous endpoint timed out while the dispatcher was not receiving (lost wake). Fixed by re-sending the wake until delivered or drained.

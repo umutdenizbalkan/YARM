@@ -1,0 +1,5 @@
+c3dev2 x86_64 sync-quiet (C3 tree) — FAIL, 3 failures, all one witness defect. Acceptance, semantics, failures and 23/24 sweep cells passed
+(VS1_D_ACCEPT vfs_d_req=0 vfs_d_nr6=0 vfs_d_nr7=0 after moving the registration out of the measured window). The relay sweep at 8192 bytes
+(32 ops x ~180 ms on x86 TCG) outlasted init's 5 s per-command reply bound (call16 SETTLE_NS): init logged u64::MAX values (SWEEP x2), and
+that line filled the printk record (TRUNCATED). Fix: sweep and dump commands get their own bound (scaled for RISC-V), and the sweep line no
+longer carries the derivable copy column. c3dev1 had passed that cell at 5.9 s only because its reply arrived inside the window.

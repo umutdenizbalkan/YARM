@@ -1,0 +1,6 @@
+B_core_aarch64 (qual-1) — ABORTED by me while building (no rc), at the start of the AArch64
+sequence. Reason: qual-1's candidate 97975533 is superseded. W_life_strict_smp2_x86_64 found a
+candidate defect (VS1-K2, kernel NR 22 refusing a release whose links a concurrent release moved,
+exposed by VFS's lanes) and a lifetime-grader attribution gap (see W_life_x86_64/DISPOSITION.txt).
+The AArch64 and RISC-V sequences of qual-1 were not run; the full qualification is repeated as
+qual-2 on the repaired candidate. Nothing in this step's log is graded.

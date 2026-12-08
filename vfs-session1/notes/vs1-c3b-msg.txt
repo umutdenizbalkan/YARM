@@ -1,0 +1,42 @@
+VFS-SESSION1 (3b/3): grade the sync-router control's direct consequences
+
+Grader-only; no image changes.
+
+The first qualification boot of the synchronous-router control
+(nc-sync-router, x86_64) failed PROGRESS as intended, but the smoke did
+not credit the control. Two other findings came with it:
+- DIRECT: mount A did not recover inside the direct window (a_ok=0);
+- D_FAILURES: the OPEN-through-VFS handoff opened nothing at the backend
+  (d_opened=0 d_closed=0).
+
+Both are consequences of the same blocking the control targets. With
+VFS blocked behind held mount A:
+- A's recovery inside the window cannot happen;
+- VFS's counter queries around the window cannot be served;
+- an OPEN through VFS never reaches the backend.
+Checkpoint 3 added these direct-witness checks after the PROGRESS
+folding was written, and the folding did not cover them.
+
+Under --progress-expect sync:
+- init's seal checks d_held, d_no_vfs and d_handoff fold into PROGRESS
+  with progress_b/full_b/full_a, and no longer count as DIRECT;
+- DIRECT requires only that A was held through the direct I/O. It skips
+  A's recovery and the vfs_d_* deltas;
+- the handoff must time out with nothing opened or closed at the
+  backend, and the backend's live session count must be unchanged.
+
+The direct I/O itself is graded exactly as before, with the same
+per-op request counts, payload, copies and maps, byte checks, failure
+statuses, exit sweep and size sweep. Under lanes nothing changes.
+
+Self-test cases added:
+- the sync control with these consequences fails PROGRESS only;
+- the same lines graded as lanes fail DIRECT and D_FAILURES;
+- under sync, a leaked handoff session still fails D_FAILURES, and an
+  extra request in a direct op still fails DIRECT.
+
+Regrade of the saved boot with this grader: 7 PROGRESS failures and
+nothing else (previously 9: 7 PROGRESS + DIRECT + D_FAILURES).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

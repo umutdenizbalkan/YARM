@@ -1,0 +1,15 @@
+VFS-SESSION1 (1b/3): gate the AArch64 exception-kind console line in quiet mode
+
+The quiet AArch64 benchmark still printed 11.4 console lines per operation:
+the exception vector writes one YARM_AARCH64_EXCEPTION_KIND line per
+exception straight to the console, not through yarm_log!. Those lines are
+now behind the same CONSOLE_QUIET constant: a quiet image counts each one
+(note_quiet_suppressed) and writes nothing; every other image is unchanged,
+so the AArch64 core smoke and the D2 fixtures that consume the line still
+see it in verbose boots.
+
+tests/vs1_console_quiet_scope.rs pins it: all seventeen kind lines sit in the
+verbose branch of the gate, and the quiet branch only counts.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

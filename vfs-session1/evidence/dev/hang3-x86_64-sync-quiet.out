@@ -1,0 +1,2 @@
+[vfs-perf] booting QEMU -smp 2
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-quiet result=fail reason=no_boot_log

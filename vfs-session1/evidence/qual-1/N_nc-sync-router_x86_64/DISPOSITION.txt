@@ -1,0 +1,19 @@
+N_nc-sync-router x86_64 (qual-1): control NOT credited by the smoke (control_detected=0, other_failures=2).
+- Target rule PROGRESS failed as intended: behind the synchronous router B was not served while A was
+  held (3/3) or full (3/3); init's seal failed progress_b, full_a, full_b.
+- Two more rules failed, both consequences of the same blocking, on checks the C3 direct witness added
+  after the grader's sync-control folding was written (C2):
+  - DIRECT: A's recovery after the direct window failed (a_ok=0). The direct I/O itself stayed off VFS
+    (vfs_d_req=0, nr6=0, nr7=0).
+  - D_FAILURES: the abandoned-OPEN handoff check expects the OPEN to reach the backend and be rolled
+    back; behind the blocked router it never reached the backend (d_opened=0, live sessions 1 -> 1),
+    so there was nothing to roll back.
+- Disposition: GRADER GAP (sync folding not extended to the direct witness), not a candidate defect.
+  Repaired in the grader after the run; this boot regraded under the repaired grader beside this grade,
+  and the control rerun live in a separate named run. This directory is kept unchanged.
+
+Regrade (grader 74eabe56, VFS-SESSION1 3b/3, grader-only): regrade-3b.txt.
+Result: 7 PROGRESS failures, no other rule. Under the 3b grader this boot
+is the control detected for its intended reason (PROGRESS only). The
+original grade-perf.txt is kept unchanged. The control is also rerun
+live under the 3b grader as a separately named run (see qual-1b).

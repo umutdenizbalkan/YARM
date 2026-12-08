@@ -1,0 +1,52 @@
+VFS-SESSION1 (2b/3): bounded per-mount dispatch lanes in VFS (F12, F18, F16)
+
+A healthy mount now completes a fresh path operation while another mount is
+stalled. VFS's main thread becomes a dispatcher that alone receives client
+requests and alone replies; it never makes an NR 6. Per-mount lanes (VFS
+threads, NR 11, each with its own reply endpoint) run the router for one
+request at a time and make that request's backend calls.
+
+- Endpoints (ABI v16 creates them only at spawn): lanes 1.. use the mount
+  backend's spare reply endpoint, donated as a RECEIVE capability
+  (VFS_BACKEND_OP_LANE_EP, init only) and staged with the prefix
+  (VFS_OP_MOUNT_STAGE_LANE). Lane 0 uses VFS's own reply endpoint and
+  serves lane-less mounts and every commit handshake. It starts before the
+  first commit's handshake, once init has given VFS a SEND capability to its
+  own endpoint (VFS_OP_ADMIN_SELF_SEND).
+- Admission: 1 running + 4 waiting per lane; a full lane answers
+  VFS_STATUS_ERR_BUSY (11) from the dispatcher, other lanes unaffected.
+- Binding: each job carries the authenticated session (NR 21), the exact
+  reply capability, the mount instance and a request generation; a lane
+  that no longer owns the instance answers BUSY without touching a backend.
+- Settlement, exactly once: a lane posts its reply to an outbox and wakes
+  the dispatcher (timed NR 1 to VFS's own endpoint, re-sent until delivered
+  or drained); the dispatcher performs the one NR 7 and hands the outcome
+  back, so a refused reply runs the router's failure path (OPEN rollback).
+- Housekeeping closes only the backends the running lane owns; sessions
+  with a job in flight are never reclaimed.
+- ipc_reply_settled (user-rt): servers on the file path retry the kernel's
+  WouldBlock ("caller not blocked yet") instead of dropping the reply.
+- Control vfs-nc-sync-router keeps the synchronous loop (§3.5).
+
+Witness (default-off, vfs-perf-witness; scripts/qemu-vfs-perf-smoke.sh,
+graded by scripts/grade-vfs-perf.py):
+- held: A holds a request; B's STATX and a fresh OPEN reaching B's backend
+  complete before init releases A; recovery STATX of A after.
+- full: A's endpoint provably full and VFS's sender parked in NR 6
+  (vfs_in_send=1), B still served; watchdog-bounded; recovery after drain.
+- F16 abandon rounds: timed-out and exiting clients; VFS's CNode occupancy
+  (kernel ledger, VS1_LEDGER_CNODE) stays flat, net of grant copies whose
+  release VFS reports parked; the kernel's dead-reply-slot count covers
+  every abandoned reply; admission arithmetic 5 abandoned + 2 BUSY.
+- grader: PROGRESS/PROGRESS_FORM/F16 rules; TRUNCATED (no witness line may
+  fill the 192-byte printk record); TRACE accepts only accounted always-on
+  recovery lines from VFS's threads inside a trace-off phase; profiles
+  nc-sync-router (sync-quiet plus the control; must fail PROGRESS only) and
+  nc-f16-leak (must fail F16 only). Under the sync expectation the waits
+  the control causes (B/A statuses past the watchdog, init's full_a check,
+  the exit round's queued second call) are folded into PROGRESS.
+
+Doc: VFS.md §3.6.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

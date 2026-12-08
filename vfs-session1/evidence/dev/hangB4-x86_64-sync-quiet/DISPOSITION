@@ -1,0 +1,1 @@
+hangB4: not a boot — I edited lanes.rs/service.rs while the loop ran, so the SKIP_BUILD image no longer matched the source and artifact provenance refused it (operator error, as hang3). Loop stopped.

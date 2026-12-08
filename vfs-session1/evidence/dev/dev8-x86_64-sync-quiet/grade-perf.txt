@@ -1,0 +1,36 @@
+VFS_PERF trace_mode=off console_mode=quiet lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=384 ops/s=424.2 bytes/s=0 p50=2209822 p99=3504408 vfs_nr15/op=0.002 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.01 suppressed/op=235.7 console_lines/sample=0.0
+  statx n=3 samples=1152 ops/s=440.5 bytes/s=0 p50=6439208 p99=10245247 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=234.7 console_lines/sample=0.0
+  read  n=1 samples=384 ops/s=395.5 bytes/s=25310 p50=2383022 p99=4657450 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=1.0 user_log_lines/op=0.99 suppressed/op=236.4 console_lines/sample=1.1
+  read  n=3 samples=1152 ops/s=416.6 bytes/s=26664 p50=6698229 p99=12212932 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.993 console_lines/op=1.0 user_log_lines/op=1.01 suppressed/op=236.8 console_lines/sample=1.2
+  open  n=1 samples=384 ops/s=204.9 bytes/s=0 p50=2359247 p99=4005481 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.5 user_log_lines/op=0.50 suppressed/op=234.8 console_lines/sample=1.1
+  open  n=3 samples=1152 ops/s=216.1 bytes/s=0 p50=6667660 p99=10572151 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.499 console_lines/op=0.5 user_log_lines/op=0.51 suppressed/op=234.7 console_lines/sample=1.1
+  cal   n=1 samples=384 ops/s=9008.5 bytes/s=0 p50=52466 p99=92213 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=0.0
+  close n=1 samples=384 ops/s=204.9 bytes/s=0 p50=2274268 p99=3894009 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=0.5 user_log_lines/op=0.50 suppressed/op=234.8 console_lines/sample=1.1
+  close n=3 samples=1152 ops/s=216.1 bytes/s=0 p50=6590848 p99=10383306 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.499 console_lines/op=0.5 user_log_lines/op=0.51 suppressed/op=234.7 console_lines/sample=1.1
+  residual_by_source/op user:RAMFS_OPEN_OK=0.251 user:RAMFS_READ_OK=0.249 kconsole=0.003 user:USER_RT_RECV_AFTER_SYSCALL=0.002 user:SUPERVISOR_CONTROL_POLL_EMPTY=0.001 user:SUPERVISOR_IDLE_WAIT_SELECT=0.001 user:SUPERVISOR_CONTROL_WAIT_BEGIN=0.001 user:SUPERVISOR_CONTROL_WAIT_DONE=0.001
+  block rep=0 b_after_release=0 b_wait=2252977 b_done-release=-428899282 unloaded=2304381
+  block rep=1 b_after_release=0 b_wait=2389827 b_done-release=-788234505 unloaded=2217497
+  block rep=2 b_after_release=0 b_wait=2205375 b_done-release=-789830041 unloaded=2243976
+  progress held rep=0 served_while_held=0 reached_b=1 watchdog=0 b_statx=3371934 b_open=-26644794074 release-b=-26916759112
+  progress held rep=1 served_while_held=0 reached_b=1 watchdog=0 b_statx=2752812 b_open=-26665614331 release-b=-26937204717
+  progress held rep=2 served_while_held=0 reached_b=1 watchdog=0 b_statx=2695645 b_open=-26684376581 release-b=-26956155187
+  progress full rep=0 served_while_full=0 reached_b=1 watchdog=-1 flood_accepted=8 vfs_in_send=1 b_statx=4878965 b_open=-27710306757 stall_end-b=-27714021674
+  progress full rep=1 served_while_full=0 reached_b=1 watchdog=-1 flood_accepted=8 vfs_in_send=1 b_statx=4494335 b_open=-29310057996 stall_end-b=-29313474344
+  progress full rep=2 served_while_full=0 reached_b=1 watchdog=-1 flood_accepted=8 vfs_in_send=1 b_statx=2985530 b_open=-30908403806 stall_end-b=-30910861488
+  abandon abandon0 vfs_occupied=11 base=11 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon1 vfs_occupied=11 base=11 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon2 vfs_occupied=11 base=11 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon_exit_before0 vfs_occupied=11 base=11 dead_slots_freed=0 abandoned=0 
+  abandon abandon_exit0 vfs_occupied=11 base=11 dead_slots_freed=2 abandoned=2 
+[fail] TRACE: r=0 k=statx n=1: trace off, but VFS made 1 NR 15 calls and 0 per-request markers are in the phase
+[fail] PROGRESS: held rep=0: B not served while A held ({'b_before_release': '1', 'watchdog': '0', 'b_openat_delta': '1', 'b_statx_delta': '1'})
+[fail] PROGRESS: held rep=1: B not served while A held ({'b_before_release': '1', 'watchdog': '0', 'b_openat_delta': '1', 'b_statx_delta': '1'})
+[fail] PROGRESS: held rep=2: B not served while A held ({'b_before_release': '1', 'watchdog': '0', 'b_openat_delta': '1', 'b_statx_delta': '1'})
+[fail] PROGRESS_FORM: full rep=0: {'rep': '0', 'flood_accepted': '8', 'full': '1', 'flood_err': '0', 'vfs_in_send': '1', 'statx_status': '0', 'open_status': '0', 'open_fd': '3', 'b_openat_delta': '1', 'b_statx_delta': '1', 'b_before_stall_end': '1'} recovery={'rep': '0', 'mode': 'full', 'sent': '1', 'issue': '28513893331', 'done': '28516075563', 'lat': '2182232', 'status': '0'}
+[fail] PROGRESS: full rep=0: B not served while A was stalled with a full queue ({'b_before_stall_end': '1', 'vfs_in_send': '1', 'b_openat_delta': '1', 'b_statx_delta': '1'})
+[fail] PROGRESS_FORM: full rep=1: {'rep': '1', 'flood_accepted': '8', 'full': '1', 'flood_err': '0', 'vfs_in_send': '1', 'statx_status': '0', 'open_status': '0', 'open_fd': '3', 'b_openat_delta': '1', 'b_statx_delta': '1', 'b_before_stall_end': '1'} recovery={'rep': '1', 'mode': 'full', 'sent': '1', 'issue': '30111995162', 'done': '30114364737', 'lat': '2369575', 'status': '0'}
+[fail] PROGRESS: full rep=1: B not served while A was stalled with a full queue ({'b_before_stall_end': '1', 'vfs_in_send': '1', 'b_openat_delta': '1', 'b_statx_delta': '1'})
+[fail] PROGRESS_FORM: full rep=2: {'rep': '2', 'flood_accepted': '8', 'full': '1', 'flood_err': '0', 'vfs_in_send': '1', 'statx_status': '0', 'open_status': '0', 'open_fd': '3', 'b_openat_delta': '1', 'b_statx_delta': '1', 'b_before_stall_end': '1'} recovery={'rep': '2', 'mode': 'full', 'sent': '1', 'issue': '31712375234', 'done': '31714761301', 'lat': '2386067', 'status': '0'}
+[fail] PROGRESS: full rep=2: B not served while A was stalled with a full queue ({'b_before_stall_end': '1', 'vfs_in_send': '1', 'b_openat_delta': '1', 'b_statx_delta': '1'})
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=quiet result=fail failures=10

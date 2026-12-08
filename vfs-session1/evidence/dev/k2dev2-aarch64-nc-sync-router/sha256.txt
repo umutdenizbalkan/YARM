@@ -1,0 +1,3 @@
+db51c254561a61420d32b763e926960d9ecdfdaa3d2c51cc08c456d5f9c80318  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev2-aarch64-nc-sync-router/boot.log
+303692e938f9e9472b0c96dfb50c073abe3c12cfbd9b3c38509d5b40ba160f1d  build-aarch64/yarm-aarch64.bin
+a14c2e6fe2296deb96f3bfb74246a2cbee0b47477993440e056dedc8d473d326  build-aarch64/initramfs-core.cpio

@@ -1,0 +1,6 @@
+[storage-transport-witness] building x86_64 artifacts with storage-transport-witness,timer-contract-witness
+[storage-transport-witness] booting QEMU -smp 2
+[storage-transport-witness] stopped qemu pid=801 30s after ST1_WITNESS_DONE at 2026-12-07T23:42:00Z
+stopped qemu pid=803 30s after ST1_WITNESS_DONE at 2026-12-07T23:42:00Z
+STORAGE_TRANSPORT_GRADE arch=x86_64 smp=2 result=ok failures=0
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=x86_64 smp=2 profile=witness result=ok

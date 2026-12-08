@@ -1,0 +1,32 @@
+VFS-SESSION1 (1/3): an artifact-identified quiet benchmark console
+
+Measure what the kernel's console costs a VFS operation on QEMU, and give
+the later VFS comparisons a floor the console does not set.
+
+- Kernel feature `console-quiet` (default off; accepted by every package so
+  one feature list builds every image, and recorded in each artifact's
+  provenance). `yarm_log!` becomes a dead branch: arguments are not
+  evaluated, nothing is formatted or written, and one counter is bumped.
+  User NR 15 lines and the mode's own accounting go through
+  `yarm_log_always!`: `KCONSOLE_MODE mode=verbose|quiet` once per boot
+  before the first user line, and in quiet mode `KCONSOLE_QUIET suppressed=N`
+  after every line of init (the benchmark's phase brackets).
+- tests/vs1_console_quiet_scope.rs: no `yarm_log!` argument has an effect
+  (every call site scanned), only those four lines bypass the gate, the
+  feature is off by default, and only the benchmark's quiet profile builds it.
+  The build's required-marker presence check does not apply to a quiet
+  kernel (its diagnostics are compiled out) and says so.
+- Benchmark: PERF1's STATX and READ phases unchanged, plus OPEN/CLOSE
+  (OPENAT then CLOSE of the client's file, each timed on its own; one client,
+  then three) and CAL (the timing bracket alone). Grader: rule CONSOLE proves
+  the console mode like TRACE proves the VFS trace mode; residual output is
+  counted per phase by source, with the suppressions between the brackets.
+  Console lines exclude the blank lines the CR normalization of the serial
+  log creates (VFS-PERF1 counted them: 2x the real count, 3x on RISC-V).
+- Smoke profiles sync-verbose, sync-quiet and the control nc-console-leak
+  (the verbose image graded as quiet must fail CONSOLE). A quiet image's
+  core-smoke rc is recorded, not graded: its kernel-marker checks need the
+  instrumented console, which the strict correctness boots keep.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

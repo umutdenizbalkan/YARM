@@ -1,0 +1,27 @@
+VFS-SESSION1 (3f/3): the AArch64 benchmark boot gets the smoke's own time bound
+
+Smoke-only; no image change.
+
+On AArch64 the core smoke bounds QEMU by IDLE_MAX_SECS (default 180 s,
+sized for the plain boot). It stops earlier on the terminal-idle marker,
+which the benchmark smoke sets to VP1_SEAL. The benchmark smoke passed
+its TIMEOUT_SECS to the core smoke but not IDLE_MAX_SECS, so on AArch64
+the stated budget (2400 s in the qualification runner) never applied.
+A boot that needed more than 180 s of QEMU time was cut off while still
+running.
+
+Dev boot k2dev2-aarch64-nc-f16-leak (a verbose control image) was
+stopped at 180 s in the middle of the benchmark:
+- core smoke `status=124`;
+- the log ends mid-line on live IPC traffic;
+- the grader saw no seal and no witness ends.
+The control was never reached. Earlier verbose AArch64 boots fit under
+180 s only by margin.
+
+The smoke now passes IDLE_MAX_SECS="$TIMEOUT_SECS". AArch64 still stops
+as soon as VP1_SEAL appears; the bound only limits a genuine hang, as on
+the other ports. The vfs_perf_scope and vs1_console_quiet_scope source
+tests pass unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

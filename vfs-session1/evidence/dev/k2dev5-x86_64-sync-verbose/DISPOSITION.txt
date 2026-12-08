@@ -1,0 +1,6 @@
+k2dev5-x86_64-sync-verbose (dev, 018e9af5) — rc=1, NOT a candidate result. The host disk filled
+(free=0) while this verbose x86_64 boot's core smoke wrote its multi-GB xtrace (smoke.log); the
+grader then failed writing samples.json (OSError: No space left on device). The xtrace was deleted
+to recover the session (dev data; never graded); boot.log and core-smoke.log are kept (gzipped).
+k2dev5's two later RISC-V steps ran with no disk and exited at once (rc=1 secs=0); they were at
+018e9af5 and are superseded by k2dev6 at c290b5d6. The x86_64 verbose scale is covered by qual-2.

@@ -1,0 +1,3 @@
+887560cec230855d43623eafc33012f725ebbb531bc499fc68a381d04632decf  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-runs/k2dev5-riscv64-sync-verbose/boot.log
+64f11e7410bfe89b7ca62507ab32fbeb3edb20ad1ee7fd27f067de207f8ae5a6  build-riscv64/yarm-riscv64.bin
+8671c4540b2f782da33b4dc40fd41507ae0d17bce1be3eaff0c621de956eff32  build-riscv64/initramfs-core.cpio

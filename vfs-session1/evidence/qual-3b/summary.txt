@@ -1,0 +1,21 @@
+vs1 qual-3b start 2026-12-08T01:01:15Z C=67739b1c PREV=b1e2aa3e FROM=X runner=93e7f63bf2019370
+candidate tree 2bb13e34f49b96f3f16e980ded61ba40bb1ca389 parent b1e2aa3e6348f0718652c16a224940bd29e46dcb
+=== X_scope_3l [67739b1c9a2d porcelain=0]: bash -c git diff --stat b1e2aa3e 67739b1c; test "$(git diff --name-only b1e2aa3e 67739b1c)" = crates/yarm-control-plane-servers/src/control_plane/init/vfs_fd_witness.rs (start 01:01:15)
+X_scope_3l rc=0 secs=0 free=13G
+=== H1_fmt [67739b1c9a2d porcelain=0]: cargo fmt --all -- --check (start 01:01:15)
+H1_fmt rc=0 secs=9 free=13G
+=== H4_check_fd_witness [67739b1c9a2d porcelain=0]: bash -c for f in vfs-correct-witness,vfs-fd-witness,vfs-request-trace cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace; do echo "features=[$f]"; env -u CARGO_TARGET_DIR cargo check -q -p yarm-control-plane-servers --features $f || exit 1; done (start 01:01:24)
+H4_check_fd_witness rc=0 secs=5 free=13G
+=== H6_grader_self_test_fd [67739b1c9a2d porcelain=0]: python3 -I scripts/grade-vfs-fd-witness.py --self-test (start 01:01:29)
+H6_grader_self_test_fd rc=0 secs=0 free=13G
+=== H6_grader_self_test_correct [67739b1c9a2d porcelain=0]: python3 -I scripts/grade-vfs-correct-witness.py --self-test (start 01:01:29)
+H6_grader_self_test_correct rc=0 secs=0 free=13G
+=== W_fd_strict_smp2_riscv64 [67739b1c9a2d porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3b/W_fd_riscv64 scripts/qemu-vfs-fd-witness-smoke.sh riscv64 2 wide (start 01:01:29)
+W_fd_strict_smp2_riscv64 rc=0 secs=2093 free=12G
+=== W_fd_strict_smp2_aarch64 [67739b1c9a2d porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3b/W_fd_aarch64 scripts/qemu-vfs-fd-witness-smoke.sh aarch64 2 wide (start 01:36:24)
+W_fd_strict_smp2_aarch64 rc=0 secs=70 free=13G
+=== W_fd_strict_smp2_x86_64 [67739b1c9a2d porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3b/W_fd_x86_64 scripts/qemu-vfs-fd-witness-smoke.sh x86_64 2 wide (start 01:37:34)
+W_fd_strict_smp2_x86_64 rc=0 secs=1843 free=12G
+=== I_identity [67739b1c9a2d porcelain=0]: bash /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vs1-evidence/qual-3b/vs1_identity.sh (start 02:08:18)
+I_identity rc=0 secs=189 free=13G
+vs1 qual-3b done 2026-12-08T02:11:27Z

@@ -1,0 +1,1 @@
+DISPOSITION: diagnostic (quiet + VFS request trace, temporary profile) with settled replies; passed the stall point (0 reply retries logged, so the WouldBlock hypothesis is unconfirmed) and completed 2 benchmark phases before being stopped by hand (traced runs are too slow). Diagnostic only.

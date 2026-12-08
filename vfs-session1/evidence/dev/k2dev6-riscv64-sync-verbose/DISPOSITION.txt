@@ -1,0 +1,6 @@
+k2dev6-riscv64-sync-verbose (dev, c290b5d6) — no rc: the container restarted ~80 min into the boot
+(after VS1_D_SWEEP m=4 z=8192, before VS1_D_END / VP1_SEAL); runner and QEMU were gone. Not graded.
+Seen before the restart: every full-queue repetition read VFS's parked send (vfs_in_send=1,
+reads=2, the 3j fix); held repetitions and abandon arithmetic as in k2dev5 (5 timed out, 2 busy per
+round); the size sweep complete with every byte right. The rest (seal, core smoke census) is left
+to qual-2's RISC-V benchmark boots.
