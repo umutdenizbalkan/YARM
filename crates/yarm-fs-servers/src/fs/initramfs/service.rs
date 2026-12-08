@@ -715,7 +715,9 @@ mod tests {
 
     #[test]
     fn build_runtime_backend_uses_placeholder_when_boot_initrd_missing() {
-        // Explicitly clear slots to avoid races with other tests that set slots 15/16
+        // VFS-RING1 recovery: the startup slots are one process-global fixture; the install / read
+        // / restore interval is exclusive, and the guard restores the slots when it drops.
+        let _slots = yarm_user_rt::runtime::startup_slots_exclusive();
         yarm_user_rt::runtime::install_startup_arg_slots([0u64; 18]);
         let (_backend, source, _entries) = build_runtime_backend();
         assert_eq!(source, InitramfsBackendSource::Placeholder);
@@ -723,6 +725,9 @@ mod tests {
 
     #[test]
     fn build_runtime_backend_uses_placeholder_when_no_initrd_slots() {
+        // VFS-RING1 recovery: the startup slots are one process-global fixture; the install / read
+        // / restore interval is exclusive, and the guard restores the slots when it drops.
+        let _slots = yarm_user_rt::runtime::startup_slots_exclusive();
         // Reset slots to all zeros (no initrd)
         yarm_user_rt::runtime::install_startup_arg_slots([0u64; 18]);
         let (_backend, source, _entries) = build_runtime_backend();
@@ -731,6 +736,9 @@ mod tests {
 
     #[test]
     fn build_runtime_backend_uses_cpio_when_startup_slots_set() {
+        // VFS-RING1 recovery: the startup slots are one process-global fixture; the install / read
+        // / restore interval is exclusive, and the guard restores the slots when it drops.
+        let _slots = yarm_user_rt::runtime::startup_slots_exclusive();
         let mut cpio_data = Vec::new();
         push_entry(
             &mut cpio_data,
@@ -749,13 +757,13 @@ mod tests {
         let (_backend, source, entries) = build_runtime_backend();
         assert_eq!(source, InitramfsBackendSource::Cpio);
         assert!(entries >= 1);
-
-        // Clean up: reset slots
-        yarm_user_rt::runtime::install_startup_arg_slots([0u64; 18]);
     }
 
     #[test]
     fn build_runtime_backend_keeps_cpio_source_for_present_but_invalid_initrd() {
+        // VFS-RING1 recovery: the startup slots are one process-global fixture; the install / read
+        // / restore interval is exclusive, and the guard restores the slots when it drops.
+        let _slots = yarm_user_rt::runtime::startup_slots_exclusive();
         let invalid: &'static [u8] = Box::leak(vec![1u8, 2, 3, 4, 5, 6].into_boxed_slice());
         let mut slots = [0u64; 18];
         slots[15] = invalid.as_ptr() as u64;
@@ -766,8 +774,6 @@ mod tests {
         assert_eq!(source, InitramfsBackendSource::Cpio);
         assert_eq!(entries, 0);
         assert_eq!(backend.statx_path(INITRAMFS_DRIVER_MANAGER_PATH), Ok(1536));
-
-        yarm_user_rt::runtime::install_startup_arg_slots([0u64; 18]);
     }
 
     #[test]

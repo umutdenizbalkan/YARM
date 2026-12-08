@@ -3518,6 +3518,51 @@ pub mod runtime {
         }
     }
 
+    /// VFS-RING1 recovery — hosted tests only: exclusive use of this process's startup slots.
+    ///
+    /// The slots are one process-global fixture, and the hosted test harness runs tests on
+    /// parallel threads. A test that installs slots, reads them back and restores them must hold
+    /// this for that WHOLE interval, or another test's install lands in between: VFS-RING1
+    /// qual-1 saw `startup_process_manager_caps_require_both_slots` read `None` exactly so
+    /// (another test had installed slots 1 and 2 as 0). Acquiring saves every slot; dropping the
+    /// guard restores them and releases — on a panic as well, so a failing test neither poisons
+    /// nor leaks the fixture. A spin flag, not a `Mutex`: this crate is `no_std`.
+    #[cfg(not(target_os = "none"))]
+    #[must_use = "the slots are exclusive only while the guard lives"]
+    pub fn startup_slots_exclusive() -> StartupSlotsExclusive {
+        while STARTUP_SLOTS_EXCLUSIVE
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            core::hint::spin_loop();
+        }
+        let mut saved = [0u64; STARTUP_SLOT_COUNT];
+        let mut index = 0usize;
+        while index < STARTUP_SLOT_COUNT {
+            saved[index] = STARTUP_ARG_SLOTS[index].load(Ordering::Relaxed);
+            index += 1;
+        }
+        StartupSlotsExclusive { saved }
+    }
+
+    #[cfg(not(target_os = "none"))]
+    static STARTUP_SLOTS_EXCLUSIVE: core::sync::atomic::AtomicBool =
+        core::sync::atomic::AtomicBool::new(false);
+
+    /// See [`startup_slots_exclusive`].
+    #[cfg(not(target_os = "none"))]
+    pub struct StartupSlotsExclusive {
+        saved: [u64; STARTUP_SLOT_COUNT],
+    }
+
+    #[cfg(not(target_os = "none"))]
+    impl Drop for StartupSlotsExclusive {
+        fn drop(&mut self) {
+            install_startup_arg_slots(self.saved);
+            STARTUP_SLOTS_EXCLUSIVE.store(false, Ordering::Release);
+        }
+    }
+
     #[inline]
     fn install_startup_args_from_abi(
         startup_task_id: u64,
@@ -3930,7 +3975,7 @@ mod futex_sync_tests;
 #[cfg(test)]
 mod tests {
     use crate::ipc::Message;
-    use crate::runtime::{install_startup_arg_slots, startup_context};
+    use crate::runtime::{install_startup_arg_slots, startup_context, startup_slots_exclusive};
     use crate::syscall::ipc_call_prepare;
 
     /// STORAGE-TRANSPORT1 (F10) — the real NR 6 framing, at the largest advertised request: a
@@ -3965,7 +4010,8 @@ mod tests {
     /// puts an ID above `u32::MAX`, which `cap_from_slot` used to read as "no capability".
     #[test]
     fn vc1b_startup_slots_keep_capability_ids_above_u32() {
-        let original = startup_context();
+        // The install / read / restore interval is exclusive (VFS-RING1 recovery).
+        let _slots = startup_slots_exclusive();
         let wide = |slot: u64| (0x1_0001u64 << 16) | slot;
         let mut slots = [0u64; 18];
         slots[0] = 42;
@@ -3986,12 +4032,13 @@ mod tests {
             None,
             "0 is no capability"
         );
-        let _ = original;
     }
 
     #[test]
     fn startup_process_manager_caps_require_both_slots() {
-        let original = startup_context();
+        // The install / read / restore interval is exclusive (VFS-RING1 recovery): the guard
+        // restores the slots when it drops.
+        let _slots = startup_slots_exclusive();
 
         install_startup_arg_slots([42, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         assert_eq!(startup_context().process_manager_caps(), Some((11, 12)));
@@ -4001,48 +4048,52 @@ mod tests {
 
         install_startup_arg_slots([42, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         assert_eq!(startup_context().process_manager_caps(), None);
+    }
 
+    /// VFS-RING1 recovery — **the recorded failure, reproduced deterministically.** qual-1 saw
+    /// `startup_process_manager_caps_require_both_slots` read `None` at its first assertion. That
+    /// is exactly the value another test's install produces when it lands between this test's
+    /// install and its read: `startup_initrd_slots_decode_from_slots_15_16` installs slots 1 and 2
+    /// as 0. Here the two installs run in that order on one thread (holding the guard, so no other
+    /// test is affected).
+    #[test]
+    fn startup_slots_an_install_between_install_and_read_is_the_recorded_none() {
+        let _slots = startup_slots_exclusive();
+        install_startup_arg_slots([42, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // The initrd test's install, landing in the window.
         install_startup_arg_slots([
-            original.task_id,
-            original
-                .process_manager_request_send_cap
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .process_manager_reply_recv_cap
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .supervisor_fault_recv_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .supervisor_control_send_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .supervisor_control_recv_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            original.init_alert_send_ep.map(u64::from).unwrap_or(0),
-            original.init_alert_recv_ep.map(u64::from).unwrap_or(0),
-            original.init_tid.unwrap_or(0),
-            original.supervisor_tid.unwrap_or(0),
-            original.supervisor_restart_window_ticks.unwrap_or(0),
-            original
-                .process_manager_restart_control_send_cap
-                .map(|v| v as u64)
-                .unwrap_or(0),
-            original
-                .process_manager_service_recv_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            0,
-            0,
-            0,
-            0,
-            original.pm_request_recv_cap.map(u64::from).unwrap_or(0),
+            42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xC001000, 4096, 0,
         ]);
+        assert_eq!(startup_context().process_manager_caps(), None);
+    }
+
+    /// VFS-RING1 recovery — **the guard restores what it found, and excludes.** A second guard
+    /// cannot be taken while the first lives (tried from another thread), and the slots read back
+    /// as they were once the first is dropped.
+    #[test]
+    fn startup_slots_exclusive_restores_and_excludes() {
+        extern crate std;
+        use core::sync::atomic::{AtomicBool, Ordering};
+        static SECOND_HELD: AtomicBool = AtomicBool::new(false);
+        let guard = startup_slots_exclusive();
+        let before = startup_context();
+        install_startup_arg_slots([7, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let other = std::thread::spawn(|| {
+            let _second = startup_slots_exclusive();
+            SECOND_HELD.store(true, Ordering::SeqCst);
+            startup_context().task_id
+        });
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(
+            !SECOND_HELD.load(Ordering::SeqCst),
+            "a second guard waits for the first"
+        );
+        drop(guard);
+        let seen = other
+            .join()
+            .expect("the second guard is taken after the first drops");
+        assert_eq!(seen, before.task_id, "and it finds the slots restored");
+        assert!(SECOND_HELD.load(Ordering::SeqCst));
     }
 
     #[test]
@@ -4069,7 +4120,9 @@ mod tests {
 
     #[test]
     fn startup_initrd_slots_decode_from_slots_15_16() {
-        let original = startup_context();
+        // The install / read / restore interval is exclusive (VFS-RING1 recovery): the guard
+        // restores the slots when it drops.
+        let _slots = startup_slots_exclusive();
 
         install_startup_arg_slots([
             42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xC001000, // slot 15 = initrd_ptr
@@ -4084,49 +4137,6 @@ mod tests {
         let ctx2 = startup_context();
         assert_eq!(ctx2.initrd_ptr, None);
         assert_eq!(ctx2.initrd_len, None);
-
-        // Restore original
-        install_startup_arg_slots([
-            original.task_id,
-            original
-                .process_manager_request_send_cap
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .process_manager_reply_recv_cap
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .supervisor_fault_recv_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .supervisor_control_send_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            original
-                .supervisor_control_recv_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            original.init_alert_send_ep.map(u64::from).unwrap_or(0),
-            original.init_alert_recv_ep.map(u64::from).unwrap_or(0),
-            original.init_tid.unwrap_or(0),
-            original.supervisor_tid.unwrap_or(0),
-            original.supervisor_restart_window_ticks.unwrap_or(0),
-            original
-                .process_manager_restart_control_send_cap
-                .map(|v| v as u64)
-                .unwrap_or(0),
-            original
-                .process_manager_service_recv_ep
-                .map(u64::from)
-                .unwrap_or(0),
-            0,
-            0,
-            original.initrd_ptr.unwrap_or(0),
-            original.initrd_len.unwrap_or(0),
-            original.pm_request_recv_cap.map(u64::from).unwrap_or(0),
-        ]);
     }
 }
 /// VFS-PERF1 — `log_if!` with the switch off evaluates nothing it was given.
