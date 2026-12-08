@@ -95,8 +95,20 @@ import json
 import re
 import sys
 
-WORKLOAD = dict(clients=3, rounds=3, warmup=16, samples=128, read_len=64, file_len=9216,
-                block_reps=3, hold_ns=300000000, start_delay_ns=20000000)
+BASE_WORKLOAD = dict(clients=3, rounds=3, warmup=16, samples=128, read_len=64, file_len=9216,
+                     block_reps=3, hold_ns=300000000, start_delay_ns=20000000)
+WORKLOAD = dict(BASE_WORKLOAD)
+
+
+def workload_for(features):
+    """The workload an image declares. The NR 6 settlement witness (`nr6-settle-witness`) runs ONE
+    benchmark round: it is a correctness witness whose directed placement spreads every
+    participant over both CPUs, which makes each request several times slower; its numbers are
+    not measurements, and the disputed states are reached in the first phases."""
+    w = dict(BASE_WORKLOAD)
+    if "nr6-settle-witness" in (features or ""):
+        w["rounds"] = 1
+    return w
 KINDS_DECLARED = "statx,read,open,cal"
 KINDS = ("statx", "read", "open", "cal")
 # (kind, client counts) per round, in the order init runs them.
@@ -172,6 +184,8 @@ class Boot:
 
 def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, console_expect="any",
           progress_expect="none", direct_expect="none", features=""):
+    global WORKLOAD
+    WORKLOAD = workload_for(features)
     fails = []
     fail = lambda rule, why: fails.append((rule, why))
     b = Boot(lines)
@@ -395,7 +409,47 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
         if direct_failed and not any(r in ("DIRECT", "D_SEMANTICS", "D_FAILURES", "SWEEP", "BYTES")
                                      for r, _ in fails):
             fail("DIRECT", f"init's direct-session checks failed {sorted(direct_failed)}")
+    grade_settle(lines, features.split(","), fail, out)
     return fails, out
+
+
+# VR1-F2 (VFS-RING1 recovery) — NR 6 calls refused while a receiver was changing state. The kernel
+# settles them (`IPCCALL_QUEUED_SPLIT_SETTLED found=… outcome=…`); a refusal of either kind is a
+# call that was never accepted and that its client counted as failed (VFS-RING1 qual-1z Z2).
+SETTLE_REFUSALS = ("IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering ",
+                   "IPCCALL_DELIVER_SPLIT_REFUSED reason=delivery_error ")
+SETTLE_FOUND = ("receiver_not_claimable", "receiver_blocked", "waiter_gone")
+
+
+def grade_settle(lines, features, fail, out):
+    """SETTLE: no ordinary NR 6 refused during waiter ordering, in any benchmark boot. With the
+    directed witness (`nr6-settle-witness`) the disputed states must also have HAPPENED: at least
+    one caught hold of each kind and at least one settlement that found a claimed receiver and one
+    that found a blocked receiver — a boot that avoided the interleaving cannot pass."""
+    refused = [l.strip() for l in lines if any(r in l for r in SETTLE_REFUSALS)]
+    settled = [kv(l[l.index("IPCCALL_QUEUED_SPLIT_SETTLED "):]) for l in lines
+               if "IPCCALL_QUEUED_SPLIT_SETTLED " in l]
+    holds = [kv(l[l.index("NR6_SETTLE_WITNESS_HOLD "):]) for l in lines if "NR6_SETTLE_WITNESS_HOLD " in l]
+    found = {k: sum(1 for s in settled if s.get("found") == k) for k in SETTLE_FOUND}
+    caught = {k: sum(1 for h in holds if h.get("kind") == k and h.get("result") == "caught")
+              for k in ("claimed", "blocked")}
+    out["settle"] = dict(refused=len(refused), settled=len(settled), found=found, holds=len(holds),
+                         caught=caught,
+                         parked=sum(1 for s in settled if s.get("outcome") == "park"))
+    if refused:
+        fail("SETTLE", f"{len(refused)} ordinary NR 6 calls refused while a receiver changed state, "
+                       f"first: {refused[0][:160]}")
+    if any(s.get("result") != "ok" for s in settled):
+        fail("SETTLE", "a settlement that did not end result=ok")
+    if "nr6-settle-witness" in features:
+        if not holds:
+            fail("SETTLE", "a witness image printed no NR6_SETTLE_WITNESS_HOLD")
+        for k, c in caught.items():
+            if c == 0:
+                fail("SETTLE", f"no caught hold of kind={k}: the boot did not reach that interleaving")
+        for k in ("receiver_not_claimable", "receiver_blocked"):
+            if found[k] == 0:
+                fail("SETTLE", f"no settlement found={k}: the disputed state was not exercised")
 
 
 # init's seal checks belonging to the delegated-session witness (init/vs1_direct.rs).
@@ -776,7 +830,7 @@ def load(path):
 
 # ── self-test ──────────────────────────────────────────────────────────────────────────────────
 
-def synthetic(trace="ungated", lat=1000, console="none", progress="none"):
+def synthetic(trace="ungated", lat=1000, console="none", progress="none", rounds=3):
     """A boot that satisfies every rule."""
     L = []
     if console != "none":
@@ -791,9 +845,10 @@ def synthetic(trace="ungated", lat=1000, console="none", progress="none"):
         if console == "quiet":
             sup[0] += 500
             L.append(f"KCONSOLE_QUIET suppressed={sup[0]}")
-    u(f"VP1_BEGIN a_tid=10006 kinds={KINDS_DECLARED} " + " ".join(f"{k}={v}" for k, v in WORKLOAD.items()))
+    declared = dict(BASE_WORKLOAD, rounds=rounds)
+    u(f"VP1_BEGIN a_tid=10006 kinds={KINDS_DECLARED} " + " ".join(f"{k}={v}" for k, v in declared.items()))
     t = 10 ** 9
-    for r in range(3):
+    for r in range(rounds):
         for k, counts in PHASE_PLAN:
             for n in counts:
                 u(f"VP1_PHASE_BEGIN r={r} k={k} n={n} start_at=0")
@@ -943,6 +998,35 @@ def self_test():
     expect(False, wrong, "BYTES", "ok=128 bad=0 over wrong bytes")
     s = next(i for i, x in enumerate(good) if "VP1_S r=0 ph=1 k=statx c=0 i=30 " in x)
     expect(False, good[:s] + good[s + 1:], "SAMPLES", "a lost sample line")
+    # VR1-F2: a refused NR 6 fails SETTLE in any boot; a witness image must exercise both states.
+    expect(False, good + ["IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering tid=10012 endpoint=10 "
+                          "endpoint_generation=1 err=WouldBlock result=ok"], "SETTLE", "a waiter_ordering refusal")
+    expect(False, good + ["IPCCALL_DELIVER_SPLIT_REFUSED reason=delivery_error tid=10014 endpoint=10 "
+                          "waiter_tid=10002 err=InvalidArgs result=ok"], "SETTLE", "a lost-claim refusal")
+    settled = ["NR6_SETTLE_WITNESS_HOLD kind=claimed n=0 endpoint=10 result=caught",
+               "NR6_SETTLE_WITNESS_HOLD kind=blocked n=0 endpoint=10 result=caught",
+               "IPCCALL_QUEUED_SPLIT_SETTLED tid=10012 endpoint=10 found=receiver_not_claimable "
+               "outcome=enqueued woken=0 result=ok",
+               "IPCCALL_QUEUED_SPLIT_SETTLED tid=10013 endpoint=10 found=receiver_blocked "
+               "outcome=enqueued woken=10002 result=ok"]
+    wf = "vfs-perf-witness,nr6-settle-witness"
+    one_round = synthetic(rounds=1)
+    for ok, lines, why in ((True, one_round + settled, "a witness boot that exercised both states"),
+                           (False, one_round, "a witness boot that avoided the interleaving"),
+                           (False, one_round + settled[1:], "no caught claimed hold"),
+                           (False, one_round + settled[:3], "no settlement that found a blocked receiver"),
+                           (False, one_round + [x.replace("result=caught", "result=timeout") for x in settled],
+                            "holds that only timed out")):
+        n += 1
+        f, _ = grade(lines, 0, "ungated", None, "any", features=wf)
+        got = [r for r, _ in f]
+        assert (not f) if ok else ("SETTLE" in got), (why, f)
+    # The witness image declares one round, every other image three: either mismatch is PARAMS.
+    for lines, feats, why in ((good + settled, wf, "a witness image that ran three rounds"),
+                              (one_round, "vfs-perf-witness", "an ordinary image that ran one round")):
+        n += 1
+        f, _ = grade(lines, 0, "ungated", None, "any", features=feats)
+        assert "PARAMS" in [r for r, _ in f], (why, f)
     expect(False, good[:s] + ["PRINTK_RECORDS_LOST count=3"] + good[s:], "LOST", "lost records")
     expect(False, [x.replace("vfs_nr7=144 ", "vfs_nr7=143 ", 1) for x in good], "VFS",
            "a request without its client reply")

@@ -101,8 +101,9 @@ vfs-ring-nc-lost-wake = []
 vfs-ring-nc-drop-cqe = []
 vfs-ring-nc-dup-cqe = []
 vfs-ring-nc-bell-per-op = []
-# VR1-F2 — a kernel feature (see the root manifest), accepted and inert here so one feature list
+# VR1-F2 — kernel features (see the root manifest), accepted and inert here so one feature list
 # builds every image.
+nr6-settle-witness = []
 nc-nr6-waiter-refuse = []
 # VFS-PERF1 — the VFS benchmark (default off): init's driver (control plane), ramfs's fixture, hold
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ

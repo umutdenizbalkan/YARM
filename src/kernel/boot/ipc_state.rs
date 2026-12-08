@@ -2135,6 +2135,10 @@ pub(crate) fn publish_recv_waiter_locked(
         receiver.asid.0,
         recv_cap.0
     );
+    // VR1-F2 witness (`nr6-settle-witness`, default-off): the endpoint's receiver, for the
+    // receiver-blocking hold (atomics only; nothing is decided here).
+    #[cfg(feature = "nr6-settle-witness")]
+    crate::kernel::nr6_settle_witness::note_receiver(endpoint_idx, receiver_tid.0, receiver.asid.0);
     // Stage 193B: if this is the send-plain oracle loopback E1, push a
     // deterministic "receiver blocked" signal into the coordination
     // endpoint E2 WITHIN this same `ipc_state_lock` section (atomic with

@@ -303,8 +303,12 @@ vfs-ring-nc-lost-wake = []
 vfs-ring-nc-drop-cqe = []
 vfs-ring-nc-dup-cqe = []
 vfs-ring-nc-bell-per-op = []
-# VR1-F2 (VFS-RING1 recovery) — NR 6's queued lane after `WaiterAppeared`. Kernel feature,
+# VR1-F2 (VFS-RING1 recovery) — NR 6's queued lane after `WaiterAppeared`. Kernel features,
 # accepted and inert in every server package so one feature list builds every image.
+# `nr6-settle-witness` (default off): the directed live interleaving (`kernel::nr6_settle_witness`):
+# bounded holds that make a caller meet a receiver whose blocked receive another delivery has
+# claimed, and a receiver that blocks between the caller's admission read and its publication.
+nr6-settle-witness = ["printk-witness-ring"]
 # `nc-nr6-waiter-refuse` (negative control, never in a product build): the pre-repair policy —
 # refuse every settlement state but a blocked receiver with `WouldBlock`, and answer a lost
 # delivery claim with `InvalidArgs`.

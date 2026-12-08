@@ -118,6 +118,11 @@ case "$PROFILE" in
   nc-ring-drop-cqe) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-drop-cqe; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=EXACT ;;
   nc-ring-dup-cqe) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-dup-cqe; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=EXACT ;;
   nc-ring-bell-per-op) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-bell-per-op; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=COALESCE ;;
+  # VR1-F2 (VFS-RING1 recovery): the directed settlement witness (kernel `nr6-settle-witness`) on the
+  # verbose benchmark — SETTLE requires both disputed states caught and settled, no refusal — and
+  # its control with the pre-repair refusal (`nc-nr6-waiter-refuse`), which must fail SETTLE.
+  sync-settle)    FEATURES=vfs-perf-witness,nr6-settle-witness; TRACE=off; EXPECT_RULE= ;;
+  nc-sync-settle-refuse) FEATURES=vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse; TRACE=off; EXPECT_RULE=SETTLE ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it

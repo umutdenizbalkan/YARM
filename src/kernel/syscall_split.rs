@@ -8073,6 +8073,8 @@ fn try_split_ipccall_queued_into_frame(
         shared.endpoint_send_admission_split_read(send_eidx)
         && shared.is_task_recv_v2_blocked_split_read(waiter.tid.0)
     {
+        #[cfg(feature = "nr6-settle-witness")]
+        crate::kernel::nr6_settle_witness::note_receiver(send_eidx, waiter.tid.0, waiter.asid.0);
         match nr6_deliver_to_blocked_waiter(
             shared,
             frame,
@@ -8088,6 +8090,42 @@ fn try_split_ipccall_queued_into_frame(
             Ok(disposition) => return disposition,
             Err(Nr6DeliveryClaimLost) => {}
         }
+    }
+    // VR1-F2 witness (`nr6-settle-witness`, default-off): make the disputed states happen.
+    #[cfg(feature = "nr6-settle-witness")]
+    match shared.endpoint_send_admission_split_read(send_eidx) {
+        EndpointSendAdmission::ReceiverWaiter(waiter)
+            if !shared.is_task_recv_v2_blocked_split_read(waiter.tid.0) =>
+        {
+            crate::kernel::nr6_settle_witness::note_receiver(
+                send_eidx,
+                waiter.tid.0,
+                waiter.asid.0,
+            );
+            crate::kernel::nr6_settle_witness::note_claim_seen(send_eidx);
+        }
+        EndpointSendAdmission::NoWaiters => {
+            crate::kernel::nr6_settle_witness::before_publication(
+                send_eidx,
+                // The receiver is current on, or queued on, ANOTHER CPU (read on its home): it can
+                // reach its receive without this CPU, which the caller holds while it spins.
+                |rtid, _rasid| {
+                    use crate::kernel::scheduler::TaskPlacement as P;
+                    let here = shared.current_cpu_split_read();
+                    matches!(
+                        shared.incarnation_home_placement_split(rtid, 0),
+                        crate::runtime::HomePlacement::On(P::Current(c) | P::Queued(c)) if c != here
+                    )
+                },
+                || {
+                    !matches!(
+                        shared.endpoint_send_admission_split_read(send_eidx),
+                        EndpointSendAdmission::NoWaiters
+                    )
+                },
+            );
+        }
+        _ => {}
     }
 
     // (R) rank 3 — reserve the record. `responder_tid` is `None`: nobody is parked, which is
@@ -8247,7 +8285,11 @@ fn try_split_ipccall_queued_into_frame(
                 F::ReceiverNotClaimable => "receiver_not_claimable",
                 F::ReceiverBlocked => "receiver_blocked",
             };
-            match shared.settle_request_after_waiter_appeared_split(send_eidx, send_egen, msg) {
+            let settled =
+                shared.settle_request_after_waiter_appeared_split(send_eidx, send_egen, msg);
+            #[cfg(feature = "nr6-settle-witness")]
+            crate::kernel::nr6_settle_witness::note_settled();
+            match settled {
                 S::Enqueued { found, woken } => {
                     crate::yarm_log!(
                         "IPCCALL_QUEUED_SPLIT_SETTLED tid={} endpoint={} found={} outcome=enqueued woken={} result=ok",

@@ -91,6 +91,9 @@ pub mod lock;
     )
 ))]
 pub mod schedlock1_witness;
+// VR1-F2: the directed live interleaving for NR 6's queued-lane settlement (default-off).
+#[cfg(feature = "nr6-settle-witness")]
+pub(crate) mod nr6_settle_witness;
 pub mod ticket_lock;
 // SCHED-LOCK1-ORDER1: the witness's in-hold membership rule, a pure function of record order —
 // compiled with the witness and into the hosted tests, which pin its boundary deterministically.

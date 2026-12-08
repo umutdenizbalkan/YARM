@@ -31,7 +31,7 @@ fn rust_const(src: &str, name: &str) -> String {
 fn grader_value(key: &str) -> String {
     let line = GRADER
         .lines()
-        .skip_while(|l| !l.starts_with("WORKLOAD = dict("))
+        .skip_while(|l| !l.starts_with("BASE_WORKLOAD = dict("))
         .take(3)
         .collect::<String>();
     let at = line
@@ -47,7 +47,6 @@ fn grader_value(key: &str) -> String {
 fn the_rust_workload_is_the_one_the_grader_grades() {
     for (rust, src, key) in [
         ("CLIENTS", INIT, "clients"),
-        ("ROUNDS", INIT, "rounds"),
         ("BLOCK_REPS", INIT, "block_reps"),
         ("HOLD_NS", INIT, "hold_ns"),
         ("START_DELAY_NS", INIT, "start_delay_ns"),
@@ -61,6 +60,19 @@ fn the_rust_workload_is_the_one_the_grader_grades() {
             "{rust} vs WORKLOAD[{key}]"
         );
     }
+    // VR1-F2: the round count is three, and one in the NR 6 settlement witness image — the same
+    // choice on both sides (the grader's `workload_for`).
+    assert_eq!(
+        rust_const(INIT, "ROUNDS")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+        r#"if cfg!(feature = "nr6-settle-witness") { 1 } else { 3 }"#
+    );
+    assert_eq!(grader_value("rounds"), "3");
+    assert!(GRADER.contains(
+        "    if \"nr6-settle-witness\" in (features or \"\"):\n        w[\"rounds\"] = 1"
+    ));
     // The file length is derived, not restated.
     assert_eq!(
         rust_const(RAMFS, "VP1_FILE_LEN"),

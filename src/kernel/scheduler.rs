@@ -1952,6 +1952,14 @@ impl SchedDomain {
     /// enqueue onto it re-checks admission under that CPU's own 1L.
     pub(crate) fn balanced_choice_and_note(&self) -> Result<CpuId, SchedulerError> {
         let mut admission = self.admission.lock();
+        // VR1-F2 witness (`nr6-settle-witness`, default-off): a DIRECTED placement — balanced
+        // placement ignores load and rotates strictly over the eligible CPUs, so the NR 6
+        // participants (callers and VFS's receivers) are spread over both CPUs by construction
+        // rather than by whatever the loads happened to be. The disputed interleavings need two
+        // CPUs; this is how the witness establishes the role placement plays.
+        #[cfg(feature = "nr6-settle-witness")]
+        let cpu = self.topo.least_loaded(admission.next_balance_cpu, |_| 0)?;
+        #[cfg(not(feature = "nr6-settle-witness"))]
         let cpu = self
             .topo
             .least_loaded(admission.next_balance_cpu, |idx| self.load_mirror(idx))?;

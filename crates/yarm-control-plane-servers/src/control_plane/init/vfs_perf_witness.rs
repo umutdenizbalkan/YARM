@@ -61,12 +61,20 @@ use yarm_fs_servers::ramfs::perf_witness::{
     VP1_OP_CLIENT_SETUP, VP1_OP_DUMP, VP1_OP_HOLD_ARM, VP1_OP_HOLD_RELEASE, VP1_OP_ONESHOT,
     VP1_OP_PING, VP1_OP_RUN, VP1_OP_VFS_COUNTERS, VP1_READ_LEN, VP1_SAMPLES, VP1_TARGET_B,
     VP1_TARGET_HOLD, VP1_WARMUP, VS1_HOLD_MODE_RECEIVING, VS1_HOLD_MODE_STALL, VS1_OP_COUNTS,
-    VS1_OP_FLOOD, VS1_STALL_BASE_NS, VS1_TARGET_A, VS1_TARGET_B_OPEN, vs1_time_scale,
+    VS1_OP_FLOOD, VS1_STALL_BASE_NS, VS1_TARGET_A, VS1_TARGET_B_OPEN, vs1_image_time_scale,
 };
 use yarm_user_rt::ipc::Message;
 
 pub const CLIENTS: usize = 3;
-pub const ROUNDS: u64 = 3;
+/// Benchmark rounds. The NR 6 settlement witness (`nr6-settle-witness`) runs one: its directed
+/// placement spreads every participant over both CPUs, which makes each request several times
+/// slower, and it is a correctness witness — its numbers are not measurements. The grader reads
+/// the same choice from the image's features (`workload_for`).
+pub const ROUNDS: u64 = if cfg!(feature = "nr6-settle-witness") {
+    1
+} else {
+    3
+};
 pub const BLOCK_REPS: u64 = 3;
 /// How long backend A holds the request after client 1's mount-B request was issued.
 pub const HOLD_NS: u64 = 300_000_000;
@@ -76,7 +84,10 @@ pub const START_DELAY_NS: u64 = 20_000_000;
 pub const PROGRESS_REPS: u64 = 3;
 /// 1 on the quiet benchmark console, `VS1_VERBOSE_TIME_SCALE` in an instrumented image: every
 /// progress, abandon and direct-witness bound below is stretched by it (see `vs1_time_scale`).
-pub const TIME_SCALE: u64 = vs1_time_scale(cfg!(feature = "console-quiet"));
+pub const TIME_SCALE: u64 = vs1_image_time_scale(
+    cfg!(feature = "console-quiet"),
+    cfg!(feature = "nr6-settle-witness"),
+);
 /// A's stall as ramfs computes it in the same image (same feature list, same scale).
 pub const STALL_NS: u64 = VS1_STALL_BASE_NS * TIME_SCALE;
 /// The coordinator's bound on mount B's two operations while A is held or stalled: from A's
