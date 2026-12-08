@@ -454,8 +454,10 @@ fn thread(c: &mut Cell) {
 
 /// How long the parent sleeps (CLOCK_MONOTONIC) while the child runs. Init has one reply
 /// endpoint, which the child inherits, so the two must not call VFS at once: the parent makes no
-/// request until it wakes, and the grader checks that the child's exit came first.
-const CHILD_WINDOW_NS: u64 = 3_000_000_000;
+/// request until it wakes, and the grader checks that the child's exit came first. The child's
+/// five requests took about 3.2 s on RISC-V with VFS-SESSION1's lanes (an instrumented image), so
+/// the window is 15 s.
+const CHILD_WINDOW_NS: u64 = 15_000_000_000;
 /// Generations a parent slot may have reached above the CNode's initial one.
 const GEN_WINDOW: u64 = 64;
 
