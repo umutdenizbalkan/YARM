@@ -1,0 +1,11 @@
+dev3-x86_64-ring-quiet rc=0 secs=88 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=ring-quiet result=ok
+dev3-x86_64-ring-verbose rc=0 secs=97 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=ring-verbose result=ok
+dev3-aarch64-ring-quiet rc=0 secs=92 VFS_PERF_SMOKE arch=aarch64 smp=2 profile=ring-quiet result=ok
+dev3-riscv64-ring-quiet rc=0 secs=107 VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-quiet result=ok
+dev3-x86_64-nc-ring-lost-wake rc=0 secs=89 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=nc-ring-lost-wake result=ok control_detected=1 rule=WAKE
+dev3-x86_64-nc-ring-drop-cqe rc=0 secs=106 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=nc-ring-drop-cqe result=ok control_detected=1 rule=EXACT
+dev3-x86_64-nc-ring-dup-cqe rc=0 secs=95 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=nc-ring-dup-cqe result=ok control_detected=1 rule=EXACT
+dev3-x86_64-nc-ring-bell-per-op rc=0 secs=96 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=nc-ring-bell-per-op result=ok control_detected=1 rule=COALESCE
+dev3-aarch64-ring-verbose rc=0 secs=85 VFS_PERF_SMOKE arch=aarch64 smp=2 profile=ring-verbose result=ok
+dev3-riscv64-ring-verbose rc=0 secs=187 VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-verbose result=ok
+DEVSEQ_DONE

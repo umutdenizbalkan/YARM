@@ -1,0 +1,9 @@
+2026-12-08T11:10:01Z-11:10:10Z — HOST ACTION DURING A STEP (a breach of the quiet-host rule).
+While P2_verbose_strict_smp2_riscv64 was booting (started 10:41:18Z), the operator ran two
+`cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness,vfs-ring-witness -- --list`
+commands in the dev worktree (vr1-dev, a separate tree and target dir) to count test names for the
+record. They compiled the crate's test binary (about 9 s of host CPU; vr1-dev/target 153 MB).
+P2 riscv64 is an instrumented (verbose) image: the predeclaration makes no measurement claim from
+it; it is graded for correctness (VFS_PERF_GRADE, core smoke, D2), whose witness time bounds are
+the ones stretched for verbose images. Disposition: the step is kept and graded as run; its
+result is reported with this note. No other step overlapped the build.

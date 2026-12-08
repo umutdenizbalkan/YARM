@@ -1,0 +1,55 @@
+VFS-RING1 qual-1z Z2 (candidate f97d5c88, RISC-V sync-verbose P2, strict smp 2, TIMEOUT_SECS=9000)
+graded against predeclared.txt
+
+Result: FAILED. rc=1 after 6951 s, inside its 9000 s bound (stopped 30 s after VP1_SEAL).
+VFS_PERF_GRADE result=fail failures=27; core smoke rc=1 (the perf workload's VP1_SEAL is not ok).
+lane_home.py: lane 1 (tid 10008) homed on CPU1 (recv_cpu1=6694, recv_cpu0=0).
+
+Predeclared reading: "If Z2 fails: VFS-RING1 is not qualified on RISC-V sync-verbose; it is not
+delivered to dev, and the failure is reported with its attribution. No further rerun is made in
+VFS-RING1 without a new predeclaration that says why." VFS-RING1 is NOT delivered to dev.
+
+What failed (grade-perf.txt)
+- Unlike qual-1r1's P2 and every Z1 boot (all cut off at their bound: "no BEGIN/END"), Z2 ran
+  every phase to VP1_SEAL. The failures are in the three-client (n=3) phases only:
+  r=0 statx c=0 errs=2; r=0 open c=1 bad=1; r=1 statx c=2 errs=1; r=1 open c=1 bad=1;
+  r=1 open c=2 errs=1; r=2 read c=2 ok=20 bad=104 errs=4; r=2 open c=1 bad=1; r=2 open c=2
+  bad=1; and in each of those phases (plus r=2 statx n=3) VFS counted 1-4 fewer requests than
+  the clients made. Digests differ accordingly; SEAL fails phase_client_ok.
+- Every one-client phase, BLOCK, PROGRESS (held and full), DIRECT, the sweeps and ABANDON pass.
+
+Mechanism (live, from boot.log; source for the kernel route)
+- The boot logs 13 `IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering ... endpoint=10 ...
+  err=WouldBlock` (client 10012: 3, 10013: 3, 10014: 7), at boot lines 111645 113948 113958
+  875050 1118397 1796791 1842312 1959004 2223119 2299856 2299867 2613061 2796831. Every one lies
+  inside a failed n=3 phase, and every failed phase holds at least one.
+- Source: src/kernel/syscall_split.rs (the NR 6 split queued route, unchanged by VFS-RING1:
+  `git diff ecdc4ed9 f97d5c88 -- src` is empty). On QueuedRequestOutcome::WaiterAppeared, when
+  the waiter is a sender or a receiver that is not recv-v2 blocked, the route answers WouldBlock
+  to the caller ("the queue's ordering belongs to the full send ... which is what parking
+  does"), having compensated the enqueue. The request never reaches VFS.
+- yarm-user-rt's vfs_client SyscallTransport::call returns that error unchanged; the perf client
+  counts it as errs (statx), as a failed close (open bad=1), or, for READ, as errs followed by
+  bad reads: the refused read never advanced the session's shared cursor, so every later read
+  of that client returns the bytes one or more reads behind what the client expects (r=2 read
+  c=2: 20 good, then 4 refused, then 104 shifted). No byte stored in RAMFS is wrong.
+
+Attribution
+- No VFS-RING1 code runs on this path. The image has ring=0 (features.txt); the ramfs service
+  loop with no ring is the base's blocking receive plus a doorbell counter; VFS, its lanes, the
+  kernel and the client transport are unchanged from ecdc4ed9.
+- The refusal appears in exactly the two RISC-V sync-verbose boots in which lane 1 homed on CPU1
+  (qual-1r1 P2: 3 refusals before its bound; Z2: 13), and in no other boot of this
+  qualification and no SESSION1 RISC-V sync-verbose boot at hand (dev2, k2dev5, k2dev6, qual-2
+  P2, qual-2 P4: 0 each; every one with lane 1 on CPU0 where it ran far enough to tell).
+- Z1 did not resolve whether the CPU1 placement is reachable at the base in this image (base
+  CPU1 0 of 6); SESSION1's qual-3b W_fd boot shows the balanced choice placing lane 1 on CPU1
+  without VFS-RING1 in another image.
+- Reading: a pre-existing kernel/runtime contract gap (NR 6 split route returning WouldBlock to
+  an ordinary caller under waiter ordering; the VFS client not retrying it), reached by timing
+  when VFS's /ram lane and the clients run on different CPUs. Recorded as finding VR1-F2. This is
+  an attribution from the log and source; no base boot shows the refusal, so it is NOT shown to
+  be pre-existing by a run, and it does not change the predeclared verdict above.
+
+Not repaired here (kernel route or client retry contract: outside VFS-RING1; repairing it would
+change the candidate). Nothing was rerun in place.

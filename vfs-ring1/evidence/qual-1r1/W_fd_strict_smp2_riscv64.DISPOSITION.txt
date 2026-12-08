@@ -1,0 +1,45 @@
+W_fd_strict_smp2_riscv64 rc=1 secs=2115: FAILED on one core-smoke check. Kept as a failure.
+
+What failed
+- grade-fd.txt: VFS_FD_WITNESS_SEAL arch=riscv64 smp=2 wide=1 result=fail fails=1. The only
+  failure is "FAIL CORE: core smoke rc=1". Every fd-witness case passed. VFS state at the end:
+  descriptors=0 ofds=0 sessions=0. Fork and publish-race facts are as expected
+  (fork_child=10011, races_recovered=2). The correct-witness grade fails on CORE only.
+- core-smoke.log: one check failed (qemu_status=124 is the normal end of these boots; SESSION1's
+  passing qual-3b W_fd RISC-V boot also ended at 124). The failed check was the RISC-V
+  retired-set census: "split-dispatch serviced a syscall outside the retired set
+  (total=25413 ... nr6=0 ... workload=vfs-fd-witness)". The listed classes sum to 25412.
+  RISCV_WORKLOAD_OBLIGATIONS for the fd workload were result=ok, and D2_PUBLISH_RACE_CHECK was
+  verdict=ok.
+
+The extra dispatch (boot.log line 69096)
+- One `YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 cpu=1 result=post_work_committed finalized=1`,
+  paired with `IPCCALL_DELIVER_SPLIT_OK tid=10011 endpoint=10 waiter_tid=10002` (line 69094).
+- 10011 is the fd witness's fork child (VC1C_CHILD_CAPS). Its IPC call (NR 6) to VFS's endpoint
+  found VFS's dispatcher (10002) already blocked in receive on CPU0, so the kernel delivered it
+  by the split deliver route. That is the route VFS-PERF1 and VFS-SESSION1 tie into the
+  `perf` obligations. The census counts NR 6 only for the perf and storage-transport workloads;
+  the fd workload owes none. A correct delivery on a kernel route therefore falls outside the
+  sum.
+- Whether a call takes this route depends on timing: the caller has to run on the other CPU at
+  the moment VFS's dispatcher is blocked in receive.
+
+Pre-existing (not caused by VFS-RING1)
+- SESSION1's qual-3 RISC-V W_fd boot at b1e2aa3e (an ancestor of the base ecdc4ed9; evidence in
+  origin/wip/vfs-session1-evidence, vfs-session1/evidence/qual-3/W_fd_riscv64/) failed the
+  same census check the same way: total=25391 against a sum of 25389, from two NR 6 split
+  deliveries by init (tid 1) to VFS's endpoint 10 (boot lines 73813/73814 and 74225/74226).
+  SESSION1's disposition named only the fork-window failure in that boot. Its passing rerun
+  (qual-3b, 67739b1c) had no NR 6 split delivery (0 IPCCALL_DELIVER_SPLIT_OK).
+- The fd witness, its fork child and VFS's dispatcher contain no VFS-RING1 code, and no ring
+  exists in this boot. The census script and riscv64-workload-obligations.py `fd` are unchanged
+  from the base.
+
+What follows
+- A census gap, not a VFS or kernel defect: the fd obligations do not account for a timing-
+  dependent kernel route that both the base lineage and the candidate reach. It is not repaired
+  here (outside VFS-RING1's scope; repairing it would change the candidate).
+- qual-1f (predeclared separately, before it runs) repeats this step at the candidate as a new
+  named run with the same command and bound.
+
+Nothing was rerun in place.

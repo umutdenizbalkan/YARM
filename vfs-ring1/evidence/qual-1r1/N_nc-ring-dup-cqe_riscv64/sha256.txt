@@ -1,0 +1,3 @@
+a6e6bdd8790c15d3cfb574996c1ca0256e27c893f1b869230ed14c85822ffad5  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1r1/N_nc-ring-dup-cqe_riscv64/boot.log
+d35f64a6c3a3707cf82bc032552139d9a8edf03e360ac0a0818d30d63912e955  build-riscv64/yarm-riscv64.bin
+4e59b0b080e61b8ca017b1539148d52b24d990833b2186b4caf86e304f818d1b  build-riscv64/initramfs-core.cpio

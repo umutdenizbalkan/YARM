@@ -1,0 +1,18 @@
+VFS-RING1 (3/3): record (docs only)
+
+Record the VFS-RING1 work in doc/KERNEL_UNLOCKING.md: the queue-pair
+design (authority, acceptance, wake protocol, buffer lifetime), live
+acceptance and controls, the benchmark against warm registered direct
+RPC on three ports, and the qualification of the tested candidate
+f97d5c88.
+
+Verdict: not qualified, not delivered to dev. The RISC-V sync-verbose
+step failed in qual-1r1 and in the deciding rerun qual-1z Z2, where 13
+ordinary NR 6 calls to VFS were refused with WouldBlock by the kernel's
+split queued route (finding VR1-F2; no VFS-RING1 code on that path). The
+RISC-V fd regression failed only on the core smoke's census in qual-1r1
+and qual-1f (one NR 6 split delivery the fd obligations do not count, as
+in SESSION1's qual-3). Evidence: wip/vfs-ring1-evidence.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QLpmtT4bLN2gX3DCKAXYp8

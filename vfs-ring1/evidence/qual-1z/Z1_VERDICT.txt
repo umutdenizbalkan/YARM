@@ -1,0 +1,32 @@
+VFS-RING1 qual-1z Z1 (placement probe): reading, graded against predeclared.txt
+
+Results (lane_home.py over each 240 s RISC-V sync-verbose boot; every smoke rc=1 at its 240 s bound,
+recorded and not graded, as predeclared)
+| pair | order | base home | cand home |
+|---|---|---|---|
+| 1 | base, cand | 0 | 0 |
+| 2 | cand, base | 0 | 0 |
+| 3 | base, cand | 0 | 0 |
+| 4 | cand, base | 0 | 0 |
+| 5 | base, cand | 0 | 0 |
+| 6 | cand, base | 0 | **1** |
+Base: CPU1 in 0 of 6. Candidate: CPU1 in 1 of 6 (Z1_cand_6).
+
+Predeclared reading: "Anything in between -> reported as not resolved by 6 pairs". Base 0 of 6
+does not show the placement is reachable without VFS-RING1. Candidate 1 of 6 is below the 4 of 6
+that would mark it as a VFS-RING1 effect. The attribution of the CPU1 placement is NOT RESOLVED by
+Z1.
+
+What Z1 does show
+- The candidate also places lane 1 on CPU0 (5 of 6). The CPU1 placement is not a fixed property of
+  the candidate's images. It is reached at a low rate.
+- The slowdown follows the placement within the same bound: Z1_cand_6 (CPU1) logged 269 of lane
+  1's blocking receives in 240 s, against 422-435 in each of the 11 CPU0 boots, base or candidate.
+
+Outside the predeclared probe (supplementary; it does not change the reading above)
+- SESSION1's passing RISC-V W_fd boot in its qual-3b (67739b1c, base lineage, before VFS-RING1;
+  origin/wip/vfs-session1-evidence vfs-session1/evidence/qual-3b/W_fd_riscv64/boot.log.gz) has
+  lane 1 (tid 10008) homed on CPU1 by the same reader (home_cpu=1, 70 receives on cpu1, 0 on cpu0).
+  That is a different workload image (fd witness, not sync-verbose), so it is not the measurement Z1
+  declared. It does show the kernel's balanced choice placing VFS's lane 1 on CPU1 without any
+  VFS-RING1 code.

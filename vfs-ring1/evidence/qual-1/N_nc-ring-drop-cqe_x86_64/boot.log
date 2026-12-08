@@ -1,0 +1,1518 @@
+c[?7l[2J[0mSeaBIOS (version 1.16.3-debian-1.16.3-2)
+
+
+iPXE (https://ipxe.org) 00:02.0 CA00 PCI2.10 PnP PMM+1EFCAB90+1EF0AB90 CA00
+Press Ctrl-B to configure iPXE (PCI 00:02.0)...                                                                               
+
+
+Booting from ROM..ABCDEFKM0
+KM1
+PVH: magic OK
+KM2
+KM3
+KI0
+KI1
+gGpPh4A3CeLsSR2>JX86_AP_SCHED_ADMITTED cpu=1 apic_id=1 mode=production wake_only=0 balance_excluded=0 timer=own ipi_target=1 idt=production root=kernel root_released=1 stack_top=0xffffffff8164eb00 stack_bytes=
+X86_AP_STATE cpu=1 discovered=1 initialized=1 irq_ready=1 admitted=1 dispatching=1 reason=none
+KCONSOLE_MODE mode=quiet prb_slots=64
+USER_LOG tid=2 msg=STARTUP_INSTALL_FINAL task_id=2 pm_send=65536 pm_reply=65540 slots_len=18
+USER_LOG tid=2 msg=SUP_BIN_ENTRY_START
+USER_LOG tid=2 msg=TIMER_CONTRACT_WITNESS_BEGIN budget_cycles=8589934592 gap_cycles=200000
+USER_LOG tid=3 msg=STARTUP_INSTALL_FINAL task_id=3 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=3 msg=PM_BIN_ENTRY_START
+USER_LOG tid=3 msg=PM_BEFORE_RUN
+USER_LOG tid=3 msg=PM_RUN_ENTER
+USER_LOG tid=3 msg=PM_STARTUP_CAPS request_send=0 request_recv=65536 reply_recv=65537
+USER_LOG tid=3 msg=PM_RECV_LOOP_START recv_cap=65536
+USER_LOG tid=3 msg=PM_BLOCKING_RECV_LOOP
+USER_LOG tid=3 msg=PM_RESTART_TRUSTED_SUPERVISOR_INIT_BEGIN source=startup_context
+USER_LOG tid=3 msg=PM_RESTART_TRUSTED_SUPERVISOR_INIT_UNKNOWN source=startup_context
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP tid=3 image_id=2 recorded=1
+USER_LOG tid=3 msg=PM_STARTUP_SLOT_8_INIT_TID raw=0
+USER_LOG tid=3 msg=PM_STARTUP_SLOT_9_SUPERVISOR_TID raw=0
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP_SKIP image_id=1 reason=missing_slot
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP tid=2 image_id=1 recorded=1
+USER_LOG tid=3 msg=PM_RESTART_TRUSTED_SUPERVISOR_UPDATE_OK old=0 new=2 source=lifecycle_bootstrap_order
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP_SKIP image_id=3 reason=missing_slot
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP tid=1 image_id=3 recorded=1
+USER_LOG tid=3 msg=PM_NR8_SELF_PROBE_OK pid=3 slots=520
+USER_LOG tid=1 msg=STARTUP_INSTALL_FINAL task_id=1 pm_send=65536 pm_reply=65537 slots_len=18
+KCONSOLE_QUIET suppressed=934
+USER_LOG tid=1 msg=INIT_BIN_ENTRY_START
+KCONSOLE_QUIET suppressed=935
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS_BEGIN
+KCONSOLE_QUIET suppressed=936
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=len_zero_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=938
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=unaligned_addr_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=940
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=unknown_prot_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=942
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=overflow_len_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=944
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=single_page ret0=0x20000000 ret1=0x1000 err=0
+KCONSOLE_QUIET suppressed=950
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=multi_page ret0=0x20010000 ret1=0x4000 err=0
+KCONSOLE_QUIET suppressed=959
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=remap_displacing ret0=0x20010000 ret1=0x2000 err=0
+KCONSOLE_QUIET suppressed=966
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=guard_page_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=968
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=writable_page ret0=0x20040000 ret1=0x1000 err=0
+KCONSOLE_QUIET suppressed=974
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=3 case=invalid_capability_refused ret0=0x0 ret1=0x0 err=3
+KCONSOLE_QUIET suppressed=976
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=3 case=wrong_object_refused ret0=0x0 ret1=0x0 err=5
+KCONSOLE_QUIET suppressed=978
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=3 case=map_ok_no_live_issuer reason=no_aspace_cap_abi
+KCONSOLE_QUIET suppressed=979
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=query ret0=0x486000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=982
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=below_base_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=984
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=growth ret0=0x48e000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=987
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=no_op ret0=0x48e000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=990
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=shrink_within_page ret0=0x48dff8 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=993
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=shrink_unmapping ret0=0x486000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=996
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=query_after ret0=0x486000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=999
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=not_registered_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=1002
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=zero_len_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=1005
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=unaligned_base_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=1008
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=range_not_mapped_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=1011
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=partial_range_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=1014
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=xfer_refusal_left_the_prefix_mapped ret0=0x20040000 ret1=0x1000 err=0
+KCONSOLE_QUIET suppressed=1020
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=range_overflow_refused ret0=0x0 ret1=0x0 err=2
+KCONSOLE_QUIET suppressed=1023
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS_END
+KCONSOLE_QUIET suppressed=1024
+USER_LOG tid=1 msg=INIT_BEFORE_RUN
+KCONSOLE_QUIET suppressed=1025
+USER_LOG tid=1 msg=INIT_RUN_ENTER
+KCONSOLE_QUIET suppressed=1026
+USER_LOG tid=1 msg=RISCV_DEBUGLOG_SPLIT_USER_RETURN_OK
+KCONSOLE_QUIET suppressed=1027
+USER_LOG tid=1 msg=INIT_PM_CAPS send=65536 reply=65537
+KCONSOLE_QUIET suppressed=1028
+USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=1029
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=1032
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(65538) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=4 parent_pid=0 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_SPAWN_IMAGE_SELECTED image_id=4 source=direct-initrd
+USER_LOG tid=3 msg=PM_SPAWN_CAP_BEGIN image_id=4 parent_pid=0 caps=[0,0,0,0]
+USER_LOG tid=3 msg=PM_SPAWN_CAP_RESULT ok=1
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=4 tid=10000 pm_service_send_cap=65540 parent_tid=0 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10000 caller_cap=65540 pm_send_cap=65540 len=16
+USER_LOG tid=10000 msg=STARTUP_INSTALL_FINAL task_id=10000 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10000 msg=INITRAMFS_BIN_ENTRY_START
+USER_LOG tid=10000 msg=INITRAMFS_BEFORE_RUN
+USER_LOG tid=10000 msg=INITRAMFS_SRV_ENTRY
+USER_LOG tid=10000 msg=INITRAMFS_STARTUP_ARGS initrd_ptr=201326592 initrd_len=1546656
+USER_LOG tid=10000 msg=INITRAMFS_STARTUP_INITRD source=ro-mem ptr=0xc000000 len=1546656
+USER_LOG tid=10000 msg=INITRAMFS_CPIO_ENTRY_COUNT count=27 cap=16 truncated=1
+USER_LOG tid=10000 msg=INITRAMFS_BACKEND_SOURCE source=cpio entries=27 driver_manager_size=33888
+USER_LOG tid=10000 msg=initramfs.srv request-loop ready: fd=10, read_len=0, statx=0, write_allowed=false, handled=3, opens=1, reads=0, statx_calls=2, errors=1
+USER_LOG tid=10000 msg=INITRAMFS_SRV_RESIDENT_WAIT_BEGIN
+USER_LOG tid=10000 msg=INITRAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10000 msg=INITRAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=1735
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=1736
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=1737
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=1738
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10000
+KCONSOLE_QUIET suppressed=1739
+USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_RETURN ok=1 child_tid=10000
+KCONSOLE_QUIET suppressed=1740
+USER_LOG tid=1 msg=INIT_INITRAMFS_SPAWN_CAPS recv_cap=65540
+KCONSOLE_QUIET suppressed=1741
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=1742
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=1745
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(131074) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=5 parent_pid=0 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_SPAWN_IMAGE_SELECTED image_id=5 source=direct-initrd
+USER_LOG tid=3 msg=PM_SPAWN_CAP_BEGIN image_id=5 parent_pid=0 caps=[0,0,0,0]
+USER_LOG tid=3 msg=PM_SPAWN_CAP_RESULT ok=1
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=5 tid=10001 pm_service_send_cap=65545 parent_tid=0 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10001 caller_cap=65545 pm_send_cap=65545 len=16
+USER_LOG tid=10001 msg=STARTUP_INSTALL_FINAL task_id=10001 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10001 msg=DEVFS_BIN_ENTRY_START
+USER_LOG tid=10001 msg=DEVFS_BEFORE_RUN
+USER_LOG tid=10001 msg=DEVFS_SRV_ENTRY
+USER_LOG tid=10001 msg=devfs.srv request-loop ready: console_fd=3, null_fd=4, handled=6, opens=2, writes=2, statx=2, errors=0
+USER_LOG tid=10001 msg=DEVFS_SRV_RESIDENT_WAIT_BEGIN
+USER_LOG tid=10001 msg=DEVFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10001 msg=DEVFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=2034
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2035
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2036
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2037
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10001
+KCONSOLE_QUIET suppressed=2038
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10001
+KCONSOLE_QUIET suppressed=2039
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_CAPS recv_cap=65545
+KCONSOLE_QUIET suppressed=2040
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=2041
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=2044
+USER_LOG tid=2 msg=TIMER_CONTRACT_WITNESS_SEAL elapsed_cycles=8589934970 gaps=92 context_ok=1 mask=0xf checked=4 result=ok
+USER_LOG tid=2 msg=SUP_BEFORE_RUN
+USER_LOG tid=2 msg=SUP_RUN_ENTER
+USER_LOG tid=2 msg=SUP_HANDOFF_FAULT_RECV cap=Some(65537)
+USER_LOG tid=2 msg=SUP_HANDOFF_CONTROL_SEND cap=Some(65538)
+USER_LOG tid=2 msg=SUP_HANDOFF_CONTROL_RECV cap=Some(65539)
+USER_LOG tid=2 msg=supervisor.srv runtime handoff ready: init_tid=1, supervisor_tid=2, control_recv_ep=65539, control_send_ep=65538, fault_recv_ep=65537, init_alert_send_ep=0, init_alert_recv_
+USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY tid=2
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(196610) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=6 parent_pid=1 cap0=65540 cap1=65545
+USER_LOG tid=3 msg=PM_SPAWN_IMAGE_SELECTED image_id=6 source=direct-initrd
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=6 ok=1 admin_send=65554
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=6 tid=10002 pm_service_send_cap=65550 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10002 caller_cap=65548 pm_send_cap=65550 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=6 pm_local_admin_send=65554
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=12 len=8 reply_cap=Some(65556) transferred_cap=None sender_tid=2
+USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_RECV tid=2
+USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_REPLY tid=2 found=1 image_id=1
+USER_LOG tid=10002 msg=STARTUP_INSTALL_FINAL task_id=10002 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10002 msg=VFS_BIN_ENTRY_START
+USER_LOG tid=10002 msg=VFS_BIN_BEFORE_RUN
+USER_LOG tid=10002 msg=VFS_SRV_ENTRY
+USER_LOG tid=10002 msg=VFS_REQUEST_TRACE mode=off
+USER_LOG tid=10002 msg=vfs request-loop ready: fd=3, dup_fd=4, epoll_fd=5, handled=15
+USER_LOG tid=10002 msg=VFS_SRV_RESIDENT_WAIT_BEGIN
+USER_LOG tid=10002 msg=VFS_ROUTE_INIT initramfs_send=65539 devfs_send=65540
+USER_LOG tid=10002 msg=VFS_MOUNT_TABLE_READY entries=2
+USER_LOG tid=10002 msg=VFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10002 msg=VFS_BACKEND_REPLY_CAP cap=65537 shared_with_main_recv=0
+USER_LOG tid=10002 msg=VFS_MOUNT_ADMIN_RECV_CAP present=1 cap=65538
+USER_LOG tid=10002 msg=VFS_FD_SPACE_READY max_descriptors=32 max_per_session=16 first_fd=3 fail_reply_injection=0
+USER_LOG tid=10002 msg=VFS_SRV_BLOCKING_RECV_LOOP dispatch=lanes_when_armed
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_FOUND tid=2 image_id=1 restart_supported=0
+USER_LOG tid=2 msg=restart unsupported: PM lifecycle record found but no restart token source wired
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=0
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=2746
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2747
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2748
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2749
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10002
+KCONSOLE_QUIET suppressed=2750
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10002
+KCONSOLE_QUIET suppressed=2751
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_CAPS recv_cap=65548 initramfs_send=65540 devfs_send=65545
+KCONSOLE_QUIET suppressed=2752
+USER_LOG tid=1 msg=INIT_VFS_ADMIN_CAP present=1 init_local=65549
+KCONSOLE_QUIET suppressed=2753
+USER_LOG tid=1 msg=INIT_VFS_LANES_ARMED ok=1
+KCONSOLE_QUIET suppressed=2765
+USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=2766
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=2769
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(262146) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=7 parent_pid=0 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=7 path=/initramfs/sbin/driver_manager parent_pid=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=7 path=/initramfs/sbin/driver_manager
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=65538
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=7 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=131074
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/driver_manager len=33888 cap=65539
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=65539 handle=11 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=131092
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=7 len=33888 cap=131092
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=196610
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=65539 why=closed handle=11 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=7 cap=131092 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=7 tid=10003 caller_cap=65558 spawner_cap=65558
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=7 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=7 tid=10003 pm_service_send_cap=65558 parent_tid=0 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10003 caller_cap=65558 pm_send_cap=65558 len=16
+USER_LOG tid=10003 msg=STARTUP_INSTALL_FINAL task_id=10003 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10003 msg=DRIVER_MANAGER_BIN_ENTRY_START
+USER_LOG tid=10003 msg=DRIVER_MANAGER_BEFORE_RUN
+USER_LOG tid=10003 msg=DRIVER_MANAGER_ENTRY
+USER_LOG tid=10003 msg=DRIVER_MANAGER_RECV_CAP cap=65536
+USER_LOG tid=10003 msg=DRIVER_MANAGER_READY
+USER_LOG tid=10003 msg=DRIVER_MANAGER_HW_CONTROL_UNAVAILABLE
+USER_LOG tid=10003 msg=DRIVER_MANAGER_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=3462
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3463
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3464
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3465
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10003
+KCONSOLE_QUIET suppressed=3466
+USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_RETURN ok=1 child_tid=10003
+KCONSOLE_QUIET suppressed=3467
+USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=3468
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=3471
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(327682) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=8 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=8 path=/initramfs/sbin/blkcache_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=8 path=/initramfs/sbin/blkcache_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=262146
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=8 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=327682
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/blkcache_srv len=62752 cap=131075
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=131075 handle=12 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=196628
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=8 len=62752 cap=196628
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=393218
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=131075 why=closed handle=12 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=8 ok=1 admin_send=65567
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=8 cap=196628 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=8 tid=10004 caller_cap=65550 spawner_cap=65563
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=8 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=8 tid=10004 pm_service_send_cap=65563 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10004 caller_cap=65550 pm_send_cap=65563 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=8 pm_local_admin_send=65567
+USER_LOG tid=10004 msg=STARTUP_INSTALL_FINAL task_id=10004 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10004 msg=BLKCACHE_BIN_ENTRY_START
+USER_LOG tid=10004 msg=BLKCACHE_BEFORE_RUN
+USER_LOG tid=10004 msg=BLKCACHE_SRV_ENTRY
+USER_LOG tid=10004 msg=BLKCACHE_SRV_READY epoch=0xeb72699b2d6addb6 admin=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=4201
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=4202
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=4203
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=4204
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10004
+KCONSOLE_QUIET suppressed=4205
+USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_RETURN ok=1 child_tid=10004
+KCONSOLE_QUIET suppressed=4206
+USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=4207
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=4210
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(393218) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=9 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=9 path=/initramfs/sbin/virtio_blk_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=9 path=/initramfs/sbin/virtio_blk_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=458754
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=9 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=524290
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/virtio_blk_srv len=34992 cap=196611
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=196611 handle=13 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=262164
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=9 len=34992 cap=262164
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=589826
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=196611 why=closed handle=13 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=9 ok=1 admin_send=65574
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=9 cap=262164 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=9 tid=10005 caller_cap=65552 spawner_cap=65570
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=9 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=9 tid=10005 pm_service_send_cap=65570 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10005 caller_cap=65552 pm_send_cap=65570 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=9 pm_local_admin_send=65574
+USER_LOG tid=10005 msg=STARTUP_INSTALL_FINAL task_id=10005 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10005 msg=VIRTIO_BLK_BIN_ENTRY_START
+USER_LOG tid=10005 msg=VIRTIO_BLK_BEFORE_RUN
+USER_LOG tid=10005 msg=VIRTIO_BLK_SRV_ENTRY
+USER_LOG tid=10005 msg=VIRTIO_BLK_SRV_READY sectors=32 epoch=0xb4a49a993250dc1d admin=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=4937
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=4938
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=4939
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=4940
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10005
+KCONSOLE_QUIET suppressed=4941
+USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_RETURN ok=1 child_tid=10005
+KCONSOLE_QUIET suppressed=4942
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SMOKE_BEGIN
+KCONSOLE_QUIET suppressed=4943
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_CAP_TRANSFER cap=65552
+KCONSOLE_QUIET suppressed=4944
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SEND_META opcode=1 flags=1 transferred_cap=65552 payload_len=32 backend_id=1 block_size=512
+KCONSOLE_QUIET suppressed=4945
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SEND_NO_REPLY
+KCONSOLE_QUIET suppressed=4946
+USER_LOG tid=1 msg=INIT_BLOCK_ADMIN_CAPS blkcache=1 virtio_blk=1
+KCONSOLE_QUIET suppressed=4981
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_BEGIN path=/initramfs/boot-marker
+KCONSOLE_QUIET suppressed=4991
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_BEGIN
+KCONSOLE_QUIET suppressed=4992
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_REGISTERED backend_id=1 opcode=1 status=0
+USER_LOG tid=10005 msg=VIRTIO_BLK_GET_INFO_REQUEST
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=22 reply_cap=655362
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_GEOMETRY backend_id=1 ok=1 blocks=32
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_RETURN ok=1 status=0
+KCONSOLE_QUIET suppressed=5271
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_BEGIN path=/dev/null
+KCONSOLE_QUIET suppressed=5272
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_BEGIN
+KCONSOLE_QUIET suppressed=5273
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_QUERY_STATE_RETURN backend_id=1 status=-11 backend_epoch=0xb4a49a993250dc1d
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_ADMIN status=0
+USER_LOG tid=10001 msg=DEVFS_SRV_GOT_MSG opcode=22 reply_cap=65538
+USER_LOG tid=10001 msg=DEVFS_STATX_BEGIN len=34 path_len=9 payload_len=34
+USER_LOG tid=10001 msg=DEVFS_STATX_PATH path=/dev/null path_len=9
+USER_LOG tid=10001 msg=DEVFS_STATX_REPLY size=24
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_RETURN ok=1 status=2305843009213694336
+KCONSOLE_QUIET suppressed=5469
+USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_BEGIN path=/initramfs/boot-marker
+KCONSOLE_QUIET suppressed=5470
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=720898
+USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_CALL_RETURN ok=1 fd=3
+KCONSOLE_QUIET suppressed=5610
+USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_BEGIN fd=3
+KCONSOLE_QUIET suppressed=5611
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=12 reply_cap=786434
+USER_LOG tid=10000 msg=INITRAMFS_READ fd=14 requested=64
+USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_CALL_RETURN ok=1 len=0
+KCONSOLE_QUIET suppressed=5752
+USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_BEGIN fd=3
+KCONSOLE_QUIET suppressed=5753
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=851970
+USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_CALL_RETURN ok=1 status=0
+KCONSOLE_QUIET suppressed=5893
+USER_LOG tid=1 msg=INIT_BLKCACHE_SMOKE_BEGIN
+KCONSOLE_QUIET suppressed=5894
+USER_LOG tid=10005 msg=VIRTIO_BLK_GET_INFO_REQUEST
+USER_LOG tid=10004 msg=BLKCACHE_GET_INFO_CALL_RETURN ok=1 status=0
+USER_LOG tid=1 msg=INIT_BLKCACHE_GET_INFO_SMOKE_RETURN ok=1 status=0
+KCONSOLE_QUIET suppressed=6035
+USER_LOG tid=1 msg=INIT_PM_RECV_DRAIN_BEGIN
+KCONSOLE_QUIET suppressed=6036
+USER_LOG tid=1 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=18446744073709551615 x3=0
+KCONSOLE_QUIET suppressed=6041
+USER_LOG tid=1 msg=INIT_PM_RECV_DRAIN_DONE count=0
+KCONSOLE_QUIET suppressed=6042
+USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_BEGIN
+KCONSOLE_QUIET suppressed=6043
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=6046
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(458754) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=917506
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=983042
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=235168 cap=262147
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=262147 handle=15 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=327700
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=235168 cap=327700
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1048578
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=262147 why=closed handle=15 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65581
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=327700 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10006 caller_cap=65554 spawner_cap=65577
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10006 pm_service_send_cap=65577 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10006 caller_cap=65554 pm_send_cap=65577 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65581
+USER_LOG tid=10006 msg=STARTUP_INSTALL_FINAL task_id=10006 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10006 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10006 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10006 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10006 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10006 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10006 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10006 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10006 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10006 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10006 msg=RAMFS_SRV_READY
+USER_LOG tid=10006 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10006 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10006 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10006 msg=RAMFS_SESSION_READY epoch=7398701187 admin_recv=65538 readonly=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=7106
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=7107
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=7108
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=7109
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10006
+KCONSOLE_QUIET suppressed=7110
+USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_OK child_tid=10006 send_cap=65554 prefix=/ram
+KCONSOLE_QUIET suppressed=7111
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_RAMFS_BEGIN prefix=/ram init_local_backend=65554
+KCONSOLE_QUIET suppressed=7112
+USER_LOG tid=10006 msg=RAMFS_LANE_EP_DONATED sender_tid=1 cap=65537 status=0 sent=1
+USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=65554 lane_ep=65556
+KCONSOLE_QUIET suppressed=7198
+USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram lane_ep=65556 ok=1
+KCONSOLE_QUIET suppressed=7208
+USER_LOG tid=1 msg=INIT_RAMFS_SESSIONS prefix=/ram admin_send=65555 staged=1 vfs_tgid=10002 trusted=1
+KCONSOLE_QUIET suppressed=7289
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=327686 x3=0
+USER_LOG tid=10002 msg=VFS_ADMIN_SELF_SEND sender_tid=1 cap=327686 accepted=1
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=4 x2=65543 x3=0
+USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_LANE sender_tid=1 prefix=/ram reply_ep=65543 staged=1
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=4 x2=65544 x3=0
+USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_ADMIN sender_tid=1 prefix=/ram admin_send=65544 staged=1
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=21 x2=65545 x3=0
+USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ram flags=0 vfs_local_cap=65545 sender_local_cap=65554
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=18446744073709551615 x3=0
+USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10007 reply_ep=65537 instance=0
+USER_LOG tid=10002 msg=VFS_DISPATCH_MODE mode=lanes lane0_reply_ep=65537 self_send=327686
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=18446744073709551615 x3=0
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=1 result=ok
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=1 result=ok
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ram vfs_local_cap=65545 sender_local_cap=65554 entries=3 instance=3
+USER_LOG tid=10007 msg=VFS_MOUNT_BACKEND_ADMIN prefix=/ram instance=3 admin_send=65544 recorded=1
+USER_LOG tid=10007 msg=VFS_LANE_START lane=1 tid=10008 reply_ep=65543 instance=3
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_RAMFS_OK prefix=/ram
+KCONSOLE_QUIET suppressed=7868
+USER_LOG tid=1 msg=INIT_FAT_SPAWN_SKIPPED reason=server_disabled
+KCONSOLE_QUIET suppressed=7886
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_BEGIN
+KCONSOLE_QUIET suppressed=7887
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=7890
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(524290) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=12 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_12_EXT4_SRV path=/initramfs/sbin/ext4_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=12 path=/initramfs/sbin/ext4_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=12 path=/initramfs/sbin/ext4_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=2 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1114114
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=2 result=ok
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=12 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=3 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1179650
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ext4_srv len=45208 cap=327683
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=327683 handle=16 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=393236
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=12 len=45208 cap=393236
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=4 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1245186
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=3 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=327683 why=closed handle=16 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=12 cap=393236 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=12 tid=10009 caller_cap=65557 spawner_cap=65584
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=12 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=12 tid=10009 pm_service_send_cap=65584 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10009 caller_cap=65557 pm_send_cap=65584 len=16
+USER_LOG tid=10009 msg=STARTUP_INSTALL_FINAL task_id=10009 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10009 msg=EXT4_BIN_ENTRY_START
+USER_LOG tid=10009 msg=EXT4_BEFORE_RUN
+USER_LOG tid=10009 msg=EXT4_SRV_ENTRY
+USER_LOG tid=10009 msg=ext4.srv demo: fd=200, file_len=0, handled=2
+USER_LOG tid=10009 msg=EXT4_SRV_READY
+USER_LOG tid=10009 msg=EXT4_SRV_RECV_CAP cap=65536
+USER_LOG tid=10009 msg=EXT4_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=9167
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=9168
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=9169
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=9170
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10009
+KCONSOLE_QUIET suppressed=9171
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_OK child_tid=10009 send_cap=65557
+KCONSOLE_QUIET suppressed=9172
+USER_LOG tid=1 msg=EXT4_SRV_READY child_tid=10009
+KCONSOLE_QUIET suppressed=9173
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_BEGIN prefix=/ext4 init_local_backend=65557
+KCONSOLE_QUIET suppressed=9174
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=22 x2=131082 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ext4 flags=1 vfs_local_cap=131082 sender_local_cap=65557
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=18446744073709551615 x3=0
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=5 result=ok
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=4 result=ok
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ext4 vfs_local_cap=131082 sender_local_cap=65557 entries=4 instance=4
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_OK prefix=/ext4
+KCONSOLE_QUIET suppressed=9538
+USER_LOG tid=1 msg=VP1_BEGIN a_tid=10006 kinds=statx,read,open,cal clients=3 rounds=3 warmup=16 samples=128 read_len=64 file_len=9216 block_reps=3 hold_ns=300000000 start_delay_ns=20000000
+KCONSOLE_QUIET suppressed=9539
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=9542
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(589826) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=6 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1310722
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=5 result=ok
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=7 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1376258
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=235168 cap=393219
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=393219 handle=17 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=458772
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=235168 cap=458772
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=8 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1441794
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=6 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=393219 why=closed handle=17 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=10010 msg=STARTUP_INSTALL_FINAL task_id=10010 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10010 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10010 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10010 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10010 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10010 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10010 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10010 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10010 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10010 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10010 msg=RAMFS_SRV_READY
+USER_LOG tid=10010 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10010 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10010 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10010 msg=RAMFS_SESSION_READY epoch=7933171623 admin_recv=65538 readonly=0
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65593
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=458772 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10010 caller_cap=65558 spawner_cap=65589
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10010 pm_service_send_cap=65589 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10010 caller_cap=65558 pm_send_cap=65589 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65593
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=11193
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1a, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=11194
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1a, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=11195
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1a, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=11196
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10010
+KCONSOLE_QUIET suppressed=11197
+USER_LOG tid=10010 msg=RAMFS_LANE_EP_DONATED sender_tid=1 cap=65537 status=0 sent=1
+USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=65558 lane_ep=65560
+KCONSOLE_QUIET suppressed=11283
+USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram/b lane_ep=65560 ok=1
+KCONSOLE_QUIET suppressed=11293
+USER_LOG tid=1 msg=INIT_RAMFS_SESSIONS prefix=/ram/b admin_send=65559 staged=1 vfs_tgid=10002 trusted=1
+KCONSOLE_QUIET suppressed=11374
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=6 x2=131083 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_LANE sender_tid=1 prefix=/ram/b reply_ep=131083 staged=1
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=6 x2=65548 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_ADMIN sender_tid=1 prefix=/ram/b admin_send=65548 staged=1
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=23 x2=65549 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ram/b flags=0 vfs_local_cap=65549 sender_local_cap=65558
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=18446744073709551615 x3=0
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=9 result=ok
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ram/b vfs_local_cap=65549 sender_local_cap=65558 entries=5 instance=5
+USER_LOG tid=10007 msg=VFS_MOUNT_BACKEND_ADMIN prefix=/ram/b instance=5 admin_send=65548 recorded=1
+USER_LOG tid=10007 msg=VFS_LANE_START lane=2 tid=10011 reply_ep=131083 instance=5
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram/b instance=5 lane=2
+USER_LOG tid=1 msg=VP1_MOUNT_B tid=10010 status=0 reason=reply
+KCONSOLE_QUIET suppressed=11890
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=11894
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(655362) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=10 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1507330
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=7 result=ok
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=11 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1572866
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=235168 cap=458755
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=458755 handle=18 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=524308
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=235168 cap=524308
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=12 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1638402
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=8 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=458755 why=closed handle=18 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65600
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=524308 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10012 caller_cap=65561 spawner_cap=65596
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10012 pm_service_send_cap=65596 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10012 caller_cap=65561 pm_send_cap=65596 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65600
+USER_LOG tid=10012 msg=STARTUP_INSTALL_FINAL task_id=10012 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10012 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10012 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10012 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10012 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10012 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10012 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10012 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10012 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10012 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10012 msg=RAMFS_SRV_READY
+USER_LOG tid=10012 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10012 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10012 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10012 msg=RAMFS_SESSION_READY epoch=8535670117 admin_recv=65538 readonly=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=13517
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=13518
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=13519
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=13520
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10012
+KCONSOLE_QUIET suppressed=13521
+USER_LOG tid=1 msg=VP1_CLIENT idx=0 tid=10012 send_cap=65561 setup_sent=1
+KCONSOLE_QUIET suppressed=13554
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=13557
+USER_LOG tid=10012 msg=VP1_CLIENT_READY idx=0 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(720898) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=13 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1703938
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=9 result=ok
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=14 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1769474
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=235168 cap=524291
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=524291 handle=19 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=589844
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=235168 cap=589844
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=15 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1835010
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=10 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=524291 why=closed handle=19 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=10013 msg=STARTUP_INSTALL_FINAL task_id=10013 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10013 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10013 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10013 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10013 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10013 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10013 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10013 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10013 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10013 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10013 msg=RAMFS_SRV_READY
+USER_LOG tid=10013 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10013 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10013 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10013 msg=RAMFS_SESSION_READY epoch=9072520929 admin_recv=65538 readonly=0
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65607
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=589844 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10013 caller_cap=65563 spawner_cap=65603
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10013 pm_service_send_cap=65603 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10013 caller_cap=65563 pm_send_cap=65603 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65607
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=15273
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1d, 27, 0, 0, 0, 0, 0, 0, 1b, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=15274
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1d, 27, 0, 0, 0, 0, 0, 0, 1b, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=15275
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1d, 27, 0, 0, 0, 0, 0, 0, 1b, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=15276
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10013
+KCONSOLE_QUIET suppressed=15277
+USER_LOG tid=1 msg=VP1_CLIENT idx=1 tid=10013 send_cap=65563 setup_sent=1
+KCONSOLE_QUIET suppressed=15310
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=15313
+USER_LOG tid=10013 msg=VP1_CLIENT_READY idx=1 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(786434) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=16 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1900546
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=11 result=ok
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=17 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1966082
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=235168 cap=589827
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=589827 handle=20 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=655380
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=235168 cap=655380
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=18 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=2031618
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=12 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=589827 why=closed handle=20 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65614
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=655380 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10014 caller_cap=65565 spawner_cap=65610
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10014 pm_service_send_cap=65610 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10014 caller_cap=65565 pm_send_cap=65610 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65614
+USER_LOG tid=10014 msg=STARTUP_INSTALL_FINAL task_id=10014 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10014 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10014 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10014 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10014 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10014 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10014 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10014 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10014 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10014 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10014 msg=RAMFS_SRV_READY
+USER_LOG tid=10014 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10014 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10014 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10014 msg=RAMFS_SESSION_READY epoch=9620774231 admin_recv=65538 readonly=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=16979
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1e, 27, 0, 0, 0, 0, 0, 0, 1d, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=16980
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1e, 27, 0, 0, 0, 0, 0, 0, 1d, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=16981
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1e, 27, 0, 0, 0, 0, 0, 0, 1d, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=16982
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10014
+KCONSOLE_QUIET suppressed=16983
+USER_LOG tid=1 msg=VP1_CLIENT idx=2 tid=10014 send_cap=65565 setup_sent=1
+KCONSOLE_QUIET suppressed=17016
+USER_LOG tid=10014 msg=VP1_CLIENT_READY idx=2 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=1 msg=VR1_BEGIN entries_a=128 windows_a=8 entries_b=8 race_reps=3 bench_rounds=2 bench_ops=256 file_len=65536 quiet=1 time_scale=1 b_tid=10010 sessions_ready=1
+KCONSOLE_QUIET suppressed=17257
+USER_LOG tid=1 msg=VR1_SETUP c=0 st=0 ring_id=1 gen=1 epoch=7933171623 entries=128 windows=8 sid=1 sgen=1490720676
+KCONSOLE_QUIET suppressed=19214
+USER_LOG tid=1 msg=VR1_SETUP c=1 st=0 ring_id=2 gen=1 epoch=7933171623 entries=8 windows=1 sid=2 sgen=1490720676
+KCONSOLE_QUIET suppressed=20030
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=2
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=2
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_FILL st=0 sq_head=132 cq_tail=128 unaccepted=124 ready=128 in_flight=256 cq_space_wanted=1 filled=256
+KCONSOLE_QUIET suppressed=88120
+USER_LOG tid=1 msg=VP1_CHECK name=r_fill ok=0
+KCONSOLE_QUIET suppressed=88121
+USER_LOG tid=1 msg=VR1_STATUS tag=a_before_b sq_head=132 cq_tail=128 unaccepted=124 ready=128 in_flight=256 cq_space_wanted=1 bells=2 rbells=0
+KCONSOLE_QUIET suppressed=88193
+USER_LOG tid=1 msg=VR1_IO st=0 n=6 ok=6 bad=0 done=6 ns=12623373 bells=9 unknown=0 write_ok=1
+KCONSOLE_QUIET suppressed=89161
+USER_LOG tid=1 msg=VR1_STATUS tag=a_after_b sq_head=132 cq_tail=128 unaccepted=124 ready=128 in_flight=256 cq_space_wanted=1 bells=2 rbells=0
+KCONSOLE_QUIET suppressed=89233
+USER_LOG tid=1 msg=VR1_ACCEPT_B b_ok=1 a_unchanged=0 d_accepted=9 d_completed=9 d_cq_full_stops=19
+KCONSOLE_QUIET suppressed=89309
+USER_LOG tid=1 msg=VP1_CHECK name=r_b_progress ok=0
+KCONSOLE_QUIET suppressed=89310
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=3
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=4
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=4
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_DRAIN st=0 submitted=256 completed=248 once=248 dup=0 missing=8 bad=0 rbells=1 bells=3 waits=9 outstanding=8 d_accepted=265 d_completed=257
+KCONSOLE_QUIET suppressed=90233
+USER_LOG tid=1 msg=VP1_CHECK name=r_drain ok=0
+KCONSOLE_QUIET suppressed=90234
+USER_LOG tid=1 msg=VR1_RACE point=1 rep=0 st=0 stranded=0 signal=0 ok=1 done=1 wait_ns=1592886 phase_seen=1 bells=1 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=90586
+USER_LOG tid=1 msg=VR1_RACE point=2 rep=0 st=0 stranded=0 signal=1 ok=1 done=1 wait_ns=1368332 phase_seen=1 bells=2 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=90954
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=5
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=5
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=6
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=6
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=7
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=7
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=VR1_RACE point=3 rep=0 st=0 stranded=1 signal=0 ok=0 done=0 wait_ns=1180908951 phase_seen=0 bells=3 rbells=0 d_race_pauses=0 d_arm_found_work=0
+KCONSOLE_QUIET suppressed=240667
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=240668
+USER_LOG tid=1 msg=VR1_RACE point=1 rep=1 st=0 stranded=0 signal=0 ok=1 done=1 wait_ns=1227065 phase_seen=1 bells=1 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=241020
+USER_LOG tid=1 msg=VR1_RACE point=2 rep=1 st=0 stranded=0 signal=1 ok=1 done=1 wait_ns=1140949 phase_seen=1 bells=2 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=241386
+USER_LOG tid=1 msg=VR1_RACE point=3 rep=1 st=2 stranded=0 signal=0 ok=0 done=0 wait_ns=0 phase_seen=0 bells=0 rbells=0 d_race_pauses=0 d_arm_found_work=0
+KCONSOLE_QUIET suppressed=241608
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=241609
+USER_LOG tid=1 msg=VR1_RACE point=1 rep=2 st=0 stranded=0 signal=0 ok=11 done=11 wait_ns=1047244 phase_seen=1 bells=1 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=241962
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=241963
+USER_LOG tid=1 msg=VR1_RACE point=2 rep=2 st=0 stranded=0 signal=1 ok=1 done=1 wait_ns=1085619 phase_seen=1 bells=2 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=242329
+USER_LOG tid=1 msg=VR1_RACE point=3 rep=2 st=2 stranded=0 signal=0 ok=0 done=0 wait_ns=0 phase_seen=0 bells=0 rbells=0 d_race_pauses=0 d_arm_found_work=0
+KCONSOLE_QUIET suppressed=242551
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=242552
+USER_LOG tid=1 msg=VR1_SETUP c=2 st=0 ring_id=3 gen=1 epoch=7933171623 entries=8 windows=2 sid=3 sgen=1490720676
+KCONSOLE_QUIET suppressed=243555
+USER_LOG tid=1 msg=VR1_LIFE case=overlap st=0 relet_exclusive_refused=1 relet_shared_refused=1 unregister_refused=1 read_ok=1 raw1_status=0 raw2_status=17 relet_after=1
+KCONSOLE_QUIET suppressed=243722
+USER_LOG tid=1 msg=VR1_LIFE case=stale_reg st=0 unregistered=1 status=15 value=4
+KCONSOLE_QUIET suppressed=244144
+USER_LOG tid=1 msg=VR1_LIFE case=dropped st=0 submitted=1 outstanding=1 relet_refused=1 unregister_refused=1 d_destroyed=1 live=2
+KCONSOLE_QUIET suppressed=244489
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=8
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=8
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_LIFE case=close st=0 unaccepted=4 close=0 accepted=4 canceled=4 bytes_ok=4 missing=0 unknown=0 state=2 reason=2 d_torn_down=1
+KCONSOLE_QUIET suppressed=245431
+USER_LOG tid=10014 msg=VR1_FORK_PARENT child=10015 err=0 head0=0
+USER_LOG tid=10015 msg=VR1_FORK_CHILD wrote=1 tail=1 forked_refused=1
+USER_LOG tid=1 msg=VR1_LIFE case=fork st=0 forked=1 parent_refused=1 destroyed=1 head0=0 close=0 d_accepted=0 d_refused_owner=0 d_destroyed=1
+KCONSOLE_QUIET suppressed=247331
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=247334
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(851970) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=19 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=2097154
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=13 result=ok
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=20 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=2162690
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=235168 cap=655363
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=655363 handle=21 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=720916
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=235168 cap=720916
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+X86_AP_RESCHEDULE_IPI_SENT sender_cpu=1 receiver_cpu=0 reason=remote_enqueue count=21 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=2228226
+X86_BSP_RESCHEDULE_IPI_SENT sender_cpu=0 receiver_cpu=1 reason=remote_enqueue count=14 result=ok
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=655363 why=closed handle=21 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65621
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=720916 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10016 caller_cap=65567 spawner_cap=65617
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10016 pm_service_send_cap=65617 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10016 caller_cap=65567 pm_send_cap=65617 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65621
+USER_LOG tid=10016 msg=STARTUP_INSTALL_FINAL task_id=10016 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10016 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10016 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10016 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10016 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10016 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10016 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10016 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10016 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10016 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10016 msg=RAMFS_SRV_READY
+USER_LOG tid=10016 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10016 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10016 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10016 msg=RAMFS_SESSION_READY epoch=36093665993 admin_recv=65538 readonly=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=248977
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[20, 27, 0, 0, 0, 0, 0, 0, 1f, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=248978
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[20, 27, 0, 0, 0, 0, 0, 0, 1f, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=248979
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[20, 27, 0, 0, 0, 0, 0, 0, 1f, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=248980
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10016
+KCONSOLE_QUIET suppressed=248981
+USER_LOG tid=10016 msg=VP1_CLIENT_READY idx=21 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=1 msg=VR1_SETUP c=21 st=0 ring_id=3 gen=4 epoch=7933171623 entries=4 windows=1 sid=3 sgen=1490720678
+KCONSOLE_QUIET suppressed=249868
+USER_LOG tid=10011 msg=VFS_SESSION_RECLAIM tgid=10016 incarnation=21 descriptors=1 backend_closed=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=VR1_EXIT x_tid=10016 setup=0 fill=0 unaccepted=4 exit=0 d_torn_down=1 d_closed=1 live_before=3 live_after=2
+KCONSOLE_QUIET suppressed=251003
+USER_LOG tid=1 msg=VR1_BENCH_BEGIN rounds=2 ops=256 sizes=64,4096,16384 depths=1,8,32,128 quiet=1
+KCONSOLE_QUIET suppressed=251004
+USER_LOG tid=1 msg=VR1_BENCH cell=0 round=0 path=rpc z=64 d=1 st=0 ops=256 bytes=16384 ns=270936943 ipc=256 bells=0 waits=0
+KCONSOLE_QUIET suppressed=270428
+USER_LOG tid=1 msg=VR1_BENCH_X cell=0 out_max=1 out_sum=256 samples=256 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=270429
+USER_LOG tid=1 msg=VR1_BENCH_B cell=0 d_accepted=0 d_completed=0 d_batches=0 d_passes=514 d_bells=0 d_wakes=0 d_arms=514 d_cq_full=0
+KCONSOLE_QUIET suppressed=270430
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=0 n=10 v=1947246,1022771,934463,1074203,968557,900489,1151368,997069,1658111,1511540
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=10 n=10 v=966315,856514,803004,821241,1311459,1384417,1293639,1334154,1411113,1383655
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=20 n=10 v=1231975,1478918,1408676,1151141,1549437,918664,847763,1243663,1328997,934774
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=30 n=10 v=832320,795044,771425,788042,848391,793423,758321,774879,824709,821861
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=40 n=10 v=770484,758727,778786,786729,794379,779683,765597,786328,834852,760373
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=50 n=10 v=765420,773831,796940,817799,788627,752177,767211,830384,834766,929250
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=60 n=10 v=797696,847025,914830,825542,762651,745552,817140,810216,783767,761635
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=70 n=10 v=800797,777420,790366,1483663,1582890,1453081,1482234,1737296,848189,1039058
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=80 n=10 v=1235399,842054,973512,848813,805873,872489,858866,851682,823725,776149
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=90 n=10 v=758407,776678,2351426,802697,929136,990690,838266,1287315,957048,803335
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=100 n=10 v=845424,986187,1182612,946939,875780,849278,924818,1325678,1011913,1094237
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=110 n=10 v=1228997,948798,864459,1362253,880362,781064,824927,945682,854862,827738
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=120 n=10 v=996212,926476,955215,4837350,1768912,1182155,2493528,935072,788150,1023949
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=130 n=10 v=963373,811131,772031,764733,770782,855697,856698,845555,857090,903235
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=140 n=10 v=862703,858794,877846,1015488,1054405,909871,864900,990147,888707,848662
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=150 n=10 v=844161,820321,819351,787593,778977,762896,784871,778565,772114,771340
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=160 n=10 v=783145,800793,782788,804176,844285,851217,873092,928877,950597,856063
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=170 n=10 v=874229,804632,833748,820866,848189,768415,769424,816732,784752,866014
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=180 n=10 v=770006,848369,987960,1472002,1518716,1632954,1475526,1488675,1545095,1056520
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=190 n=10 v=875537,998633,864828,858960,859078,966294,849253,830997,830036,1028819
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=200 n=10 v=967760,949733,945634,1060410,976876,951584,915510,999150,977763,913720
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=210 n=10 v=892208,986250,926169,892118,943142,975398,883351,923261,935800,1007633
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=220 n=10 v=854256,910179,902106,1004932,961257,910387,898097,986604,930704,954397
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=230 n=10 v=912656,1024260,913243,861583,882646,1038705,936622,869981,858885,928279
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=240 n=10 v=785590,855196,793253,814722,950824,1219645,806811,944713,782819,842959
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=250 n=6 v=925722,932410,1196862,1112660,1149016,1606933,0,0,0,0
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=9
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=9
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=10
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=10
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_BENCH cell=1 round=0 path=ring z=64 d=1 st=0 ops=5 bytes=320 ns=3716188026 ipc=8 bells=8 waits=9
+KCONSOLE_QUIET suppressed=271754
+USER_LOG tid=1 msg=VR1_BENCH_X cell=1 out_max=18 out_sum=88 samples=5 bad=4 unknown=0 missing=0 pubs=6 rbells=0 stalls=3
+KCONSOLE_QUIET suppressed=271755
+USER_LOG tid=1 msg=VR1_BENCH_B cell=1 d_accepted=10 d_completed=9 d_batches=6 d_passes=30 d_bells=8 d_wakes=6 d_arms=18 d_cq_full=0
+KCONSOLE_QUIET suppressed=271756
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=271757
+USER_LOG tid=10012 msg=VR1_S cell=1 p=1 z=64 d=1 i=0 n=5 v=1623496,1648036,1169078,1120579,1157925,0,0,0,0,0
+USER_LOG tid=1 msg=VR1_BENCH cell=2 round=0 path=rpc z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=272051
+USER_LOG tid=1 msg=VR1_BENCH_X cell=2 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=272052
+USER_LOG tid=1 msg=VR1_BENCH_B cell=2 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=272053
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=272054
+USER_LOG tid=1 msg=VR1_BENCH cell=3 round=0 path=ring z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=272347
+USER_LOG tid=1 msg=VR1_BENCH_X cell=3 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=272348
+USER_LOG tid=1 msg=VR1_BENCH_B cell=3 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=272349
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=272350
+USER_LOG tid=1 msg=VR1_BENCH cell=4 round=0 path=rpc z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=272643
+USER_LOG tid=1 msg=VR1_BENCH_X cell=4 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=272644
+USER_LOG tid=1 msg=VR1_BENCH_B cell=4 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=272645
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=272646
+USER_LOG tid=1 msg=VR1_BENCH cell=5 round=0 path=ring z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=272939
+USER_LOG tid=1 msg=VR1_BENCH_X cell=5 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=272940
+USER_LOG tid=1 msg=VR1_BENCH_B cell=5 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=272941
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=272942
+USER_LOG tid=1 msg=VR1_BENCH cell=6 round=0 path=rpc z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=273235
+USER_LOG tid=1 msg=VR1_BENCH_X cell=6 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=273236
+USER_LOG tid=1 msg=VR1_BENCH_B cell=6 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=273237
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=273238
+USER_LOG tid=1 msg=VR1_BENCH cell=7 round=0 path=ring z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=273531
+USER_LOG tid=1 msg=VR1_BENCH_X cell=7 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=273532
+USER_LOG tid=1 msg=VR1_BENCH_B cell=7 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=273533
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=273534
+USER_LOG tid=1 msg=VR1_BENCH cell=8 round=0 path=rpc z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=273827
+USER_LOG tid=1 msg=VR1_BENCH_X cell=8 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=273828
+USER_LOG tid=1 msg=VR1_BENCH_B cell=8 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=273829
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=273830
+USER_LOG tid=1 msg=VR1_BENCH cell=9 round=0 path=ring z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=274123
+USER_LOG tid=1 msg=VR1_BENCH_X cell=9 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=274124
+USER_LOG tid=1 msg=VR1_BENCH_B cell=9 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=274125
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=274126
+USER_LOG tid=1 msg=VR1_BENCH cell=10 round=0 path=rpc z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=274419
+USER_LOG tid=1 msg=VR1_BENCH_X cell=10 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=274420
+USER_LOG tid=1 msg=VR1_BENCH_B cell=10 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=274421
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=274422
+USER_LOG tid=1 msg=VR1_BENCH cell=11 round=0 path=ring z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=274715
+USER_LOG tid=1 msg=VR1_BENCH_X cell=11 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=274716
+USER_LOG tid=1 msg=VR1_BENCH_B cell=11 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=274717
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=274718
+USER_LOG tid=1 msg=VR1_BENCH cell=12 round=0 path=rpc z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=275011
+USER_LOG tid=1 msg=VR1_BENCH_X cell=12 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=275012
+USER_LOG tid=1 msg=VR1_BENCH_B cell=12 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=275013
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=275014
+USER_LOG tid=1 msg=VR1_BENCH cell=13 round=0 path=ring z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=275307
+USER_LOG tid=1 msg=VR1_BENCH_X cell=13 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=275308
+USER_LOG tid=1 msg=VR1_BENCH_B cell=13 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=275309
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=275310
+USER_LOG tid=1 msg=VR1_BENCH cell=14 round=0 path=rpc z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=275603
+USER_LOG tid=1 msg=VR1_BENCH_X cell=14 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=275604
+USER_LOG tid=1 msg=VR1_BENCH_B cell=14 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=275605
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=275606
+USER_LOG tid=1 msg=VR1_BENCH cell=15 round=0 path=ring z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=275899
+USER_LOG tid=1 msg=VR1_BENCH_X cell=15 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=275900
+USER_LOG tid=1 msg=VR1_BENCH_B cell=15 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=275901
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=275902
+USER_LOG tid=1 msg=VR1_BENCH cell=16 round=0 path=rpc z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=276195
+USER_LOG tid=1 msg=VR1_BENCH_X cell=16 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=276196
+USER_LOG tid=1 msg=VR1_BENCH_B cell=16 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=276197
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=276198
+USER_LOG tid=1 msg=VR1_BENCH cell=17 round=0 path=ring z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=276491
+USER_LOG tid=1 msg=VR1_BENCH_X cell=17 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=276492
+USER_LOG tid=1 msg=VR1_BENCH_B cell=17 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=276493
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=276494
+USER_LOG tid=1 msg=VR1_BENCH cell=18 round=1 path=ring z=64 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=276787
+USER_LOG tid=1 msg=VR1_BENCH_X cell=18 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=276788
+USER_LOG tid=1 msg=VR1_BENCH_B cell=18 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=276789
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=276790
+USER_LOG tid=1 msg=VR1_BENCH cell=19 round=1 path=rpc z=64 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=277083
+USER_LOG tid=1 msg=VR1_BENCH_X cell=19 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=277084
+USER_LOG tid=1 msg=VR1_BENCH_B cell=19 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=277085
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=277086
+USER_LOG tid=1 msg=VR1_BENCH cell=20 round=1 path=ring z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=277379
+USER_LOG tid=1 msg=VR1_BENCH_X cell=20 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=277380
+USER_LOG tid=1 msg=VR1_BENCH_B cell=20 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=277381
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=277382
+USER_LOG tid=1 msg=VR1_BENCH cell=21 round=1 path=rpc z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=277675
+USER_LOG tid=1 msg=VR1_BENCH_X cell=21 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=277676
+USER_LOG tid=1 msg=VR1_BENCH_B cell=21 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=277677
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=277678
+USER_LOG tid=1 msg=VR1_BENCH cell=22 round=1 path=ring z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=277971
+USER_LOG tid=1 msg=VR1_BENCH_X cell=22 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=277972
+USER_LOG tid=1 msg=VR1_BENCH_B cell=22 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=277973
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=277974
+USER_LOG tid=1 msg=VR1_BENCH cell=23 round=1 path=rpc z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=278267
+USER_LOG tid=1 msg=VR1_BENCH_X cell=23 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=278268
+USER_LOG tid=1 msg=VR1_BENCH_B cell=23 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=278269
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=278270
+USER_LOG tid=1 msg=VR1_BENCH cell=24 round=1 path=ring z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=278563
+USER_LOG tid=1 msg=VR1_BENCH_X cell=24 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=278564
+USER_LOG tid=1 msg=VR1_BENCH_B cell=24 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=278565
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=278566
+USER_LOG tid=1 msg=VR1_BENCH cell=25 round=1 path=rpc z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=278859
+USER_LOG tid=1 msg=VR1_BENCH_X cell=25 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=278860
+USER_LOG tid=1 msg=VR1_BENCH_B cell=25 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=278861
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=278862
+USER_LOG tid=1 msg=VR1_BENCH cell=26 round=1 path=ring z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=279155
+USER_LOG tid=1 msg=VR1_BENCH_X cell=26 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=279156
+USER_LOG tid=1 msg=VR1_BENCH_B cell=26 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=279157
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=279158
+USER_LOG tid=1 msg=VR1_BENCH cell=27 round=1 path=rpc z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=279451
+USER_LOG tid=1 msg=VR1_BENCH_X cell=27 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=279452
+USER_LOG tid=1 msg=VR1_BENCH_B cell=27 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=279453
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=279454
+USER_LOG tid=1 msg=VR1_BENCH cell=28 round=1 path=ring z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=279747
+USER_LOG tid=1 msg=VR1_BENCH_X cell=28 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=279748
+USER_LOG tid=1 msg=VR1_BENCH_B cell=28 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=279749
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=279750
+USER_LOG tid=1 msg=VR1_BENCH cell=29 round=1 path=rpc z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=280043
+USER_LOG tid=1 msg=VR1_BENCH_X cell=29 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=280044
+USER_LOG tid=1 msg=VR1_BENCH_B cell=29 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=280045
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=280046
+USER_LOG tid=1 msg=VR1_BENCH cell=30 round=1 path=ring z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=280339
+USER_LOG tid=1 msg=VR1_BENCH_X cell=30 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=280340
+USER_LOG tid=1 msg=VR1_BENCH_B cell=30 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=280341
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=280342
+USER_LOG tid=1 msg=VR1_BENCH cell=31 round=1 path=rpc z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=280635
+USER_LOG tid=1 msg=VR1_BENCH_X cell=31 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=280636
+USER_LOG tid=1 msg=VR1_BENCH_B cell=31 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=280637
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=280638
+USER_LOG tid=1 msg=VR1_BENCH cell=32 round=1 path=ring z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=280931
+USER_LOG tid=1 msg=VR1_BENCH_X cell=32 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=280932
+USER_LOG tid=1 msg=VR1_BENCH_B cell=32 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=280933
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=280934
+USER_LOG tid=1 msg=VR1_BENCH cell=33 round=1 path=rpc z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=281227
+USER_LOG tid=1 msg=VR1_BENCH_X cell=33 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=281228
+USER_LOG tid=1 msg=VR1_BENCH_B cell=33 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=281229
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=281230
+USER_LOG tid=1 msg=VR1_BENCH cell=34 round=1 path=ring z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=281523
+USER_LOG tid=1 msg=VR1_BENCH_X cell=34 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=281524
+USER_LOG tid=1 msg=VR1_BENCH_B cell=34 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=281525
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=281526
+USER_LOG tid=1 msg=VR1_BENCH cell=35 round=1 path=rpc z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=281819
+USER_LOG tid=1 msg=VR1_BENCH_X cell=35 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=281820
+USER_LOG tid=1 msg=VR1_BENCH_B cell=35 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=281821
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=281822
+USER_LOG tid=1 msg=VR1_BENCH_END runs=36
+KCONSOLE_QUIET suppressed=281894
+USER_LOG tid=1 msg=VR1_TEARDOWN c=0 st=0 ctrl_unreg=1 windows_unreg=6 returned=14 close=0 outstanding=14
+KCONSOLE_QUIET suppressed=282803
+USER_LOG tid=1 msg=VP1_CHECK name=r_teardown ok=0
+KCONSOLE_QUIET suppressed=282804
+USER_LOG tid=1 msg=VR1_TEARDOWN c=1 st=0 ctrl_unreg=1 windows_unreg=1 returned=0 close=0 outstanding=0
+KCONSOLE_QUIET suppressed=283321
+USER_LOG tid=1 msg=VR1_END fails=43 created=6 destroyed=4 torn_down=6 accepted=434 completed=420 refused=2 conflicts=1 live=0
+KCONSOLE_QUIET suppressed=283393
+USER_LOG tid=1 msg=VR1_END_X batches=40 passes=980 cq_full_stops=24 idle_arms=895 arm_found_work=6 futex_wakes=28 doorbells=41 race_pauses=6
+KCONSOLE_QUIET suppressed=283394
+USER_LOG tid=1 msg=VP1_CHECK name=r_end ok=0
+KCONSOLE_QUIET suppressed=283395
+USER_LOG tid=1 msg=VP1_SEAL result=fail fails=44 b_tid=10010 a_tid=10006
+KCONSOLE_QUIET suppressed=283396
+USER_LOG tid=1 msg=INIT_NO_RECV_CAP_EXPECTED_ONE_SHOT_IDLE
+KCONSOLE_QUIET suppressed=283397
+USER_LOG tid=1 msg=INIT_IDLE_PARK_BEGIN
+KCONSOLE_QUIET suppressed=283398
+USER_LOG tid=1 msg=INIT_IDLE_PARK_FUTEX_BEGIN
+KCONSOLE_QUIET suppressed=283415
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=11
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=11
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=12
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=12
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=13
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=13
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=14
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=14
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=15
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=15
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=16
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=16
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=17
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=17
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=18
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=18
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=19
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=19
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+qemu-system-x86_64: terminating on signal 15 from pid 21354 (timeout)

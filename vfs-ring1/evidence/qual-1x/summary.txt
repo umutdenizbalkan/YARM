@@ -1,0 +1,10 @@
+vr1 qual qual-1x start 2026-12-08T14:43:55Z N=20 runner=0627ad9a8cdf09f7
+=== X1_candidate_user_rt_single [f97d5c881279]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib -- --test-threads=1 (start 14:44:11)
+X1_candidate_user_rt_single rc=0 secs=0
+=== X2_candidate_user_rt_parallel_x20 [f97d5c881279]: bash -c rep (start 14:44:11)
+X2_candidate_user_rt_parallel_x20 rc=0 secs=8
+=== X3_base_user_rt_parallel_x20 [ecdc4ed99294]: bash -c rep (start 14:44:19)
+X3_base_user_rt_parallel_x20 rc=0 secs=11
+X2_candidate_user_rt_parallel_x20: reps=20 failed_reps=0 target=0 other=0
+X3_base_user_rt_parallel_x20: reps=20 failed_reps=0 target=0 other=0
+vr1 qual qual-1x done 2026-12-08T14:44:30Z

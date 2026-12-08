@@ -1,0 +1,4 @@
+[fail] EXACT: cell=15 ring z=16384 d=1 round=0: unknown=0 missing=None
+[fail] EXACT: cell=26 ring z=4096 d=1 round=1: unknown=0 missing=None
+[fail] EXACT: cell=32 ring z=16384 d=1 round=1: unknown=0 missing=None
+VFS_RING_GRADE arch=x86_64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,timer-contract-witness result=fail failures=3 quiet=1 races=9 runs=36

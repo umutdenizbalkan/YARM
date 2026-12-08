@@ -1,0 +1,2 @@
+[vfs-mount-witness] building x86_64 artifacts with cap-gen-witness,vfs-correct-witness,vfs-mount-witness,vfs-request-trace,timer-contract-witness
+[vfs-mount-witness] booting QEMU -smp 2

@@ -1,0 +1,3 @@
+8f0e7d028146048e8f6c2d7a98c9a0e31d990ce1135bbbcd901bb96f7bf0e7f3  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-runs/dev3-x86_64-nc-ring-lost-wake/boot.log
+229ae12b9e2b0f3e4872c85bece29ae0b523e8993e6c8da1c9c402f712417f9f  build-x86_64/kernel_boot.elf
+f47b27c43ef50d09ce03395ed583a733a5b3fd2efcf809b2a931426b7e7e56de  build-x86_64/initramfs-core.cpio

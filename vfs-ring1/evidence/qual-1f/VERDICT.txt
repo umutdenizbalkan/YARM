@@ -1,0 +1,24 @@
+VFS-RING1 qual-1f verdict (graded against predeclared.txt)
+
+F1 (candidate f97d5c88, RISC-V fd witness, strict smp 2, wide, TIMEOUT_SECS=1800): rc=1, 2118 s.
+- grade-fd.txt: VFS_FD_WITNESS_SEAL arch=riscv64 smp=2 wide=1 result=fail fails=1. The only
+  failure is "FAIL CORE: core smoke rc=1". Every fd-witness case passed; VFS state at the end
+  descriptors=0 ofds=0 sessions=0; fork_child=10011; races_recovered=3.
+- core-smoke.log: one failed check, the RISC-V retired-set census: total=25152 against a listed
+  sum of 25151 (nr6=0, workload=vfs-fd-witness). D2_PUBLISH_RACE_CHECK verdict=ok races=3
+  defects=0 unverified=0. (IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL ... result=fail is printed the
+  same way by passing boots, e.g. qual-1 W_fd x86_64 and qual-1r1 W_life riscv64, both rc 0;
+  it is not a failed check.)
+- The one extra entry: `YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 cpu=1
+  result=post_work_committed finalized=1` (boot line 66028), paired with
+  `IPCCALL_DELIVER_SPLIT_OK tid=10010 endpoint=10 waiter_tid=10002` (line 66025). 10010 is the
+  fd witness's thread in init (SPAWN_THREAD_SPLIT_OK parent_tid=1 tid=10010; VC1C_THREAD_OPENED).
+  qual-1r1's extra came from the fork child 10011; SESSION1 qual-3's from init itself.
+
+Predeclared verdict: "F1 fails ONLY on the census, and every extra dispatch is an NR 6 split
+delivery paired with an IPCCALL_DELIVER_SPLIT_OK to VFS's endpoint: the same pre-existing gap.
+The RISC-V fd regression is still not qualified, and VFS-RING1 is not delivered to dev. It is
+reported with that attribution. No further rerun unless newly predeclared."
+
+So: the RISC-V fd regression is NOT qualified at the candidate; attribution: the pre-existing
+census gap (the `fd` obligations do not count a timing-dependent NR 6 split delivery to VFS).

@@ -1,0 +1,5 @@
+vr1 qual qual-1f start 2026-12-08T17:32:34Z runner=0eacc675b58b5c15
+=== F1_W_fd_strict_smp2_riscv64 [f97d5c881279]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1f/F1_W_fd_riscv64 scripts/qemu-vfs-fd-witness-smoke.sh riscv64 2 wide (start 17:32:34)
+F1_W_fd_strict_smp2_riscv64 rc=1 secs=2118 free=11G
+F1 census: [fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=25152 nr15=1 nr10=1 nr9=243 nr20=13 nr5=23944 nr2=808 nr1=128 nr23=3 nr29=6 nr0=1 nr12=1 nr16=2 nr6=0 nr31=0 workload=vfs-fd-witness) [fail] qemu-riscv64-core-smoke: 1 check(s) failed (qemu_status=124)  nr6_split=1 deliver_split=1
+vr1 qual qual-1f done 2026-12-08T18:07:55Z

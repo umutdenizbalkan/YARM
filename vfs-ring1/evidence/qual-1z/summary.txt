@@ -1,0 +1,41 @@
+vr1 qual qual-1z start 2026-12-08T14:44:30Z PAIRS=6 PROBE_SECS=240 runner=00b16154c896db5c
+=== Z1_base_1 [ecdc4ed99294]: env -u CARGO_TARGET_DIR SKIP_BUILD=0 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_base_1 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 14:44:30)
+Z1_base_1 rc=1 secs=342
+Z1_base_1 lane1_tid=10008 home_cpu=0 first_dispatch_line=23249 recv_cpu0=426 recv_cpu1=0
+=== Z1_cand_1 [f97d5c881279]: env -u CARGO_TARGET_DIR SKIP_BUILD=0 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_cand_1 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 14:50:13)
+Z1_cand_1 rc=1 secs=254
+Z1_cand_1 lane1_tid=10008 home_cpu=0 first_dispatch_line=22413 recv_cpu0=435 recv_cpu1=0
+=== Z1_cand_2 [f97d5c881279]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_cand_2 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 14:54:27)
+Z1_cand_2 rc=1 secs=249
+Z1_cand_2 lane1_tid=10008 home_cpu=0 first_dispatch_line=23595 recv_cpu0=433 recv_cpu1=0
+=== Z1_base_2 [ecdc4ed99294]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_base_2 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 14:58:36)
+Z1_base_2 rc=1 secs=249
+Z1_base_2 lane1_tid=10008 home_cpu=0 first_dispatch_line=22701 recv_cpu0=422 recv_cpu1=0
+=== Z1_base_3 [ecdc4ed99294]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_base_3 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:02:45)
+Z1_base_3 rc=1 secs=250
+Z1_base_3 lane1_tid=10008 home_cpu=0 first_dispatch_line=22849 recv_cpu0=422 recv_cpu1=0
+=== Z1_cand_3 [f97d5c881279]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_cand_3 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:06:56)
+Z1_cand_3 rc=1 secs=247
+Z1_cand_3 lane1_tid=10008 home_cpu=0 first_dispatch_line=22961 recv_cpu0=425 recv_cpu1=0
+=== Z1_cand_4 [f97d5c881279]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_cand_4 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:11:04)
+Z1_cand_4 rc=1 secs=249
+Z1_cand_4 lane1_tid=10008 home_cpu=0 first_dispatch_line=22761 recv_cpu0=428 recv_cpu1=0
+=== Z1_base_4 [ecdc4ed99294]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_base_4 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:15:13)
+Z1_base_4 rc=1 secs=251
+Z1_base_4 lane1_tid=10008 home_cpu=0 first_dispatch_line=23275 recv_cpu0=425 recv_cpu1=0
+=== Z1_base_5 [ecdc4ed99294]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_base_5 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:19:25)
+Z1_base_5 rc=1 secs=248
+Z1_base_5 lane1_tid=10008 home_cpu=0 first_dispatch_line=23813 recv_cpu0=429 recv_cpu1=0
+=== Z1_cand_5 [f97d5c881279]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_cand_5 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:23:34)
+Z1_cand_5 rc=1 secs=249
+Z1_cand_5 lane1_tid=10008 home_cpu=0 first_dispatch_line=22597 recv_cpu0=428 recv_cpu1=0
+=== Z1_cand_6 [f97d5c881279]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_cand_6 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:27:43)
+Z1_cand_6 rc=1 secs=249
+Z1_cand_6 lane1_tid=10008 home_cpu=1 first_dispatch_line=23017 recv_cpu0=0 recv_cpu1=269
+=== Z1_base_6 [ecdc4ed99294]: env -u CARGO_TARGET_DIR SKIP_BUILD=1 QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=240 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z1_base_6 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:31:53)
+Z1_base_6 rc=1 secs=250
+Z1_base_6 lane1_tid=10008 home_cpu=0 first_dispatch_line=23189 recv_cpu0=423 recv_cpu1=0
+=== Z2_P2_verbose_strict_smp2_riscv64 [f97d5c881279]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=9000 LOGDIR=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1z/Z2_P2_verbose_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 15:36:03)
+Z2_P2_verbose_strict_smp2_riscv64 rc=1 secs=6951
+Z2_P2_verbose_strict_smp2_riscv64 lane1_tid=10008 home_cpu=1 first_dispatch_line=23263 recv_cpu0=0 recv_cpu1=6694
+vr1 qual qual-1z done 2026-12-08T17:32:08Z

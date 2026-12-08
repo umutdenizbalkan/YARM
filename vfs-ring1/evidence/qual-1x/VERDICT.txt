@@ -1,0 +1,26 @@
+VFS-RING1 qual-1x verdict (graded against predeclared.txt)
+
+Results
+- X1 (candidate, --test-threads=1): rc=0, 164 passed, 0 failed.
+- X2 (candidate, parallel, 20 repetitions): 20 x "164 passed; 0 failed". The target test never failed.
+- X3 (base ecdc4ed9, parallel, 20 repetitions): 20 x "164 passed; 0 failed". The target test never failed.
+- No other test failed in X1, X2 or X3.
+
+Predeclared verdict: "Not shown to be pre-existing". X1 passes, and X3 never fails the target in 20
+runs. The qual-1 failure (tests::startup_process_manager_caps_require_both_slots, lib.rs:3997,
+left None, right Some((11, 12))) stays OPEN and is reported as such. VFS-RING1 is not delivered on
+the claim that it is inherited.
+
+The likely mechanism, from source (an explanation; no run shows it)
+- Three tests in yarm-user-rt's lib test binary write the process-global STARTUP_ARG_SLOTS
+  through install_startup_arg_slots and read them back through startup_context(), with no lock:
+  vc1b_startup_slots_keep_capability_ids_above_u32, startup_process_manager_caps_require_both_slots
+  and startup_initrd_slots_decode_from_slots_15_16. The harness runs tests on parallel threads.
+- startup_initrd_slots_decode_from_slots_15_16 installs slots with slot 1 = slot 2 = 0. If it
+  does so between the target test's install of [42, 11, 12, ...] and its read at lib.rs:3997,
+  process_manager_caps() returns None. That is exactly the observed failure.
+- All three tests are byte-identical at the base ecdc4ed9 (compared). VFS-RING1's user-rt change
+  adds file_ring.rs, which has no #[test] and no reader or writer of the startup slots, and
+  FORK_EPOCH in syscall. Neither touches STARTUP_ARG_SLOTS.
+- Observed rate: 1 failure in 42 parallel runs of the crate at the candidate (qual-1 plus X2),
+  and 0 in 20 at the base.

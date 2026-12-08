@@ -1,0 +1,1 @@
+STORAGE_TRANSPORT_GRADE arch=riscv64 smp=2 result=ok failures=0

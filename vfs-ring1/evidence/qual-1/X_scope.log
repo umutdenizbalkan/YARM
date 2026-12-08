@@ -1,0 +1,31 @@
+ tests/vfs_perf_scope.rs                            |    5 +-
+ tests/vs1_console_quiet_scope.rs                   |   21 +
+ 28 files changed, 6504 insertions(+), 21 deletions(-)
+Cargo.toml
+crates/yarm-control-plane-servers/Cargo.toml
+crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs
+crates/yarm-control-plane-servers/src/control_plane/init/vr1_ring.rs
+crates/yarm-control-plane-servers/src/control_plane/init/vs1_direct.rs
+crates/yarm-driver-servers/Cargo.toml
+crates/yarm-fs-servers/Cargo.toml
+crates/yarm-fs-servers/src/fs/common/regio.rs
+crates/yarm-fs-servers/src/fs/ramfs/mod.rs
+crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs
+crates/yarm-fs-servers/src/fs/ramfs/ring_witness.rs
+crates/yarm-fs-servers/src/fs/ramfs/service.rs
+crates/yarm-fs-servers/src/fs/ramfs/session.rs
+crates/yarm-fs-servers/src/fs/ramfs/session_ring.rs
+crates/yarm-fs-servers/src/fs/ramfs/session_ring_e2e.rs
+crates/yarm-fs-servers/src/fs/ramfs/session_ring_tests.rs
+crates/yarm-ipc-abi/src/lib.rs
+crates/yarm-ipc-abi/src/ring_abi.rs
+crates/yarm-user-rt/src/file_ring.rs
+crates/yarm-user-rt/src/lib.rs
+doc/VFS.md
+scripts/grade-vfs-ring.py
+scripts/qemu-riscv64-core-smoke.sh
+scripts/qemu-vfs-perf-smoke.sh
+scripts/riscv64-workload-obligations.py
+scripts/vfs-ring-report.py
+tests/vfs_perf_scope.rs
+tests/vs1_console_quiet_scope.rs

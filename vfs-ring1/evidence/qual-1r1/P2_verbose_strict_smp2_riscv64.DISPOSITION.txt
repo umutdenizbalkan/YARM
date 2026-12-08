@@ -1,0 +1,43 @@
+P2_verbose_strict_smp2_riscv64 rc=1 secs=9200 — FAILED (time bound), kept as failed.
+
+What failed
+- The boot hit the smoke's 9000 s bound (TIMEOUT_SECS=9000, the same bound the runner gives every
+  RISC-V step) before the SESSION1 benchmark finished: round 0 reached `open n=3`; the grader
+  (VFS_PERF_GRADE result=fail failures=23) reports the phases never reached (COUNTS), the blocking
+  and progress witnesses that run after them (BLOCK, PROGRESS_FORM), the direct witness that runs
+  last (DIRECT), SEAL, and CORE (the core smoke stopped by the same bound).
+- Nothing it measured was wrong: every phase that ran completed every op (VP1_RESULT ok=128 bad=0
+  errs=0), with one NR 6 / NR 7 / NR 21 per op, as in SESSION1.
+- Also: a host action overlapped this step (HOST_ACTIONS.txt, 11:10:01–11:10:10Z, a 9 s
+  compile in another worktree). It does not explain a 3x slowdown that is present from the first
+  phase (which began long before it); it is reported regardless.
+
+Why it was slow (from this boot's log against SESSION1's three RISC-V verbose boots in
+7fcaee4b: qual-2 P2, qual-3 P2, qual-3 P4)
+- Phase r=0 read n=1 took 98.0 s of guest time here against 46.4 / 57.6 / 55.9 s there;
+  p50 642 ms/op against 346 ms (qual-3 P2).
+- VFS's lane 1 (tid 10008, `VFS_LANE_START lane=1 tid=10008 instance=3`: the lane of the /ram
+  mount every benchmark request crosses) is homed on CPU1 here
+  (955 of its blocking receives on cpu=1, none on cpu=0); in each SESSION1 boot it is homed on
+  CPU0 with everything else on the request path (about 720 receives, all on cpu=0; vr1-tools/lane_home.py reads the same from all four logs). Every request
+  therefore crosses CPUs twice (dispatcher on CPU0 -> lane on CPU1 -> ramfs on CPU0 -> lane on
+  CPU1), and CPU1 idles between them: 414 kernel idle entries in that phase here, 0 in each SESSION1
+  boot, each followed by an IPI idle-advance path of about 30 kernel console lines and the
+  wake latency. Console lines per op 475 against 416.
+- The home is fixed at the thread's first enqueue by the kernel's balanced choice
+  (runtime.rs home_cpu_split: the least-loaded CPU at that instant; AP-SCHED1/SL2A, unchanged by
+  VFS-RING1). In SESSION1's boot VFS spawned the lane while CPU1 ran VFS's lane-0 thread (10007, the spawner), so CPU0 was
+  chosen; here CPU1 was in a futex-wait idle drain at that instant, so CPU1 was chosen. The
+  choice depends on timing (which any change to the images can shift); no VFS-RING1 code decides
+  it, and none runs on this request path: the request path without a ring is unchanged
+  (service.rs takes the same blocking receive when no ring exists), and the quiet RISC-V
+  measurements of the same path are as fast as SESSION1's (P1 statx n=1 p50 1.57 ms vs 2.08 ms).
+- The core boot at the same candidate (S_core riscv64, 906 s vs 913 s, same tick count) shows the
+  host's RISC-V speed unchanged.
+
+What is not known from this run
+- Whether the candidate makes the CPU1 placement more likely (one candidate boot against three
+  base boots). qual-1z (predeclared separately, before it runs) measures the placement at the base
+  and at the candidate and repeats this step as a new named run with the same bound.
+
+Nothing was rerun in place.

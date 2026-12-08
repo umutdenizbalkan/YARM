@@ -1,0 +1,3 @@
+83cb918fa185935812f5d8458b7ca1476afdc67cb166db330adc71863f42faaa  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1/N_nc-ring-bell-per-op_x86_64/boot.log
+e8400a36a6a680a6b0e958522d89816fdc8e4d2e4bd5af82962f202332daae2d  build-x86_64/kernel_boot.elf
+5606f38a593dd97fa7a4d4c2557bb7babea4d039ea6119b71fc67776b1160bc5  build-x86_64/initramfs-core.cpio

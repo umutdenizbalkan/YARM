@@ -1,0 +1,33 @@
+[vfs-perf] booting QEMU -smp 2
+VFS_PERF trace_mode=off console_mode=verbose lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=128 ops/s=2.5 bytes/s=0 p50=387519900 p99=645373100 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=418.7 user_log_lines/op=15.50 suppressed/op=0.0 console_lines/sample=471.0
+  residual_by_source/op kernel=403.208 user:USER_RT_RECV_AFTER_SYSCALL=3.444 user:SUPERVISOR_CONTROL_POLL_EMPTY=1.722 user:SUPERVISOR_IDLE_WAIT_SELECT=1.722 user:SUPERVISOR_CONTROL_WAIT_BEGIN=1.722 user:SUPERVISOR_CONTROL_WAIT_DONE=1.722 user:SUPERVISOR_TICK_ADVANCE=1.722 user:SUPERVISOR_EVENT_LOOP_TICK=1.722
+[fail] CORE: core smoke rc=1
+[fail] SEAL: VP1_SEAL missing failed checks []
+[fail] COUNTS: r=0 k=statx n=3: no BEGIN/END
+[fail] COUNTS: r=0 k=read n=1: no BEGIN/END
+[fail] COUNTS: r=0 k=read n=3: no BEGIN/END
+[fail] COUNTS: r=0 k=open n=1: no BEGIN/END
+[fail] COUNTS: r=0 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=0 k=cal n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=statx n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=statx n=3: no BEGIN/END
+[fail] COUNTS: r=1 k=read n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=read n=3: no BEGIN/END
+[fail] COUNTS: r=1 k=open n=1: no BEGIN/END
+[fail] COUNTS: r=1 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=1 k=cal n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=statx n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=statx n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=read n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=read n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=open n=1: no BEGIN/END
+[fail] COUNTS: r=2 k=open n=3: no BEGIN/END
+[fail] COUNTS: r=2 k=cal n=1: no BEGIN/END
+[fail] BLOCK: rep=0: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] BLOCK: rep=1: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] BLOCK: rep=2: missing VP1_BLOCK_T/_D or VP1_UNLOADED
+[fail] PROGRESS_FORM: 0 VS1_PROGRESS_BEGIN lines
+[fail] DIRECT: VS1_D_BEGIN/VS1_D_END missing (the direct witness did not run to its end)
+VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose result=fail failures=27
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-verbose result=fail grade_rc=1

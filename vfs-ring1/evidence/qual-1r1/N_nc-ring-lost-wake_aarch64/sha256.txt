@@ -1,0 +1,3 @@
+bc2b5c129c7adb133a3da8e90dda95b57d64f2b5e473ec0aebab460c7bc65698  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1r1/N_nc-ring-lost-wake_aarch64/boot.log
+26bd9767369d0129552f8ed189e9d1b23d080de5ed34a6bdcbaf48964b660c0a  build-aarch64/yarm-aarch64.bin
+c73bbca26b06b980873fad4b4d4ad70cd1860e362a32190e27f66b269f1e5557  build-aarch64/initramfs-core.cpio

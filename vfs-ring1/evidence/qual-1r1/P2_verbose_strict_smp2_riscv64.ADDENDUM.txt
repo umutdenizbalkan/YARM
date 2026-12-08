@@ -1,0 +1,9 @@
+Addendum to P2_verbose_strict_smp2_riscv64.DISPOSITION.txt (written after qual-1z Z2; the
+disposition above is kept as written).
+
+The disposition's "Nothing it measured was wrong" holds for every phase that completed. The boot
+also logs 3 `IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering ... endpoint=10 err=WouldBlock`
+(clients 10012, 10014, 10013 at boot lines 773343, 795504, 859921), all inside phase r=0 open
+n=3, which the 9000 s bound cut off before its VP1_RESULT. Those three calls were refused by the
+kernel's NR 6 split queued route and never reached VFS. qual-1z Z2 ran the same step to its seal
+and failed on 13 such refusals; see qual-1z/Z2_DISPOSITION.txt (finding VR1-F2).

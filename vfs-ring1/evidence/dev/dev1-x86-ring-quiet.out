@@ -1,0 +1,3 @@
+[vfs-perf] building x86_64 artifacts with vfs-perf-witness,vfs-ring-witness,console-quiet,timer-contract-witness
+[vfs-perf][fail] artifact build failed
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=ring-quiet result=fail reason=build

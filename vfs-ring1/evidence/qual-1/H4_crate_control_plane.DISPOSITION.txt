@@ -1,0 +1,1 @@
+H4_crate_control_plane rc=101: 289 passed, 2 failed — sup_l5b_crash_test_binary_and_staging_are_test_gated, sup_l6b_runtime_handoff_markers_and_guardrails_are_wired. Inherited: the same two fail on the base (VFS-SESSION1 record, 'Inherited, unchanged': 289 passed, 2 failed in its qual-3). Not caused by VFS-RING1.

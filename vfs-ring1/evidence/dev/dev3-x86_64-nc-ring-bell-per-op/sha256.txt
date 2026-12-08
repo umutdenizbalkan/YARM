@@ -1,0 +1,3 @@
+49b37ac86cab8ca75dc863e4046d4895993fb710a1ed42ea9a85cf2d234ca1af  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-runs/dev3-x86_64-nc-ring-bell-per-op/boot.log
+e8400a36a6a680a6b0e958522d89816fdc8e4d2e4bd5af82962f202332daae2d  build-x86_64/kernel_boot.elf
+83a1405ff3c20dff1322e92d4a031ed8b9dd1b178252fbba91650c40be712d84  build-x86_64/initramfs-core.cpio

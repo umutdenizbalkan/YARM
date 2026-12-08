@@ -1,0 +1,3 @@
+99310e34cdc8c5e750c01de7a2d263016cb670071a97a44f488ba16d9a901040  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-runs/dev3-x86_64-ring-verbose/boot.log
+62960daeee2180bb4c21be04401681bfdc2030ab0740907cf848e9bbc2c2b0f4  build-x86_64/kernel_boot.elf
+b21ca85ee1429bc7780f00e60964f755c7bbb741bbce6bc89dfdf221997d133b  build-x86_64/initramfs-core.cpio

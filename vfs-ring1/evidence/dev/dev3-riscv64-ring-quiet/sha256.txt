@@ -1,0 +1,3 @@
+f019ccb7060e8946311bca86e3b8e18b56121fbf5ac380715606c2dccabd203e  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-runs/dev3-riscv64-ring-quiet/boot.log
+737aedfeee415065e67052bb7c8c25f528e2c0c36b54435b2793d79d996506c7  build-riscv64/yarm-riscv64.bin
+fcaeee216925a49e5c5fa01ab46810e95866ee769915e5d99f418801c6070eba  build-riscv64/initramfs-core.cpio

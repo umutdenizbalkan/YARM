@@ -1,0 +1,3 @@
+ec0eef870c22dfe19a93d47f89fb2026992db946f92330fb1c24f606ce146d6c  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-evidence/qual-1r1/N_nc-ring-lost-wake_riscv64/boot.log
+7c0054da07c6ca1e9d0dbeff423e987cffdbafb0a59658c33740d5917bcc4349  build-riscv64/yarm-riscv64.bin
+e2b878afc8edb0c904194bb82b7e36e21be06aba67bae27a53330ca6e036df1e  build-riscv64/initramfs-core.cpio

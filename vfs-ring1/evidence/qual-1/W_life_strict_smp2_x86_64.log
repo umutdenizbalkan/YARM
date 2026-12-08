@@ -1,0 +1,23 @@
+[vfs-lifetime-witness] building x86_64 artifacts with vfs-lifetime-witness,vfs-request-trace,timer-contract-witness
+[vfs-lifetime-witness] booting QEMU -smp 2
+[fact] holders: initramfs=10000 vfs=10002 pm=3 init=1
+[fact] warm: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=45
+[fact] warm_occupied: initramfs=2 vfs=9 pm=45
+[fact] holder_pid: 10012
+[fact] cp_success_1: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=50 pm_occupied=52
+[fact] cp_success_2: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=55 pm_occupied=59
+[fact] cp_success_3: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop1_undelivered: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop1_rejected: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop2_undelivered: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_hop2_rejected: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_nr29_refused: live_slice_mo=0 slice_cap_refs=0 slice_slots=0 links=60 pm_occupied=66
+[fact] cp_holder_exit: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=87 pm_occupied=66
+[fact] retained_holder_exit: one grant in exited holder pid=10012 (released at reap)
+[fact] cp_after: live_slice_mo=1 slice_cap_refs=1 slice_slots=1 links=92 pm_occupied=73
+[fact] retained_after: one grant in exited holder pid=10012 (released at reap)
+[fact] survival_uses: 9
+[fact] failpaths_live: hop1_undelivered,hop1_rejected,hop2_undelivered,hop2_rejected,nr29_refused
+[fact] injected: stale_reply_refusals=2 vfs_refused=1 pm_image14=5 zc_fail_image14=5
+VFS_LIFETIME_WITNESS_SEAL arch=x86_64 smp=2 result=ok failures=0
+VFS_LIFETIME_WITNESS_SMOKE arch=x86_64 smp=2 profile=witness result=ok

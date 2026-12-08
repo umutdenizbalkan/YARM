@@ -1,0 +1,54 @@
+warning: unused attribute
+    --> crates/yarm-user-rt/src/lib.rs:1984:5
+     |
+1984 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:1983:5
+     |
+1983 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+
+running 164 tests
+....................................................................................... 87/164
+........................................................................... 162/164
+tests::startup_process_manager_caps_require_both_slots --- FAILED
+.
+failures:
+
+---- tests::startup_process_manager_caps_require_both_slots stdout ----
+
+thread 'tests::startup_process_manager_caps_require_both_slots' (9667) panicked at crates/yarm-user-rt/src/lib.rs:3997:9:
+assertion `left == right` failed
+  left: None
+ right: Some((11, 12))
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/std/src/panicking.rs:676:5
+   1: core::panicking::panic_fmt
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/panicking.rs:452:17
+   3: core::panicking::assert_failed::<core::option::Option<(u64, u64)>, core::option::Option<(u64, u64)>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:407:5
+   4: yarm_user_rt::tests::startup_process_manager_caps_require_both_slots
+             at ./src/lib.rs:3997:9
+   5: yarm_user_rt::tests::startup_process_manager_caps_require_both_slots::{closure#0}
+             at ./src/lib.rs:3993:57
+   6: <yarm_user_rt::tests::startup_process_manager_caps_require_both_slots::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/5b7b37aefcb5b2fba3c2392bc9065b9e4602d494/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    tests::startup_process_manager_caps_require_both_slots
+
+test result: FAILED. 163 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+error: test failed, to rerun pass `-p yarm-user-rt --lib`

@@ -1,0 +1,3 @@
+4c956a4df30f82991c2be3eb02363a92da3ea77f1d8f035d1eb01cbcc3d346ce  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-runs/dev3-x86_64-nc-ring-dup-cqe/boot.log
+e624b0d78f5156647269706831cf3ede583dac974f49e72b5ea47e6c30e42e5b  build-x86_64/kernel_boot.elf
+4d1791b3f2dd4bb2f605b5596a3983ddd73ad4d64266ab2dde805554dcc74565  build-x86_64/initramfs-core.cpio

@@ -1,0 +1,1 @@
+dev3 (uncommitted tree after 26e8010b, before f97d5c88): passed as graded. Backend doorbell counter reads 0 in every boot (framed NR 1 not recognized; fixed in f97d5c88 by ring_abi::is_doorbell). Superseded by qualification.

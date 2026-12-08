@@ -1,0 +1,95 @@
+[fail] SEAL: VP1_SEAL result=fail fails=44
+[fail] SEAL: VR1_END fails=43
+[fail] ACCEPT: A's fill is not a full, undrained CQ with 128 waiting: {'sq_head': '132', 'unaccepted': '124'}
+[fail] ACCEPT: A's indices moved while B ran: ['132', '128', '124'] -> ['132', '128', '124']
+[fail] ACCEPT: the backend's window over B's I/O: {'b_ok': '1', 'a_unchanged': '0', 'd_accepted': '9', 'd_completed': '9', 'd_cq_full_stops': '19'}
+[fail] ACCEPT: A's drain: {'st': '0', 'submitted': '256', 'completed': '248', 'once': '248', 'dup': '0', 'missing': '8', 'bad': '0', 'rbells': '1', 'bells': '3', 'waits': '10', 'outstanding': '8', 'd_accepted': '265', 'd_completed': '257'}
+[fail] EXACT: A's drain: dup=0 missing=8
+[fail] ACCEPT: A's requests did not complete exactly once
+[fail] ACCEPT: 8 leases left after A's drain
+[fail] EXACT: backend accepted 265 but completed 257 over the acceptance
+[fail] WAKE: point=3 rep=0: the backend did not pause there ({'point': '3', 'rep': '0', 'st': '0', 'stranded': '1', 'signal': '0', 'ok': '0', 'done': '0', 'wait_ns': '1018310800', 'phase_seen': '0', 'bells': '3', 'rbells': '0', 'd_race_pauses': '0', 'd_arm_found_work': '0'})
+[fail] WAKE: point=3 rep=0: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=0: done=0 ok=0
+[fail] WAKE: point=3 rep=0: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=1: the backend did not pause there ({'point': '3', 'rep': '1', 'st': '2', 'stranded': '0', 'signal': '0', 'ok': '0', 'done': '0', 'wait_ns': '0', 'phase_seen': '0', 'bells': '0', 'rbells': '0', 'd_race_pauses': '0', 'd_arm_found_work': '0'})
+[fail] WAKE: point=3 rep=1: done=0 ok=0
+[fail] WAKE: point=3 rep=1: the backend's re-read did not find the work
+[fail] WAKE: point=1 rep=2: done=11 ok=11
+[fail] WAKE: point=3 rep=2: the backend did not pause there ({'point': '3', 'rep': '2', 'st': '2', 'stranded': '0', 'signal': '0', 'ok': '0', 'done': '0', 'wait_ns': '0', 'phase_seen': '0', 'bells': '0', 'rbells': '0', 'd_race_pauses': '0', 'd_arm_found_work': '0'})
+[fail] WAKE: point=3 rep=2: done=0 ok=0
+[fail] WAKE: point=3 rep=2: the backend's re-read did not find the work
+[fail] BYTES: cell=1 ring z=64 d=1 round=0: bad=4
+[fail] EXACT: cell=1 ring z=64 d=1 round=0: st=0 ops=5 (declared 256)
+[fail] EXACT: cell=1 ring z=64 d=1 round=0: backend accepted 10 completed 9 for 5 ops
+[fail] BENCH: cell=1 ring z=64 d=1 round=0: 5 raw samples (declared 256), samples=5
+[fail] EXACT: cell=2 rpc z=64 d=8 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=2 rpc z=64 d=8 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=3 ring z=64 d=8 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=3 ring z=64 d=8 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=4 rpc z=64 d=32 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=4 rpc z=64 d=32 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=5 ring z=64 d=32 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=5 ring z=64 d=32 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=6 rpc z=64 d=128 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=6 rpc z=64 d=128 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=7 ring z=64 d=128 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=7 ring z=64 d=128 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=8 rpc z=4096 d=1 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=8 rpc z=4096 d=1 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=9 ring z=4096 d=1 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=9 ring z=4096 d=1 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=10 rpc z=4096 d=8 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=10 rpc z=4096 d=8 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=11 ring z=4096 d=8 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=11 ring z=4096 d=8 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=12 rpc z=4096 d=32 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=12 rpc z=4096 d=32 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=13 ring z=4096 d=32 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=13 ring z=4096 d=32 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=14 rpc z=16384 d=1 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=14 rpc z=16384 d=1 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=15 ring z=16384 d=1 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=15 ring z=16384 d=1 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=16 rpc z=16384 d=8 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=16 rpc z=16384 d=8 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=17 ring z=16384 d=8 round=0: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=17 ring z=16384 d=8 round=0: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=18 ring z=64 d=1 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=18 ring z=64 d=1 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=19 rpc z=64 d=1 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=19 rpc z=64 d=1 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=20 ring z=64 d=8 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=20 ring z=64 d=8 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=21 rpc z=64 d=8 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=21 rpc z=64 d=8 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=22 ring z=64 d=32 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=22 ring z=64 d=32 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=23 rpc z=64 d=32 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=23 rpc z=64 d=32 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=24 ring z=64 d=128 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=24 ring z=64 d=128 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=25 rpc z=64 d=128 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=25 rpc z=64 d=128 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=26 ring z=4096 d=1 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=26 ring z=4096 d=1 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=27 rpc z=4096 d=1 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=27 rpc z=4096 d=1 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=28 ring z=4096 d=8 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=28 ring z=4096 d=8 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=29 rpc z=4096 d=8 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=29 rpc z=4096 d=8 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=30 ring z=4096 d=32 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=30 ring z=4096 d=32 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=31 rpc z=4096 d=32 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=31 rpc z=4096 d=32 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=32 ring z=16384 d=1 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=32 ring z=16384 d=1 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=33 rpc z=16384 d=1 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=33 rpc z=16384 d=1 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=34 ring z=16384 d=8 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=34 ring z=16384 d=8 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: cell=35 rpc z=16384 d=8 round=1: st=2 ops=0 (declared 256)
+[fail] BENCH: cell=35 rpc z=16384 d=8 round=1: 0 raw samples (declared 256), samples=0
+[fail] EXACT: VR1_END accepted=434 completed=420
+VFS_RING_GRADE arch=riscv64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-drop-cqe result=fail failures=94 quiet=1 races=9 runs=36

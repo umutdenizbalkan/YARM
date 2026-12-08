@@ -1,0 +1,6 @@
+qual-1 runner stopped 2026-12-08T09:11:12Z by the session's 2-hour bound on background tool commands
+(not by the runner or a step). Last completed step: W_fd_strict_smp2_x86_64 rc=0. Interrupted:
+W_1b_strict_smp2_x86_64 (started, no rc; its partial logs are kept in W_1b_x86_64/). No process of
+the run was left behind. Resumed as qual-1r1 from W_1b_strict_smp2_x86_64 with the same runner
+(qual-1/vr1_qual.sh, unchanged), same candidate f97d5c88, detached from the tool bound (setsid).
+Every qual-1 step before W_1b stands; nothing is rerun except the interrupted step.

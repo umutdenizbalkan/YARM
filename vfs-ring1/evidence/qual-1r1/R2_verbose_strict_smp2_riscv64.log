@@ -1,0 +1,5 @@
+[vfs-perf] building riscv64 artifacts with vfs-perf-witness,vfs-ring-witness
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=30875 30s after VP1_SEAL at 2026-12-08T10:30:49Z
+VFS_RING_GRADE arch=riscv64 smp=2 features=vfs-perf-witness,vfs-ring-witness result=ok failures=0 quiet=0 races=9 runs=18
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-verbose result=ok

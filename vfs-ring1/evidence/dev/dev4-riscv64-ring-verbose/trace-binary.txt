@@ -1,0 +1,1 @@
+vfs_server=build-riscv64/rootfs/sbin/vfs_server trace_format_strings=0 sha256=9bdc0d32f4ef2c3b9de966b85cfe9a207119f7496170d38a9ecb48f40c160043

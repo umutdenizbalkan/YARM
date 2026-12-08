@@ -1,0 +1,24 @@
+VFS-RING1 qual-1f: predeclared before any qual-1f step
+=======================================================
+
+Why: qual-1r1 W_fd_strict_smp2_riscv64 at the candidate f97d5c88 failed (rc=1). The only failed
+check is the RISC-V retired-set census: one NR 6 split delivery (the fd witness's fork child
+calling VFS while VFS's dispatcher was blocked in receive on the other CPU), a route the fd
+obligations do not count. SESSION1's qual-3 RISC-V W_fd boot at b1e2aa3e (an ancestor of the base)
+failed the same check the same way. Disposition: qual-1r1/W_fd_strict_smp2_riscv64.DISPOSITION.txt.
+
+When: after qual-1z has finished (its "done" line), alone on the host.
+
+Step (runner vr1_qual1f.sh, beside this file)
+- F1 at the candidate f97d5c88: the qual-1r1 command unchanged:
+  QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 scripts/qemu-vfs-fd-witness-smoke.sh riscv64 2 wide.
+  The summary also records the census lines and the NR 6 / IPCCALL_DELIVER_SPLIT_OK counts.
+
+Verdicts (decided now)
+- F1 rc=0: the RISC-V fd regression is qualified at the candidate. qual-1r1's W_fd stays a
+  failure with its disposition (a pre-existing census gap).
+- F1 fails ONLY on the census, and every extra dispatch is an NR 6 split delivery paired with an
+  IPCCALL_DELIVER_SPLIT_OK to VFS's endpoint: the same pre-existing gap. The RISC-V fd regression
+  is still not qualified, and VFS-RING1 is not delivered to dev. It is reported with that
+  attribution. No further rerun unless newly predeclared.
+- F1 fails in any other way: treated as a candidate failure. Delivery stops; it is investigated.

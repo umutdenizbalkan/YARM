@@ -1,0 +1,39 @@
+VFS-RING1 qual-1z — predeclared before any qual-1z step
+=======================================================
+
+Why: qual-1r1 P2_verbose_strict_smp2_riscv64 (SESSION1 acceptance, sync-verbose, RISC-V) failed
+rc=1 at its 9000 s bound; see qual-1r1/P2_verbose_strict_smp2_riscv64.DISPOSITION.txt. Its log
+shows VFS lane 1 (the /ram lane) homed on CPU1, where SESSION1's three RISC-V verbose boots had it
+on CPU0, and every benchmark op about 2x slower in guest time.
+
+When: after qual-1r1 (its done line) and qual-1x, alone on the host. Runner vr1_qual1z.sh and
+the reader lane_home.py are copied beside this file (sha256 below). Base worktree vr1-base at
+ecdc4ed9 (created by qual-1x), candidate worktree vr1-q at f97d5c88; both clean.
+
+Z1 — placement probe (attribution only; no pass criterion)
+- 6 pairs of RISC-V sync-verbose boots (strict, -smp 2), base and candidate alternating (base
+  first in odd pairs, candidate first in even pairs), each bounded at 240 s: long enough for VFS
+  to start its lanes (the lane spawn is about 1% into the full boot), too short for the benchmark,
+  so their smoke rc is recorded and not graded. Each tree's image is built by its first probe
+  and reused (SKIP_BUILD=1) by its later probes.
+- lane_home.py reads, per boot, the CPU of lane 1's first dispatch after its spawn (its home;
+  checked on the four logs at hand: SESSION1 qual-2 P2, qual-3 P2, qual-3 P4 -> 0; qual-1r1 P2 -> 1).
+- Reading (decided now): base CPU1 in >= 1 of 6 -> the placement that slowed qual-1r1's P2 is
+  reachable without VFS-RING1 (timing of a pre-existing balanced choice). Base 0 of 6 and candidate
+  >= 4 of 6 -> the candidate's images make it likely; reported as a VFS-RING1 effect on that boot's
+  duration. Anything in between -> reported as not resolved by 6 pairs.
+
+Z2 — the candidate's P2 again (pass criterion, as predeclared for qual-1)
+- The same command as qual-1r1's P2_verbose_strict_smp2_riscv64: strict, smp 2, sync-verbose,
+  TIMEOUT_SECS=9000, image rebuilt from the candidate.
+- Passes iff VFS_PERF_GRADE result=ok (every rule), its core smoke, and D2 verdict=ok, as for
+  every sync-verbose boot in qual-1. lane_home.py records lane 1's home.
+- If Z2 fails: VFS-RING1 is not qualified on RISC-V sync-verbose; it is not delivered to dev, and
+  the failure is reported with its attribution. No further rerun is made in VFS-RING1 without a
+  new predeclaration that says why.
+
+qual-1r1's P2 failure stays in the record whatever Z2 shows.
+
+Runner: vr1_qual1z.sh sha256 00b16154c896db5c89d7561476193f1a58d1b40ac73ebdfb87ca49ee5b7e2f9a
+Reader: lane_home.py sha256 28819a38de7397b071bd5aedc91eedf52d1599f9cc59e478cfbd0ee8cf629ce5
+Written 2026-12-08T13:20:18Z while qual-1r1 ran its RISC-V regressions; no qual-1z step has run.

@@ -1,0 +1,23 @@
+VFS-RING1 qual-1x — predeclared before any qual-1x step
+=======================================================
+
+Why: qual-1 H4_crate_user_rt at candidate f97d5c88 failed one test,
+tests::startup_process_manager_caps_require_both_slots (expected Some((11, 12)), got None);
+163 passed. Its disposition (qual-1/H4_crate_user_rt.DISPOSITION.txt) names this run.
+
+When: after qual-1r1 has finished (its "done" line), alone on the host. Hosted only.
+
+Steps (runner vr1_qual1x.sh, copied beside this file; N = 20)
+- X1 at the candidate f97d5c88: cargo test -p yarm-user-rt --lib -- --test-threads=1 (once).
+- X2 at the candidate: cargo test -p yarm-user-rt --lib with the default parallel harness (the
+  same command as qual-1's H4_crate_user_rt), N times; each repetition's failing tests are listed.
+- X3 at the base ecdc4ed9 (a separate clean worktree): the same N parallel repetitions.
+
+Verdicts (decided now)
+- Pre-existing race, not caused by VFS-RING1: X1 passes AND X3 fails the same test at least once.
+- Not shown to be pre-existing: X1 passes, X3 never fails it in N. The candidate failure then
+  stays open and is reported as such; VFS-RING1 is not delivered on the claim that it is inherited.
+- Candidate defect: X1 fails. Delivery stops; the defect is investigated.
+- Any other test failing in X1, X2 or X3 is reported by name.
+Runner: vr1_qual1x.sh sha256 0627ad9a8cdf09f78b65f9c37c419df3d1477b7f86dcdbe30e0dc4c02d4b663d
+Written 2026-12-08T11:09:40Z, while qual-1r1 was running P2 riscv64 (no qual-1x step had run).

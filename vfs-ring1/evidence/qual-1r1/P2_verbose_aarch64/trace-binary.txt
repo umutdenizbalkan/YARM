@@ -1,0 +1,1 @@
+vfs_server=build-aarch64/rootfs/sbin/vfs_server trace_format_strings=0 sha256=0644992f3d3d50c79320d7fc59d47b4a4c7e545f0e50b1ef732c820a91bfc8a3

@@ -1,0 +1,8 @@
+H4_crate_user_rt rc=101: 163 passed, 1 failed — tests::startup_process_manager_caps_require_both_slots
+(expected Some((11, 12)), got None). The test reads the process-global startup argument slots that
+other tests of the same crate install and reset; this step runs the crate's tests in parallel
+(no --test-threads=1), so another test can reset the slots between its install and its read.
+VFS-RING1 changes no startup-slot code (file_ring.rs is new; lib.rs gains fork_epoch only). The
+same crate passed 164/164 in dev runs at the candidate. Kept as failed; a supplementary step after
+this run (qual-1x) runs the crate single-threaded at the candidate and the test repeatedly at the
+base ecdc4ed9 to show whether it is the pre-existing race.

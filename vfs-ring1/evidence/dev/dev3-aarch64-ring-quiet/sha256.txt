@@ -1,0 +1,3 @@
+8326685300bfa4b594d7a15566ab3432f9ccd08813018f3c7153959d15c13fdc  /tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad/vr1-runs/dev3-aarch64-ring-quiet/boot.log
+91962f98f3fd0a8e91016905fca2bb38d0e30bc1b61703d42d10e62dffeff236  build-aarch64/yarm-aarch64.bin
+b5d588e43f16e87a0fc5d44a18383c56e88bb588a23bb77ae0ff3946408baaed  build-aarch64/initramfs-core.cpio
