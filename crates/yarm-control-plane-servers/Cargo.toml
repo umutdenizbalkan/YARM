@@ -115,6 +115,19 @@ vfs-session-nc-wrong-bytes = []
 # ... and `vfs-session-nc-no-generation`: the registration table (common::regio) stops checking a
 # registration's generation, so a retired window name is served (D_FAILURES must fail).
 vfs-session-nc-no-generation = []
+# VFS-RING1 — the queue-pair witness (default off): init's driver (control plane), ramfs's ring
+# backend race points and the client role (fs servers); built with `vfs-perf-witness`. Controls
+# (never in a product build): `vfs-ring-nc-lost-wake` — the backend arms its idle flag and blocks
+# without re-reading the queues (WAKE must fail); `vfs-ring-nc-drop-cqe` / `vfs-ring-nc-dup-cqe` —
+# every 31st accepted entry gets no completion / every 29th completion is posted twice (EXACT must
+# fail); `vfs-ring-nc-bell-per-op` — the client rings the doorbell for every entry, ignoring the
+# backend's idle flag (bytes stay correct; COALESCE must fail). Accepted in every package so one
+# feature list builds every image.
+vfs-ring-witness = []
+vfs-ring-nc-lost-wake = []
+vfs-ring-nc-drop-cqe = []
+vfs-ring-nc-dup-cqe = []
+vfs-ring-nc-bell-per-op = []
 # VFS-PERF1 — the VFS benchmark (default off): init's driver (control plane), ramfs's fixture, hold
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ
 # completion and the clients stop checking bytes, so only the grader's digest can catch it.

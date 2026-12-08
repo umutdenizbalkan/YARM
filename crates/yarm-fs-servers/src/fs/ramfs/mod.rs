@@ -4,6 +4,8 @@
 /// VFS-PERF1 — the benchmark fixture, hold backend and client roles (wired into the service loop
 /// only under `vfs-perf-witness`).
 pub mod perf_witness;
+// VFS-RING1 — the queue-pair witness's client role and fixture (`vfs-ring-witness`).
+pub mod ring_witness;
 pub mod service;
 /// VFS-SESSION1 — delegated file sessions: direct inline and registered-window I/O.
 pub mod session;

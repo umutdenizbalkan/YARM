@@ -22,6 +22,7 @@ pub mod platform;
 pub mod process_abi;
 pub mod recv_shared_v3_abi;
 pub mod regio_abi;
+pub mod ring_abi;
 pub mod socket_abi;
 pub mod supervisor_abi;
 pub mod tcpip_abi;

@@ -31,6 +31,10 @@
 //!   own mapping of the window keeps the pages valid even if the owner unmaps or releases its
 //!   side mid-flight (the kernel's capability check then retires the registration).
 
+#[path = "session_ring.rs"]
+mod ring;
+pub use ring::{MAX_RINGS, Pass, RING_BATCH, RingCounters, RingOs, RingTable};
+
 use super::tree::{RamFsBackend, RamFsError};
 use crate::common::regio::{Owner, RegOs, RegTable};
 use yarm_ipc_abi::file_session_abi::{
@@ -53,11 +57,13 @@ use yarm_ipc_abi::vfs_abi::{
 use yarm_user_rt::ipc::Message;
 
 pub const MAX_SESSIONS: usize = 16;
-pub const MAX_WINDOWS: usize = 4;
+/// VFS-RING1: 16 (was 4) — a client with a queue pair registers its control area and enough
+/// windows to keep a useful depth of byte ranges in flight.
+pub const MAX_WINDOWS: usize = 16;
 /// Where ramfs maps registered windows (`MAX_WINDOWS` strides of `regio::REG_WINDOW_STRIDE`).
 pub const SESSION_WINDOW_BASE: usize = 0x3600_0000;
 /// The kernel and memory operations the session server needs. Production: [`SyscallDirectOs`].
-pub trait DirectOs: RegOs {
+pub trait DirectOs: RegOs + RingOs {
     /// The authenticated sender of the request `reply_cap` came with (NR 21 op 0).
     fn caller(&mut self, reply_cap: u64) -> Option<Owner>;
     /// The bytes of a resolved window range.
@@ -110,6 +116,8 @@ pub struct DirectServer {
     epoch: u64,
     pub windows: RegTable<MAX_WINDOWS>,
     pub counters: DirectCounters,
+    /// VFS-RING1: queue pairs bound to sessions (`session_ring.rs`).
+    pub rings: RingTable,
 }
 
 fn reply(payload: &[u8]) -> Option<Message> {
@@ -154,6 +162,7 @@ impl DirectServer {
             vfs_tgid: None,
             epoch,
             windows: RegTable::new(SESSION_WINDOW_BASE, epoch),
+            rings: RingTable::new(),
             counters: DirectCounters {
                 opened: 0,
                 closed: 0,
@@ -175,6 +184,14 @@ impl DirectServer {
         }
     }
 
+    /// Hosted tests: windows mapped from `window_base` (real memory) instead of the fixed range.
+    #[cfg(test)]
+    pub(crate) fn new_at(epoch: u64, window_base: usize) -> Self {
+        let mut s = Self::new(epoch);
+        s.windows = RegTable::new(window_base, epoch);
+        s
+    }
+
     pub fn epoch(&self) -> u64 {
         self.epoch
     }
@@ -185,8 +202,17 @@ impl DirectServer {
 
     /// End slot `i`'s session; when it was its owner's last, the owner's registered windows go
     /// too (`released_windows` counts them).
-    fn end_with<O: RegOs>(&mut self, os: &mut O, backend: &mut RamFsBackend, i: usize) {
+    fn end_with<O: DirectOs>(&mut self, os: &mut O, backend: &mut RamFsBackend, i: usize) {
         let owner = self.slots[i].live.map(|l| l.owner);
+        // VFS-RING1: the session's ring goes first (its control area is one of the owner's
+        // registrations, released below with the rest).
+        self.rings_end_session(
+            os,
+            SessionRef {
+                id: i as u32 + 1,
+                generation: self.slots[i].generation,
+            },
+        );
         self.end(backend, i);
         if let Some(owner) = owner
             && !self
@@ -208,7 +234,7 @@ impl DirectServer {
     }
 
     /// Open a session for `owner` (VFS authenticated it).
-    pub fn open<O: RegOs>(
+    pub fn open<O: DirectOs>(
         &mut self,
         os: &mut O,
         backend: &mut RamFsBackend,
@@ -259,7 +285,7 @@ impl DirectServer {
     }
 
     /// End session `s` (VFS's close). A stale name ends nothing.
-    pub fn close<O: RegOs>(
+    pub fn close<O: DirectOs>(
         &mut self,
         os: &mut O,
         backend: &mut RamFsBackend,
@@ -298,7 +324,7 @@ impl DirectServer {
     }
 
     /// End every session whose owner has no live thread left.
-    pub fn sweep_dead<O: RegOs>(&mut self, os: &mut O, backend: &mut RamFsBackend) -> u32 {
+    pub fn sweep_dead<O: DirectOs>(&mut self, os: &mut O, backend: &mut RamFsBackend) -> u32 {
         let mut n = 0;
         for i in 0..MAX_SESSIONS {
             if let Some(l) = self.slots[i].live
@@ -391,6 +417,8 @@ impl DirectServer {
             DIRECT_OP_REG_BEGIN | DIRECT_OP_REG_COMMIT | DIRECT_OP_REG_UNREGISTER => {
                 Some(self.registration(os, msg, reply_cap))
             }
+            yarm_ipc_abi::ring_abi::RING_OP_CREATE => Some(self.ring_create(os, msg, reply_cap)),
+            yarm_ipc_abi::ring_abi::RING_OP_DESTROY => Some(self.ring_destroy(os, msg, reply_cap)),
             _ => None,
         }
     }
@@ -503,6 +531,11 @@ impl DirectServer {
             Ok(h) => h,
             Err(st) => return fail(st, 0),
         };
+        // VFS-RING1: a ring's control area is not a data window.
+        if self.rings.is_control(io.reg_id, io.reg_generation) {
+            self.counters.refused_reg += 1;
+            return fail(DIRECT_STATUS_REG, RegStatus::Busy as u64);
+        }
         let resolved = match self.windows.resolve(
             os,
             caller,
@@ -609,6 +642,8 @@ impl DirectServer {
                 };
                 let st = match os.caller(reply_cap) {
                     None => RegStatus::Auth,
+                    // VFS-RING1: a live ring's control area stays registered until the ring ends.
+                    Some(_) if self.rings.is_control(r.reg_id, r.generation) => RegStatus::Busy,
                     Some(owner) => match self.windows.unregister(os, owner, r.reg_id, r.generation)
                     {
                         Ok(()) => RegStatus::Ok,
@@ -649,6 +684,72 @@ impl RegOs for SyscallDirectOs {
     }
 }
 
+impl RingOs for SyscallDirectOs {
+    fn ring_load(&mut self, addr: usize) -> u32 {
+        // SAFETY: `addr` is a 4-byte-aligned word of a ring control area this server mapped for a
+        // bound, live registration (checked before every pass); the client writes it concurrently,
+        // which is why every access is atomic.
+        unsafe { &*(addr as *const core::sync::atomic::AtomicU32) }
+            .load(core::sync::atomic::Ordering::Acquire)
+    }
+    fn ring_store(&mut self, addr: usize, v: u32) {
+        // SAFETY: as `ring_load`.
+        unsafe { &*(addr as *const core::sync::atomic::AtomicU32) }
+            .store(v, core::sync::atomic::Ordering::Release)
+    }
+    fn ring_swap(&mut self, addr: usize, v: u32) -> u32 {
+        // SAFETY: as `ring_load`.
+        unsafe { &*(addr as *const core::sync::atomic::AtomicU32) }
+            .swap(v, core::sync::atomic::Ordering::AcqRel)
+    }
+    fn ring_fence(&mut self) {
+        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+    }
+    fn ring_read(&mut self, addr: usize, out: &mut [u8]) {
+        for (i, b) in out.iter_mut().enumerate() {
+            // SAFETY: inside the mapped control area; volatile because the client may write it.
+            *b = unsafe { core::ptr::read_volatile((addr + i) as *const u8) };
+        }
+    }
+    fn ring_write(&mut self, addr: usize, data: &[u8]) {
+        for (i, b) in data.iter().enumerate() {
+            // SAFETY: as `ring_read`.
+            unsafe { core::ptr::write_volatile((addr + i) as *mut u8, *b) };
+        }
+    }
+    fn ring_wake(&mut self, addr: usize) {
+        let _ = yarm_user_rt::syscall::futex_wake(
+            addr as *const u32,
+            u32::MAX,
+            yarm_user_rt::syscall::FutexScope::Shared,
+        );
+    }
+    fn ring_race_wait(&mut self, addr: usize, value: u32) -> bool {
+        // Witness only: the client answers within milliseconds; give up after 2 s (x8 verbose).
+        let scale = if cfg!(feature = "console-quiet") {
+            1
+        } else {
+            8
+        };
+        let start = now_ns();
+        while self.ring_load(addr) != value {
+            if now_ns().saturating_sub(start) > 2_000_000_000 * scale {
+                return false;
+            }
+            let _ = yarm_user_rt::syscall::yield_now();
+        }
+        self.ring_store(addr, 0);
+        true
+    }
+}
+
+fn now_ns() -> u64 {
+    yarm_user_rt::syscall::clock_gettime(yarm_user_rt::syscall::CLOCK_MONOTONIC)
+        .ok()
+        .and_then(|t| t.as_ns())
+        .unwrap_or(0)
+}
+
 impl DirectOs for SyscallDirectOs {
     fn caller(&mut self, reply_cap: u64) -> Option<Owner> {
         yarm_user_rt::syscall::ipc_caller_session(reply_cap)
@@ -686,6 +787,9 @@ mod tests {
     };
 
     /// Reply capabilities stand for their sender: the fake maps each to an owner.
+    /// VFS-RING1: what the client does while the server pauses at a race point.
+    type RaceAction = std::boxed::Box<dyn FnMut(&mut BTreeMap<usize, Vec<u8>>, u32)>;
+
     #[derive(Default)]
     struct Fake {
         callers: BTreeMap<u64, Owner>,
@@ -693,6 +797,59 @@ mod tests {
         windows: BTreeMap<usize, Vec<u8>>,
         queue: Vec<(u64, u64, u64)>,
         live_caps: Vec<u64>,
+        /// VFS-RING1: futex wakes issued (word addresses).
+        wakes: Vec<usize>,
+        /// VFS-RING1: capability liveness checks made (NR 21 in production).
+        cap_checks: usize,
+        /// VFS-RING1: the client's action at a race pause (gets the windows and the point).
+        race: Option<RaceAction>,
+    }
+    fn word_at(windows: &mut BTreeMap<usize, Vec<u8>>, addr: usize) -> &mut [u8] {
+        let (base, v) = windows.range_mut(..=addr).next_back().expect("mapped");
+        let off = addr - *base;
+        &mut v[off..off + 4]
+    }
+    pub(super) fn peek(windows: &mut BTreeMap<usize, Vec<u8>>, addr: usize) -> u32 {
+        let mut a = [0u8; 4];
+        a.copy_from_slice(word_at(windows, addr));
+        u32::from_le_bytes(a)
+    }
+    pub(super) fn poke(windows: &mut BTreeMap<usize, Vec<u8>>, addr: usize, v: u32) {
+        word_at(windows, addr).copy_from_slice(&v.to_le_bytes());
+    }
+    impl RingOs for Fake {
+        fn ring_load(&mut self, addr: usize) -> u32 {
+            peek(&mut self.windows, addr)
+        }
+        fn ring_store(&mut self, addr: usize, v: u32) {
+            poke(&mut self.windows, addr, v)
+        }
+        fn ring_swap(&mut self, addr: usize, v: u32) -> u32 {
+            let old = peek(&mut self.windows, addr);
+            poke(&mut self.windows, addr, v);
+            old
+        }
+        fn ring_fence(&mut self) {}
+        fn ring_read(&mut self, addr: usize, out: &mut [u8]) {
+            let n = out.len();
+            out.copy_from_slice(self.window(addr, n));
+        }
+        fn ring_write(&mut self, addr: usize, data: &[u8]) {
+            self.window(addr, data.len()).copy_from_slice(data);
+        }
+        fn ring_wake(&mut self, addr: usize) {
+            self.wakes.push(addr);
+        }
+        fn ring_race_wait(&mut self, addr: usize, value: u32) -> bool {
+            let phase = peek(&mut self.windows, addr - 4);
+            if let Some(mut f) = self.race.take() {
+                f(&mut self.windows, phase);
+                self.race = Some(f);
+            }
+            let go = peek(&mut self.windows, addr) == value;
+            poke(&mut self.windows, addr, 0);
+            go
+        }
     }
     impl RegOs for Fake {
         fn probe_region(
@@ -719,6 +876,7 @@ mod tests {
             self.live_caps.retain(|c| *c != cap);
         }
         fn cap_live(&mut self, cap: u64) -> bool {
+            self.cap_checks += 1;
             self.live_caps.contains(&cap)
         }
         fn alive(&mut self, owner: Owner) -> bool {
@@ -1423,5 +1581,17 @@ mod tests {
         let b =
             RegBeginReply::decode(srv.handle(&mut os, &mut fs, &m, 3).unwrap().as_slice()).unwrap();
         assert_ne!(b.status, RegStatus::Ok as u32);
+    }
+
+    // VFS-RING1: the queue pair's server half (`session_ring_tests.rs`, included so it shares
+    // this module's fake kernel and helpers).
+    mod ring_tests {
+        use super::*;
+        include!("session_ring_tests.rs");
+    }
+    // VFS-RING1: the real client (`yarm_user_rt::file_ring`) against this server, sharing memory.
+    mod ring_e2e {
+        use super::*;
+        include!("session_ring_e2e.rs");
     }
 }

@@ -321,6 +321,24 @@ impl<const N: usize> RegTable<N> {
         offset: u64,
         len: u64,
     ) -> Result<Resolved, RegStatus> {
+        self.resolve_with(os, owner, reg_id, generation, need, offset, len, true)
+    }
+
+    /// [`RegTable::resolve`], with the capability liveness check (`check_live`, one NR 21) made
+    /// only when `check_live` is set. VFS-RING1: a ring pass checks each registration it uses
+    /// once, then resolves the pass's other entries on it without a syscall each.
+    #[allow(clippy::too_many_arguments)]
+    pub fn resolve_with<O: RegOs>(
+        &mut self,
+        os: &mut O,
+        owner: Option<Owner>,
+        reg_id: u32,
+        generation: u32,
+        need: u32,
+        offset: u64,
+        len: u64,
+        check_live: bool,
+    ) -> Result<Resolved, RegStatus> {
         let index = self.bound_index(reg_id, generation)?;
         let SlotState::Bound {
             owner: o,
@@ -342,7 +360,9 @@ impl<const N: usize> RegTable<N> {
         if len == 0 || end > reg_len {
             return Err(RegStatus::OutOfRange);
         }
-        self.check_live(os, index)?;
+        if check_live {
+            self.check_live(os, index)?;
+        }
         Ok(Resolved {
             addr: self.window(index) + offset as usize,
             len: len as usize,

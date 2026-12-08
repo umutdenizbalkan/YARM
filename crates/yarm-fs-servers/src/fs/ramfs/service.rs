@@ -396,11 +396,38 @@ fn run_resident_service_loop(svc: &mut RamFsService, readonly: bool) {
             readonly as u8
         );
         loop {
-            // SAFETY: ramfs_srv owns its startup-provided service recv endpoint.
-            match unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) } {
+            // VFS-RING1: with queue pairs live, a pass over them comes first. After a pass that
+            // accepted work the endpoint is only polled (NR 5, deadline 0), so requests and rings
+            // interleave; otherwise the rings are armed and re-read (`arm_rings`) and the server
+            // blocks only if the re-read found nothing. Without rings: the blocking receive.
+            let got = if direct.has_rings() {
+                if direct.poll_rings(&mut direct_os, svc.backend_mut()) {
+                    // SAFETY: ramfs_srv owns its service recv endpoint; a zero deadline polls.
+                    match unsafe { yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(recv_cap, 0) } {
+                        Ok(Some(r)) => Ok(Some(r)),
+                        _ => continue,
+                    }
+                } else if direct.arm_rings(&mut direct_os) {
+                    continue;
+                } else {
+                    // SAFETY: as below.
+                    let r = unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) };
+                    direct.rings_awake(&mut direct_os);
+                    r
+                }
+            } else {
+                // SAFETY: ramfs_srv owns its startup-provided service recv endpoint.
+                unsafe { yarm_user_rt::syscall::ipc_recv_v2(recv_cap) }
+            };
+            match got {
                 Ok(Some(received)) => {
+                    if received.message.opcode == yarm_ipc_abi::ring_abi::RING_OP_DOORBELL {
+                        direct.rings.counters.doorbells += 1;
+                    }
                     // VFS-PERF1: init's benchmark commands and the held STATX, before the
                     // reply-capability check (a release or a client setup is a plain NR 1).
+                    #[cfg(feature = "vfs-perf-witness")]
+                    perf.note_rings(&direct);
                     #[cfg(feature = "vfs-perf-witness")]
                     if perf.on_message(&received) {
                         continue;

@@ -200,6 +200,8 @@ pub fn seed_perf_files(svc: &mut RamFsService) -> Result<(), super::tree::RamFsE
         backend.close_fd(fd)?;
     }
     super::session_witness::seed_direct_file(backend)?;
+    #[cfg(feature = "vfs-ring-witness")]
+    super::ring_witness::seed_ring_file(backend)?;
     Ok(())
 }
 
@@ -226,9 +228,23 @@ static DIRECT_CLIENT: DirectCell = DirectCell(core::cell::UnsafeCell::new(
     super::session_witness::DirectClient::new(),
 ));
 
+/// VFS-RING1: the instance's queue-pair client (its in-flight table and samples are large).
+#[cfg(feature = "vfs-ring-witness")]
+struct RingCell(core::cell::UnsafeCell<super::ring_witness::RingClient>);
+// SAFETY: one thread (the instance's service loop) ever touches it.
+#[cfg(feature = "vfs-ring-witness")]
+unsafe impl Sync for RingCell {}
+#[cfg(feature = "vfs-ring-witness")]
+static RING_CLIENT: RingCell = RingCell(core::cell::UnsafeCell::new(
+    super::ring_witness::RingClient::new(),
+));
+
 pub struct PerfState {
     /// VFS-SESSION1: this instance's session server counters, as of its last session message.
     direct_counters: [u64; 15],
+    /// VFS-RING1: this instance's ring counters (`ring_witness::ring_counters`), as of the last
+    /// turn of its service loop.
+    ring_counters: [u64; 16],
     recv: u64,
     vfs: Option<u64>,
     idx: u64,
@@ -251,6 +267,7 @@ impl PerfState {
     pub const fn new(recv: u64) -> Self {
         Self {
             direct_counters: [0; 15],
+            ring_counters: [0; 16],
             recv,
             vfs: None,
             idx: 0,
@@ -271,7 +288,7 @@ impl PerfState {
     pub fn on_message(&mut self, received: &ReceivedMessage) -> bool {
         let msg = &received.message;
         if received.sender_tid == INIT_TID
-            && ((0x7601..=0x7607).contains(&msg.opcode) || (0x7609..=0x760D).contains(&msg.opcode))
+            && ((0x7601..=0x7607).contains(&msg.opcode) || (0x7609..=0x760F).contains(&msg.opcode))
         {
             self.from_init(received);
             return true;
@@ -372,9 +389,35 @@ impl PerfState {
         ];
     }
 
+    /// VFS-RING1: record the ring counters (every turn of the service loop: rings are served
+    /// outside any request).
+    pub fn note_rings(&mut self, d: &super::session::DirectServer) {
+        self.ring_counters = super::ring_witness::ring_counters(d);
+    }
+
     fn from_init(&mut self, received: &ReceivedMessage) {
         let msg = &received.message;
         match msg.opcode {
+            super::ring_witness::VR1_OP_RING_COUNTERS => {
+                if let Some(r) = received.reply_cap {
+                    reply_words(r, &self.ring_counters);
+                }
+            }
+            #[cfg(feature = "vfs-ring-witness")]
+            super::ring_witness::VR1_OP_RING => {
+                let w = words::<5>(msg.as_slice());
+                // SAFETY: the single-threaded service loop is the only user (`RingCell`).
+                let client = unsafe { &mut *RING_CLIENT.0.get() };
+                let out = client.command(self.vfs, self.recv, w);
+                if let Some(r) = received.reply_cap {
+                    reply_words(r, &out);
+                }
+                if w[0] == super::ring_witness::R_EXIT {
+                    // SAFETY: no pointer arguments; ends this process with its session, ring and
+                    // pending entries left to VFS's reclaim and the backend's teardown.
+                    let _ = unsafe { yarm_user_rt::syscall::exit_current_task() };
+                }
+            }
             super::session_witness::VS1_OP_DIRECT_COUNTERS => {
                 if let Some(r) = received.reply_cap {
                     let mut w = [0u64; 16];

@@ -5,6 +5,7 @@
 
 mod arch;
 // VFS-SESSION1 — the client half of a delegated file session (direct client↔backend I/O).
+pub mod file_ring;
 pub mod file_session;
 pub mod recv_v3_draft;
 // U9-VM-ENTRY1 §4 — the minimal userspace witness for NR 3 / NR 13 / NR 14, which had no live
@@ -641,11 +642,26 @@ pub mod syscall {
     /// `Some(value)`; the proof-only caller must therefore still tolerate a missing
     /// child (bounded coordination poll, never an unbounded wait). Reuses the
     /// existing `Fork` syscall — no ABI change.
+    /// VFS-RING1 — how many forks this runtime has returned from in this process (in the parent
+    /// and, inherited plus one, in the child). A shared-memory queue records it at creation and
+    /// refuses to run after it changes (`file_ring`): after fork every page is copy-on-write, so
+    /// neither process's writes reach the backend's mapping of the ring any more.
+    static FORK_EPOCH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+    pub fn fork_epoch() -> u64 {
+        FORK_EPOCH.load(core::sync::atomic::Ordering::Acquire)
+    }
+
+    fn note_fork_returned() {
+        FORK_EPOCH.fetch_add(1, core::sync::atomic::Ordering::AcqRel);
+    }
+
     #[inline]
     pub unsafe fn fork() -> Option<u64> {
         let args = [0usize; 6];
         // SAFETY: Uses architecture syscall ABI to enter kernel.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_FORK_NR, args) };
+        note_fork_returned();
         #[cfg(target_arch = "x86_64")]
         if ret.error != 0 {
             return None;
@@ -676,6 +692,7 @@ pub mod syscall {
         let args = [0usize; 6];
         // SAFETY: Uses architecture syscall ABI to enter kernel.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_FORK_NR, args) };
+        note_fork_returned();
         let arch = if cfg!(target_arch = "x86_64") {
             "x86_64"
         } else if cfg!(target_arch = "aarch64") {
