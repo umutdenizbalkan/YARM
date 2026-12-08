@@ -9,7 +9,9 @@ image. These witness images do more, or less, by design:
 
   vfs-fd-witness     init (init/vfs_fd_witness.rs) spawns a SECOND ramfs (one more NR 29), forks
                      once (NR 12) and runs a second thread; the thread and the fork child exit
-                     (NR 16 each). Nothing else changes.
+                     (NR 16 each). Its ordinary calls to VFS may take the NR 6 deliver route when
+                     VFS's dispatcher is blocked on the other CPU (`finalized=1`, zero or more).
+                     Nothing else changes.
   vfs-mount-witness  init (init/vfs_mount_witness.rs) registers /ram ITSELF, through the authorized
                      stage + commit, instead of the ordinary registration, so the ordinary
                      `VFS_MOUNT_REGISTER_RAMFS_OK` is never printed. Nothing else changes.
@@ -71,6 +73,12 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
              result=ok, one EXIT_TASK_LIFECYCLE_TRANSITION tid=T syscall_returns=0 result=ok, one
              EXIT_TASK_CLAIM_RETIRED tid=T code=0, and one QUEUE_ADVANCING_DISPATCH_DEFERRED
              reason=exit_current_task_switch_required tid=T on the dispatch's own CPU.
+      DELIVER  zero or more NR 6 dispatches, each `result=post_work_committed finalized=1` and
+             paired in order with one IPCCALL_DELIVER_SPLIT_OK result=ok whose caller is init, the
+             thread or the fork child, whose receiver is VFS's dispatcher (VFS_SRV_ENTRY) and whose
+             endpoint is one that dispatcher receives on (D2_RECV_WAITER_PUBLISH); each record
+             incarnation executed once (REPLY_CAP_RANK_SEAM_BEGIN) and every reply-cap execution
+             finished `result=ok`. No two deliveries share a record.
   mount LOG                 the mount witness's positive registration evidence, graded by the
                             UNMODIFIED mount grader (scripts/grade-vfs-mount-witness.py, loaded as
                             a module): its CORE rule (with the core smoke's own rc taken as 0 —
@@ -258,8 +266,69 @@ def fd(lines):
         if len(df) != 1 or df[0].get("cpu") != cpu:
             fails.append(f"EXIT: tid {tid}: the exit switch was deferred on {[x.get('cpu') for x in df]}, "
                          f"not once on the dispatch's CPU {cpu}")
-    facts.update(nr12=len(d12), nr16=len(d16), nr29_ok=len(oks))
+    n6 = fd_deliveries(lines, {init, t, c}, fails)
+    facts.update(nr12=len(d12), nr16=len(d16), nr29_ok=len(oks), nr6=n6)
     return fails, facts
+
+
+def fd_deliveries(lines, callers, fails):
+    """VFS-RING1 recovery — the fd workload's NR 6 deliveries to VFS, each tied to its own call.
+
+    An ordinary NR 6 by the fd witness (init, its second thread or its fork child) reaches VFS's
+    dispatcher blocked in its receive on the other CPU whenever timing puts the caller there: the
+    kernel delivers it through the split deliver route, which prints one `IPCCALL_DELIVER_SPLIT_OK`
+    and one `nr=6 … result=post_work_committed finalized=1` dispatch. Zero or more of them are
+    owed, and each counts only when it is exactly that: the dispatch pairs, in order, with one
+    delivery record whose caller is one of `callers`, whose receiver is VFS's dispatcher
+    (`VFS_SRV_ENTRY`'s tid) and whose endpoint is one that dispatcher receives on; that record's
+    reply-cap executor ran exactly once for the delivery's own record incarnation
+    (`REPLY_CAP_RANK_SEAM_BEGIN waiter_tid reply_index reply_gen`), and every reply-cap executor in
+    the boot finished `result=ok`. Returns the count; any other NR 6 line fails."""
+    d6 = [(i, x.strip()) for i, x in enumerate(lines) if x.startswith(DISPATCH + "nr=6 ")]
+    delivers = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
+    if not d6 and not delivers:
+        return 0
+    vfs = [t for t, _ in user(lines, "VFS_SRV_ENTRY")]
+    vfs_tid = vfs[0] if len(vfs) == 1 else None
+    if vfs_tid is None:
+        fails.append(f"DELIVER: {len(vfs)} VFS_SRV_ENTRY records, so VFS's dispatcher is not known")
+        return len(d6)
+    vfs_eps = {kv(x).get("endpoint") for x in lines
+               if x.startswith("D2_RECV_WAITER_PUBLISH ") and kv(x).get("tid") == vfs_tid}
+    seams = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("REPLY_CAP_RANK_SEAM_BEGIN ")]
+    done_ok = sum(1 for x in lines if x.strip() == "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok")
+    failed = [x.strip() for x in lines if x.startswith("DISPATCH_POST_WORK_FAIL kind=blocked_waiter_reply_cap")]
+    for _, x in d6:
+        if not re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x):
+            fails.append(f"DELIVER: an NR 6 dispatch that is not a finalized delivery: {x}")
+    if len(d6) != len(delivers):
+        fails.append(f"DELIVER: {len(d6)} NR 6 dispatches for {len(delivers)} IPCCALL_DELIVER_SPLIT_OK, "
+                     f"expected exactly one per delivery")
+    records = []
+    for k, (di, d) in enumerate(delivers):
+        who = f"delivery {k} ({d.get('tid')} -> {d.get('waiter_tid')} on {d.get('endpoint')})"
+        if d.get("result") != "ok":
+            fails.append(f"DELIVER: {who} is not result=ok")
+        if d.get("tid") not in callers:
+            fails.append(f"DELIVER: {who}: the caller is not the fd workload's {sorted(callers)}")
+        if d.get("waiter_tid") != vfs_tid:
+            fails.append(f"DELIVER: {who}: the receiver is not VFS's dispatcher {vfs_tid}")
+        if d.get("endpoint") not in vfs_eps:
+            fails.append(f"DELIVER: {who}: the endpoint is not one VFS's dispatcher receives on {sorted(vfs_eps)}")
+        if k < len(d6) and not di < d6[k][0]:
+            fails.append(f"DELIVER: {who} does not precede its NR 6 dispatch")
+        rec = (d.get("waiter_tid"), d.get("record_index"), d.get("record_generation"))
+        records.append(rec)
+        ran = [s for si, s in seams if si > di
+               and (s.get("waiter_tid"), s.get("reply_index"), s.get("reply_gen")) == rec]
+        if len(ran) != 1:
+            fails.append(f"DELIVER: {who}: {len(ran)} reply-cap executions for its record "
+                         f"{rec[1]}/{rec[2]}, expected exactly 1")
+    if len(set(records)) != len(records):
+        fails.append(f"DELIVER: delivery records {records} are not distinct: one call matched twice")
+    if failed or done_ok != len(seams):
+        fails.append(f"DELIVER: {len(seams)} reply-cap executions, {done_ok} finished ok, failures {failed}")
+    return len(d6)
 
 
 def fork_exit(lines, init, c, fails):
@@ -726,6 +795,33 @@ def self_test():
         ("not an fd-witness boot", lambda x: x.__delitem__(slice(0, len(x)))),
     ):
         expect(False, fd(mut(fn)), why)
+
+    # VFS-RING1 recovery: the fd workload's NR 6 deliveries to VFS's dispatcher.
+    deliver = ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY",
+               "D2_RECV_WAITER_PUBLISH endpoint=10 tid=10002 asid=6 recv_cap=4295032832",
+               "IPCCALL_DELIVER_SPLIT_OK tid=10009 endpoint=10 waiter_tid=10002 reply_cap=7 record_index=1 "
+               "record_generation=151 len=43 result=ok",
+               f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=1",
+               "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10002 reply_index=1 reply_gen=151",
+               "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok"]
+    expect(True, fd(good + deliver), "one delivery by the fork child")
+    expect(True, fd(good + [x.replace("tid=10009 endpoint", "tid=1 endpoint") for x in deliver]),
+           "one delivery by init")
+    dl = good + deliver
+    for why, fn in (
+        ("a delivery by a task outside the workload", sub("IPCCALL_DELIVER_SPLIT_OK", "tid=10009 ", "tid=10006 ")),
+        ("a delivery to an endpoint VFS does not receive on", sub("IPCCALL_DELIVER_SPLIT_OK", "endpoint=10", "endpoint=21")),
+        ("a delivery to another receiver", sub("IPCCALL_DELIVER_SPLIT_OK", "waiter_tid=10002", "waiter_tid=10007")),
+        ("a dispatch without a delivery", lambda x: x.remove(next(y for y in x if "IPCCALL_DELIVER_SPLIT_OK" in y))),
+        ("a duplicate dispatch for one delivery", lambda x: x.append(f"{DISPATCH}nr=6 cpu=0 result=post_work_committed finalized=1")),
+        ("an unfinalized NR 6", sub(DISPATCH + "nr=6", "finalized=1", "finalized=0")),
+        ("no reply-cap execution for the record", drop("REPLY_CAP_RANK_SEAM_BEGIN")),
+        ("a reply-cap execution that failed", sub("DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap", "result=ok", "result=fail")),
+        ("VFS's dispatcher unknown", drop("msg=VFS_SRV_ENTRY")),
+    ):
+        x = list(dl)
+        fn(x)
+        expect(False, fd(x), why)
 
     g = mount_grader()
     syn = g.synthetic()

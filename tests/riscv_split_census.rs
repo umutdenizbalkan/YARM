@@ -1018,3 +1018,168 @@ fn vs1_the_benchmark_image_owes_its_exited_clients_and_parked_sends() {
     });
     assert!(census_of(&unnamed, PERF).0 > 0);
 }
+
+// ------------------------------------------------------------------------------------------------
+// VFS-RING1 recovery — the fd workload's NR 6 deliveries to VFS.
+//
+// VFS-RING1's two strict RISC-V fd boots (qual-1r1 W_fd, qual-1f F1) each failed only this census:
+// one NR 6 split delivery to VFS (by the fork child, then by the witness thread) that the `fd`
+// obligations did not count. SESSION1's qual-3 fd boot carries two (by init). These fixtures are
+// extracts of those three archived boots; provenance in each header.
+
+const FIX_FD_DELIVER_CHILD: &str =
+    include_str!("../scripts/fixtures/riscv-workload/fd-witness-deliver-child.txt");
+const FIX_FD_DELIVER_THREAD: &str =
+    include_str!("../scripts/fixtures/riscv-workload/fd-witness-deliver-thread.txt");
+const FIX_FD_DELIVER_INIT: &str =
+    include_str!("../scripts/fixtures/riscv-workload/fd-witness-deliver-init.txt");
+const FD: &str = "vfs-fd-witness";
+const DELIVER_CHILD: &str = "IPCCALL_DELIVER_SPLIT_OK tid=10011 endpoint=10 waiter_tid=10002";
+const NR6_CHILD: &str =
+    "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 cpu=1 result=post_work_committed finalized=1";
+
+#[test]
+fn vr1r_the_archived_fd_deliveries_are_each_reconciled() {
+    for (log, who) in [
+        (FIX_FD_DELIVER_CHILD, "fork child"),
+        (FIX_FD_DELIVER_THREAD, "witness thread"),
+    ] {
+        let (n, out) = census_of(log, FD);
+        assert_eq!(n, 0, "the {who}'s delivery:\n{out}");
+        assert!(out.contains("nr6=1"), "{who}:\n{out}");
+    }
+    // SESSION1's boot: both of init's deliveries reconcile; its own fd seal failure is the only
+    // failure left, and it is the witness's, not the census's.
+    let (n, out) = census_of(FIX_FD_DELIVER_INIT, FD);
+    assert_eq!(n, 1, "{out}");
+    assert!(out.contains("WITNESS: the seal"), "{out}");
+    assert!(out.contains("nr6=2"), "{out}");
+    assert!(
+        !out.contains("DELIVER:") && !out.contains("outside the retired set"),
+        "{out}"
+    );
+}
+
+#[test]
+fn vr1r_a_delivery_by_another_caller_endpoint_or_receiver_fails() {
+    let cases: [(&str, &str, &str); 4] = [
+        (
+            "a caller outside the fd workload (ramfs A)",
+            "tid=10011 ",
+            "tid=10006 ",
+        ),
+        (
+            "an endpoint VFS's dispatcher does not receive on",
+            "endpoint=10 ",
+            "endpoint=21 ",
+        ),
+        (
+            "a receiver other than VFS's dispatcher",
+            "waiter_tid=10002",
+            "waiter_tid=10007",
+        ),
+        (
+            "a delivery that did not succeed",
+            "len=43 result=ok",
+            "len=43 result=fail",
+        ),
+    ];
+    for (why, a, b) in cases {
+        let log = edit(FIX_FD_DELIVER_CHILD, |v| {
+            let i = at(v, DELIVER_CHILD);
+            v[i] = v[i].replacen(a, b, 1);
+        });
+        let (n, out) = census_of(&log, FD);
+        assert!(n >= 1, "{why} accepted:\n{out}");
+        assert!(
+            out.contains("DELIVER:") && out.contains("fd-witness workload is not reconciled"),
+            "{why}:\n{out}"
+        );
+    }
+}
+
+#[test]
+fn vr1r_a_duplicate_or_unfinalized_match_fails() {
+    // Two NR 6 dispatches for one delivery: the total is right, the pairing is not.
+    let twice = edit(FIX_FD_DELIVER_CHILD, |v| {
+        let i = at(v, NR6_CHILD);
+        let line = v[i].clone();
+        v.insert(i + 1, line);
+    });
+    let (n, out) = census_of(&twice, FD);
+    assert!(n >= 1 && out.contains("DELIVER:"), "{out}");
+    // One dispatch matched by two delivery records of one record incarnation.
+    let shared = edit(FIX_FD_DELIVER_CHILD, |v| {
+        let i = at(v, DELIVER_CHILD);
+        let line = v[i].clone();
+        v.insert(i, line);
+    });
+    let (n, out) = census_of(&shared, FD);
+    assert!(n >= 1 && out.contains("DELIVER:"), "{out}");
+    // A dispatch that did not finalize.
+    let unfinalized = edit(FIX_FD_DELIVER_CHILD, |v| {
+        let i = at(v, NR6_CHILD);
+        v[i] = v[i].replace("finalized=1", "finalized=0");
+    });
+    let (n, out) = census_of(&unfinalized, FD);
+    assert!(n >= 1 && out.contains("DELIVER:"), "{out}");
+    // The reply-cap execution never ran for this record, or did not finish ok.
+    let no_seam = edit(FIX_FD_DELIVER_CHILD, |v| {
+        let i = at(
+            v,
+            "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10002 reply_index=1 reply_gen=151",
+        );
+        v.remove(i);
+    });
+    let (n, out) = census_of(&no_seam, FD);
+    assert!(n >= 1 && out.contains("DELIVER:"), "{out}");
+    let failed = edit(FIX_FD_DELIVER_CHILD, |v| {
+        let i = at(
+            v,
+            "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok",
+        );
+        v[i] = "DISPATCH_POST_WORK_FAIL kind=blocked_waiter_reply_cap reason=user_copy".to_owned();
+    });
+    let (n, out) = census_of(&failed, FD);
+    assert!(n >= 1 && out.contains("DELIVER:"), "{out}");
+}
+
+#[test]
+fn vr1r_an_unrelated_syscall_at_the_same_total_fails() {
+    // The delivery's NR 6 line replaced by an NR 7 of the same disposition: same total.
+    let sub = edit(FIX_FD_DELIVER_CHILD, |v| {
+        let i = at(v, NR6_CHILD);
+        v[i] = v[i].replace(" nr=6 ", " nr=7 ");
+    });
+    let (n, out) = census_of(&sub, FD);
+    assert!(n >= 2, "{out}");
+    assert!(
+        out.contains("outside the retired set") && out.contains("DELIVER:"),
+        "{out}"
+    );
+}
+
+#[test]
+fn vr1r_the_census_stays_strict_for_every_other_image() {
+    // The same delivery, carried into images whose workload owes no NR 6, is outside the set.
+    let pair = format!(
+        "{}\n{NR6_CHILD}\n",
+        FIX_FD_DELIVER_CHILD
+            .lines()
+            .find(|l| l.starts_with(DELIVER_CHILD))
+            .expect("delivery")
+    );
+    for (log, w) in [
+        (FIX_CORE, "core"),
+        (FIX_MOUNT, "vfs-mount-witness"),
+        (FIX_LIFE, "vfs-lifetime-witness"),
+    ] {
+        let (n, out) = census_of(&(log.to_owned() + &pair), w);
+        assert!(n >= 1, "{w}:\n{out}");
+        assert!(out.contains("outside the retired set"), "{w}:\n{out}");
+    }
+    // And the fd image without deliveries still owes none: the original fixture is unchanged.
+    let (n, out) = census_of(FIX_FD, FD);
+    assert_eq!(n, 0, "{out}");
+    assert!(out.contains("nr6=0"), "{out}");
+}
