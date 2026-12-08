@@ -447,6 +447,10 @@ def perf(lines):
     exited = [f.get(k) for t, f in user(lines, "VS1_ABANDON") if t == init and f.get("mode") == "exit"
               for k in ("x_tid", "y_tid")]
     exited += [f.get("x_tid") for t, f in user(lines, "VS1_D_EXIT") if t == init]
+    # VFS-RING1: the queue-pair witness's owner-exit client, and its one fork (a client forks; the
+    # child writes into the inherited ring and exits).
+    exited += [f.get("x_tid") for t, f in user(lines, "VR1_EXIT") if t == init]
+    ring_forks = user(lines, "VR1_FORK_PARENT")
     full_reps = [f for t, f in user(lines, "VS1_FULL_D") if t == init and f.get("part") == "1"]
     vfs = {t for t, _ in user(lines, "VFS_SRV_ENTRY")} | {f.get("tid") for _, f in user(lines, "VFS_LANE_START")}
     if None in exited or len(set(exited)) != len(exited) or set(exited) & set(tids):
@@ -474,12 +478,30 @@ def perf(lines):
                      f"`finalized=0`) for {len(delivers)} IPCCALL_DELIVER_SPLIT_OK and parked calls by "
                      f"{[p.get('tid') for p in parks]}: expected one `finalized=1` per delivery and one park by "
                      f"a VFS thread {sorted(vfs)} per full-queue repetition ({len(full_reps)})")
-    if any(x.startswith(DISPATCH + "nr=12 ") for x in lines):
-        fails.append("FORK/EXIT: an NR 12 dispatch in a benchmark boot, which never forks")
+    fork_children = []
+    if not ring_forks:
+        if any(x.startswith(DISPATCH + "nr=12 ") for x in lines):
+            fails.append("FORK/EXIT: an NR 12 dispatch in a benchmark boot, which never forks")
+    else:
+        # VFS-RING1: exactly one fork, by the client that logged it, of the child it names.
+        if len(ring_forks) != 1:
+            fails.append(f"FORK: {len(ring_forks)} VR1_FORK_PARENT lines, expected 1")
+        parent, pf = ring_forks[0]
+        child = pf.get("child")
+        if parent not in tids:
+            fails.append(f"FORK: the forking task {parent} is not one of init's clients {tids}")
+        d12 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=12 ")]
+        if len(d12) != 1 or not re.fullmatch(DISPATCH + r"nr=12 cpu=\d+ result=ok", d12[0]):
+            fails.append(f"FORK: NR 12 dispatches {d12}, expected exactly one `result=ok`")
+        txn = kernel(lines, "FORK_TXN_COMMITTED ")
+        if [(x.get("parent_tid"), x.get("child_tid")) for x in txn] != [(parent, child)]:
+            fails.append(f"FORK: committed forks {[(x.get('parent_tid'), x.get('child_tid')) for x in txn]}, "
+                         f"expected exactly {parent} forking {child}")
+        fork_children = [child]
     out16 = sorted(kv(x).get("outgoing") for x in lines if x.startswith(DISPATCH + "nr=16 "))
-    if out16 != sorted(exited):
+    if out16 != sorted(exited + fork_children):
         fails.append(f"FORK/EXIT: NR 16 dispatches by {out16}, expected exactly one by each exited client "
-                     f"{sorted(exited)}")
+                     f"{sorted(exited)} and fork child {fork_children}")
     facts.update(nr29_ok=len(oks), nr6=len(d6), exited=",".join(exited) or "-", parks=len(parks))
     return fails, facts
 
@@ -842,6 +864,33 @@ def self_test():
         ("an exited client init never named", pdrop("VS1_D_EXIT")),
     ):
         expect(False, perf(vmut(fn)), why)
+    # VFS-RING1: a ring-witness boot — one owner-exit client and one fork by client 10011.
+    rg = list(pg[:-1])
+    rg += ["SPAWN_FROM_MO_OK image_id=11 spawned_tid=10033", f"{D}nr=29 cpu=0 result=ok",
+           "FORK_TXN_COMMITTED parent_tid=10011 child_tid=10040 parent_asid=5 child_asid=13 cpu=1 "
+           "inherited_caps=12 wp_runs=9",
+           f"{D}nr=12 cpu=1 result=ok",
+           "USER_LOG tid=10011 msg=VR1_FORK_PARENT child=10040 err=0 head0=0",
+           f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10040 captured=0 committed=0 a0=0",
+           f"{D}nr=16 cpu=1 result=queue_advance_committed outgoing=10033 captured=0 committed=0 a0=0",
+           "USER_LOG tid=1 msg=VR1_EXIT x_tid=10033 setup=0 fill=0 unaccepted=4 exit=0", pg[-1]]
+    expect(True, perf(rg), "VFS-RING1's exited client and its one client fork, each named")
+
+    def rmut(fn):
+        x = list(rg)
+        fn(x)
+        return x
+    for why, fn in (
+        ("a ring fork with no NR 12", lambda x: x.remove(f"{D}nr=12 cpu=1 result=ok")),
+        ("a ring fork by a task init never named", lambda x: x.__setitem__(
+            x.index("USER_LOG tid=10011 msg=VR1_FORK_PARENT child=10040 err=0 head0=0"),
+            "USER_LOG tid=10099 msg=VR1_FORK_PARENT child=10040 err=0 head0=0")),
+        ("a fork child that never exited", lambda x: x.remove(
+            f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10040 captured=0 committed=0 a0=0")),
+        ("a ring exit client init never named", lambda x: x.remove(
+            "USER_LOG tid=1 msg=VR1_EXIT x_tid=10033 setup=0 fill=0 unaccepted=4 exit=0")),
+    ):
+        expect(False, perf(rmut(fn)), why)
     expect(False, perf(sg), "a storage boot graded as a benchmark boot")
     expect(False, st1(pg), "a benchmark boot graded as a storage boot")
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")

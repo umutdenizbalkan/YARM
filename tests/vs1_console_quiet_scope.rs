@@ -224,6 +224,27 @@ fn the_quiet_console_is_off_by_default_and_only_the_quiet_profile_builds_it() {
         t.contains("FEATURES=")
             .then_some((name.to_owned(), t.to_owned()))
     }) {
+        // VFS-RING1: ring-quiet is the sync-quiet image plus the ring witness; each ring control
+        // is exactly ring-quiet plus that control's one `vfs-ring-nc-` feature.
+        if profile == "ring-quiet" {
+            assert_eq!(
+                features("ring-quiet"),
+                "vfs-perf-witness,vfs-ring-witness,console-quiet"
+            );
+            continue;
+        }
+        if profile.starts_with("nc-ring-") {
+            let extra = features(&profile)
+                .strip_prefix(&format!("{},", features("ring-quiet")))
+                .map(str::to_owned);
+            assert!(
+                extra
+                    .as_deref()
+                    .is_some_and(|f| !f.contains(',') && f.starts_with("vfs-ring-nc-")),
+                "{profile} is not ring-quiet plus one ring control: {line}"
+            );
+            continue;
+        }
         // Besides sync-quiet, only a control may build the quiet console, and then it is exactly
         // the sync-quiet image plus that control's one feature (VFS-SESSION1's controls).
         if profile != "sync-quiet" && line.contains("console-quiet") {

@@ -408,6 +408,8 @@ fn run_resident_service_loop(svc: &mut RamFsService, readonly: bool) {
                         _ => continue,
                     }
                 } else if direct.arm_rings(&mut direct_os) {
+                    // The re-read found work: stay awake (and say so, producers need not ring).
+                    direct.rings_awake(&mut direct_os);
                     continue;
                 } else {
                     // SAFETY: as below.
@@ -421,7 +423,10 @@ fn run_resident_service_loop(svc: &mut RamFsService, readonly: bool) {
             };
             match got {
                 Ok(Some(received)) => {
-                    if received.message.opcode == yarm_ipc_abi::ring_abi::RING_OP_DOORBELL {
+                    if yarm_ipc_abi::ring_abi::is_doorbell(
+                        received.message.opcode,
+                        received.message.as_slice(),
+                    ) {
                         direct.rings.counters.doorbells += 1;
                     }
                     // VFS-PERF1: init's benchmark commands and the held STATX, before the

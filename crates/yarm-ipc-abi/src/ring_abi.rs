@@ -77,8 +77,18 @@ pub const RING_OP_CREATE: u16 = 0x4421;
 /// Client → backend (NR 6): tear a queue pair down. Payload: [`RingDestroyRequest`]. Reply:
 /// [`RingReply`] (`sq_head`/`cq_tail` final).
 pub const RING_OP_DESTROY: u16 = 0x4422;
-/// Anyone → backend (NR 1, no reply capability): a doorbell. Payload ignored; never answered.
+/// Anyone → backend (NR 1, no reply capability): a doorbell. Payload: the ring's id and generation
+/// (two `u32`), a hint the backend may ignore; never answered.
 pub const RING_OP_DOORBELL: u16 = 0x4423;
+
+/// Is a received message a doorbell? An NR 1 that carries neither a reply nor a transferred
+/// capability is delivered with the kernel's inline opcode (0) and the sender's 2-byte opcode
+/// still at the front of the payload (the kernel strips that prefix only from a message carrying a
+/// capability); a doorbell may arrive either way.
+pub fn is_doorbell(opcode: u16, payload: &[u8]) -> bool {
+    opcode == RING_OP_DOORBELL
+        || (opcode == 0 && payload.get(..2) == Some(&RING_OP_DOORBELL.to_le_bytes()[..]))
+}
 
 pub const RING_MAGIC: u32 = 0x3151_5259; // "YRQ1"
 pub const RING_VERSION: u32 = 1;
@@ -502,6 +512,15 @@ mod tests {
             epoch: 5,
         };
         assert_eq!(RingInfo::decode(&i.encode()), Some(i));
+    }
+
+    #[test]
+    fn a_doorbell_is_recognized_framed_or_not() {
+        assert!(is_doorbell(RING_OP_DOORBELL, &[]));
+        assert!(is_doorbell(0, &[0x23, 0x44, 1, 0, 0, 0, 1, 0, 0, 0]));
+        assert!(!is_doorbell(0, &[0x22, 0x44]));
+        assert!(!is_doorbell(0, &[0x23]));
+        assert!(!is_doorbell(RING_OP_CREATE, &[0x23, 0x44]));
     }
 
     #[test]

@@ -1008,7 +1008,9 @@ case "${RISCV_WORKLOAD:-core}" in
   vfs-perf-witness)
     rv_vs1_exit_rounds=$(rg -c "msg=VS1_ABANDON round=exit " "$LOGFILE" 2>/dev/null || echo 0)
     rv_vs1_exit_tests=$(rg -c "msg=VS1_D_EXIT " "$LOGFILE" 2>/dev/null || echo 0)
-    rv_workload_nr29=$((4 + 2 * ${rv_vs1_exit_rounds:-0} + ${rv_vs1_exit_tests:-0}))
+    # VFS-RING1: the queue-pair witness's owner-exit client (VR1_EXIT), one more image-11 spawn.
+    rv_vr1_exit_tests=$(rg -c "msg=VR1_EXIT " "$LOGFILE" 2>/dev/null || echo 0)
+    rv_workload_nr29=$((4 + 2 * ${rv_vs1_exit_rounds:-0} + ${rv_vs1_exit_tests:-0} + ${rv_vr1_exit_tests:-0}))
     ;;
   *)
     echo "[fail] RISCV-STRICT1: unknown workload '${RISCV_WORKLOAD}'"
@@ -1153,6 +1155,10 @@ if [[ "${RISCV_WORKLOAD:-core}" == "vfs-perf-witness" ]]; then
   riscv_split_nr6=${riscv_split_nr6:-0}
   riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
   riscv_split_nr16=${riscv_split_nr16:-0}
+  # VFS-RING1: the queue-pair witness's one fork (NR 12), tied by the `perf` obligations to the
+  # client that logged it and the child it names (whose exit is one of the NR 16 above).
+  riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
+  riscv_split_nr12=${riscv_split_nr12:-0}
   rv_perf_rc=0
   rv_perf_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" perf "$LOGFILE")" || rv_perf_rc=$?
   printf '%s\n' "$rv_perf_out"

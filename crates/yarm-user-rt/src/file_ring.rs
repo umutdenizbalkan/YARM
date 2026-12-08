@@ -568,7 +568,11 @@ impl RingQueue {
             self.stats.doorbells += 1;
             return;
         }
-        let Ok(m) = Message::with_header(0, RING_OP_DOORBELL, 0, None, &[]) else {
+        // The ring's name rides along (a hint only: the backend polls every ring on any wake).
+        let mut id = [0u8; 8];
+        id[..4].copy_from_slice(&self.ring_id.to_le_bytes());
+        id[4..].copy_from_slice(&self.ring_generation.to_le_bytes());
+        let Ok(m) = Message::with_header(0, RING_OP_DOORBELL, 0, None, &id) else {
             return;
         };
         // SAFETY: the backend SEND capability this process holds for its session.

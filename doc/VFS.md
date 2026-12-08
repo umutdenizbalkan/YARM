@@ -551,6 +551,131 @@ direct inline, registered with one registration, and registered per operation. C
 `nc-direct-relay`, `nc-direct-bytes`, `nc-direct-nogen`. Threads, fork, backend replacement and
 close-during-transfer are hosted-tested (`ramfs::session` tests), not live.
 
+### 3.8 Session queue pairs (VFS-RING1)
+
+A delegated session (§3.7) may carry one submission/completion queue pair, so a client can have
+many registered-window transfers in flight and collect their completions with few IPC
+notifications. VFS stays on the open and lifecycle path only. ABI: `yarm_ipc_abi::ring_abi`;
+backend: `ramfs/session_ring.rs` (inside `DirectServer`); client: `yarm_user_rt::file_ring`
+(`BufPool`, `Lease`, `RingQueue`).
+
+**Binding (authenticated once, enforced per entry).** A queue entry is shared memory: it has no
+reply capability for NR 21 to name its sender. The authority is therefore established at
+`RING_OP_CREATE` (an NR 6 on the backend's endpoint, authenticated like every direct request) and
+pinned: the ring is bound to the creating process's `(thread group, incarnation)`, the session's
+`(id, generation)`, the control registration's `(reg_id, generation)` and the backend instance
+(its epoch is in the header the backend writes, and the client checks it against its grant). One
+ring per session; the control area is a `regio` registration of the same owner, direction both, at
+least `ring_bytes(entries)` (`entries` a power of two, 1–256). Every entry is then checked against
+the binding before it is executed: the session still live with the same generation and owner
+(`authorize`), the operation's right held, the window a live registration of the SAME owner, never
+the ring's own (or any ring's) control area, the range inside the window. Nothing the client writes
+into the ring can change the binding. The control area stays registered while the ring lives
+(`UNREGISTER` → `Busy`) and is never a data window (a synchronous transfer naming it → `Busy`).
+
+**Layout and index ownership.** Header page (each word on its own 64-byte line), then the SQ
+(32-byte `Sqe`s) and the CQ (16-byte `Cqe`s). 32-bit free-running indices; slot = `index &
+(entries - 1)`; counts are `tail - head` (wrapping).
+
+| word | written by | ordering |
+|---|---|---|
+| `sq_tail` | client | entry bytes, then a RELEASE store; the backend's load is ACQUIRE |
+| `sq_head` | backend | RELEASE store after the snapshot of the entries it passes |
+| `cq_tail` | backend | completion bytes, then a RELEASE store; the client's load is ACQUIRE |
+| `cq_head` | client | RELEASE store after it read the completions |
+| `backend_idle`, `cq_space_wanted` | backend sets 1, client swaps to 0 | see the wake protocol |
+| `client_waiting` | client sets 1, backend swaps to 0 | see the wake protocol |
+| `state` + final `sq_head`/`cq_tail`/reason | backend (teardown) | the finals, then `state = DEAD` |
+
+The backend keeps its own `sq_head` and `cq_tail` and never reads them back; every client word it
+reads is bounded (`sq_tail - sq_head <= entries`, `cq_tail - cq_head <= entries`); an impossible
+value poisons the ring (torn down, reason `POISON`).
+
+**Acceptance and completion reservation.** An entry is *accepted* when the backend has reserved a
+CQ slot for it (`cq_tail + accepted-unposted - cq_head < entries`), copied it into its own memory
+(the snapshot — the shared slot is never read again) and advanced `sq_head` past it. Every
+accepted entry gets exactly one completion, success or refusal (`CQE_STATUS_BAD_ENTRY` for an
+unknown op or flag, cursor I/O or zero length; `CONFLICT`; `CONTROL_AREA`; `STALE`, `NO_RIGHT`,
+`REG` with the `RegStatus`, or the file status). An entry the backend has no CQ room for stays in
+the SQ, unaccepted: the backend stops that ring (`cq_full_stops`), asks for space and serves other
+rings. A client may have `entries` unaccepted entries and `entries` posted, unreaped completions.
+At teardown (`RING_OP_DESTROY`, the session's end — close, reclaim, sweep —, poison, the control
+area revoked) the backend publishes `DEAD` and its final `sq_head`: every index below it was
+accepted and completed, every index at or above it was never accepted and never will be. A
+revoked control area is not written at all (the client's mapping is gone).
+
+**Explicit offsets.** Queued I/O must carry `SQE_F_EXPLICIT_OFFSET`; it never reads or moves the
+session's shared cursor. The synchronous calls keep the cursor contract of §3.7.
+
+**Wake protocol.** Each side publishes, issues a SeqCst fence, then checks the other's flag.
+*Backend sleep:* before blocking on its endpoint the backend stores `backend_idle = 1`, fences and
+re-reads every ring (`arm_rings`); it blocks only if the re-read found nothing. A producer
+publishes `sq_tail`, fences and, if it swaps `backend_idle` from 1 to 0, sends ONE doorbell (an
+NR 1 `RING_OP_DOORBELL`, never blocking: a full endpoint means the backend is awake anyway).
+Either the backend's re-read sees the entry or the producer sees the flag. *Reverse wake:* a
+backend stopped on a full CQ stores `cq_space_wanted = 1`, fences and re-reads `cq_head`; a
+client that advanced `cq_head` fences and, if it swaps the flag from 1 to 0, rings once. *Client
+sleep:* the client stores `client_waiting = 1`, fences, re-reads `cq_tail` and waits on that word
+with a shared futex (the kernel compares before parking; the key is the frame's MemoryObject, the
+same in both processes); a backend that posted completions fences and, if it swaps the flag, calls
+NR 10 on the word. A doorbell or a futex wake carries nothing: both sides re-read on every wake,
+so a spurious one is harmless and the doorbell is only a hint. While the backend is busy it clears
+`backend_idle` and producers ring nothing. Between ring passes that accepted work, the backend
+polls its endpoint (NR 5, deadline 0), so synchronous requests and rings interleave.
+
+**Buffer lifetime through completion.** A synchronous transfer borrows `&mut Window` until it
+returns. The asynchronous equivalent is an owned `Lease` of a byte range of a registered window,
+issued by a `BufPool`: exclusive (the CPU or the backend may write it: a READ's destination) or
+shared (read-only for all: a WRITE's source; shared leases may overlap each other). The pool
+refuses a lease overlapping an exclusive one, and an exclusive one overlapping anything.
+`RingQueue::submit` takes the lease by value and keeps it in its in-flight table until the entry's
+completion is reaped; only the `Completion` gives it back. So while an operation is in flight its
+range cannot be read, written, released, re-leased for a conflicting use, or have its window
+unregistered (`BufPool::take_window` refuses while any lease of the window is outstanding). A
+dropped lease keeps its range leased forever (a lost lease can only waste a range). A queue
+dropped with entries in flight first destroys its ring by RPC — the backend answers only when it
+will touch none of them again — and its leases are dropped, i.e. stay quarantined. On the backend
+an entry is in flight only inside the pass that accepted it (ramfs is single-threaded, so no close,
+unregister or other request interleaves with it); within one pass a later entry overlapping an
+earlier one where either writes the window is refused (`CONFLICT`).
+
+**Who can write the ring.**
+
+| event | the owner's later writes | another process's writes | the backend |
+|---|---|---|---|
+| fork | land in a private copy (copy-on-write in the parent too): never seen | the child's writes land in its own copy: never seen | keeps serving its mapping until destroy or session end; accepts nothing new |
+| close / reclaim / sweep | ignored: the ring is `DEAD`, never read again | — | wrote `DEAD` + finals, then released the control area |
+| destroy | ignored likewise | — | same, on the owner's authenticated RPC |
+| backend replacement | ignored: the old instance's mapping died with it | — | the new instance knows no ring of its predecessor (`STALE_RING`) |
+
+Fork is the subtle one: every writable page is copy-on-write after fork in BOTH processes
+(`cow_clone`), so the parent's first write to its ring after a fork lands in a private copy the
+backend never sees. `RingQueue` therefore refuses every operation once the process forked through
+this runtime (`syscall::fork_epoch`, bumped by `fork` and `fork_raw` in parent and child) with
+`Forked`; the parent destroys the ring by RPC and builds a new one. The same holds for §3.7's
+registered windows (finding VR1-F1: a window the parent writes after a fork diverges from the
+backend's mapping; re-register after fork). The child cannot use the parent's session anyway
+(`NOT_OWNER`).
+
+**Live witness** (`scripts/qemu-vfs-perf-smoke.sh` profiles `ring-quiet`, `ring-verbose`, graded
+by `scripts/grade-vfs-ring.py`; init `vr1_ring.rs`, client `ramfs/ring_witness.rs`). Acceptance: A
+completes 128 reads and leaves its CQ full and undrained, with 128 more submitted that the backend
+cannot accept; B's byte-checked reads and write on its own ring complete while A's indices stand
+still; then A drains and all 256 complete exactly once. Forced races at the three points where a
+lost wake would hide (`RACE_BEFORE_ARM`, `RACE_AFTER_ARM`, `RACE_CQ_BEFORE_ARM`). Lifetime:
+overlap, a backend conflict, a stale registration, a dropped queue, a session closed with entries
+unaccepted, fork, owner exit. Benchmark: the ring against the warm registered direct RPC, on the
+same windows, ranges, offsets and bytes, interleaved. Controls: `nc-ring-lost-wake` (WAKE),
+`nc-ring-drop-cqe` and `nc-ring-dup-cqe` (EXACT), `nc-ring-bell-per-op` (COALESCE). Backend
+replacement and the interleavings of the wake protocol are hosted-tested (`ramfs::session`
+`ring_tests`, `ring_e2e`: the production client against the production server over shared memory).
+
+**Limits.** RAMFS only; one ring per session, four per backend; at most 16 registrations per
+backend (a ring's control area is one); windows of at most 16 KiB (`REG_MAX_PAGES`), so the depth
+of distinct exclusive ranges is bounded by the windows a client registers; the backend executes
+entries synchronously within a pass (no backend-side concurrency); the owner's own release of a
+registered object between the backend's liveness check and its use is not prevented (as in §3.7).
+
 ---
 
 ## 4. Fd / mount table semantics

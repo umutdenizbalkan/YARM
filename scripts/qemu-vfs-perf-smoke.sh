@@ -44,6 +44,18 @@
 #                              first byte (DIRECT: a byte check)
 #            nc-direct-nogen   `vfs-session-nc-no-generation`: a retired window name is served
 #                              (D_FAILURES: stale registration)
+#   VFS-RING1 — the queue-pair witness (init/vr1_ring.rs instead of PERF1's and SESSION1's phases;
+#   graded by scripts/grade-vfs-ring.py, not grade-vfs-perf.py):
+#            ring-quiet        `vfs-perf-witness,vfs-ring-witness,console-quiet`: acceptance, races,
+#                              lifetime, fork, owner exit, and the benchmark (2 rounds x 9 cells x
+#                              ring/rpc, 256 ops each); its core smoke rc is recorded, not graded
+#            ring-verbose      the same without `console-quiet` (the strict, instrumented image; the
+#                              benchmark runs one short round); graded on the core smoke too
+#            nc-ring-lost-wake ring-quiet + `vfs-ring-nc-lost-wake`: WAKE must fail
+#            nc-ring-drop-cqe  ring-quiet + `vfs-ring-nc-drop-cqe`: EXACT must fail
+#            nc-ring-dup-cqe   ring-quiet + `vfs-ring-nc-dup-cqe`: EXACT must fail
+#            nc-ring-bell-per-op ring-quiet + `vfs-ring-nc-bell-per-op`: COALESCE must fail (bytes stay
+#                              correct)
 #
 # Trace mode, proven per run: VFS's `VFS_REQUEST_TRACE mode=` line, VFS's own NR 15 counter over
 # every phase, the per-request markers inside each phase, and the trace format strings present in
@@ -86,6 +98,7 @@ esac
 CONSOLE=verbose
 PROGRESS=lanes
 DIRECT=on
+RING=0
 case "$PROFILE" in
   off)            FEATURES=vfs-perf-witness; TRACE=off; EXPECT_RULE= ;;
   on)             FEATURES=vfs-perf-witness,vfs-request-trace; TRACE=on; EXPECT_RULE= ;;
@@ -99,6 +112,12 @@ case "$PROFILE" in
   nc-direct-relay) FEATURES=vfs-perf-witness,console-quiet,vfs-session-nc-relay; TRACE=off; CONSOLE=quiet; EXPECT_RULE=DIRECT ;;
   nc-direct-bytes) FEATURES=vfs-perf-witness,console-quiet,vfs-session-nc-wrong-bytes; TRACE=off; CONSOLE=quiet; EXPECT_RULE=DIRECT ;;
   nc-direct-nogen) FEATURES=vfs-perf-witness,console-quiet,vfs-session-nc-no-generation; TRACE=off; CONSOLE=quiet; EXPECT_RULE=D_FAILURES ;;
+  ring-quiet)     FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE= ;;
+  ring-verbose)   FEATURES=vfs-perf-witness,vfs-ring-witness; TRACE=off; RING=1; EXPECT_RULE= ;;
+  nc-ring-lost-wake) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-lost-wake; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=WAKE ;;
+  nc-ring-drop-cqe) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-drop-cqe; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=EXACT ;;
+  nc-ring-dup-cqe) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-dup-cqe; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=EXACT ;;
+  nc-ring-bell-per-op) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-bell-per-op; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=COALESCE ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it
@@ -125,7 +144,7 @@ if (( fail )); then
   echo "$SEAL result=fail reason=build"
   exit 1
 fi
-echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE progress_expect=$PROGRESS direct_expect=$DIRECT" >"$LOGDIR/features.txt"
+echo "features=$FEATURES trace_expect=$TRACE console_expect=$CONSOLE progress_expect=$PROGRESS direct_expect=$DIRECT ring=$RING" >"$LOGDIR/features.txt"
 # The built VFS binary's own evidence: how many per-request trace format strings it carries (0 when
 # the trace is compiled out).
 VFS_BIN="build-$ARCH/rootfs/sbin/vfs_server"
@@ -172,6 +191,11 @@ REFUSED_LATE='USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(WrongObject\)$'
 REFUSED_LATE+='|VFS_CLIENT_REPLY_REFUSED reply_cap=[0-9]+ err=WrongObject$'
 REFUSED_LATE+='|VFS_CALLER_SESSION_FAIL reply_cap=[0-9]+ err=InvalidCapability$'
 REFUSED_LATE+='|IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=[0-9]+ record_generation=[0-9]+ replier_tid=[0-9]+ terminal=IdentityMismatch reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok$'
+# Extra image-11 (ramfs_srv) instances: mount B and three clients, plus the clients the witnesses
+# let exit — SESSION1's two exit-round clients and its direct owner-exit client (6); VFS-RING1's
+# one owner-exit client (5).
+EXTRA_INSTANCES="11=6"
+(( RING )) && EXTRA_INSTANCES="11=5"
 note "booting QEMU -smp $SMP"
 env \
   KERNEL_IMAGE="$DEST" \
@@ -183,7 +207,7 @@ env \
   TIMEOUT_SECS="$TIMEOUT_SECS" \
   IDLE_MAX_SECS="$TIMEOUT_SECS" \
   TERMINAL_IDLE_MARKER="VP1_SEAL" \
-  WITNESS_EXTRA_INSTANCES="11=6" \
+  WITNESS_EXTRA_INSTANCES="$EXTRA_INSTANCES" \
   WITNESS_BLOCKER_EXCLUDE_REGEX="$REFUSED_LATE" \
   "$SMOKE" >"$LOGDIR/core-smoke.log" 2>&1
 core_rc=$?
@@ -197,17 +221,26 @@ NORM="$LOGDIR/boot.norm.log"
 tr '\r' '\n' <"$BOOT_LOG" >"$NORM"
 sha256sum "$BOOT_LOG" "$DEST" "$INITRAMFS_IMAGE" >"$LOGDIR/sha256.txt" 2>/dev/null || true
 
-python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
-  || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
 # A quiet image prints none of the kernel diagnostics the core smoke checks: its rc is recorded
 # (core-smoke.rc), not graded. Every other image is graded on it.
 CORE_ARG=(--core-rc "$core_rc")
 [[ "$FEATURES" == *console-quiet* ]] && CORE_ARG=()
+if (( RING )); then
+  python3 -I scripts/grade-vfs-ring.py --self-test >/dev/null \
+    || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
+  python3 -I scripts/grade-vfs-ring.py --arch "$ARCH" --smp "$SMP" "${CORE_ARG[@]}" \
+    --features "$FEATURES" --console-expect "$CONSOLE" \
+    --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
+  rc=${PIPESTATUS[0]}
+else
+python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
+  || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
 python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" "${CORE_ARG[@]}" \
   --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" --progress-expect "$PROGRESS" --direct-expect "$DIRECT" \
   --binary-trace-strings "$trace_strings" \
   --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
 rc=${PIPESTATUS[0]}
+fi
 if [[ -z "$EXPECT_RULE" ]]; then
   if (( rc == 0 )); then
     echo "$SEAL result=ok"

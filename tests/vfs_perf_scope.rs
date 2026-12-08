@@ -132,7 +132,10 @@ fn the_profiles_differ_only_by_their_own_feature() {
         format!("{off},vfs-perf-nc-wrong-bytes")
     );
     // VFS-SESSION1: two more client instances (the progress witness's mount B and its own clients).
-    assert!(SMOKE.contains("WITNESS_EXTRA_INSTANCES=\"11=6\""));
+    // VFS-RING1: a ring image spawns one exit client instead of SESSION1's three (11=5).
+    assert!(SMOKE.contains("EXTRA_INSTANCES=\"11=6\""));
+    assert!(SMOKE.contains("(( RING )) && EXTRA_INSTANCES=\"11=5\""));
+    assert!(SMOKE.contains("WITNESS_EXTRA_INSTANCES=\"$EXTRA_INSTANCES\""));
     assert!(SMOKE.contains("--trace-expect \"$TRACE\""));
 }
 

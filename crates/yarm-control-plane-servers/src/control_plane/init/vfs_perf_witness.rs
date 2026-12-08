@@ -153,6 +153,10 @@ fn words(p: &[u8]) -> [u64; 8] {
 
 #[path = "vs1_direct.rs"]
 mod direct;
+// VFS-RING1: the queue-pair witness (`vfs-ring-witness`).
+#[cfg(feature = "vfs-ring-witness")]
+#[path = "vr1_ring.rs"]
+mod ring;
 
 struct Bench {
     vfs: u64,
@@ -852,6 +856,8 @@ impl Bench {
 }
 
 /// `vfs` is init's VFS SEND capability, `a_tid` / `a_send` the ordinary `/ram` ramfs.
+// VFS-RING1: a ring-witness image returns after the queue-pair witness; the rest is unreachable.
+#[cfg_attr(feature = "vfs-ring-witness", allow(unreachable_code))]
 pub(super) fn run(
     vfs: u64,
     vfs_admin_send: Option<u64>,
@@ -941,6 +947,20 @@ pub(super) fn run(
     if b.fails != 0 {
         yarm_user_rt::user_log!("VP1_SEAL result=fail reason=clients fails={}", b.fails);
         return false;
+    }
+    // VFS-RING1: a ring-witness image runs the queue-pair witness on this setup (mount B, its
+    // sessions, three clients) instead of PERF1's and SESSION1's phases, then seals.
+    #[cfg(feature = "vfs-ring-witness")]
+    {
+        b.ring(pm_send, pm_recv, b_sessions);
+        yarm_user_rt::user_log!(
+            "VP1_SEAL result={} fails={} b_tid={} a_tid={}",
+            if b.fails == 0 { "ok" } else { "fail" },
+            b.fails,
+            b_tid,
+            a_tid
+        );
+        return b.fails == 0;
     }
     // PERF1's phases first and unchanged (STATX, READ; one client, then all), then VFS-SESSION1's
     // OPEN/CLOSE (one, then all) and the bracket calibration (one client).

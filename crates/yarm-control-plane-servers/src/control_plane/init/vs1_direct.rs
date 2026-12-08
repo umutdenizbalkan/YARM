@@ -39,7 +39,14 @@ fn released_windows(c: &[u64; 16]) -> u64 {
 
 impl Bench {
     /// One NR 6 to `cap` and its reply from `tid` (up to 16 words), within the settle bound.
-    fn call16(&self, cap: u64, tid: u64, op: u16, w: &[u64], bound_ns: u64) -> Option<[u64; 16]> {
+    pub(super) fn call16(
+        &self,
+        cap: u64,
+        tid: u64,
+        op: u16,
+        w: &[u64],
+        bound_ns: u64,
+    ) -> Option<[u64; 16]> {
         if !self.call(cap, op, w) {
             return None;
         }

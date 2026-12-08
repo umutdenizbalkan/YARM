@@ -728,6 +728,7 @@ impl RingClient {
         let (mut bytes, mut bad, mut done) = (0u64, 0u64, 0usize);
         let (mut out_max, mut out_sum) = (0u64, 0u64);
         let mut stalls = 0u64;
+        let mut stall_total = 0u64;
         let s0 = self.ring.as_ref().map(|q| q.stats).unwrap_or_default();
         let t0 = now_ns();
         if path == PATH_RPC {
@@ -798,13 +799,20 @@ impl RingClient {
                 self.reap_into(&mut got);
                 if got.n == 0 {
                     if !self.wait(WAIT_NS) {
+                        // A completion that never comes (a control's dropped entry, a lost wake):
+                        // ring once more, and give the run up after three empty waits in a row.
                         stalls += 1;
+                        stall_total += 1;
+                        if stalls >= 3 {
+                            break;
+                        }
                         if let Some(q) = self.ring.as_mut() {
                             q.doorbell();
                         }
                     }
                     continue;
                 }
+                stalls = 0;
                 let t = now_ns();
                 let mut resubmitted = false;
                 for c in got.c.iter_mut().take(got.n) {
@@ -886,7 +894,7 @@ impl RingClient {
             s1.missing - s0.missing,
             s1.publishes - s0.publishes,
             s1.reverse_bells - s0.reverse_bells,
-            stalls,
+            stall_total,
         ]);
         out
     }
