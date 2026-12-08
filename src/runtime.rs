@@ -260,6 +260,17 @@ impl core::fmt::Debug for KernelStateCell {
     }
 }
 
+/// VR1-F2 — what the reply-cap blocked-waiter producer did, when it consumed nothing it says why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReplyCapDeliveryProduced {
+    /// The delivery is stashed for the post-lock drain.
+    Produced,
+    /// Not this producer's class, or no drainer to run it. Nothing consumed.
+    Declined,
+    /// The receive was already claimed by another delivery (or its task is gone). Nothing consumed.
+    ClaimLost,
+}
+
 #[derive(Debug)]
 pub struct SharedKernel {
     state: KernelStateCell,
@@ -15419,6 +15430,51 @@ impl SharedKernel {
         endpoint_idx: usize,
         msg: &crate::kernel::ipc::Message,
     ) -> Result<bool, crate::kernel::syscall::SyscallError> {
+        // The contract every caller but NR 6's delivery arm relies on, unchanged: a receive
+        // another delivery already claimed answers `InvalidArgs`, as it always has.
+        match self.produce_blocked_waiter_reply_cap_delivery_outcome_split(
+            waiter_tid,
+            endpoint_idx,
+            msg,
+        )? {
+            ReplyCapDeliveryProduced::Produced => Ok(true),
+            ReplyCapDeliveryProduced::Declined => Ok(false),
+            ReplyCapDeliveryProduced::ClaimLost => {
+                Err(crate::kernel::syscall::SyscallError::InvalidArgs)
+            }
+        }
+    }
+
+    /// VR1-F2 — the claim half of the reply-cap delivery producer, alone: take the waiter's
+    /// blocked receive state, or report that there is none to take. `None` means another
+    /// delivery claimed this receive first (or the task is gone); NOTHING was consumed.
+    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
+    pub(crate) fn claim_blocked_recv_state_split(
+        &self,
+        waiter_tid: u64,
+    ) -> Option<(
+        crate::kernel::task::BlockedRecvState,
+        Option<crate::kernel::vm::Asid>,
+    )> {
+        self.with_task_tcbs_split_mut(|tcbs| {
+            let tcb = tcbs.iter_mut().flatten().find(|t| t.tid.0 == waiter_tid)?;
+            let state = tcb.blocked_recv_state.take()?;
+            Some((state, tcb.asid))
+        })
+    }
+
+    /// VR1-F2 — [`Self::produce_blocked_waiter_reply_cap_delivery_split`] with its three
+    /// consume-nothing answers kept apart: `Declined` (wrong class or no drainer — the existing
+    /// `Ok(false)`), `ClaimLost` (another delivery claimed the receive between the caller's
+    /// admission read and this claim — before VR1-F2 an `InvalidArgs` the caller could not tell
+    /// from a real failure) and `Produced`. Every `Err` is unchanged.
+    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
+    pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(
+        &self,
+        waiter_tid: u64,
+        endpoint_idx: usize,
+        msg: &crate::kernel::ipc::Message,
+    ) -> Result<ReplyCapDeliveryProduced, crate::kernel::syscall::SyscallError> {
         use crate::kernel::capabilities::CapObject;
         use crate::kernel::dispatch_post_work::DispatchPostWork;
         use crate::kernel::syscall::{
@@ -15429,7 +15485,7 @@ impl SharedKernel {
 
         // (0) The class question — THE one owner, asked before anything is touched.
         if !blocked_waiter_reply_cap_delivery_class_matches(msg) {
-            return Ok(false);
+            return Ok(ReplyCapDeliveryProduced::Declined);
         }
         // (1) rank 1 — no drainer, no snapshot: nothing would ever execute it.
         let cpu_idx = self.current_cpu_split_read().0 as usize;
@@ -15437,17 +15493,17 @@ impl SharedKernel {
             || !crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[cpu_idx]
                 .load(core::sync::atomic::Ordering::Relaxed)
         {
-            return Ok(false);
+            return Ok(ReplyCapDeliveryProduced::Declined);
         }
 
         // (2) rank 2 — the two waiter facts together; dispositions identical to the broad
         // producer's, including that a missing ASID fails with the state already consumed.
-        let taken = self.with_task_tcbs_split_mut(|tcbs| {
-            let tcb = tcbs.iter_mut().flatten().find(|t| t.tid.0 == waiter_tid)?;
-            let state = tcb.blocked_recv_state.take()?;
-            Some((state, tcb.asid))
-        });
-        let (blocked_state, waiter_asid) = taken.ok_or(SyscallError::InvalidArgs)?;
+        // VR1-F2: a receive with no state left to take was claimed by another delivery (or
+        // its task is gone) — reported apart, because nothing has been consumed.
+        let Some((blocked_state, waiter_asid)) = self.claim_blocked_recv_state_split(waiter_tid)
+        else {
+            return Ok(ReplyCapDeliveryProduced::ClaimLost);
+        };
         let waiter_asid = waiter_asid.ok_or(SyscallError::InvalidArgs)?;
 
         // (3) rank 2+4 — the endpoint the envelope is bound to, from the waiter's saved cap.
@@ -15540,7 +15596,7 @@ impl SharedKernel {
             "DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_reply_cap waiter_tid={}",
             waiter_tid
         );
-        Ok(true)
+        Ok(ReplyCapDeliveryProduced::Produced)
     }
 
     /// 199G-C4 §3 — the OFF-LOCK authoritative endpoint enqueue: the split entry to THE enqueue
@@ -20262,6 +20318,32 @@ impl SharedKernel {
     /// U9-IPC-RESIDUAL1 §3 / U9-IPC-RESIDUAL2 §3 — rank 3: NR 6's queued publication point.
     /// Validates the exact endpoint incarnation, re-checks admission and enqueues in ONE
     /// acquisition; see `enqueue_request_if_no_waiter_locked`.
+    /// VR1-F2 — the settlement of NR 6's queued lane after its publication reported
+    /// `WaiterAppeared`: rank 2 with rank 3 nested (ascending), one section; see
+    /// `KernelState::settle_request_after_waiter_appeared_locked`. A receiver it claims is
+    /// returned in `Enqueued { woken }` and woken through
+    /// [`Self::wake_taken_endpoint_waiter_split`] (its `WouldBlock` is already published and its
+    /// receive state gone, so that wake only makes it `Runnable` and places it).
+    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
+    pub(crate) fn settle_request_after_waiter_appeared_split(
+        &self,
+        endpoint_idx: usize,
+        expected_generation: u64,
+        msg: crate::kernel::ipc::Message,
+    ) -> crate::kernel::boot::WaiterAppearedSettlement {
+        self.with_task_tcbs_split_mut(|tcbs| {
+            self.with_ipc_split_mut(|ipc| {
+                KernelState::settle_request_after_waiter_appeared_locked(
+                    tcbs,
+                    ipc,
+                    endpoint_idx,
+                    expected_generation,
+                    msg,
+                )
+            })
+        })
+    }
+
     #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
     pub(crate) fn enqueue_request_if_no_waiter_split(
         &self,

@@ -8066,11 +8066,14 @@ fn try_split_ipccall_queued_into_frame(
     // A parked recv-v2 receiver is the DELIVERY arm, not a decline: `ipc_send_routed` hands the
     // message straight to it. U9-IPC-RESIDUAL1 declined here, which is how a receiver parking
     // between the acknowledgement probe and this read sent an ordinary NR 6 to the broad path.
+    //
+    // VR1-F2: a delivery that loses its claim on the receive to another delivery (nothing
+    // consumed, every resource returned) continues below, on the queued path.
     if let EndpointSendAdmission::ReceiverWaiter(waiter) =
         shared.endpoint_send_admission_split_read(send_eidx)
         && shared.is_task_recv_v2_blocked_split_read(waiter.tid.0)
     {
-        return nr6_deliver_to_blocked_waiter(
+        match nr6_deliver_to_blocked_waiter(
             shared,
             frame,
             tid,
@@ -8081,7 +8084,10 @@ fn try_split_ipccall_queued_into_frame(
             reply_endpoint,
             waiter.tid,
             payload,
-        );
+        ) {
+            Ok(disposition) => return disposition,
+            Err(Nr6DeliveryClaimLost) => {}
+        }
     }
 
     // (R) rank 3 — reserve the record. `responder_tid` is `None`: nobody is parked, which is
@@ -8225,15 +8231,118 @@ fn try_split_ipccall_queued_into_frame(
             generation,
             unwind_all,
         ),
-        // A receiver parked inside the publication window. Compensate and take the delivery arm,
-        // which is where the broad path would have gone had it seen this state.
+        // A waiter appeared inside the publication window, or is changing state there.
+        //
+        // VR1-F2: settled — never refused. One rank-2 → rank-3 section re-reads the receiver and
+        // the endpoint together and decides (`settle_request_after_waiter_appeared_locked`):
+        // older senders → park behind them; otherwise enqueue (a full queue parks), and a receiver
+        // still blocked in the exact receive is claimed there and woken here with `WouldBlock`,
+        // so it receives again and finds the request. Before VR1-F2 every state but a blocked
+        // receiver answered `WouldBlock` — a request that was never accepted, read by the caller
+        // as a failed call (VFS-RING1 qual-1z Z2).
         QueuedRequestOutcome::WaiterAppeared => {
-            unwind_all(shared);
-            match shared.endpoint_send_admission_split_read(send_eidx) {
-                EndpointSendAdmission::ReceiverWaiter(waiter)
-                    if shared.is_task_recv_v2_blocked_split_read(waiter.tid.0) =>
-                {
-                    nr6_deliver_to_blocked_waiter(
+            use crate::kernel::boot::{WaiterAppearedSettlement as S, WaiterAppearedState as F};
+            let found_slug = |found: F| match found {
+                F::WaiterGone => "waiter_gone",
+                F::ReceiverNotClaimable => "receiver_not_claimable",
+                F::ReceiverBlocked => "receiver_blocked",
+            };
+            match shared.settle_request_after_waiter_appeared_split(send_eidx, send_egen, msg) {
+                S::Enqueued { found, woken } => {
+                    crate::yarm_log!(
+                        "IPCCALL_QUEUED_SPLIT_SETTLED tid={} endpoint={} found={} outcome=enqueued woken={} result=ok",
+                        tid,
+                        send_eidx,
+                        found_slug(found),
+                        woken.map_or(0, |w| w.tid.0)
+                    );
+                    crate::yarm_log!(
+                        "IPCCALL_QUEUED_SPLIT_OK tid={} endpoint={} endpoint_generation={} reply_cap={} record_index={} record_generation={} len={} result=ok",
+                        tid,
+                        send_eidx,
+                        send_egen,
+                        reply_cap_id.0,
+                        slot,
+                        generation,
+                        payload.len()
+                    );
+                    crate::kernel::direct_ipc_counters::note_disposition(
+                        &REQUEST_COUNTERS,
+                        crate::kernel::direct_disposition::DirectDisposition::Completed,
+                    );
+                    if let Some(receiver) = woken
+                        && let Err(err) = shared.wake_taken_endpoint_waiter_split(cpu, receiver)
+                    {
+                        crate::yarm_log!(
+                            "IPCCALL_QUEUED_SPLIT_SETTLED_WAKE_FAILED tid={} receiver={} err={:?}",
+                            tid,
+                            receiver.tid.0,
+                            err
+                        );
+                    }
+                    match crate::kernel::direct_disposition::apply_direct_disposition(
+                        frame,
+                        crate::kernel::direct_disposition::DirectDisposition::Completed,
+                    ) {
+                        Some(()) => D::Complete(Ok(())),
+                        None => {
+                            debug_assert!(false, "a completed disposition always encodes");
+                            D::Complete(Err(TrapHandleError::Syscall(SyscallError::Internal)))
+                        }
+                    }
+                }
+                settled @ (S::BehindSenders | S::QueueFull { .. }) => {
+                    crate::yarm_log!(
+                        "IPCCALL_QUEUED_SPLIT_SETTLED tid={} endpoint={} found={} outcome=park result=ok",
+                        tid,
+                        send_eidx,
+                        match settled {
+                            S::QueueFull { found } => found_slug(found),
+                            _ => "behind_senders",
+                        }
+                    );
+                    nr6_park_sender(
+                        shared,
+                        cpu,
+                        tid,
+                        caller_asid,
+                        caller_cnode,
+                        send_eidx,
+                        send_egen,
+                        send_cap,
+                        msg,
+                        stashed.handle,
+                        reply_cap_id,
+                        reply_object,
+                        slot,
+                        generation,
+                        unwind_all,
+                    )
+                }
+                S::EndpointMissing => {
+                    unwind_all(shared);
+                    refuse(frame, SyscallError::WrongObject, "endpoint_missing")
+                }
+                S::EndpointIncarnationChanged { expected, observed } => {
+                    unwind_all(shared);
+                    crate::yarm_log!(
+                        "IPCCALL_QUEUED_SPLIT_INCARNATION tid={} endpoint={} expected={} observed={} enqueues=0 result=ok",
+                        tid,
+                        send_eidx,
+                        expected,
+                        observed.unwrap_or(u64::MAX)
+                    );
+                    refuse(
+                        frame,
+                        SyscallError::WrongObject,
+                        "endpoint_incarnation_changed",
+                    )
+                }
+                // NEGATIVE CONTROL (`nc-nr6-waiter-refuse`): the pre-repair arm, unchanged.
+                #[cfg(feature = "nc-nr6-waiter-refuse")]
+                S::OriginalDeliver(waiter_tid) => {
+                    unwind_all(shared);
+                    match nr6_deliver_to_blocked_waiter(
                         shared,
                         frame,
                         tid,
@@ -8242,18 +8351,24 @@ fn try_split_ipccall_queued_into_frame(
                         send_eidx,
                         send_egen,
                         reply_endpoint,
-                        waiter.tid,
+                        waiter_tid,
                         payload,
-                    )
+                    ) {
+                        Ok(disposition) => disposition,
+                        // Unreachable under the control: a lost claim answers `InvalidArgs`.
+                        Err(Nr6DeliveryClaimLost) => {
+                            refuse(frame, SyscallError::InvalidArgs, "delivery_error")
+                        }
+                    }
                 }
-                // A SENDER waiter, or a receiver that is not recv-v2 blocked. Both mean the
-                // queue's ordering belongs to the full send, and this request must go behind
-                // what is already there — which is what parking does.
-                _ => {
+                #[cfg(feature = "nc-nr6-waiter-refuse")]
+                S::OriginalRefuse(found) => {
+                    unwind_all(shared);
                     crate::yarm_log!(
-                        "IPCCALL_QUEUED_SPLIT_ORDERING tid={} endpoint={} reason=waiter_appeared result=would_block",
+                        "IPCCALL_QUEUED_SPLIT_ORDERING tid={} endpoint={} reason=waiter_appeared found={} result=would_block",
                         tid,
-                        send_eidx
+                        send_eidx,
+                        found_slug(found)
                     );
                     refuse(frame, SyscallError::WouldBlock, "waiter_ordering")
                 }
@@ -8304,7 +8419,7 @@ fn nr6_deliver_to_blocked_waiter(
     reply_endpoint: crate::kernel::capabilities::CapObject,
     waiter_tid: crate::kernel::ipc::ThreadId,
     payload: &[u8],
-) -> SplitDispatchDisposition {
+) -> Result<SplitDispatchDisposition, Nr6DeliveryClaimLost> {
     use crate::kernel::capabilities::{CapObject, CapRights, Capability};
     use crate::kernel::direct_ipc_counters::REQUEST as REQUEST_COUNTERS;
     use crate::kernel::ipc::ThreadId;
@@ -8334,7 +8449,7 @@ fn nr6_deliver_to_blocked_waiter(
         Some(waiter_tid),
         shared.task_asid_opt_split_read(waiter_tid.0),
     ) else {
-        return refuse(frame, SyscallError::Internal, "reply_record_full");
+        return Ok(refuse(frame, SyscallError::Internal, "reply_record_full"));
     };
     let reply_object = CapObject::Reply {
         index: slot,
@@ -8345,7 +8460,11 @@ fn nr6_deliver_to_blocked_waiter(
         Capability::new(reply_object, CapRights::SEND),
     ) else {
         shared.free_reserved_reply_record_split(slot, generation);
-        return refuse(frame, SyscallError::Internal, "reply_cap_mint_failed");
+        return Ok(refuse(
+            frame,
+            SyscallError::Internal,
+            "reply_cap_mint_failed",
+        ));
     };
     let unwind_mint = |shared: &SharedKernel| {
         shared.rollback_minted_cap_split(caller_cnode, reply_cap_id, reply_object);
@@ -8353,7 +8472,11 @@ fn nr6_deliver_to_blocked_waiter(
     };
     if !shared.persist_reply_caller_cap_split(slot, generation, reply_cap_id) {
         unwind_mint(shared);
-        return refuse(frame, SyscallError::Internal, "reply_record_recycled");
+        return Ok(refuse(
+            frame,
+            SyscallError::Internal,
+            "reply_record_recycled",
+        ));
     }
     // The envelope is bound to the waiter, as `stash_transfer_handle` binds it when a waiter was
     // present at stash time — the binding the error paths must match to take it back.
@@ -8369,11 +8492,11 @@ fn nr6_deliver_to_blocked_waiter(
         None,
     ) else {
         unwind_mint(shared);
-        return refuse(
+        return Ok(refuse(
             frame,
             SyscallError::InvalidCapability,
             "envelope_stash_failed",
-        );
+        ));
     };
     let unwind_all = |shared: &SharedKernel| {
         let _ = shared.take_transfer_envelope_facts_split(stashed.handle, send_eidx, waiter_tid);
@@ -8383,15 +8506,23 @@ fn nr6_deliver_to_blocked_waiter(
         crate::kernel::syscall::ipc_abi::frame_call_request_message(tid, payload, stashed.handle)
     else {
         unwind_all(shared);
-        return refuse(frame, SyscallError::InvalidArgs, "message_framing_failed");
+        return Ok(refuse(
+            frame,
+            SyscallError::InvalidArgs,
+            "message_framing_failed",
+        ));
     };
     crate::yarm_log!(
         "IPC_SEND_REPLY_CAP_BOUNDARY_SPLIT_BEGIN waiter_tid={} endpoint={}",
         waiter_tid.0,
         send_eidx
     );
-    match shared.produce_blocked_waiter_reply_cap_delivery_split(waiter_tid.0, send_eidx, &msg) {
-        Ok(true) => {
+    match shared.produce_blocked_waiter_reply_cap_delivery_outcome_split(
+        waiter_tid.0,
+        send_eidx,
+        &msg,
+    ) {
+        Ok(crate::runtime::ReplyCapDeliveryProduced::Produced) => {
             crate::yarm_log!(
                 "IPCCALL_DELIVER_SPLIT_OK tid={} endpoint={} waiter_tid={} reply_cap={} record_index={} record_generation={} len={} result=ok",
                 tid,
@@ -8412,23 +8543,50 @@ fn nr6_deliver_to_blocked_waiter(
             frame.set_ret2(
                 usize::try_from(crate::kernel::syscall::SYSCALL_NO_TRANSFER_CAP).unwrap_or(0),
             );
-            D::PostWorkCommitted {
+            Ok(D::PostWorkCommitted {
                 finalize_syscall: true,
-            }
+            })
         }
         // The producer declined having consumed nothing: the waiter is not the shape it claimed
         // to be. Compensate and answer, rather than re-running the whole call under the broad
         // lock — which would mint a SECOND reply capability for one syscall.
-        Ok(false) => {
+        Ok(crate::runtime::ReplyCapDeliveryProduced::Declined) => {
             unwind_all(shared);
-            refuse(frame, SyscallError::WouldBlock, "no_delivery_owner")
+            Ok(refuse(frame, SyscallError::WouldBlock, "no_delivery_owner"))
+        }
+        // VR1-F2 — another delivery claimed this receive between the admission read and this
+        // claim, and NOTHING was consumed. The request was never accepted; it is not refused
+        // either. All three resources are returned (they were bound to this receiver), and the
+        // caller publishes the request on the queued path instead, where the receiver finds it.
+        #[cfg(not(feature = "nc-nr6-waiter-refuse"))]
+        Ok(crate::runtime::ReplyCapDeliveryProduced::ClaimLost) => {
+            unwind_all(shared);
+            crate::yarm_log!(
+                "IPCCALL_DELIVER_SPLIT_CLAIM_LOST tid={} endpoint={} waiter_tid={} result=requeue",
+                tid,
+                send_eidx,
+                waiter_tid.0
+            );
+            Err(Nr6DeliveryClaimLost)
+        }
+        // NEGATIVE CONTROL: the pre-repair answer, `InvalidArgs` from the producer.
+        #[cfg(feature = "nc-nr6-waiter-refuse")]
+        Ok(crate::runtime::ReplyCapDeliveryProduced::ClaimLost) => {
+            unwind_all(shared);
+            Ok(refuse(frame, SyscallError::InvalidArgs, "delivery_error"))
         }
         Err(err) => {
             unwind_all(shared);
-            refuse(frame, err, "delivery_error")
+            Ok(refuse(frame, err, "delivery_error"))
         }
     }
 }
+
+/// VR1-F2 — [`nr6_deliver_to_blocked_waiter`] lost its claim on the receive to another delivery
+/// before consuming anything, and has returned every resource it took.
+#[cfg(not(feature = "hosted-dev"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Nr6DeliveryClaimLost;
 
 /// U9-IPC-RESIDUAL2 §2/§3 — NR 6's PARK arm: the endpoint queue is full, which is the blocking
 /// origin, so the caller becomes a sender waiter carrying its message.

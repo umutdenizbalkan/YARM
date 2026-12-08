@@ -303,6 +303,12 @@ vfs-ring-nc-lost-wake = []
 vfs-ring-nc-drop-cqe = []
 vfs-ring-nc-dup-cqe = []
 vfs-ring-nc-bell-per-op = []
+# VR1-F2 (VFS-RING1 recovery) — NR 6's queued lane after `WaiterAppeared`. Kernel feature,
+# accepted and inert in every server package so one feature list builds every image.
+# `nc-nr6-waiter-refuse` (negative control, never in a product build): the pre-repair policy —
+# refuse every settlement state but a blocked receiver with `WouldBlock`, and answer a lost
+# delivery claim with `InvalidArgs`.
+nc-nr6-waiter-refuse = []
 # VFS-PERF1 — the VFS benchmark (default off): init's driver (control plane), ramfs's fixture, hold
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ
 # completion and the clients stop checking bytes, so only the grader's digest can catch it.

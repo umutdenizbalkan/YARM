@@ -270,6 +270,57 @@ pub(crate) enum QueuedRequestOutcome {
     },
 }
 
+/// VR1-F2 — what NR 6's queued lane found when it re-asked admission after its publication
+/// reported [`QueuedRequestOutcome::WaiterAppeared`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WaiterAppearedState {
+    /// The waiter left before the recheck: the endpoint has no waiter at all now.
+    WaiterGone,
+    /// A receiver record is still published, but its blocked receive can no longer be claimed
+    /// here: another delivery already took the receive's blocked state (its executor will clear
+    /// the record and wake it), the task is no longer blocked in that receive, or the record
+    /// names an older receive generation. Its next receive finds the queued request.
+    ReceiverNotClaimable,
+    /// The exact recv-v2 receive the record names is still blocked and unclaimed.
+    ReceiverBlocked,
+}
+
+/// VR1-F2 — the settlement of an NR 6 request whose first publication found a waiter, decided
+/// with the receiver's task state and the endpoint in ONE rank-2 → rank-3 section
+/// (`settle_request_after_waiter_appeared_locked`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "nc-nr6-waiter-refuse", allow(dead_code))]
+pub(crate) enum WaiterAppearedSettlement {
+    /// Published on the endpoint's queue, behind whatever was already queued. `woken` is the
+    /// blocked receiver this settlement claimed in the same section — its receive was ended with
+    /// the canonical `WouldBlock` and its record removed — which the caller must wake after the
+    /// locks are released, so its runtime receives again and finds the request.
+    Enqueued {
+        found: WaiterAppearedState,
+        woken: Option<ReceiverWaiterIdentity>,
+    },
+    /// Older sender waiters own the queue's ordering: the request parks behind them (the U6
+    /// blocking-send commit), carrying its envelope, capability and reply record. Nothing
+    /// enqueued.
+    BehindSenders,
+    /// The endpoint queue is full: the blocking origin, as on the first publication. Nothing
+    /// enqueued.
+    QueueFull { found: WaiterAppearedState },
+    /// The endpoint incarnation is gone.
+    EndpointMissing,
+    /// The endpoint slot now holds a different incarnation.
+    EndpointIncarnationChanged {
+        expected: u64,
+        observed: Option<u64>,
+    },
+    /// NEGATIVE CONTROL ONLY (`nc-nr6-waiter-refuse`): the pre-repair policy — deliver to a
+    /// blocked recv-v2 receiver, refuse every other state with `WouldBlock`. Nothing enqueued.
+    #[cfg(feature = "nc-nr6-waiter-refuse")]
+    OriginalDeliver(crate::kernel::ipc::ThreadId),
+    #[cfg(feature = "nc-nr6-waiter-refuse")]
+    OriginalRefuse(WaiterAppearedState),
+}
+
 /// U9-XFER1 §3 — the outcome of a NON-CONSUMING head read, for NR 30 `RecvSharedV3`.
 ///
 /// Deliberately a separate type from [`IpcEndpointRecvResult`]: that one's `Received` variants

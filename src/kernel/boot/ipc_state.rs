@@ -5577,6 +5577,141 @@ impl KernelState {
         }
     }
 
+    /// VR1-F2 — **the settlement of NR 6's queued lane after `WaiterAppeared`**, decided with the
+    /// receiver's task state (rank 2) and the endpoint (rank 3, nested: ascending order, as in
+    /// `commit_blocking_send_split`) held together.
+    ///
+    /// # Why the lane cannot refuse here
+    ///
+    /// Before VR1-F2 the lane compensated and answered `WouldBlock` for every state but one (a
+    /// recv-v2 blocked receiver). `IpcCall` has no such answer: the broad `ipc_send_routed`
+    /// never refuses a buffered endpoint because a receiver is changing state — it delivers to a
+    /// blocked recv-v2 receiver, otherwise enqueues (and wakes the waiter), and parks the sender
+    /// when the queue is full. The user runtime returns the refusal to its caller, so a request
+    /// that was never accepted read as a failed call, and a refused READ on a shared-cursor file
+    /// left every later read of that client at the wrong offset (VFS-RING1 qual-1z Z2).
+    ///
+    /// The state the publication lost to is transient and owned by somebody else. Live, it was a
+    /// receiver whose blocked receive another CPU's delivery had just CLAIMED — the producer
+    /// takes `blocked_recv_state` at rank 2, and its executor clears the waiter record and wakes
+    /// the receiver later, after the locks are dropped — or the same receiver a moment later,
+    /// with the record already cleared.
+    ///
+    /// # The decision, in one section, so none of the inputs can move under it
+    ///
+    /// * incarnation first, exactly as the first publication validates it;
+    /// * **older sender waiters** → `BehindSenders`: the request parks behind them (FIFO), the
+    ///   park owning its envelope, capability and reply record;
+    /// * otherwise the request is ENQUEUED (a refused enqueue is `QueueFull`, the blocking origin):
+    ///   - **waiter gone** — nothing else to do: a receiver that publishes after this section
+    ///     re-checks the queue in its own rank-3 publication and finds the request;
+    ///   - **receiver not claimable** — the record is left alone: it belongs to the delivery
+    ///     that claimed it (whose executor clears it and wakes the receiver), and waking it here
+    ///     could let the receiver run before that delivery has published its result. The
+    ///     receiver's next receive finds the request;
+    ///   - **receiver blocked** (the exact recv-v2 receive the record names, unclaimed) — the
+    ///     receive is CLAIMED here, in this section: its blocked state is taken (so no other
+    ///     delivery can claim it), the canonical `WouldBlock` is published into its saved context
+    ///     (the undelivered-waiter contract of `wake_taken_endpoint_waiter_split`: the runtime
+    ///     receives again) and its exact record is removed. The caller wakes it once, after
+    ///     release. It never delivers directly: a delivery is a second claim, which is the race.
+    ///
+    /// A receiver is only ever blocked on an empty queue, so the request becomes the head.
+    pub(crate) fn settle_request_after_waiter_appeared_locked(
+        tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
+        ipc: &mut IpcSubsystem,
+        endpoint_idx: usize,
+        expected_generation: u64,
+        msg: Message,
+    ) -> super::WaiterAppearedSettlement {
+        use super::{WaiterAppearedSettlement as S, WaiterAppearedState as F};
+        if ipc
+            .endpoints
+            .get(endpoint_idx)
+            .and_then(Option::as_ref)
+            .is_none()
+        {
+            return S::EndpointMissing;
+        }
+        let observed = ipc.endpoint_generations.get(endpoint_idx).copied();
+        if observed != Some(expected_generation) {
+            return S::EndpointIncarnationChanged {
+                expected: expected_generation,
+                observed,
+            };
+        }
+        let senders = ipc.endpoint_sender_waiters[endpoint_idx]
+            .iter()
+            .any(Option::is_some);
+        let record = ipc.endpoint_waiter_record(endpoint_idx);
+        // The exact receive the record names: same `{tid, asid}` (absent ASID normalised to 0,
+        // as `ReceiverWaiterIdentity` publishes it), blocked in a receive, at the record's own
+        // generation, with its recv-v2 state still present (unclaimed).
+        let blocked_at = record.and_then(|r| {
+            tcbs.iter().position(|slot| {
+                slot.as_ref().is_some_and(|t| {
+                    t.tid == r.receiver.tid
+                        && t.asid.unwrap_or(crate::kernel::vm::Asid(0)) == r.receiver.asid
+                        && matches!(
+                            t.status,
+                            crate::kernel::task::TaskStatus::Blocked(
+                                crate::kernel::task::WaitReason::EndpointReceive(_)
+                            )
+                        )
+                        && t.blocked_recv_generation == r.wait_generation
+                        && t.blocked_recv_state.as_ref().is_some_and(|s| {
+                            s.recv_abi == crate::kernel::task::RecvAbiVariant::RecvV2
+                        })
+                })
+            })
+        });
+        let found = match (record, blocked_at) {
+            (None, _) => F::WaiterGone,
+            (Some(_), None) => F::ReceiverNotClaimable,
+            (Some(_), Some(_)) => F::ReceiverBlocked,
+        };
+
+        // NEGATIVE CONTROL: the pre-repair policy, over the same live inputs.
+        #[cfg(feature = "nc-nr6-waiter-refuse")]
+        {
+            let _ = (senders, msg);
+            return match (found, record) {
+                (F::ReceiverBlocked, Some(r)) if !senders => S::OriginalDeliver(r.receiver.tid),
+                _ => S::OriginalRefuse(found),
+            };
+        }
+
+        #[cfg(not(feature = "nc-nr6-waiter-refuse"))]
+        {
+            if senders {
+                return S::BehindSenders;
+            }
+            match Self::ipc_endpoint_enqueue_authoritative_locked(ipc, endpoint_idx, msg) {
+                Ok(true) => {}
+                Ok(false) => return S::QueueFull { found },
+                Err(_) => return S::EndpointMissing,
+            }
+            let woken = match (record, blocked_at) {
+                (Some(r), Some(i)) => {
+                    let tcb = tcbs[i].as_mut().expect("position guarantees Some");
+                    // The claim: no other delivery can take this receive once its state is gone.
+                    let _ = tcb.blocked_recv_state.take();
+                    publish_blocked_recv_timeout_result_with_identity(
+                        tcb,
+                        crate::kernel::syscall::SyscallError::WouldBlock.code() as u64,
+                        r.receiver.tid.0,
+                        r.receiver.asid,
+                    );
+                    let removed = ipc.remove_endpoint_waiter_exact(endpoint_idx, r);
+                    debug_assert!(removed, "the record was read in this same section");
+                    Some(r.receiver)
+                }
+                _ => None,
+            };
+            S::Enqueued { found, woken }
+        }
+    }
+
     pub(crate) fn ipc_endpoint_enqueue_authoritative_locked(
         ipc: &mut IpcSubsystem,
         endpoint_idx: usize,

@@ -89524,7 +89524,7 @@ mod stage199d_delivery_projection_differential {
                 split
                     .matches("direct_ipc_counters::note_disposition(")
                     .count(),
-                8,
+                9,
                 "Every lane that RETURNS from the route counts its own terminal disposition. \
                  U9-IPC-RESIDUAL1 §1/§2 added three: the queued reply success (which applied a \
                  disposition without recording it, so `terminals_balance` read false on every \
@@ -89534,7 +89534,8 @@ mod stage199d_delivery_projection_differential {
                  route before the shared tail, having handed its delivery to the drain. \
                  U9-IPC-RESIDUAL2 §2 added NR6's two new arms — the delivery to a recv-v2 \
                  blocked waiter, and the park on a full endpoint — each of which returns from \
-                 the route and so owes its own terminal"
+                 the route and so owes its own terminal. VR1-F2 added the queued lane's \
+                 settled enqueue after `WaiterAppeared`, which returns from the route too"
             );
             // Only the NR6 direction can report a MODE decline; NR7 has no mode requirement.
             // Whitespace-collapsed so rustfmt's line breaking cannot break the guard.
@@ -158634,7 +158635,8 @@ mod stage199gc4_reply_cap_delivery_policy {
             (
                 RUNTIME_SRC,
                 "split",
-                "pub(crate) fn produce_blocked_waiter_reply_cap_delivery_split(",
+                // VR1-F2: the body is the outcome form; the old method is its wrapper.
+                "pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(",
             ),
         ] {
             let start = src
@@ -158750,8 +158752,9 @@ mod stage199gc4_reply_cap_delivery_policy {
 
     #[test]
     fn the_split_reply_cap_producer_mints_nothing_and_requires_a_live_reply_object() {
+        // VR1-F2: the body is the outcome form; the old method is its wrapper.
         let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_reply_cap_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(")
             .expect("split producer");
         let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
         let body = &RUNTIME_SRC[start..end];
@@ -158774,8 +158777,13 @@ mod stage199gc4_reply_cap_delivery_policy {
         assert!(body.contains("reply_object_live_split(reply_index, reply_generation)"));
         // A pinned envelope belongs to the shared-region class.
         assert!(body.contains("facts.pinned_object.is_some()"));
-        // Exactly one blocked-state acquisition and one envelope consume.
-        assert_eq!(body.matches("with_task_tcbs_split_mut(").count(), 1);
+        // Exactly one blocked-state acquisition (VR1-F2: through the named claim, which a lost
+        // claim reports apart) and one envelope consume.
+        assert_eq!(body.matches("with_task_tcbs_split_mut(").count(), 0);
+        assert_eq!(
+            body.matches("self.claim_blocked_recv_state_split(").count(),
+            1
+        );
         assert_eq!(
             body.matches("take_transfer_envelope_facts_split(").count(),
             1
@@ -184273,9 +184281,11 @@ mod u9_ipc_residual2_closure {
                 "fn try_split_ipccall_queued_into_frame(",
                 ") -> SplitDispatchDisposition {",
             ),
+            // VR1-F2: still non-optional — a lost claim is a NAMED outcome the one caller
+            // handles (by publishing on the queued path), never an absent answer.
             (
                 "fn nr6_deliver_to_blocked_waiter(",
-                ") -> SplitDispatchDisposition {",
+                ") -> Result<SplitDispatchDisposition, Nr6DeliveryClaimLost> {",
             ),
             ("fn nr6_park_sender(", ") -> SplitDispatchDisposition {"),
             (
@@ -224882,5 +224892,688 @@ mod vs1_f16_dead_reply_slot {
             .expect("owner");
         assert!(owner.contains("reply_incarnation_dead("));
         assert!(owner.contains("self.fast_revoke_reply_cap_in_cnode(cnode, reply_cap, object)"));
+    }
+}
+
+/// VR1-F2 (VFS-RING1 recovery) — **NR 6's queued lane after `WaiterAppeared`: settled, never
+/// refused.**
+///
+/// VFS-RING1 qual-1z Z2 lost 14 ordinary NR 6 calls to VFS: 13 publications that lost to a
+/// receiver changing state (`IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering`) and one
+/// delivery whose claim on the receiver lost to another delivery
+/// (`IPCCALL_DELIVER_SPLIT_REFUSED reason=delivery_error`, `InvalidArgs`). These cases drive the
+/// production owners the lane is composed of — the receive block's phases B and C, the
+/// delivery producer's claim, the request preparation, the publication, the settlement, the
+/// delivery completion and the queued receive — through each state the recheck can find, in
+/// the order the live log shows them.
+///
+/// Every case asserts the REPAIRED behaviour. Built with `nc-nr6-waiter-refuse` the settlement
+/// answers the pre-repair policy, and the settlement cases fail: that is the hosted negative
+/// control (`cargo test --lib --features nc-nr6-waiter-refuse vr1_f2_`).
+#[cfg(test)]
+mod vr1_f2_waiter_settlement {
+    use super::*;
+    use crate::kernel::boot::{
+        EndpointSendAdmission, EndpointWaiterRecord, IpcEndpointRecvResult, QueuedRequestOutcome,
+        ReceiverWaiterIdentity, SenderWaiter, WaiterAppearedSettlement as S,
+        WaiterAppearedState as F,
+    };
+    use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
+    use crate::kernel::ipc::{Message, ThreadId};
+    use crate::kernel::scheduler::CpuId;
+    use crate::kernel::task::{BlockedRecvState, RecvAbiVariant, TaskStatus, WaitReason};
+    use crate::kernel::vm::Asid;
+    use crate::runtime::SharedKernel;
+
+    const CALLER: u64 = 1;
+    const RECEIVER: u64 = 90;
+    const OLDER_SENDER: u64 = 91;
+    const CPU0: CpuId = CpuId(0);
+
+    struct World {
+        k: SharedKernel,
+        eidx: usize,
+        egen: u64,
+        endpoint: CapObject,
+        recv_cap: CapId,
+        receiver_asid: Asid,
+        caller_asid: Asid,
+    }
+
+    /// The caller running on CPU 0, a buffered endpoint, and a receiver task with its own
+    /// address space (not yet blocked).
+    fn world() -> World {
+        let k = SharedKernel::new(Bootstrap::init().expect("init"));
+        let (eidx, send_root, recv_cap, receiver_asid, caller_asid) = k.with(|s| {
+            s.register_task(CALLER).expect("caller");
+            let (caller_asid, _cap) = s.create_user_address_space().expect("caller asid");
+            s.bind_task_asid(CALLER, caller_asid).expect("bind caller");
+            s.enqueue_current_cpu(CALLER).expect("enqueue");
+            s.dispatch_next_task().expect("dispatch");
+            let (eidx, send_root, recv_root) = s.create_endpoint(8).expect("endpoint");
+            let (asid, _cap) = s.create_user_address_space().expect("asid");
+            s.register_task(RECEIVER).expect("receiver");
+            s.bind_task_asid(RECEIVER, asid).expect("bind");
+            (eidx, send_root, recv_root, asid, caller_asid)
+        });
+        let endpoint = k
+            .with(|s| s.current_task_capability(send_root).map(|c| c.object))
+            .expect("endpoint object");
+        let egen = k.with_ipc_split_mut(|ipc| ipc.endpoint_generations[eidx]);
+        World {
+            k,
+            eidx,
+            egen,
+            endpoint,
+            recv_cap,
+            receiver_asid,
+            caller_asid,
+        }
+    }
+
+    /// The receiver runs, then blocks in a recv-v2 receive on the endpoint through the production
+    /// phases (A: compare-and-clear from CPU 0's `current`; B: blocked state and generation;
+    /// C: the atomic queue recheck and waiter publication). Running it first is what a woken
+    /// receiver does before it can block again.
+    fn block_receiver(w: &World) -> EndpointWaiterRecord {
+        w.k.with(|s| {
+            // Already queued after a wake; the refusal to queue it twice is expected.
+            let _ = s.enqueue_current_cpu(RECEIVER);
+            for _ in 0..8 {
+                if s.current_tid() == Some(RECEIVER) {
+                    break;
+                }
+                if s.current_tid().is_some() {
+                    s.yield_current().expect("yield");
+                } else {
+                    s.dispatch_next_task().expect("dispatch");
+                }
+            }
+            assert_eq!(s.current_tid(), Some(RECEIVER), "the receiver is running");
+        });
+        w.k.recv_block_phase_a_split(CPU0, RECEIVER)
+            .expect("phase A");
+        let state = BlockedRecvState {
+            recv_cap: w.recv_cap,
+            payload_user_ptr: 0x4000,
+            payload_user_len: Message::MAX_PAYLOAD,
+            meta_user_ptr: 0x4400,
+            meta_user_len: 40,
+            recv_abi: RecvAbiVariant::RecvV2,
+        };
+        let wait_gen =
+            w.k.recv_block_phase_b_split(RECEIVER, w.receiver_asid, w.recv_cap, None, Some(state))
+                .expect("phase B");
+        let record = EndpointWaiterRecord::new(
+            ReceiverWaiterIdentity::new(ThreadId(RECEIVER), w.receiver_asid),
+            wait_gen,
+        );
+        let (outcome, _arm) =
+            w.k.recv_block_phase_c_split(w.eidx, record, w.recv_cap, false);
+        assert!(
+            matches!(
+                outcome,
+                crate::kernel::recv_waiter_split::PublishWaiterOutcome::Published
+            ),
+            "the receiver is the endpoint's published waiter: {outcome:?}"
+        );
+        record
+    }
+
+    /// The competing delivery's completion (its executor's last step): result, exact waiter
+    /// clear, wake.
+    fn complete_competing_delivery(w: &World) {
+        w.k.complete_blocked_waiter_delivery_split(
+            CPU0,
+            RECEIVER,
+            w.eidx,
+            Some(ThreadId(RECEIVER)),
+            crate::kernel::boot::BlockedRecvDeliveryResult::RECV_V2,
+        )
+        .expect("completion");
+    }
+
+    struct Prepared {
+        msg: Message,
+        slot: usize,
+        generation: u64,
+        reply_object: CapObject,
+        cap: CapId,
+        handle: u64,
+    }
+
+    /// The lane's preparation, (R) (M) (P) (S) (F), through the production owners: an unbound
+    /// reply record, the caller's `Reply` cap, its persistence, the unbound envelope, the frame.
+    fn prepare(w: &World, payload: &[u8]) -> Prepared {
+        let cnode = w.k.task_cnode_split(CALLER).expect("cnode");
+        let (slot, generation) =
+            w.k.reserve_reply_record_split(ThreadId(CALLER), w.caller_asid, w.endpoint, None, None)
+                .expect("record");
+        let reply_object = CapObject::Reply {
+            index: slot,
+            generation,
+        };
+        let cap =
+            w.k.mint_capability_with_memory_ref_split(
+                cnode,
+                Capability::new(reply_object, CapRights::SEND),
+            )
+            .expect("mint");
+        assert!(w.k.persist_reply_caller_cap_split(slot, generation, cap));
+        let stashed =
+            w.k.stash_transfer_envelope_split(
+                ThreadId(CALLER),
+                cap,
+                CapObject::Endpoint {
+                    index: w.eidx,
+                    generation: w.egen,
+                },
+                None,
+                None,
+            )
+            .expect("stash");
+        let msg = crate::kernel::syscall::ipc_abi::frame_call_request_message(
+            CALLER,
+            payload,
+            stashed.handle,
+        )
+        .expect("frame");
+        Prepared {
+            msg,
+            slot,
+            generation,
+            reply_object,
+            cap,
+            handle: stashed.handle,
+        }
+    }
+
+    /// The caller's compensation, in the lane's order (`unwind_all`).
+    fn unwind(w: &World, p: &Prepared) {
+        let cnode = w.k.task_cnode_split(CALLER).expect("cnode");
+        let _ =
+            w.k.take_transfer_envelope_facts_split(p.handle, w.eidx, ThreadId(CALLER));
+        w.k.rollback_minted_cap_split(cnode, p.cap, p.reply_object);
+        assert!(w.k.free_reserved_reply_record_split(p.slot, p.generation));
+    }
+
+    /// The receiver's side of one accepted request: the envelope is consumed exactly once, and
+    /// the reply authority it carried is then settled (the caller's cap and the record released),
+    /// so a cycle leaves nothing behind.
+    fn consume_and_settle(w: &World, p: &Prepared) {
+        let facts =
+            w.k.take_transfer_envelope_facts_split(p.handle, w.eidx, ThreadId(RECEIVER))
+                .expect("the receiver consumes the envelope");
+        assert_eq!(
+            facts.source_object, p.reply_object,
+            "carrying this request's reply"
+        );
+        assert!(
+            w.k.take_transfer_envelope_facts_split(p.handle, w.eidx, ThreadId(RECEIVER))
+                .is_none(),
+            "exactly once"
+        );
+        let cnode = w.k.task_cnode_split(CALLER).expect("cnode");
+        w.k.rollback_minted_cap_split(cnode, p.cap, p.reply_object);
+        assert!(w.k.free_reserved_reply_record_split(p.slot, p.generation));
+    }
+
+    /// (live reply records, live envelopes, queued messages, receiver waiter present)
+    fn counts(w: &World) -> (usize, usize, usize, bool) {
+        w.k.with_ipc_split_mut(|ipc| {
+            (
+                ipc.reply_caps.iter().filter(|r| r.is_some()).count(),
+                ipc.transfer_envelopes
+                    .iter()
+                    .filter(|e| e.is_some())
+                    .count(),
+                ipc.endpoints[w.eidx]
+                    .as_ref()
+                    .map_or(0, |e| crate::kernel::boot::kernel_ref(e).queued()),
+                ipc.endpoint_waiter_present(w.eidx),
+            )
+        })
+    }
+
+    fn receive(w: &World) -> Option<Message> {
+        match w.k.ipc_try_recv_queued_with_cap_transfer_split(w.eidx) {
+            IpcEndpointRecvResult::Received(m) => Some(m),
+            IpcEndpointRecvResult::ReceivedWithSenderWake(m, _) => Some(m),
+            IpcEndpointRecvResult::Ineligible(_) => None,
+        }
+    }
+
+    fn receiver(w: &World) -> (TaskStatus, bool, Option<u64>) {
+        w.k.with(|s| {
+            s.with_tcb_mut(RECEIVER, |t| {
+                (
+                    t.status,
+                    t.blocked_recv_state.is_some(),
+                    t.pending_syscall_completion.map(|c| c.result),
+                )
+            })
+        })
+        .expect("receiver tcb")
+    }
+
+    /// **The Z2 interleaving, directed.** A delivery claims the blocked receiver (takes its
+    /// receive state) and has not yet completed; the caller's admission read therefore sees a
+    /// waiter it cannot deliver to and takes the queued path; its publication finds the record
+    /// still there. The recheck identifies the state — record present, receiver still
+    /// `Blocked(EndpointReceive)`, its receive state gone — and the settlement enqueues without
+    /// touching the claimed receiver. After the competing delivery completes, the receiver's
+    /// next receive takes the request exactly once.
+    #[test]
+    fn vr1_f2_a_claimed_receiver_is_settled_by_enqueue_and_received_once() {
+        let w = world();
+        let base = counts(&w);
+        let record = block_receiver(&w);
+        assert!(
+            w.k.claim_blocked_recv_state_split(RECEIVER).is_some(),
+            "the competing claim"
+        );
+
+        // (A) — the lane's admission read: a waiter, but not a deliverable one.
+        assert!(matches!(
+            w.k.endpoint_send_admission_split_read(w.eidx),
+            EndpointSendAdmission::ReceiverWaiter(r) if r == record.receiver
+        ));
+        assert!(!w.k.is_task_recv_v2_blocked_split_read(RECEIVER));
+
+        let p = prepare(&w, b"read 4096 @ cursor");
+        assert_eq!(
+            w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+            QueuedRequestOutcome::WaiterAppeared,
+            "the first publication loses to the claimed receiver's record"
+        );
+        // The admission state, identified.
+        assert_eq!(
+            w.k.with_ipc_split_mut(|ipc| ipc.endpoint_waiter_record(w.eidx)),
+            Some(record)
+        );
+        assert_eq!(
+            receiver(&w),
+            (
+                TaskStatus::Blocked(WaitReason::EndpointReceive(w.recv_cap)),
+                false,
+                None
+            ),
+            "blocked in the receive, its state claimed: the delivery owns it"
+        );
+
+        assert_eq!(
+            w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+            S::Enqueued {
+                found: F::ReceiverNotClaimable,
+                woken: None
+            },
+            "settled by enqueue — the pre-repair lane answered WouldBlock here"
+        );
+        assert_eq!(
+            w.k.with_ipc_split_mut(|ipc| ipc.endpoint_waiter_record(w.eidx)),
+            Some(record),
+            "the claimed receiver's record is left to the delivery that owns it"
+        );
+        assert_eq!(counts(&w), (base.0 + 1, base.1 + 1, 1, true));
+        assert_eq!(
+            receive(&w),
+            None,
+            "nothing is taken while the receiver is still the waiter"
+        );
+
+        complete_competing_delivery(&w);
+        assert_eq!(receiver(&w).0, TaskStatus::Runnable);
+        assert_eq!(receive(&w), Some(p.msg), "one delivery");
+        assert_eq!(receive(&w), None, "and only one");
+        consume_and_settle(&w, &p);
+        assert_eq!(counts(&w), base, "every record and envelope returned");
+    }
+
+    /// **The waiter disappears before the recheck** (the first Z2 refusal): the competing
+    /// delivery completes between the publication and the settlement. Settled by enqueue.
+    #[test]
+    fn vr1_f2_a_waiter_gone_before_the_recheck_is_settled_by_enqueue() {
+        let w = world();
+        let base = counts(&w);
+        let _record = block_receiver(&w);
+        assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+        let p = prepare(&w, b"statx /ram/f0");
+        assert_eq!(
+            w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+            QueuedRequestOutcome::WaiterAppeared
+        );
+        complete_competing_delivery(&w);
+        assert_eq!(
+            w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+            S::Enqueued {
+                found: F::WaiterGone,
+                woken: None
+            }
+        );
+        assert_eq!(receive(&w), Some(p.msg));
+        assert_eq!(receive(&w), None);
+        consume_and_settle(&w, &p);
+        assert_eq!(counts(&w), base);
+    }
+
+    /// **The receiver changes state the other way**: not yet blocked at the admission read,
+    /// blocked (and unclaimed) by the recheck. The settlement claims that exact receive itself —
+    /// state taken, `WouldBlock` published, record removed — and enqueues; the wake makes it
+    /// runnable, and its runtime's next receive takes the request once. No second delivery can
+    /// claim the receive in between: its state is already gone.
+    #[test]
+    fn vr1_f2_a_receiver_blocked_by_the_recheck_is_claimed_woken_and_receives_once() {
+        let w = world();
+        let base = counts(&w);
+        assert_eq!(
+            w.k.endpoint_send_admission_split_read(w.eidx),
+            EndpointSendAdmission::NoWaiters,
+            "the admission read sees nobody"
+        );
+        let p = prepare(&w, b"open /ram/f1");
+        let record = block_receiver(&w);
+        assert_eq!(
+            w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+            QueuedRequestOutcome::WaiterAppeared
+        );
+        assert_eq!(
+            w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+            S::Enqueued {
+                found: F::ReceiverBlocked,
+                woken: Some(record.receiver)
+            }
+        );
+        assert_eq!(
+            receiver(&w),
+            (
+                TaskStatus::Blocked(WaitReason::EndpointReceive(w.recv_cap)),
+                false,
+                Some(crate::kernel::syscall::SyscallError::WouldBlock.code() as u64)
+            ),
+            "claimed here: told to receive again, its state gone"
+        );
+        assert!(
+            w.k.claim_blocked_recv_state_split(RECEIVER).is_none(),
+            "so no delivery can claim it a second time"
+        );
+        assert!(!counts(&w).3, "its record removed");
+        let queued_before = w.k.with(|s| s.runnable_count_on_cpu(CPU0));
+        w.k.wake_taken_endpoint_waiter_split(CPU0, record.receiver)
+            .expect("wake");
+        assert_eq!(receiver(&w).0, TaskStatus::Runnable);
+        assert_eq!(
+            w.k.with(|s| s.runnable_count_on_cpu(CPU0)),
+            queued_before + 1,
+            "placed once"
+        );
+        assert_eq!(receive(&w), Some(p.msg));
+        assert_eq!(receive(&w), None);
+        consume_and_settle(&w, &p);
+        assert_eq!(counts(&w), base);
+    }
+
+    /// **An older sender keeps its place.** With a sender already waiting, the settlement
+    /// enqueues nothing and answers `BehindSenders`; the request parks through the production
+    /// blocking-send commit carrying its envelope and reply authority, and the receiver drains
+    /// the older sender first, then this one.
+    #[test]
+    fn vr1_f2_an_older_sender_keeps_its_place() {
+        let w = world();
+        let older = Message::new(7, b"older").expect("older");
+        w.k.with(|s| s.register_task(OLDER_SENDER).expect("older sender"));
+        w.k.with_ipc_split_mut(|ipc| {
+            ipc.endpoint_sender_waiters[w.eidx][0] = Some(SenderWaiter {
+                tid: ThreadId(OLDER_SENDER),
+                msg: older,
+                asid: Some(Asid(0)),
+                send_generation: 1,
+            });
+        });
+        let p = prepare(&w, b"close fd 4");
+        assert_eq!(
+            w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+            QueuedRequestOutcome::WaiterAppeared
+        );
+        assert_eq!(
+            w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+            S::BehindSenders
+        );
+        assert_eq!(counts(&w).2, 0, "nothing jumped the queue");
+        let snap = crate::kernel::dispatch_post_work::BlockingSendCommitSnapshot {
+            cpu: CPU0,
+            sender_tid: CALLER,
+            sender_asid: w.caller_asid,
+            endpoint_idx: w.eidx,
+            endpoint_generation: w.egen,
+            send_cap: CapId(0),
+            msg: p.msg,
+            deadline: None,
+            transfer_envelope: None,
+            reply_authority: None,
+        };
+        let committed = w.k.commit_blocking_send_split(&snap);
+        assert!(
+            matches!(
+                committed,
+                crate::runtime::BlockingSendCommitOutcome::Committed { .. }
+            ),
+            "{committed:?}"
+        );
+        // The receive path's authoritative take, which settles the sender-waiter queue.
+        let take = || {
+            w.k.with_ipc_split_mut(|ipc| {
+                match crate::kernel::boot::ipc_state::endpoint_take_with_refill_locked(ipc, w.eidx)
+                {
+                    crate::kernel::boot::EndpointTakeOutcome::Took { msg, wake } => {
+                        Some((msg, wake.map(|t| t.tid.0)))
+                    }
+                    _ => None,
+                }
+            })
+        };
+        assert_eq!(
+            take(),
+            Some((older, Some(OLDER_SENDER))),
+            "the older sender first"
+        );
+        assert_eq!(
+            take(),
+            Some((p.msg, Some(CALLER))),
+            "then this request, its sender woken"
+        );
+        assert_eq!(take(), None);
+        consume_and_settle(&w, &p);
+    }
+
+    /// **A full queue parks** (the blocking origin, as on the first publication) instead of
+    /// refusing, and adds nothing.
+    #[test]
+    fn vr1_f2_a_full_queue_is_the_blocking_origin_not_a_refusal() {
+        let w = world();
+        let filler = Message::new(3, b"fill").expect("fill");
+        let mut queued = 0;
+        while w
+            .k
+            .enqueue_request_if_no_waiter_split(w.eidx, w.egen, filler)
+            == QueuedRequestOutcome::Enqueued
+        {
+            queued += 1;
+            assert!(queued < 4096);
+        }
+        let p = prepare(&w, b"read");
+        assert_eq!(
+            w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+            S::QueueFull {
+                found: F::WaiterGone
+            }
+        );
+        assert_eq!(counts(&w).2, queued, "nothing added");
+        unwind(&w, &p);
+    }
+
+    /// **Legitimate refusals are preserved, and roll back.** A request prepared against an
+    /// endpoint incarnation that was destroyed and reissued is refused by name, nothing is
+    /// enqueued into the stranger's queue, the claimed receiver is untouched, and the lane's
+    /// compensation returns all three resources.
+    #[test]
+    fn vr1_f2_a_stale_endpoint_generation_is_refused_and_rolls_back() {
+        let w = world();
+        let base = counts(&w);
+        let p = prepare(&w, b"statx");
+        w.k.with(|s| {
+            s.with_ipc_state_mut(|ipc| {
+                ipc.endpoints[w.eidx] = None;
+                ipc.endpoint_generations[w.eidx] = ipc.endpoint_generations[w.eidx].wrapping_add(1);
+            });
+        });
+        let (reused, _send, _recv) = w.k.with(|s| s.create_endpoint(8).expect("reissue"));
+        assert_eq!(reused, w.eidx);
+        let live =
+            w.k.with_ipc_split_mut(|ipc| ipc.endpoint_generations[w.eidx]);
+        assert_eq!(
+            w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+            S::EndpointIncarnationChanged {
+                expected: w.egen,
+                observed: Some(live)
+            }
+        );
+        assert_eq!(counts(&w).2, 0, "nothing enqueued");
+        unwind(&w, &p);
+        let cnode = w.k.task_cnode_split(CALLER).expect("cnode");
+        assert!(w.k.with(|s| s.capability_for_cnode_local(cnode, p.cap).is_none()));
+        assert_eq!(counts(&w), base, "all three resources returned");
+    }
+
+    /// **Repeated cycles leave nothing behind.** Sixty requests, cycling through every state the
+    /// recheck can find — claimed receiver, waiter gone, receiver blocked again — each received
+    /// exactly once and settled. Records, envelopes, queue and waiter return to the baseline, and
+    /// the caller holds no `Reply` capability.
+    #[test]
+    fn vr1_f2_repeated_cycles_return_every_record_envelope_and_capability() {
+        let w = world();
+        let base = counts(&w);
+        let mut caps = Vec::new();
+        for i in 0..60u32 {
+            let payload = i.to_le_bytes();
+            match i % 3 {
+                0 => {
+                    let _r = block_receiver(&w);
+                    assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+                    let p = prepare(&w, &payload);
+                    assert_eq!(
+                        w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+                        QueuedRequestOutcome::WaiterAppeared
+                    );
+                    assert!(matches!(
+                        w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+                        S::Enqueued {
+                            found: F::ReceiverNotClaimable,
+                            woken: None
+                        }
+                    ));
+                    complete_competing_delivery(&w);
+                    assert_eq!(receive(&w), Some(p.msg));
+                    consume_and_settle(&w, &p);
+                    caps.push(p.cap);
+                }
+                1 => {
+                    let _r = block_receiver(&w);
+                    assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+                    let p = prepare(&w, &payload);
+                    assert_eq!(
+                        w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+                        QueuedRequestOutcome::WaiterAppeared
+                    );
+                    complete_competing_delivery(&w);
+                    assert!(matches!(
+                        w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+                        S::Enqueued {
+                            found: F::WaiterGone,
+                            woken: None
+                        }
+                    ));
+                    assert_eq!(receive(&w), Some(p.msg));
+                    consume_and_settle(&w, &p);
+                    caps.push(p.cap);
+                }
+                _ => {
+                    let p = prepare(&w, &payload);
+                    let r = block_receiver(&w);
+                    assert_eq!(
+                        w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
+                        QueuedRequestOutcome::WaiterAppeared
+                    );
+                    assert!(matches!(
+                        w.k.settle_request_after_waiter_appeared_split(w.eidx, w.egen, p.msg),
+                        S::Enqueued {
+                            found: F::ReceiverBlocked,
+                            woken: Some(_)
+                        }
+                    ));
+                    w.k.wake_taken_endpoint_waiter_split(CPU0, r.receiver)
+                        .expect("wake");
+                    assert_eq!(receive(&w), Some(p.msg));
+                    consume_and_settle(&w, &p);
+                    caps.push(p.cap);
+                }
+            }
+            assert_eq!(receive(&w), None, "cycle {i}: exactly one delivery");
+            assert_eq!(counts(&w), base, "cycle {i}: nothing left behind");
+        }
+        let cnode = w.k.task_cnode_split(CALLER).expect("cnode");
+        for cap in caps {
+            assert!(w.k.with(|s| s.capability_for_cnode_local(cnode, cap).is_none()));
+        }
+    }
+
+    /// **A lost delivery claim consumes nothing.** The claim is the first thing the delivery
+    /// producer takes; once another delivery has it, a second claim finds nothing — which is
+    /// what lets NR 6's delivery arm hand the request to the queued path with all three
+    /// resources returned rather than refusing it.
+    #[test]
+    fn vr1_f2_a_second_claim_on_one_receive_finds_nothing() {
+        let w = world();
+        let _r = block_receiver(&w);
+        assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+        assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_none());
+        assert_eq!(
+            receiver(&w).0,
+            TaskStatus::Blocked(WaitReason::EndpointReceive(w.recv_cap)),
+            "and the second claim changed nothing"
+        );
+    }
+
+    fn lane_body(src: &str) -> &str {
+        let body = src
+            .split("fn try_split_ipccall_queued_into_frame(")
+            .nth(1)
+            .expect("the queued lane");
+        &body[..body.find("\n}\n").expect("its end")]
+    }
+
+    /// From source: the lane answers `waiter_ordering` only under the negative control, a lost
+    /// delivery claim falls through to the queued path, and the old wrapper keeps NR 1's
+    /// contract (`InvalidArgs`).
+    #[test]
+    fn vr1_f2_the_lane_refuses_waiter_ordering_only_under_the_control() {
+        let split = include_str!("../syscall_split.rs");
+        let lane = lane_body(split);
+        let refusal = "refuse(frame, SyscallError::WouldBlock, \"waiter_ordering\")";
+        assert_eq!(lane.matches(refusal).count(), 1);
+        let at = lane.find(refusal).expect("refusal");
+        let arm_start = lane[..at]
+            .rfind("S::OriginalRefuse(found)")
+            .expect("inside the control's arm");
+        assert!(
+            lane[..arm_start]
+                .trim_end()
+                .ends_with("#[cfg(feature = \"nc-nr6-waiter-refuse\")]")
+        );
+        assert!(lane.contains("Err(Nr6DeliveryClaimLost) => {}"));
+        assert!(lane.contains("shared.settle_request_after_waiter_appeared_split("));
+        let runtime = include_str!("../../runtime.rs");
+        assert!(runtime.contains(
+            "ReplyCapDeliveryProduced::ClaimLost => {\n                Err(crate::kernel::syscall::SyscallError::InvalidArgs)"
+        ));
     }
 }
