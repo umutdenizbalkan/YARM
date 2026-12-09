@@ -17,3 +17,6 @@ H4_crate_user_rt rc=0 secs=2 free=50G
 preserve after: H4_crate_user_rt rc=0 pushed=1 head=8e073ec
 === H7_slot_stress_user_rt [79951f58e543 porcelain=0]: bash /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/vr1r_slot_stress.sh yarm-user-rt yarm_user_rt startup 3 500 (start 07:16:52)
 H7_slot_stress_user_rt rc=0 secs=28 free=50G
+preserve after: H7_slot_stress_user_rt rc=0 pushed=1 head=8ca05d8
+=== H7_slot_stress_fs_servers [79951f58e543 porcelain=0]: bash /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/vr1r_slot_stress.sh yarm-fs-servers yarm_fs_servers build_runtime_backend 4 500 (start 07:17:22)
+H7_slot_stress_fs_servers rc=0 secs=6 free=49G
