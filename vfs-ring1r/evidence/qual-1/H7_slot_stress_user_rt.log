@@ -1,0 +1,3 @@
+binary /tmp/claude-0/s/237139476283/scratchpad/vr1r-q/target/debug/build/yarm-user-rt/1ab9ea409be7849a/out/yarm_user_rt-1ab9ea409be7849a sha256 96a20ca4bd887a1899518c6dfb2a6f3d0428ae39758e8512f31ae44d3992e9a6
+filter=startup tests=5 threads=3 runs=500
+SLOT_STRESS pkg=yarm-user-rt filter=startup tests=5 runs=500 failed=0
