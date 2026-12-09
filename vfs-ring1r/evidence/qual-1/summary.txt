@@ -131,3 +131,6 @@ G2_doc_enforcement_abi rc=0 secs=1 free=44G
 preserve after: G2_doc_enforcement_abi rc=0 pushed=1 head=978a98e
 === G3_proc_vfs_codec_freeze [79951f58e543 porcelain=0]: bash scripts/check-proc-vfs-codec-freeze.sh (start 07:22:55)
 G3_proc_vfs_codec_freeze rc=0 secs=0 free=44G
+preserve after: G3_proc_vfs_codec_freeze rc=0 pushed=1 head=e126dfd
+=== G4_service_arch_boundary [79951f58e543 porcelain=0]: bash scripts/check-service-arch-boundary.sh (start 07:22:57)
+G4_service_arch_boundary rc=0 secs=0 free=44G
