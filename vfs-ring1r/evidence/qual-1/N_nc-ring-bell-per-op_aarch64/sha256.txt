@@ -1,0 +1,3 @@
+bb9c4c6f83b8ea6629287f06bb1c0e6f8f7df28d406708168f6a2597476c9204  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-ring-bell-per-op_aarch64/boot.log
+6bffaddc2e6b59a75ee4e3e661700988504f1c641cdf9777f46dd661124874ea  build-aarch64/yarm-aarch64.bin
+84fec284ce79e0a82d5ced397f92516e37f8c9f3ceddcba56dcaf87bbc6596a9  build-aarch64/initramfs-core.cpio

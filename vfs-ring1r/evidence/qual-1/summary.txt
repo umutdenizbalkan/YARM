@@ -239,3 +239,6 @@ N_nc-ring-drop-cqe_strict_smp2_aarch64 rc=0 secs=81 free=40G
 preserve after: N_nc-ring-drop-cqe_strict_smp2_aarch64 rc=0 pushed=1 head=bcfed79
 === N_nc-ring-dup-cqe_strict_smp2_aarch64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-ring-dup-cqe_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-ring-dup-cqe (start 10:21:24)
 N_nc-ring-dup-cqe_strict_smp2_aarch64 rc=0 secs=67 free=40G
+preserve after: N_nc-ring-dup-cqe_strict_smp2_aarch64 rc=0 pushed=1 head=4cedea2
+=== N_nc-ring-bell-per-op_strict_smp2_aarch64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-ring-bell-per-op_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-ring-bell-per-op (start 10:22:39)
+N_nc-ring-bell-per-op_strict_smp2_aarch64 rc=0 secs=68 free=40G
