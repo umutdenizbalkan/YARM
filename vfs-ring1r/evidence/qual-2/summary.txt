@@ -131,3 +131,6 @@ H6_grader_self_test_mount rc=0 secs=0 free=35G
 preserve after: H6_grader_self_test_mount rc=0 pushed=1 head=7373132
 === H6_grader_self_test_correct [058bcbc7e43b porcelain=0]: python3 -I scripts/grade-vfs-correct-witness.py --self-test (start 18:40:35)
 H6_grader_self_test_correct rc=0 secs=0 free=35G
+preserve after: H6_grader_self_test_correct rc=0 pushed=1 head=5dcf338
+=== G1_contract_gate [058bcbc7e43b porcelain=0]: bash scripts/check-current-contracts.sh (start 18:40:37)
+G1_contract_gate rc=0 secs=3 free=35G
