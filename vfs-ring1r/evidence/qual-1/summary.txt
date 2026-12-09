@@ -284,3 +284,6 @@ B_core_riscv64 rc=0 secs=65 free=39G
 preserve after: B_core_riscv64 rc=0 pushed=1 head=e80a028
 === S_core_strict_smp2_riscv64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-riscv64/yarm-riscv64.bin INITRAMFS_IMAGE=build-riscv64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_riscv64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_riscv64.smoke.log TIMEOUT_SECS=900 scripts/qemu-riscv64-core-smoke.sh (start 11:24:40)
 S_core_strict_smp2_riscv64 rc=0 secs=910 free=39G
+preserve after: S_core_strict_smp2_riscv64 rc=0 pushed=1 head=9db0d2f
+=== S_core_identity_riscv64 [79951f58e543 porcelain=0]: bash -c sha256sum build-riscv64/yarm-riscv64.bin build-riscv64/initramfs-core.cpio /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_riscv64.boot.log* (start 11:40:02)
+S_core_identity_riscv64 rc=0 secs=0 free=39G
