@@ -134,3 +134,6 @@ G3_proc_vfs_codec_freeze rc=0 secs=0 free=44G
 preserve after: G3_proc_vfs_codec_freeze rc=0 pushed=1 head=e126dfd
 === G4_service_arch_boundary [79951f58e543 porcelain=0]: bash scripts/check-service-arch-boundary.sh (start 07:22:57)
 G4_service_arch_boundary rc=0 secs=0 free=44G
+preserve after: G4_service_arch_boundary rc=0 pushed=1 head=93bcff7
+=== G5_service_domain_ownership [79951f58e543 porcelain=0]: bash scripts/check-service-domain-ownership.sh (start 07:22:59)
+G5_service_domain_ownership rc=0 secs=0 free=44G
