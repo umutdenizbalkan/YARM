@@ -287,3 +287,6 @@ S_core_strict_smp2_riscv64 rc=0 secs=910 free=39G
 preserve after: S_core_strict_smp2_riscv64 rc=0 pushed=1 head=9db0d2f
 === S_core_identity_riscv64 [79951f58e543 porcelain=0]: bash -c sha256sum build-riscv64/yarm-riscv64.bin build-riscv64/initramfs-core.cpio /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_riscv64.boot.log* (start 11:40:02)
 S_core_identity_riscv64 rc=0 secs=0 free=39G
+preserve after: S_core_identity_riscv64 rc=0 pushed=1 head=1eb73bd
+=== R1_quiet_strict_smp2_riscv64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/R1_quiet_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 ring-quiet (start 11:40:10)
+R1_quiet_strict_smp2_riscv64 rc=0 secs=82 free=39G
