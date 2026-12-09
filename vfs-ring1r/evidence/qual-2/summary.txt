@@ -182,3 +182,6 @@ R3_quiet_strict_smp2_x86_64 rc=0 secs=67 free=35G
 preserve after: R3_quiet_strict_smp2_x86_64 rc=0 pushed=1 head=51b50a7
 === N_nc-ring-lost-wake_strict_smp2_x86_64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2/N_nc-ring-lost-wake_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-ring-lost-wake (start 19:17:38)
 N_nc-ring-lost-wake_strict_smp2_x86_64 rc=0 secs=76 free=35G
+preserve after: N_nc-ring-lost-wake_strict_smp2_x86_64 rc=0 pushed=1 head=eda87ec
+=== N_nc-ring-drop-cqe_strict_smp2_x86_64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2/N_nc-ring-drop-cqe_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-ring-drop-cqe (start 19:18:56)
+N_nc-ring-drop-cqe_strict_smp2_x86_64 rc=0 secs=84 free=35G
