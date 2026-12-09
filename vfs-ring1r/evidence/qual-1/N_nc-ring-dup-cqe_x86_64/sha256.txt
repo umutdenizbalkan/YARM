@@ -1,0 +1,3 @@
+bc9b508c755703c22ee24a01edebc5866afedc58df14b63a4c4c67d7ba03dc6c  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-ring-dup-cqe_x86_64/boot.log
+bdd37819a1a2b758638e6dc2c5fbffce7b1e342aa35b56238911037e697cad57  build-x86_64/kernel_boot.elf
+6852542000aa29154c7505b9a2ff7ac92454861c388576d3278b57484edb0a3c  build-x86_64/initramfs-core.cpio
