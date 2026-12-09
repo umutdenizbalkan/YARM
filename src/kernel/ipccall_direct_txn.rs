@@ -264,6 +264,7 @@ impl SharedKernel {
     /// | 11 | record `Reserved → Available` | `cancel_direct_reply_record_split` |
     /// | 6/7 | provisional server-local reply cap | `sr_revoke_split` |
     /// | 10 | server `Blocked → Runnable` | `sr_uncommit_blocked_receiver_split` |
+    /// | 4c | the receive claimed (F3) | `restore_claimed_receive_split` |
     /// | 9 | endpoint waiter claimed | `sr_restore_endpoint_waiter_split` |
     ///
     /// Order matters twice. The record and cap go first, so no reply authority is reachable at
@@ -289,6 +290,7 @@ impl SharedKernel {
         &self,
         ack: &BlockedServerAck,
         claim: &crate::runtime::WaiterClaim,
+        claimed: Option<&crate::kernel::boot::ClaimedReceive>,
         server_recv_cap: Option<CapId>,
         server_reply_deadline: Option<crate::kernel::deadline_token::DeadlineTokenHandle>,
         server_cnode: crate::kernel::capabilities::CNodeId,
@@ -321,6 +323,11 @@ impl SharedKernel {
         ) {
             let _ = self.sr_cancel_endpoint_waiter_claim_split(claim);
             return false;
+        }
+        // F3 — the receive is `Blocked` again: return its claimed state BEFORE its waiter is
+        // republished, so no delivery can find the waiter while the receive is unclaimable.
+        if let Some(claimed) = claimed {
+            let _ = self.restore_claimed_receive_split(claimed);
         }
         // A successful restore settles the claim itself (`Claimed → Available`, waiter
         // republished as the SAME incarnation). A failed one leaves it live, so cancel it.
@@ -453,6 +460,78 @@ impl SharedKernel {
             }
         }
 
+        // (4c) F3 — CLAIM THE RECEIVE, before the first mutation. The acknowledgement lease says
+        // which server this request may go to; it is not the receive's owner. Every delivery
+        // into a blocked receive owns it through ONE token — its `blocked_recv_state`, taken for
+        // the exact receive this endpoint's waiter record names, at its wait generation — and
+        // this route now takes that same token. Losing it (another delivery owns the receive)
+        // is a decline before any mutation: the request follows normal endpoint admission (the
+        // queued lane), never a second delivery into the same buffers.
+        #[cfg(not(feature = "nc-f3-direct-unclaimed"))]
+        let claimed = {
+            let Some(claimed) = self.claim_endpoint_receive_split(
+                ack.endpoint_index,
+                Some(ack.endpoint_generation),
+                ack.server.tid.0,
+                Some(ack.server.asid),
+            ) else {
+                crate::yarm_log!(
+                    "IPCCALL_DIRECT_RECEIVE_CLAIM_LOST server_tid={} endpoint={} result=admit",
+                    ack.server.tid.0,
+                    ack.endpoint_index
+                );
+                self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
+                return Err(IpcCallDirectError::WouldBlock);
+            };
+            // The acknowledgement and this claim name the same receive: the acknowledgement is
+            // published by that receive's own blocking phase and released with its waiter record,
+            // and the claim is exact to the record's wait generation.
+            Some(claimed)
+        };
+        // NEGATIVE CONTROL (`nc-f3-direct-unclaimed`): the pre-F3 route, which never claims the
+        // receive it writes into.
+        #[cfg(feature = "nc-f3-direct-unclaimed")]
+        let claimed: Option<crate::kernel::boot::ClaimedReceive> = None;
+
+        let result = self.ipc_call_direct_request_txn_claimed(
+            snapshot,
+            ack,
+            lease,
+            lease_commit_seq,
+            reply_endpoint,
+            claimed.as_ref(),
+        );
+        // F3 — an undelivered claim goes back, exactly and only while it is still that receive
+        // (a rollback that already returned it, or a receive that moved on, makes this a no-op).
+        if result.is_err()
+            && let Some(claimed) = &claimed
+        {
+            let _ = self.restore_claimed_receive_split(claimed);
+            // A sender that met this receive while it was claimed queued its message and left the
+            // wake to this route (`wake_waiter_for_endpoint_split`). The receive did not take this
+            // request, so it is woken now — exactly as that sender would have woken it — and its
+            // next receive takes the queued message first, before this request is admitted behind
+            // it. A no-op unless the receive is blocked again with its state and its record.
+            if self.endpoint_has_queued_split_read(ack.endpoint_index) {
+                let _ = self
+                    .wake_waiter_for_endpoint_split(self.executing_cpu_split(), ack.endpoint_index);
+            }
+        }
+        result
+    }
+
+    /// The direct request transaction from (4b) on, for a receive this route has claimed
+    /// (`claimed`; `None` only in the `nc-f3-direct-unclaimed` control).
+    #[allow(clippy::too_many_arguments)]
+    fn ipc_call_direct_request_txn_claimed(
+        &self,
+        snapshot: &IpcCallDirectSnapshot,
+        ack: &BlockedServerAck,
+        lease: &mut AckLease,
+        lease_commit_seq: u64,
+        reply_endpoint: CapObject,
+        claimed: Option<&crate::kernel::boot::ClaimedReceive>,
+    ) -> Result<IpcCallDirectSuccess, IpcCallDirectError> {
         // (4b) Stage 200D-1: RESERVE reverse-link capacity BEFORE anything becomes
         // externally visible. The record slot below is `Reserved` (not invokable), but
         // failing the link registration only at step (11b) would mean the record had
@@ -634,6 +713,7 @@ impl SharedKernel {
                     let restored = self.rollback_direct_request_after_commit(
                         ack,
                         &claim,
+                        claimed,
                         server_recv_cap,
                         server_reply_deadline,
                         server_cnode,
@@ -716,6 +796,7 @@ impl SharedKernel {
                     let restored = self.rollback_direct_request_after_commit(
                         ack,
                         &claim,
+                        claimed,
                         server_recv_cap,
                         server_reply_deadline,
                         server_cnode,

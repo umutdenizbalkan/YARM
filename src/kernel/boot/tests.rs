@@ -71896,6 +71896,9 @@ mod stage198e3b2b_drain_switch {
         s.with_tcb_mut(2, |tcb| {
             tcb.status = TaskStatus::Blocked(WaitReason::EndpointReceive(recv_cap_t2));
             tcb.user_context.user_gprs[0] = 0xDEAD; // sentinel: finalize must clear it to 0
+            // F3: the receive's generation is the one the waiter record below names (the
+            // production phase B sets both together).
+            tcb.blocked_recv_generation = 1;
             tcb.blocked_recv_state = Some(crate::kernel::task::BlockedRecvState {
                 recv_cap: recv_cap_t2,
                 payload_user_ptr: MAP_VA as usize,
@@ -83214,9 +83217,16 @@ mod stage199a2b2d_direct_request_txn {
             })
         });
         let mut lease = claimed_lease(22);
+        // F3: with no waiter record there is no receive to claim — a decline before ANY
+        // mutation (normal admission follows), not a post-copy `WaiterLost`.
         assert_eq!(
             fx.k.ipc_call_direct_request_txn(&snap, &ack, &mut lease, 22),
-            Err(IpcCallDirectError::WaiterLost)
+            Err(IpcCallDirectError::WouldBlock)
+        );
+        assert!(
+            fx.k.with(|s| s.with_tcb_mut(2, |t| t.blocked_recv_state.is_some()))
+                .unwrap(),
+            "nothing was claimed"
         );
         assert_eq!(live_reply_records(&fx.k), 0, "record/cap reclaimed");
         assert!(
@@ -83244,9 +83254,11 @@ mod stage199a2b2d_direct_request_txn {
             })
         });
         let mut lease = claimed_lease(23);
+        // F3: the record names another receive, so this one is not claimable — a decline before
+        // any mutation, the other waiter untouched.
         assert_eq!(
             fx.k.ipc_call_direct_request_txn(&snap, &ack, &mut lease, 23),
-            Err(IpcCallDirectError::WaiterLost)
+            Err(IpcCallDirectError::WouldBlock)
         );
         assert_eq!(
             fx.k.with(|s| s.with_ipc_state(|ipc| ipc.endpoint_waiter_identity(fx.endpoint_index))),
@@ -86507,7 +86519,7 @@ mod stage199a2c3_matrix_guards {
     fn shared_implementation_is_single_source() {
         const TXN_SRC: &str = include_str!("../ipccall_direct_txn.rs");
         assert_eq!(
-            TXN_SRC.matches("fn ipc_call_direct_request_txn").count(),
+            TXN_SRC.matches("fn ipc_call_direct_request_txn(").count(),
             1,
             "one NR6 request transaction implementation"
         );
@@ -88719,22 +88731,21 @@ mod stage199d_delivery_projection_differential {
             // holds a genuine acknowledgement whose waiter has since departed.
             let (ack, ack_seq) = ipccall_direct_ack::sole_claim().expect("ack published");
             let endpoint_index = ack.endpoint_index;
-            fx.k.with(|s| {
-                s.with_ipc_state_mut(|ipc| {
-                    if let Some(idv) = ipc.endpoint_waiter_identity(endpoint_index) {
-                        ipc.clear_endpoint_waiters_for_identity(idv);
-                    }
-                })
+            // F3: the waiter departs AFTER the transaction has claimed the receive (a waiter that
+            // is already gone leaves nothing to claim — a pristine decline, tested elsewhere). The
+            // race hook runs the removal at exactly that point, through the production owner.
+            let k: *const SharedKernel = &fx.k;
+            crate::kernel::direct_ack_store::race_hook::arm("receive_claimed", move || {
+                // SAFETY: the hook fires synchronously inside the drain below, while `fx` lives.
+                let k = unsafe { &*k };
+                k.with(|s| {
+                    s.with_ipc_state_mut(|ipc| {
+                        if let Some(idv) = ipc.endpoint_waiter_identity(endpoint_index) {
+                            ipc.clear_endpoint_waiters_for_identity(idv);
+                        }
+                    })
+                });
             });
-            // MUTUAL EXCLUSION: the direct edge already resolved this pair, so the removal
-            // released nothing — it only recorded the benign release-after-consume.
-            let store = ipccall_direct_ack::store();
-            assert_eq!(store.release_count(), 0, "consume already took this pair");
-            assert_eq!(
-                store.release_after_consume_count(),
-                1,
-                "the removal observed the direct edge had won"
-            );
             let snapshot = IpcCallDirectSnapshot::build(
                 fx.caller,
                 fx.send_cap_t1,
@@ -88749,6 +88760,15 @@ mod stage199d_delivery_projection_differential {
             };
             let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
             let disposition = classify_direct_request_outcome(&outcome);
+            // MUTUAL EXCLUSION: the direct edge already resolved this pair, so the removal
+            // released nothing — it only recorded the benign release-after-consume.
+            let store = ipccall_direct_ack::store();
+            assert_eq!(store.release_count(), 0, "consume already took this pair");
+            assert_eq!(
+                store.release_after_consume_count(),
+                1,
+                "the removal observed the direct edge had won"
+            );
             assert_eq!(outcome, Err(IpcCallDirectError::WaiterLost));
             assert_eq!(
                 disposition,
@@ -115632,7 +115652,8 @@ mod stage199d_remote_wake_authority {
         // (a) Inside the transaction, the enqueue precedes constructing the success value — so a
         //     success cannot exist before the wake is committed.
         let txn_body = code_only(
-            TXN.split("fn ipc_call_direct_request_txn(")
+            // F3: the enqueue and the success value live in the claimed half of the transaction.
+            TXN.split("fn ipc_call_direct_request_txn_claimed(")
                 .nth(1)
                 .and_then(|s| s.split("\n    /// ").next())
                 .expect("the request transaction"),
@@ -122731,7 +122752,8 @@ mod stage199d_wa2a_ownership_boundary {
             // (file, fn header, claim sites, settle sites — consume + cancel + restore)
             (
                 "src/kernel/ipccall_direct_txn.rs",
-                "pub(crate) fn ipc_call_direct_request_txn(",
+                // F3: the waiter claim and its settles live in the claimed half.
+                "fn ipc_call_direct_request_txn_claimed(",
                 1,
                 // 1 consume (delivered) + 2 cancel (unreconciled fail-closed, server gone).
                 // The rollback helper's restore/cancel arms live in a separate fn.
@@ -133435,9 +133457,15 @@ mod u3_ordinary_cap_sender_wake {
         // VFS-SESSION1 (VS1-K1): its wake half is `wake_taken_endpoint_waiter_split`, which the
         // queued NR 7 lane also uses for the waiter its commit took; the body is still one.
         let epw = body_of("pub(crate) fn wake_waiter_for_endpoint_split");
+        // F3: the take is rank 3 nested in rank 2, decided together with the claim test — a
+        // receive another delivery has claimed is left to that delivery.
+        let claimed = epw
+            .find("endpoint_receive_claimed_locked(tcbs, &record)")
+            .expect("the claim test");
         let take = epw
-            .find("with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(")
+            .find("ipc.take_endpoint_waiter(endpoint_idx)")
             .expect("rank-3 take");
+        assert!(claimed < take, "a claimed receive is never taken");
         let wake = epw
             .find("self.wake_taken_endpoint_waiter_split(")
             .expect("the taken-waiter wake");
@@ -158182,7 +158210,7 @@ mod stage199gc4_plain_delivery_policy {
 
         // The off-lock producer is the same shape.
         let split_start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(")
             .expect("split producer");
         let split_end = RUNTIME_SRC[split_start..]
             .find("\n    }\n")
@@ -158236,7 +158264,7 @@ mod stage199gc4_plain_delivery_policy {
         // The split producer validates exactly the two ranges the plan named — no more, no
         // fewer, and never a range it computed itself.
         let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(")
             .expect("split producer");
         let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
         let split = &RUNTIME_SRC[start..end];
@@ -158256,14 +158284,15 @@ mod stage199gc4_plain_delivery_policy {
     #[test]
     fn the_split_producer_takes_its_locks_in_rank_order_and_holds_none_across_another() {
         let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(")
             .expect("split producer");
         let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
         let split = &RUNTIME_SRC[start..end];
 
-        // Rank 1 (current CPU) → rank 2 (blocked state + ASID) → rank 5 (validation).
+        // Rank 1 (current CPU) → rank 2 (blocked state + ASID; F3: THE receive claim, with
+        // rank 3 nested inside its owner) → rank 5 (validation).
         let cpu = split.find("current_cpu_split_read()").expect("rank 1");
-        let task = split.find("with_task_tcbs_split_mut(").expect("rank 2");
+        let task = split.find("claim_endpoint_receive_split(").expect("rank 2");
         let vm = split
             .find("validate_user_range_writable_for_asid_split(")
             .expect("rank 5");
@@ -158271,7 +158300,8 @@ mod stage199gc4_plain_delivery_policy {
 
         // Exactly one rank-2 acquisition: the take and the ASID read are one step, so no
         // holder can observe a waiter whose state is taken but whose ASID is unread.
-        assert_eq!(split.matches("with_task_tcbs_split_mut(").count(), 1);
+        assert_eq!(split.matches("claim_endpoint_receive_split(").count(), 1);
+        assert_eq!(split.matches("with_task_tcbs_split_mut(").count(), 0);
 
         // No rank-3 or rank-4 acquisition belongs to this producer at all.
         for forbidden in [
@@ -158436,7 +158466,7 @@ mod stage199gc4_ordinary_cap_delivery_policy {
             (
                 RUNTIME_SRC,
                 "split",
-                "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_split(",
+                "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(",
             ),
         ] {
             let start = src
@@ -158497,7 +158527,7 @@ mod stage199gc4_ordinary_cap_delivery_policy {
     #[test]
     fn the_split_ordinary_cap_producer_mints_nothing_and_ascends_in_rank() {
         let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(")
             .expect("split producer");
         let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
         let body = &RUNTIME_SRC[start..end];
@@ -158517,7 +158547,8 @@ mod stage199gc4_ordinary_cap_delivery_policy {
         // Rank 1 → 2 → (2+4) → 5 → 3 → 5, each acquisition released before the next; assert the
         // first four steps' order and that the envelope consume precedes the meta validation.
         let cpu = body.find("current_cpu_split_read()").expect("rank 1");
-        let task = body.find("with_task_tcbs_split_mut(").expect("rank 2");
+        // F3: rank 2 is THE receive claim (rank 3 nested inside its owner).
+        let task = body.find("claim_endpoint_receive_split(").expect("rank 2");
         let cap = body
             .find("resolve_capability_for_task_split(waiter_tid")
             .expect("rank 2+4");
@@ -158526,8 +158557,10 @@ mod stage199gc4_ordinary_cap_delivery_policy {
             .expect("rank 5");
         assert!(cpu < task && task < cap && cap < payload_vm);
 
-        // Exactly one rank-2 blocked-state acquisition and exactly one envelope consume.
-        assert_eq!(body.matches("with_task_tcbs_split_mut(").count(), 1);
+        // Exactly one rank-2 blocked-state acquisition (F3: THE receive claim) and exactly one
+        // envelope consume.
+        assert_eq!(body.matches("claim_endpoint_receive_split(").count(), 1);
+        assert_eq!(body.matches("with_task_tcbs_split_mut(").count(), 0);
         assert_eq!(
             body.matches("take_transfer_envelope_facts_split(").count(),
             1,
@@ -159000,7 +159033,7 @@ mod stage199gc4_shared_region_delivery_policy {
         let end = SYSCALL_SRC[start..].find("\n}\n").expect("ends") + start;
         assert!(SYSCALL_SRC[start..end].contains("shared_region_live_armed(cpu_idx)"));
         let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_shared_region_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_shared_region_delivery_outcome_split(")
             .expect("split producer");
         let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
         let split = &RUNTIME_SRC[start..end];
@@ -159014,7 +159047,7 @@ mod stage199gc4_shared_region_delivery_policy {
     #[test]
     fn the_split_producer_checks_the_ack_before_mutating_and_consumes_it_after_publishing() {
         let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_shared_region_delivery_split(")
+            .find("pub(crate) fn produce_blocked_waiter_shared_region_delivery_outcome_split(")
             .expect("split producer");
         let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
         let body = &RUNTIME_SRC[start..end];
@@ -159022,8 +159055,9 @@ mod stage199gc4_shared_region_delivery_policy {
         let check = body
             .find("matches_for_delivery(")
             .expect("non-destructive ack check");
+        // F3: the first mutation is THE receive claim.
         let take = body
-            .find("blocked_recv_state.take()")
+            .find("claim_endpoint_receive_split(")
             .expect("first mutation");
         let publish = body
             .find("stash_shared_region_delivery(")
@@ -159471,19 +159505,19 @@ mod stage199gc4_nr1_terminal_edges {
         let body = route_body();
         for (owner, class) in [
             (
-                "produce_blocked_waiter_plain_delivery_split(",
+                "produce_blocked_waiter_plain_delivery_outcome_split(",
                 "plain direct",
             ),
             (
-                "produce_blocked_waiter_reply_cap_delivery_split(",
+                "produce_blocked_waiter_reply_cap_delivery_outcome_split(",
                 "reply-cap direct",
             ),
             (
-                "produce_blocked_waiter_ordinary_cap_delivery_split(",
+                "produce_blocked_waiter_ordinary_cap_delivery_outcome_split(",
                 "ordinary-cap direct",
             ),
             (
-                "produce_blocked_waiter_shared_region_delivery_split(",
+                "produce_blocked_waiter_shared_region_delivery_outcome_split(",
                 "shared-region direct",
             ),
             (
@@ -225169,7 +225203,8 @@ mod vr1_f2_waiter_settlement {
         let base = counts(&w);
         let record = block_receiver(&w);
         assert!(
-            w.k.claim_blocked_recv_state_split(RECEIVER).is_some(),
+            w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                .is_some(),
             "the competing claim"
         );
 
@@ -225236,7 +225271,10 @@ mod vr1_f2_waiter_settlement {
         let w = world();
         let base = counts(&w);
         let _record = block_receiver(&w);
-        assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+        assert!(
+            w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                .is_some()
+        );
         let p = prepare(&w, b"statx /ram/f0");
         assert_eq!(
             w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
@@ -225293,7 +225331,8 @@ mod vr1_f2_waiter_settlement {
             "claimed here: told to receive again, its state gone"
         );
         assert!(
-            w.k.claim_blocked_recv_state_split(RECEIVER).is_none(),
+            w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                .is_none(),
             "so no delivery can claim it a second time"
         );
         assert!(!counts(&w).3, "its record removed");
@@ -225458,7 +225497,10 @@ mod vr1_f2_waiter_settlement {
             match i % 3 {
                 0 => {
                     let _r = block_receiver(&w);
-                    assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+                    assert!(
+                        w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                            .is_some()
+                    );
                     let p = prepare(&w, &payload);
                     assert_eq!(
                         w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
@@ -225478,7 +225520,10 @@ mod vr1_f2_waiter_settlement {
                 }
                 1 => {
                     let _r = block_receiver(&w);
-                    assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
+                    assert!(
+                        w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                            .is_some()
+                    );
                     let p = prepare(&w, &payload);
                     assert_eq!(
                         w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
@@ -225534,8 +225579,14 @@ mod vr1_f2_waiter_settlement {
     fn vr1_f2_a_second_claim_on_one_receive_finds_nothing() {
         let w = world();
         let _r = block_receiver(&w);
-        assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_some());
-        assert!(w.k.claim_blocked_recv_state_split(RECEIVER).is_none());
+        assert!(
+            w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                .is_some()
+        );
+        assert!(
+            w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
+                .is_none()
+        );
         assert_eq!(
             receiver(&w).0,
             TaskStatus::Blocked(WaitReason::EndpointReceive(w.recv_cap)),
@@ -225575,5 +225626,692 @@ mod vr1_f2_waiter_settlement {
         assert!(runtime.contains(
             "ReplyCapDeliveryProduced::ClaimLost => {\n                Err(crate::kernel::syscall::SyscallError::InvalidArgs)"
         ));
+    }
+}
+
+/// F3 (VFS-RING1 recovery) — ONE receive, claimed by exactly one delivery.
+///
+/// NR 6's direct route and NR 1's plain send meet one blocked recv-v2 receive in both orders.
+/// Each ordering is forced deterministically through the production owners: the plain producer
+/// runs INSIDE the direct route at the instant its receive claim lands (the claim owner's hosted
+/// `receive_claimed` interleaving point), or entirely before it. Two distinguishable messages:
+/// whichever delivery owns the receive lands intact in it, the other is admitted normally and is
+/// delivered exactly once on the receiver's next receive, and the NR 6 caller gets exactly one
+/// reply. The rollback cases return the claimed receive exactly; the negative control
+/// (`nc-f3-direct-unclaimed`, the pre-F3 route) fails these tests.
+mod f3_receive_claim {
+    use super::*;
+    use crate::kernel::boot::{
+        QueuedRequestOutcome, ReceiverWaiterIdentity, WaiterAppearedSettlement as S,
+        WaiterAppearedState as F,
+    };
+    use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
+    use crate::kernel::ipc::{Message, ThreadId};
+    use crate::kernel::ipccall_direct::{AckLease, BlockedServerAck, IpcCallDirectSnapshot};
+    use crate::kernel::ipccall_direct_txn::{IpcCallDirectError, IpcCallDirectSuccess};
+    use crate::kernel::scheduler::CpuId;
+    use crate::kernel::task::TaskStatus;
+    use crate::kernel::vm::Asid;
+    use crate::runtime::{BlockedWaiterDelivery, SharedKernel};
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    const CPU0: CpuId = CpuId(0);
+    const CALLER: u64 = 1;
+    const SERVER: u64 = 2;
+    const PAYLOAD_VA: usize = 0x4000;
+    const META_VA: usize = 0x4800;
+    const PAYLOAD_LEN: usize = 64;
+    const SERVER_PAGE_PHYS: u64 = 0xB000;
+    /// The NR 6 request as user-space `ipc_call` frames it: `[app_opcode_le(2)] ++ data`.
+    const DIRECT: &[u8] = b"\x07\x06DIRECT-REQUEST-F3";
+    const DIRECT_APP: &[u8] = b"DIRECT-REQUEST-F3";
+    /// The NR 1 plain message: different bytes, different length.
+    const PLAIN: &[u8] = b"plain-send-0001";
+    const PLAIN_SENDER: u64 = 77;
+
+    struct Fx {
+        k: SharedKernel,
+        caller: ReceiverWaiterIdentity,
+        server: ReceiverWaiterIdentity,
+        server_aspace: CapId,
+        send_cap_t1: CapId,
+        reply_recv_cap_t1: CapId,
+        req_recv_t2: CapId,
+        eidx: usize,
+        egen: u64,
+        reply_eidx: usize,
+        reply_endpoint: CapObject,
+    }
+
+    /// The caller (task 1) holds the request endpoint's SEND and its own reply endpoint's
+    /// RECEIVE; the server (task 2) is blocked in a recv-v2 receive on the request endpoint,
+    /// through the production trap, with its payload and metadata buffers mapped.
+    fn fixture() -> Fx {
+        let k = SharedKernel::new(Bootstrap::init().expect("init"));
+        let (
+            caller_asid,
+            server_asid,
+            server_aspace,
+            send_cap_t1,
+            reply_recv_cap_t1,
+            req_recv_t2,
+            reply_eidx,
+        ) = k.with(|s| {
+            s.register_task(CALLER).expect("caller");
+            s.register_task(SERVER).expect("server");
+            let (asid1, _a1) = s.create_user_address_space().expect("asid1");
+            let (asid2, aspace2) = s.create_user_address_space().expect("asid2");
+            s.bind_task_asid(CALLER, asid1).expect("bind1");
+            s.bind_task_asid(SERVER, asid2).expect("bind2");
+            s.map_user_page(
+                aspace2,
+                VirtAddr(PAYLOAD_VA as u64),
+                Mapping {
+                    phys: PhysAddr(SERVER_PAGE_PHYS),
+                    flags: PageFlags::USER_RW,
+                },
+            )
+            .expect("map server buffers");
+            let (_req, req_send, req_recv) = s.create_endpoint(4).expect("req ep");
+            let send_cap_t1 = s
+                .grant_capability_task_to_task(0, req_send, CALLER)
+                .expect("send to caller");
+            let req_recv_t2 = s
+                .grant_capability_task_to_task(0, req_recv, SERVER)
+                .expect("recv to server");
+            let (reply_eidx, _reply_send, reply_recv) = s.create_endpoint(4).expect("reply ep");
+            let reply_recv_cap_t1 = s
+                .grant_capability_task_to_task(0, reply_recv, CALLER)
+                .expect("reply recv to caller");
+            (
+                asid1,
+                asid2,
+                aspace2,
+                send_cap_t1,
+                reply_recv_cap_t1,
+                req_recv_t2,
+                reply_eidx,
+            )
+        });
+        let (eidx, egen) = match k
+            .resolve_endpoint_send_cap_split_read(CALLER, send_cap_t1)
+            .expect("send endpoint")
+        {
+            CapObject::Endpoint { index, generation } => (index, generation),
+            other => panic!("not an endpoint: {other:?}"),
+        };
+        let reply_endpoint = k
+            .resolve_endpoint_recv_cap_split_read(CALLER, reply_recv_cap_t1)
+            .expect("reply endpoint")
+            .endpoint;
+        let fx = Fx {
+            k,
+            caller: ReceiverWaiterIdentity::new(ThreadId(CALLER), caller_asid),
+            server: ReceiverWaiterIdentity::new(ThreadId(SERVER), server_asid),
+            server_aspace,
+            send_cap_t1,
+            reply_recv_cap_t1,
+            req_recv_t2,
+            eidx,
+            egen,
+            reply_eidx,
+            reply_endpoint,
+        };
+        let f = receive(&fx);
+        assert_eq!(f.error_code(), None);
+        assert!(
+            matches!(status(&fx), Some(TaskStatus::Blocked(_))),
+            "the server is blocked in its receive"
+        );
+        fx
+    }
+
+    fn status(fx: &Fx) -> Option<TaskStatus> {
+        fx.k.with(|s| s.task_status(SERVER))
+    }
+
+    fn make_current(fx: &Fx, tid: u64) {
+        fx.k.with(|s| {
+            let _ = s.enqueue_current_cpu(tid);
+            for _ in 0..16 {
+                if s.current_tid() == Some(tid) {
+                    break;
+                }
+                if s.current_tid().is_some() {
+                    s.yield_current().expect("yield");
+                } else {
+                    s.dispatch_next_task().expect("dispatch");
+                }
+            }
+            assert_eq!(s.current_tid(), Some(tid), "task {tid} runs");
+        });
+    }
+
+    /// The server's recv-v2 receive on the request endpoint, through the production trap.
+    fn receive(fx: &Fx) -> TrapFrame {
+        make_current(fx, SERVER);
+        let mut f = TrapFrame::new(
+            crate::kernel::syscall::Syscall::IpcRecv as usize,
+            [
+                fx.req_recv_t2.0 as usize,
+                PAYLOAD_VA,
+                PAYLOAD_LEN,
+                META_VA,
+                40,
+                0,
+            ],
+        );
+        fx.k.with(|s| s.handle_trap(Trap::Syscall, Some(&mut f)))
+            .expect("recv trap");
+        f
+    }
+
+    /// What the server's last completed receive delivered: (payload bytes, meta cap, sender).
+    fn delivered(fx: &Fx) -> (std::vec::Vec<u8>, u64, u64) {
+        let meta =
+            fx.k.with(|s| s.read_user_memory_for_asid(fx.server.asid, META_VA, 40))
+                .expect("meta");
+        let len = u32::from_le_bytes([meta[12], meta[13], meta[14], meta[15]]) as usize;
+        let cap = u64::from_le_bytes(meta[16..24].try_into().unwrap());
+        let sender = u64::from_le_bytes(meta[32..40].try_into().unwrap());
+        let bytes =
+            fx.k.with(|s| s.read_user_memory_for_asid(fx.server.asid, PAYLOAD_VA, len))
+                .expect("payload");
+        (bytes[..len].to_vec(), cap, sender)
+    }
+
+    fn live_records(fx: &Fx) -> usize {
+        fx.k.with(|s| {
+            (0..crate::kernel::boot::MAX_REPLY_CAPS)
+                .filter(|i| s.reply_cap_record_present(*i))
+                .count()
+        })
+    }
+
+    fn queued(fx: &Fx, eidx: usize) -> usize {
+        fx.k.with_ipc_split_mut(|ipc| {
+            ipc.endpoints
+                .get(eidx)
+                .and_then(Option::as_ref)
+                .map_or(0, |ep| crate::kernel::boot::kernel_ref(ep).queued())
+        })
+    }
+
+    /// The server's reply through `cap`; the trap's error code.
+    fn reply(fx: &Fx, cap: u64) -> Option<usize> {
+        make_current(fx, SERVER);
+        let mut f = TrapFrame::new(
+            crate::kernel::syscall::Syscall::IpcReply as usize,
+            [
+                cap as usize,
+                PAYLOAD_VA,
+                5,
+                0,
+                0,
+                crate::kernel::syscall::SYSCALL_NO_TRANSFER_CAP as usize,
+            ],
+        );
+        let _ = fx.k.with(|s| s.handle_trap(Trap::Syscall, Some(&mut f)));
+        f.error_code()
+    }
+
+    /// The trap-entry drainer is live on CPU 0 for the duration (the split producers stash only
+    /// when it is), and the stash starts empty.
+    struct Drainer;
+    impl Drainer {
+        fn arm() -> Self {
+            let _ = unsafe { crate::kernel::boot::DISPATCH_POST_WORK_STASH[0].take() };
+            crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[0]
+                .store(true, core::sync::atomic::Ordering::Relaxed);
+            Self
+        }
+    }
+    impl Drop for Drainer {
+        fn drop(&mut self) {
+            crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[0]
+                .store(false, core::sync::atomic::Ordering::Relaxed);
+            let _ = unsafe { crate::kernel::boot::DISPATCH_POST_WORK_STASH[0].take() };
+        }
+    }
+
+    fn plain_msg() -> Message {
+        Message::new(PLAIN_SENDER, PLAIN).expect("plain message")
+    }
+
+    /// NR 1's send of the plain message, in the route's order: the plain producer's claim, and on
+    /// a lost claim the route's normal admission — the authoritative enqueue, then the endpoint
+    /// wake (`syscall_split.rs`, `IPC_SEND_SPLIT_CLAIM_LOST` → the enqueue arm).
+    fn nr1_plain_send(k: &SharedKernel, eidx: usize) -> BlockedWaiterDelivery {
+        let msg = plain_msg();
+        let out = k
+            .produce_blocked_waiter_plain_delivery_outcome_split(SERVER, eidx, &msg)
+            .expect("producer");
+        if out == BlockedWaiterDelivery::ClaimLost {
+            assert_eq!(
+                k.ipc_endpoint_enqueue_authoritative_split(eidx, msg),
+                Ok(true)
+            );
+            k.wake_waiter_for_endpoint_split(CPU0, eidx).expect("wake");
+        }
+        out
+    }
+
+    fn ack(fx: &Fx) -> BlockedServerAck {
+        BlockedServerAck {
+            server: fx.server,
+            endpoint_index: fx.eidx,
+            endpoint_generation: fx.egen,
+            recv_v2_committed: true,
+            payload_user_ptr: PAYLOAD_VA,
+            payload_user_len: PAYLOAD_LEN,
+            meta_user_ptr: META_VA,
+            meta_user_len: 40,
+            server_incarnation: 0,
+        }
+    }
+
+    /// NR 6's direct transaction for the DIRECT request, with a lease claimed for `seq`.
+    fn nr6_direct(fx: &Fx, seq: u64) -> Result<IpcCallDirectSuccess, IpcCallDirectError> {
+        let snap =
+            IpcCallDirectSnapshot::build(fx.caller, fx.send_cap_t1, fx.reply_recv_cap_t1, DIRECT)
+                .expect("snapshot");
+        let mut lease = AckLease::new_available();
+        lease.claim(seq).expect("lease");
+        fx.k.ipc_call_direct_request_txn(&snap, &ack(fx), &mut lease, seq)
+    }
+
+    /// NR 6's normal admission after a pristine direct decline — the queued lane's preparation
+    /// and publication through its production owners: record, caller `Reply` cap, envelope,
+    /// frame, `enqueue_request_if_no_waiter_split`, and on `WaiterAppeared` the VR1-F2
+    /// settlement. Returns the settlement.
+    fn nr6_admit(fx: &Fx) -> S {
+        let cnode = fx.k.task_cnode_split(CALLER).expect("cnode");
+        let (slot, generation) =
+            fx.k.reserve_reply_record_split(
+                ThreadId(CALLER),
+                fx.caller.asid,
+                fx.reply_endpoint,
+                None,
+                None,
+            )
+            .expect("record");
+        let reply_object = CapObject::Reply {
+            index: slot,
+            generation,
+        };
+        let cap =
+            fx.k.mint_capability_with_memory_ref_split(
+                cnode,
+                Capability::new(reply_object, CapRights::SEND),
+            )
+            .expect("mint");
+        assert!(fx.k.persist_reply_caller_cap_split(slot, generation, cap));
+        let stashed =
+            fx.k.stash_transfer_envelope_split(
+                ThreadId(CALLER),
+                cap,
+                CapObject::Endpoint {
+                    index: fx.eidx,
+                    generation: fx.egen,
+                },
+                None,
+                None,
+            )
+            .expect("stash");
+        let msg = crate::kernel::syscall::ipc_abi::frame_call_request_message(
+            CALLER,
+            DIRECT,
+            stashed.handle,
+        )
+        .expect("frame");
+        match fx
+            .k
+            .enqueue_request_if_no_waiter_split(fx.eidx, fx.egen, msg)
+        {
+            QueuedRequestOutcome::WaiterAppeared => {
+                fx.k.settle_request_after_waiter_appeared_split(fx.eidx, fx.egen, msg)
+            }
+            QueuedRequestOutcome::Enqueued => S::Enqueued {
+                found: F::WaiterGone,
+                woken: None,
+            },
+            other => panic!("unexpected publication {other:?}"),
+        }
+    }
+
+    /// The caller's one reply: the server answers `cap` once (accepted, one message on the
+    /// caller's reply endpoint, no record left), and a second answer is refused.
+    fn exactly_one_reply(fx: &Fx, cap: u64) {
+        let before = queued(fx, fx.reply_eidx);
+        assert_eq!(reply(fx, cap), None, "the reply is accepted");
+        assert_eq!(
+            queued(fx, fx.reply_eidx),
+            before + 1,
+            "one reply reaches the caller"
+        );
+        assert!(reply(fx, cap).is_some(), "a second reply is refused");
+        assert_eq!(queued(fx, fx.reply_eidx), before + 1, "and adds nothing");
+        assert_eq!(live_records(fx), 0, "no reply record survives the reply");
+    }
+
+    /// Nothing else is pending for the server: its next receive blocks.
+    fn nothing_more(fx: &Fx) {
+        assert_eq!(queued(fx, fx.eidx), 0, "the request endpoint is empty");
+        let f = receive(fx);
+        assert_eq!(f.error_code(), None);
+        assert!(
+            matches!(status(fx), Some(TaskStatus::Blocked(_))),
+            "the next receive blocks: nothing was delivered twice"
+        );
+    }
+
+    /// Direct first: the direct route claims the receive; the plain send, at that instant,
+    /// loses the claim and is enqueued. The receive gets the direct request intact, the next
+    /// receive the plain message, and the caller one reply.
+    #[test]
+    fn f3_direct_claims_first_plain_is_admitted_and_received_next() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        let plain_outcome = Rc::new(Cell::new(None));
+        let (k, eidx, seen) = (&fx.k as *const SharedKernel, fx.eidx, plain_outcome.clone());
+        crate::kernel::direct_ack_store::race_hook::arm("receive_claimed", move || {
+            // SAFETY: the hook fires synchronously inside the transaction below, while `fx`
+            // lives.
+            seen.set(Some(nr1_plain_send(unsafe { &*k }, eidx)));
+        });
+        let out = nr6_direct(&fx, 1).expect("the direct request is delivered");
+        assert_eq!(
+            plain_outcome.get(),
+            Some(BlockedWaiterDelivery::ClaimLost),
+            "the plain send met the receive while the direct route held its claim"
+        );
+        assert_eq!(
+            queued(&fx, fx.eidx),
+            1,
+            "the plain message was admitted, not delivered"
+        );
+        // The receive: exactly the direct request, intact, with its one reply capability.
+        assert_eq!(status(&fx), Some(TaskStatus::Runnable));
+        let (bytes, cap, sender) = delivered(&fx);
+        assert_eq!(bytes, DIRECT_APP);
+        assert_eq!(cap, out.server_reply_cap.0);
+        assert_eq!(sender, CALLER);
+        assert_eq!(live_records(&fx), 1, "one reply record for one request");
+        exactly_one_reply(&fx, cap);
+        // The next receive: exactly the plain message.
+        let f = receive(&fx);
+        assert_eq!(f.error_code(), None);
+        let (bytes, _cap, sender) = delivered(&fx);
+        assert_eq!(bytes, PLAIN);
+        assert_eq!(sender, PLAIN_SENDER);
+        nothing_more(&fx);
+    }
+
+    /// Plain first: the plain producer claims the receive; the direct route then finds nothing
+    /// to claim and declines before any mutation, and the request is admitted through the
+    /// queued lane. The receive gets the plain message intact, the next receive the request, and
+    /// the caller one reply.
+    #[test]
+    fn f3_plain_claims_first_direct_declines_and_is_received_next() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        assert_eq!(
+            nr1_plain_send(&fx.k, fx.eidx),
+            BlockedWaiterDelivery::Produced
+        );
+        assert_eq!(
+            nr6_direct(&fx, 1),
+            Err(IpcCallDirectError::WouldBlock),
+            "the direct route loses the claim and declines before any mutation"
+        );
+        assert_eq!(live_records(&fx), 0, "the declined route reserved nothing");
+        assert!(
+            matches!(
+                nr6_admit(&fx),
+                S::Enqueued {
+                    found: F::ReceiverNotClaimable,
+                    woken: None
+                }
+            ),
+            "the request is admitted behind the claimed receive, which is left to its claimant"
+        );
+        assert_eq!(queued(&fx, fx.eidx), 1);
+        // The plain delivery completes the receive.
+        fx.k.drain_dispatch_post_work(CPU0, None).expect("drain");
+        assert_eq!(status(&fx), Some(TaskStatus::Runnable));
+        let (bytes, _cap, sender) = delivered(&fx);
+        assert_eq!(bytes, PLAIN, "the receive holds exactly the plain message");
+        assert_eq!(sender, PLAIN_SENDER);
+        // The next receive: exactly the request, with its reply capability.
+        let f = receive(&fx);
+        assert_eq!(f.error_code(), None);
+        let (bytes, cap, sender) = delivered(&fx);
+        assert_eq!(bytes, DIRECT_APP);
+        assert_eq!(sender, CALLER);
+        assert_ne!(cap, crate::kernel::syscall::SYSCALL_NO_TRANSFER_CAP);
+        exactly_one_reply(&fx, cap);
+        nothing_more(&fx);
+    }
+
+    /// Rollback before mutation: the direct route claims, the plain send is admitted, then the
+    /// direct route cannot reserve a reply record. The claimed receive is returned exactly and
+    /// woken for the queued plain message; the request is admitted behind it.
+    #[test]
+    fn f3_direct_declines_after_its_claim_returns_the_receive_and_admits_behind_the_plain() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        let held: Rc<RefCell<std::vec::Vec<(usize, u64)>>> = Rc::new(RefCell::new(std::vec![]));
+        let plain_outcome = Rc::new(Cell::new(None));
+        let (k, eidx, caller_asid, reply_ep) = (
+            &fx.k as *const SharedKernel,
+            fx.eidx,
+            fx.caller.asid,
+            fx.reply_endpoint,
+        );
+        let (seen, records) = (plain_outcome.clone(), held.clone());
+        crate::kernel::direct_ack_store::race_hook::arm("receive_claimed", move || {
+            // SAFETY: as above.
+            let k = unsafe { &*k };
+            seen.set(Some(nr1_plain_send(k, eidx)));
+            // Exhaust the reply-record table, so the direct route's reservation fails.
+            while let Ok(r) =
+                k.reserve_reply_record_split(ThreadId(CALLER), caller_asid, reply_ep, None, None)
+            {
+                records.borrow_mut().push(r);
+            }
+        });
+        assert_eq!(nr6_direct(&fx, 1), Err(IpcCallDirectError::RecordFull));
+        for (slot, generation) in held.borrow().iter() {
+            assert!(fx.k.free_reserved_reply_record_split(*slot, *generation));
+        }
+        assert_eq!(plain_outcome.get(), Some(BlockedWaiterDelivery::ClaimLost));
+        assert_eq!(live_records(&fx), 0);
+        // The returned receive was woken for the queued message (WouldBlock: receive again).
+        assert_eq!(status(&fx), Some(TaskStatus::Runnable));
+        // The request's normal admission: it queues behind the plain message.
+        assert!(matches!(
+            nr6_admit(&fx),
+            S::Enqueued { .. } | S::BehindSenders
+        ));
+        assert_eq!(queued(&fx, fx.eidx), 2);
+        // Receive: the plain message first (FIFO), then the request; one reply.
+        assert_eq!(receive(&fx).error_code(), None);
+        let (bytes, _cap, _sender) = delivered(&fx);
+        assert_eq!(bytes, PLAIN);
+        assert_eq!(receive(&fx).error_code(), None);
+        let (bytes, cap, sender) = delivered(&fx);
+        assert_eq!(bytes, DIRECT_APP);
+        assert_eq!(sender, CALLER);
+        exactly_one_reply(&fx, cap);
+        nothing_more(&fx);
+    }
+
+    /// Rollback after the copy line: the receiver's own buffer faults after the claim. The
+    /// request fails (its contract), nothing leaks, the claimed receive is returned exactly and
+    /// woken for the queued plain message, which it then receives exactly once.
+    #[test]
+    fn f3_direct_fault_after_its_claim_returns_the_receive_and_the_plain_is_received_once() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        let plain_outcome = Rc::new(Cell::new(None));
+        let (k, eidx, asid, seen) = (
+            &fx.k as *const SharedKernel,
+            fx.eidx,
+            fx.server.asid,
+            plain_outcome.clone(),
+        );
+        crate::kernel::direct_ack_store::race_hook::arm("receive_claimed", move || {
+            // SAFETY: as above.
+            let k = unsafe { &*k };
+            seen.set(Some(nr1_plain_send(k, eidx)));
+            k.with(|s| {
+                s.unmap_user_page_in_asid(asid, VirtAddr(PAYLOAD_VA as u64))
+                    .expect("unmap")
+            });
+        });
+        assert_eq!(
+            nr6_direct(&fx, 1),
+            Err(IpcCallDirectError::PayloadCopyFault)
+        );
+        assert_eq!(plain_outcome.get(), Some(BlockedWaiterDelivery::ClaimLost));
+        assert_eq!(live_records(&fx), 0, "nothing leaked");
+        assert_eq!(
+            status(&fx),
+            Some(TaskStatus::Runnable),
+            "woken for the queued message"
+        );
+        fx.k.with(|s| {
+            s.map_user_page(
+                fx.server_aspace,
+                VirtAddr(PAYLOAD_VA as u64),
+                Mapping {
+                    phys: PhysAddr(SERVER_PAGE_PHYS),
+                    flags: PageFlags::USER_RW,
+                },
+            )
+            .expect("remap")
+        });
+        assert_eq!(receive(&fx).error_code(), None);
+        let (bytes, _cap, sender) = delivered(&fx);
+        assert_eq!(bytes, PLAIN);
+        assert_eq!(sender, PLAIN_SENDER);
+        nothing_more(&fx);
+    }
+
+    /// The restore returns ONLY the exact claimed wait, and only while it is still that wait.
+    #[test]
+    fn f3_restore_returns_only_the_exact_claimed_wait() {
+        let fx = fixture();
+        let claim = || {
+            fx.k.claim_endpoint_receive_split(fx.eidx, Some(fx.egen), SERVER, Some(fx.server.asid))
+                .expect("claimable")
+        };
+        let has_state = || {
+            fx.k.with(|s| s.with_tcb_mut(SERVER, |t| t.blocked_recv_state.is_some()))
+                .unwrap()
+        };
+        // Claimed: a second claim finds nothing; the restore returns it.
+        let c = claim();
+        assert!(!has_state());
+        assert!(
+            fx.k.claim_endpoint_receive_split(fx.eidx, Some(fx.egen), SERVER, Some(fx.server.asid))
+                .is_none()
+        );
+        assert!(fx.k.restore_claimed_receive_split(&c));
+        assert!(has_state());
+        // A different endpoint incarnation, identity or ASID claims nothing.
+        assert!(
+            fx.k.claim_endpoint_receive_split(fx.eidx, Some(fx.egen + 1), SERVER, None)
+                .is_none()
+        );
+        assert!(
+            fx.k.claim_endpoint_receive_split(fx.eidx, None, 3, None)
+                .is_none()
+        );
+        assert!(
+            fx.k.claim_endpoint_receive_split(fx.eidx, None, SERVER, Some(Asid(0x7777)))
+                .is_none()
+        );
+        // A wait that moved on (a later generation) is not restored into.
+        let c = claim();
+        fx.k.with(|s| s.with_tcb_mut(SERVER, |t| t.blocked_recv_generation += 1));
+        assert!(!fx.k.restore_claimed_receive_split(&c));
+        assert!(!has_state());
+        fx.k.with(|s| s.with_tcb_mut(SERVER, |t| t.blocked_recv_generation -= 1));
+        assert!(fx.k.restore_claimed_receive_split(&c));
+        // A wait that ended (Runnable) is not restored into.
+        let c = claim();
+        let blocked = status(&fx).unwrap();
+        fx.k.with(|s| s.set_task_status_for_test(SERVER, TaskStatus::Runnable));
+        assert!(!fx.k.restore_claimed_receive_split(&c));
+        assert!(!has_state());
+        fx.k.with(|s| s.set_task_status_for_test(SERVER, blocked));
+        // A receive already holding state (claimed anew elsewhere and returned) is untouched.
+        assert!(fx.k.restore_claimed_receive_split(&c));
+        assert!(!fx.k.restore_claimed_receive_split(&c));
+        assert!(has_state());
+    }
+
+    /// The claim is the ONE token: the direct route takes it before its first mutation and
+    /// returns it on every failure; every split producer's take is the same claim; the endpoint
+    /// wake leaves a claimed receive to its claimant; NR 1 admits normally on a lost claim.
+    #[test]
+    fn f3_one_claim_source_guards() {
+        let txn = include_str!("../ipccall_direct_txn.rs");
+        let outer = txn
+            .split("pub(crate) fn ipc_call_direct_request_txn(")
+            .nth(1)
+            .and_then(|s| s.split("fn ipc_call_direct_request_txn_claimed(").next())
+            .expect("outer transaction");
+        let claim = outer
+            .find("claim_endpoint_receive_split(")
+            .expect("the claim");
+        assert!(
+            outer.find("(4b) Stage 200D-1").is_none() && claim > outer.find("(4a)").expect("(4a)"),
+            "the claim follows the pre-mutation checks and precedes (4b), the first mutation"
+        );
+        assert!(outer.contains("restore_claimed_receive_split(claimed)"));
+        let inner = txn
+            .split("fn ipc_call_direct_request_txn_claimed(")
+            .nth(1)
+            .expect("inner");
+        let first_mutation = inner
+            .find("reserve_direct_reply_record_split(")
+            .expect("(5)");
+        assert!(inner[..first_mutation].find("copy_slice_to_user").is_none());
+        let runtime = include_str!("../../runtime.rs");
+        for producer in [
+            "pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(",
+            "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(",
+            "pub(crate) fn produce_blocked_waiter_shared_region_delivery_outcome_split(",
+            "pub(crate) fn claim_blocked_recv_state_split(",
+        ] {
+            let at = runtime.find(producer).expect(producer);
+            let body = &runtime[at..][..runtime[at..].find("\n    }\n").expect("end")];
+            assert!(body.contains("claim_endpoint_receive_split("), "{producer}");
+            assert!(!body.contains("blocked_recv_state.take()"), "{producer}");
+        }
+        let route = include_str!("../syscall_split.rs");
+        // NR 1's lost-claim arm returns nothing: it falls through to the route's normal
+        // admission, the authoritative enqueue that follows the delivery attempt.
+        let arm = route
+            .find("Ok(false) if claim_lost.get() =>")
+            .expect("NR 1's lost-claim arm");
+        let arm_end = route[arm..]
+            .find("            Ok(false) =>")
+            .expect("the arm ends at the no-owner arm");
+        let arm_body = &route[arm..arm + arm_end];
+        assert!(arm_body.contains("IPC_SEND_SPLIT_CLAIM_LOST"));
+        assert!(
+            !arm_body.contains("return "),
+            "the lost-claim arm admits, never answers"
+        );
+        assert!(
+            route[arm..]
+                .find("ipc_endpoint_enqueue_authoritative_split(endpoint_idx, msg)")
+                .is_some(),
+            "the authoritative enqueue follows"
+        );
     }
 }

@@ -5581,6 +5581,101 @@ impl KernelState {
         }
     }
 
+    /// F3 — THE claim of one blocked receive (see [`super::ClaimedReceive`]). Rank 2 with rank 3
+    /// nested: the endpoint's waiter record names the receive (`expected_tid`, and
+    /// `expected_asid` when the caller knows the incarnation; `expected_generation` when the
+    /// caller holds the endpoint incarnation), and the receive is taken only if its task is that
+    /// incarnation, still `Blocked(EndpointReceive)`, at the record's wait generation, with its
+    /// state still present. `None`: no such receive is claimable here — another delivery took it,
+    /// it ended, or it is not this endpoint's — and NOTHING was consumed.
+    pub(crate) fn claim_endpoint_receive_locked(
+        tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
+        ipc: &IpcSubsystem,
+        endpoint_idx: usize,
+        expected_generation: Option<u64>,
+        expected_tid: u64,
+        expected_asid: Option<crate::kernel::vm::Asid>,
+    ) -> Option<super::ClaimedReceive> {
+        use crate::kernel::task::{TaskStatus, WaitReason};
+        if let Some(generation) = expected_generation
+            && ipc.endpoint_generations.get(endpoint_idx).copied() != Some(generation)
+        {
+            return None;
+        }
+        let record = ipc.endpoint_waiter_record(endpoint_idx)?;
+        if record.receiver.tid.0 != expected_tid
+            || expected_asid.is_some_and(|asid| asid != record.receiver.asid)
+        {
+            return None;
+        }
+        let tcb = tcbs.iter_mut().flatten().find(|t| {
+            t.tid == record.receiver.tid
+                && t.asid.unwrap_or(crate::kernel::vm::Asid(0)) == record.receiver.asid
+        })?;
+        let TaskStatus::Blocked(WaitReason::EndpointReceive(recv_cap)) = tcb.status else {
+            return None;
+        };
+        if tcb.blocked_recv_generation != record.wait_generation {
+            return None;
+        }
+        let state = tcb.blocked_recv_state.take()?;
+        Some(super::ClaimedReceive {
+            tid: tcb.tid,
+            asid: tcb.asid,
+            wait_generation: record.wait_generation,
+            recv_cap,
+            state,
+        })
+    }
+
+    /// F3 — is the receive this waiter record names CLAIMED by an in-flight delivery? Its task
+    /// is still `Blocked(EndpointReceive)` at the record's wait generation, but its state has
+    /// been taken. That delivery completes the receive — result, waiter clear, wake — or returns
+    /// it; nobody else may take the record or wake the task meanwhile.
+    pub(crate) fn endpoint_receive_claimed_locked(
+        tcbs: &[Option<crate::kernel::task::ThreadControlBlock>],
+        record: &EndpointWaiterRecord,
+    ) -> bool {
+        use crate::kernel::task::{TaskStatus, WaitReason};
+        tcbs.iter().flatten().any(|t| {
+            t.tid == record.receiver.tid
+                && t.asid.unwrap_or(crate::kernel::vm::Asid(0)) == record.receiver.asid
+                && matches!(
+                    t.status,
+                    TaskStatus::Blocked(WaitReason::EndpointReceive(_))
+                )
+                && t.blocked_recv_generation == record.wait_generation
+                && t.blocked_recv_state.is_none()
+        })
+    }
+
+    /// F3 — return a claimed receive that was NOT delivered, only while it is still exactly that
+    /// receive: the same incarnation, still `Blocked(EndpointReceive)` on the same capability, at
+    /// the same wait generation, with no state present. Anything else — it ended, was woken,
+    /// blocked again, or was claimed anew — leaves the TCB untouched. `true` iff restored.
+    pub(crate) fn restore_claimed_receive_locked(
+        tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
+        claimed: &super::ClaimedReceive,
+    ) -> bool {
+        use crate::kernel::task::{TaskStatus, WaitReason};
+        let Some(tcb) = tcbs
+            .iter_mut()
+            .flatten()
+            .find(|t| t.tid == claimed.tid && t.asid == claimed.asid)
+        else {
+            return false;
+        };
+        let same_wait = matches!(
+            tcb.status,
+            TaskStatus::Blocked(WaitReason::EndpointReceive(cap)) if cap == claimed.recv_cap
+        ) && tcb.blocked_recv_generation == claimed.wait_generation;
+        if !same_wait || tcb.blocked_recv_state.is_some() {
+            return false;
+        }
+        tcb.blocked_recv_state = Some(claimed.state);
+        true
+    }
+
     /// VR1-F2 — **the settlement of NR 6's queued lane after `WaiterAppeared`**, decided with the
     /// receiver's task state (rank 2) and the endpoint (rank 3, nested: ascending order, as in
     /// `commit_blocking_send_split`) held together.

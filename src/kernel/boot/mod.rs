@@ -270,6 +270,31 @@ pub(crate) enum QueuedRequestOutcome {
     },
 }
 
+/// F3 — ONE blocked receive, claimed for exactly one delivery.
+///
+/// Every delivery INTO a blocked receive (NR 6's direct route, NR 1's plain, reply-cap,
+/// ordinary-cap and shared-region producers, NR 6's delivery arm) owns the receiver's buffers
+/// through this claim and no other token: it is the receive's `blocked_recv_state`, taken under
+/// rank 2 for the exact receive the endpoint's waiter record names — same `{tid, asid}`, still
+/// `Blocked(EndpointReceive)`, at the record's own wait generation. Whoever takes it is the one
+/// delivery; everyone else finds nothing to take and follows normal endpoint admission.
+///
+/// Before F3 NR 6's direct route owned the receiver through its acknowledgement lease instead,
+/// so a direct request and a plain send could both deliver into one receive (VFS-RING1
+/// recovery dev boot dev10: one message lost, its caller never answered).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ClaimedReceive {
+    pub(crate) tid: crate::kernel::ipc::ThreadId,
+    /// The incarnation's ASID as the TCB holds it.
+    pub(crate) asid: Option<crate::kernel::vm::Asid>,
+    /// The receive's wait generation (the waiter record's and the TCB's).
+    pub(crate) wait_generation: u64,
+    /// The capability the receive waits on (its `Blocked(EndpointReceive(cap))`).
+    pub(crate) recv_cap: crate::kernel::capabilities::CapId,
+    /// The taken receive state: the buffers this delivery now owns.
+    pub(crate) state: crate::kernel::task::BlockedRecvState,
+}
+
 /// VR1-F2 — what NR 6's queued lane found when it re-asked admission after its publication
 /// reported [`QueuedRequestOutcome::WaiterAppeared`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

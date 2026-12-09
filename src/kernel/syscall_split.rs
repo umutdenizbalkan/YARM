@@ -3015,8 +3015,18 @@ fn try_split_ipc_send_recognized(
             waiter_tid.0,
             endpoint_idx
         );
+        // F3: each producer's take is THE receive claim. A producer that finds the receive
+        // already claimed (another delivery owns it, or it ended) has consumed nothing; the
+        // chain stops there and this send follows normal endpoint admission below.
+        use crate::runtime::{BlockedWaiterDelivery as Bwd, ReplyCapDeliveryProduced as Rcd};
+        let claim_lost = core::cell::Cell::new(false);
+        let note = |outcome: Bwd| -> bool {
+            claim_lost.set(outcome == Bwd::ClaimLost);
+            outcome == Bwd::Produced
+        };
         let produced = shared
-            .produce_blocked_waiter_plain_delivery_split(waiter_tid.0, endpoint_idx, &msg)
+            .produce_blocked_waiter_plain_delivery_outcome_split(waiter_tid.0, endpoint_idx, &msg)
+            .map(note)
             .map(|done| {
                 if done {
                     crate::kernel::boot::ipc_send_boundary_origin_set(cpu_idx);
@@ -3028,8 +3038,8 @@ fn try_split_ipc_send_recognized(
                 done
             })
             .and_then(|done| {
-                if done {
-                    return Ok(true);
+                if done || claim_lost.get() {
+                    return Ok(done);
                 }
                 crate::yarm_log!(
                     "IPC_SEND_REPLY_CAP_BOUNDARY_SPLIT_BEGIN waiter_tid={} endpoint={}",
@@ -3037,11 +3047,18 @@ fn try_split_ipc_send_recognized(
                     endpoint_idx
                 );
                 shared
-                    .produce_blocked_waiter_reply_cap_delivery_split(
+                    .produce_blocked_waiter_reply_cap_delivery_outcome_split(
                         waiter_tid.0,
                         endpoint_idx,
                         &msg,
                     )
+                    .map(|outcome| {
+                        note(match outcome {
+                            Rcd::Produced => Bwd::Produced,
+                            Rcd::Declined => Bwd::Declined,
+                            Rcd::ClaimLost => Bwd::ClaimLost,
+                        })
+                    })
                     .map(|done| {
                         if done {
                             crate::kernel::boot::ipc_send_reply_cap_boundary_origin_set(cpu_idx);
@@ -3054,8 +3071,8 @@ fn try_split_ipc_send_recognized(
                     })
             })
             .and_then(|done| {
-                if done {
-                    return Ok(true);
+                if done || claim_lost.get() {
+                    return Ok(done);
                 }
                 crate::yarm_log!(
                     "IPC_SEND_CAP_BOUNDARY_SPLIT_BEGIN waiter_tid={} endpoint={}",
@@ -3063,13 +3080,14 @@ fn try_split_ipc_send_recognized(
                     endpoint_idx
                 );
                 shared
-                    .produce_blocked_waiter_ordinary_cap_delivery_split(
+                    .produce_blocked_waiter_ordinary_cap_delivery_outcome_split(
                         waiter_tid.0,
                         endpoint_idx,
                         &msg,
                         // IpcSend origin: no reply record, no terminal, nothing owed.
                         None,
                     )
+                    .map(note)
                     .map(|done| {
                         if done {
                             crate::kernel::boot::ipc_send_cap_boundary_origin_set(cpu_idx);
@@ -3082,16 +3100,18 @@ fn try_split_ipc_send_recognized(
                     })
             })
             .and_then(|done| {
-                if done {
-                    Ok(true)
+                if done || claim_lost.get() {
+                    Ok(done)
                 } else {
                     // The shared-region producer tags its own origin through
                     // `stash_shared_region_delivery(.., SharedRegionLiveOrigin::Direct)`.
-                    shared.produce_blocked_waiter_shared_region_delivery_split(
-                        waiter_tid.0,
-                        endpoint_idx,
-                        &msg,
-                    )
+                    shared
+                        .produce_blocked_waiter_shared_region_delivery_outcome_split(
+                            waiter_tid.0,
+                            endpoint_idx,
+                            &msg,
+                        )
+                        .map(note)
                 }
             });
         match produced {
@@ -3108,6 +3128,20 @@ fn try_split_ipc_send_recognized(
                 return D::PostWorkCommitted {
                     finalize_syscall: true,
                 };
+            }
+            Ok(false) if claim_lost.get() => {
+                // F3 — the receive was claimed by another delivery between the waiter read and
+                // this send's claim. Nothing was consumed; the send is admitted to the endpoint
+                // like any send that finds no claimable receive (the authoritative enqueue below,
+                // or a park when the queue is full). The claimant completes that receive, and the
+                // receiver's next receive takes this message.
+                crate::yarm_log!(
+                    "IPC_SEND_SPLIT_CLAIM_LOST cpu={} tid={} endpoint={} waiter_tid={} result=admit",
+                    cpu.0,
+                    tid,
+                    endpoint_idx,
+                    waiter_tid.0
+                );
             }
             Ok(false) => {
                 // No producer claimed a recv-v2 blocked waiter. In production this is

@@ -313,6 +313,11 @@ nr6-settle-witness = ["printk-witness-ring"]
 # refuse every settlement state but a blocked receiver with `WouldBlock`, and answer a lost
 # delivery claim with `InvalidArgs`.
 nc-nr6-waiter-refuse = []
+# `nc-f3-direct-unclaimed` (negative control, never in a product build): NR 6's direct route as
+# it was before F3 — it delivers into a blocked receive without claiming it, so a concurrent
+# NR 1 delivery can land in the same receive and one message is lost. The F3 hosted tests must
+# fail under it.
+nc-f3-direct-unclaimed = []
 # VFS-PERF1 — the VFS benchmark (default off): init's driver (control plane), ramfs's fixture, hold
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ
 # completion and the clients stop checking bytes, so only the grader's digest can catch it.
