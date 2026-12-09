@@ -146,3 +146,6 @@ G7_tid_allocation_policy rc=0 secs=1 free=44G
 preserve after: G7_tid_allocation_policy rc=0 pushed=1 head=0909470
 === G8_shell_syntax [79951f58e543 porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 07:23:06)
 G8_shell_syntax rc=0 secs=0 free=44G
+preserve after: G8_shell_syntax rc=0 pushed=1 head=3dc50be
+=== B_core_x86_64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 07:23:08)
+B_core_x86_64 rc=0 secs=77 free=44G
