@@ -1,0 +1,1 @@
+VFS_RING_GRADE arch=riscv64 smp=2 features=vfs-perf-witness,vfs-ring-witness result=ok failures=0 quiet=0 races=9 runs=18
