@@ -1,0 +1,68 @@
+VFS-RING1 recovery qual-1 — W_1b_strict_smp2_riscv64 raw failure excerpts (verbatim)
+boot.log.gz sha256: 4d39892e1684be5fc1459bfcb067a0efca07d68eb5e2d749124e04c84dbd889c
+core-smoke.log.gz sha256: 6ea459e37006ee2795c4dfce4a337568350f7919c75fa63db1872b19e2550dd2
+step log sha256: 64d6d2c7df43339c27ce31718afff23a815699468a46ba5e59a41be322cb422a
+
+--- step log, last 6 lines
+[vfs-mount-witness] booting QEMU -smp 2
+[vfs-mount-witness][fail] CORE: core smoke rc=1
+VFS_MOUNT_WITNESS_SEAL arch=riscv64 smp=2 wide=1 result=fail generation=65537 grant_cap=4295032852 init_admin=4295032845 init_backend=4295229456 ram_forwards=8 stale_handle=stage_refused:4295294992 truncated_handle=stage_refused:262160 vfs_admin_recv=4295032834 vfs_local_backend=4295032841
+[vfs-correct-witness][fail] CORE: core smoke rc=1
+VFS_CORRECT_WITNESS_SEAL arch=riscv64 smp=2 result=fail bytes=300 grants=5 late_service_tid=10003 nr29_spawns=5
+VFS_MOUNT_WITNESS_SEAL arch=riscv64 smp=2 profile=wide result=fail mount_rc=1 correct_rc=1
+
+--- core-smoke.log.gz, failure lines
+1684794:YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_noqemu-system-riscv64: terminating on signal 15 from pid 16642 (timeout)
+1684797:[fail] required marker missing: VFS_MOUNT_REGISTER_EXT4_OK
+1684806:[fail] qemu-riscv64-core-smoke: 1 check(s) failed (qemu_status=124)
+
+--- boot.log.gz lines 23870-23880 (init begins the /ext4 registration; last tid=1 line in the boot)
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[18, 27, 0, 0, 0, 0, 0, 0, 14, 0, 2, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[18, 27, 0, 0, 0, 0, 0, 0, 14, 0, 2, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[18, 27, 0, 0, 0, 0, 0, 0, 14, 0, 2, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10008
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_OK child_tid=10008 send_cap=4295098388
+USER_LOG tid=1 msg=EXT4_SRV_READY child_tid=10008
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_BEGIN prefix=/ext4 init_local_backend=4295098388
+IPC_SEND_CAP_ENQUEUE_BOUNDARY_SPLIT_BEGIN endpoint=12 len=24
+IPC_SEND_CAP_ENQUEUE_BOUNDARY_SNAPSHOT_OK endpoint=12
+
+--- boot.log.gz lines 23878+ filtered to tid 10007 / 10008 / record_index=2, first 32
++80: RISCV_ASYNC_PREEMPT_RESUME tid=10008 entering=2 sepc=0x0000000000402830 sp=0x000000001bbff120 a0=0 a7=15 startup_rewrite=0 result=ok
++87: USER_LOG tid=10008 msg=EXT4_SRV_RECV_CAP cap=4295032832
++88: USER_LOG tid=10008 msg=EXT4_SRV_BLOCKING_RECV_LOOP
++94: YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10008
++99: IPC_RECV_ENTER tid=10008 cap=4295032832
++101: IPC_RECV_AFTER_CAP_OK tid=10008 cap=4295032832 endpoint=Endpoint { index: 24, generation: 1 }
++102: SCHED_BLOCK tid=10008
++103: D2_RECV_WAITER_TASK_BLOCKED tid=10008 wait_gen=1
++104: IPC_RECV_BLOCKED_STATE_SAVE tid=10008 cap=4295032832 payload_ptr=0x1bbffd08 payload_len=130 meta_ptr=0x1bbffba8 meta_len=40 abi=recv_v2
++105: D2_RECV_WAITER_PUBLISH endpoint=24 tid=10008 asid=11 recv_cap=4295032832
++106: D2_RECV_WAITER_PUBLISHED tid=10008
++107: IPC_RECV_BLOCK_REGISTER endpoint=24 tid=10008
++108: QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10008 cpu=0
++109: IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10008 endpoint=24 wait_gen=1 result=blocked
++117: D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=10008
++146: YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=10007
++164: RISCV_S_MODE_IPI_DISPATCH cpu=1 sources=0x1 resume_tid=10007
++170: IPC_RECV_PROBE_SPLIT_DONE cpu=1 tid=10007 timeout=0 result=ordinary_cap
++172: CAP_TRANSFER_BOUNDARY_SEAM_BEGIN kind=ordinary receiver_tid=10007
++181: IPC_ORDINARY_CAP_OBJECT_IDENTITY receiver_tid=10007 src_endpoint=Some(24) dst_endpoint=Some(24) match=1
++183: IPC_ORDINARY_CAP_RIGHTS receiver_tid=10007 dst_rights=Some(8) expected_rights=8 rights_ok=1 object_endpoint=1 reply_object=0 generation=1
++198: IPC_RECV_QUEUED_DELIVERED tid=10007 q=12/1/5 route=user_plain_v2
++211: USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=22 x2=4295098378 x3=0
++221: USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ext4 flags=1 vfs_local_cap=4295098378 sender_local_cap=4295098388
++265: IPC_RECV_PROBE_SPLIT_EMPTY cpu=1 tid=10007 err=WouldBlock parked=0 deadline_armed=0 advances=0 result=ok
++276: USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=7 x1=0 x2=0 x3=0
++322: YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=10007
++370: IPCCALL_DIRECT_SPLIT_OK caller_tid=10007 server_tid=10008 endpoint=24 endpoint_generation=1 server_reply_cap=4295032834 record_index=2 record_generation=51 len=32 result=ok
++371: YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=10008
++389: YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10007
++392: RISCV_S_MODE_TIMER_DISPATCH tick=17 resume_tid=10008
++400: IPC_RECV_ENTER tid=10007 cap=4295032833
+
+--- reply sites
+crates/yarm-fs-servers/src/fs/ext4/service.rs:50 (79951f58; unchanged ecdc4ed9..79951f58, last changed 55447e8):
+                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &response) };

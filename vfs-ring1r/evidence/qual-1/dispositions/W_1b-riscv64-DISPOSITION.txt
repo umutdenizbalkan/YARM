@@ -1,0 +1,62 @@
+VFS-RING1 recovery — qual-1 (tested commit 79951f58), W_1b_strict_smp2_riscv64: disposition
+Written 2026-12-09, after the runner exited ("vr1r qual qual-1 done 2026-12-09T17:47:04Z").
+Raw excerpts: W_1b-riscv64-failure-raw.txt (beside this file), with the log hashes.
+
+Verdict: FAIL. Under the predeclared rule, W_1b passes only with rc=0 under its unchanged
+grader. The step returned rc=1 after 1752 s. Both graders failed on CORE alone:
+  [vfs-mount-witness][fail] CORE: core smoke rc=1
+  [vfs-correct-witness][fail] CORE: core smoke rc=1
+The core smoke failed one check: "[fail] required marker missing: VFS_MOUNT_REGISTER_EXT4_OK".
+QEMU was stopped at the step's 1500 s bound (qemu_status=124). The workload obligations line
+reads result=ok fails=0. This verdict stands. It is not re-graded or rerun in place.
+
+Observation (boot.log.gz; "+N" in the raw file is line 23877+N):
+  1. Init (tid 1) logs VFS_MOUNT_REGISTER_EXT4_BEGIN prefix=/ext4 at line 23878. It sends the
+     backend capability to the VFS mount lane's endpoint 12, makes an NR 6 call to VFS (tid
+     10002, endpoint 10), and blocks for the reply. Init logs no USER_LOG line after 23878.
+  2. VFS hands the registration to its mount lane (tid 10007). The lane logs
+     VFS_MOUNT_STAGE_RECEIVED prefix=/ext4. On hart 1 it then makes an NR 6 call to ext4_srv
+     (tid 10008, endpoint 24, record_index=2 record_generation=51) and starts blocking on its
+     reply endpoint 11.
+  3. ext4_srv, on hart 0, replies inside the lane's block commit. The order is:
+     IPC_REPLY_TERMINAL_ARMED_SPLIT, then IPCREPLY_DIRECT_CALLER_NOT_YET_BLOCKED tid=10008,
+     then the lane's IPC_RECV_BLOCK_REGISTER, then
+     IPCREPLY_SPLIT_REFUSED reason=caller_not_yet_blocked err=WouldBlock reply_copies=0
+     caller_wakes=0.
+  4. ext4_srv goes back to its receive loop. It makes no further reply attempt: the only three
+     kernel lines naming it as replier are the three in step 3. The lane never logs again,
+     init never gets its reply, and the boot idles in supervisor timeouts until the bound.
+
+Attribution: a userspace server drops the kernel's "retry" answer.
+  - Why this is not a kernel defect. The kernel arm is deliberate (QEMU-SMP3; source guard
+    tests/qemu_smp3_scope.rs::a_reply_racing_its_callers_block_is_retried_not_spent). If the
+    caller is still inside its NR 6 commit on the other hart, NR 7 answers a non-mutating
+    WouldBlock, and the replier is expected to retry. Nothing is claimed, copied, enqueued or
+    woken. yarm-user-rt provides ipc_reply_settled for exactly this (VFS-SESSION1).
+  - The dropping site. crates/yarm-fs-servers/src/fs/ext4/service.rs:50 calls the single-attempt
+    ipc_reply and discards its result: `let _ = unsafe { ...::ipc_reply(reply_cap, &response) };`.
+    That line is unchanged from ecdc4ed9 to 79951f58 (last changed by 55447e8, 2026-11-24, before
+    dev). None of the five recovery commits touches it, or any reply site.
+  - How the other boots recovered. qual-1 logged the same race in other boots:
+      RISC-V: P2 36, T_settle 15, N_settle 18, W_fd 1, W_1b 1
+      AArch64: P2 3, T_settle 64, N_settle 63
+      x86_64: P2 4, T_settle 12, N_settle 10, W_1b 1
+    Every one of those boots passed. In both W-workload occurrences checked, the replier yielded
+    and replied again (W_1b x86_64 tid 10000; W_fd riscv64 tid 10009). This W_1b RISC-V boot is
+    the only one where the replier was ext4_srv.
+  - Other affected sites. Twelve other non-test reply sites drop the result of the
+    single-attempt ipc_reply in the same way: fat, dhcp, tcpip, netmgr, socket, dns, rp1_gpio,
+    irqmux, virtio_net, driver_manager, and two in process_manager. None was seen losing a reply
+    in this run.
+  - What the record does and does not show. VFS-RING1's qual-1r1 passed this step on f97d5c88
+    because that boot did not hit the window. That pass does not show the window was absent.
+    Nothing here shows whether the recovery commits change how often the window is hit.
+
+Other qual-1 verdicts are unaffected. Each boot keeps its own result:
+  - Live steps on all three ports have rc=0, except this one. That includes the AArch64 witness
+    T_settle and both original RISC-V blockers: P2_verbose_strict_smp2_riscv64 (result=ok
+    failures=0, 6763 s within the 14400 s bound) and W_fd_strict_smp2_riscv64 (strict census
+    census_ok=1, core smoke rc=0, VFS_FD_WITNESS_SEAL result=ok fails=0).
+  - The IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL lines in these boots are readings. Only the
+    residual witness smokes grade them, and they are not part of this qualification.
+qual-1's verdict stays FAILED, for two reasons: H3 (H3-DISPOSITION.txt) and this step.
