@@ -140,3 +140,6 @@ G5_service_domain_ownership rc=0 secs=0 free=44G
 preserve after: G5_service_domain_ownership rc=0 pushed=1 head=da2a8f4
 === G6_kernel_arch_boundary [79951f58e543 porcelain=0]: bash scripts/check-kernel-arch-boundary.sh (start 07:23:01)
 G6_kernel_arch_boundary rc=0 secs=0 free=44G
+preserve after: G6_kernel_arch_boundary rc=0 pushed=1 head=bd53699
+=== G7_tid_allocation_policy [79951f58e543 porcelain=0]: bash scripts/check-tid-allocation-policy.sh (start 07:23:03)
+G7_tid_allocation_policy rc=0 secs=1 free=44G
