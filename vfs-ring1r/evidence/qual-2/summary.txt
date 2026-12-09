@@ -146,3 +146,6 @@ G4_service_arch_boundary rc=0 secs=0 free=35G
 preserve after: G4_service_arch_boundary rc=0 pushed=1 head=0df67d9
 === G5_service_domain_ownership [058bcbc7e43b porcelain=0]: bash scripts/check-service-domain-ownership.sh (start 18:40:53)
 G5_service_domain_ownership rc=0 secs=0 free=35G
+preserve after: G5_service_domain_ownership rc=0 pushed=1 head=07fdf0b
+=== G6_kernel_arch_boundary [058bcbc7e43b porcelain=0]: bash scripts/check-kernel-arch-boundary.sh (start 18:40:55)
+G6_kernel_arch_boundary rc=0 secs=0 free=35G
