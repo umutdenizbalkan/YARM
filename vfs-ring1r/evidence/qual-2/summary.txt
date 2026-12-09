@@ -134,3 +134,6 @@ H6_grader_self_test_correct rc=0 secs=0 free=35G
 preserve after: H6_grader_self_test_correct rc=0 pushed=1 head=5dcf338
 === G1_contract_gate [058bcbc7e43b porcelain=0]: bash scripts/check-current-contracts.sh (start 18:40:37)
 G1_contract_gate rc=0 secs=3 free=35G
+preserve after: G1_contract_gate rc=0 pushed=1 head=2c5a44a
+=== G2_doc_enforcement_abi [058bcbc7e43b porcelain=0]: bash scripts/check-contract-doc-enforcement.sh (start 18:40:43)
+G2_doc_enforcement_abi rc=0 secs=2 free=35G
