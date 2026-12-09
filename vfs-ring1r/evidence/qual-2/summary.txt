@@ -62,3 +62,6 @@ H2C_nc_f3_direct_unclaimed_expect_fail rc=101 secs=66 free=35G
 preserve after: H2C_nc_f3_direct_unclaimed_expect_fail rc=101 pushed=1 head=d88c72c
 === H4_crate_ipc_abi [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-ipc-abi --lib (start 18:38:21)
 H4_crate_ipc_abi rc=0 secs=0 free=35G
+preserve after: H4_crate_ipc_abi rc=0 pushed=1 head=401e581
+=== H4_crate_driver_servers [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib (start 18:38:23)
+H4_crate_driver_servers rc=0 secs=4 free=35G
