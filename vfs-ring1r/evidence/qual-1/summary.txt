@@ -86,3 +86,6 @@ H5_focused_guards rc=0 secs=1 free=44G
 preserve after: H5_focused_guards rc=0 pushed=1 head=c16cb96
 === H5_vs1_kernel_repairs [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 vs1_k1 vs1_k2 cap_relinquish u3_ordinary_cap_sender_wake (start 07:22:07)
 H5_vs1_kernel_repairs rc=0 secs=0 free=44G
+preserve after: H5_vs1_kernel_repairs rc=0 pushed=1 head=f4f8ff7
+=== H5_vr1_f2_settlement [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 vr1_f2_ u9_ipc_residual2 stage199gc4_reply_cap_delivery_policy stage199d_delivery_projection_differential (start 07:22:09)
+H5_vr1_f2_settlement rc=0 secs=1 free=44G
