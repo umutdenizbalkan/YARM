@@ -254,3 +254,6 @@ T_settle_strict_smp2_aarch64 rc=0 secs=1018 free=39G
 preserve after: T_settle_strict_smp2_aarch64 rc=0 pushed=1 head=83a3eda
 === N_nc-sync-settle-refuse_strict_smp2_aarch64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-sync-settle-refuse_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-sync-settle-refuse (start 10:59:24)
 N_nc-sync-settle-refuse_strict_smp2_aarch64 rc=0 secs=1045 free=39G
+preserve after: N_nc-sync-settle-refuse_strict_smp2_aarch64 rc=0 pushed=1 head=cbbab58
+=== D_settle_abandon_aarch64 [79951f58e543 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/settle_abandon_check.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/T_settle_aarch64 /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-sync-settle-refuse_aarch64 (start 11:17:07)
+D_settle_abandon_aarch64 rc=0 secs=4 free=39G
