@@ -170,3 +170,6 @@ S_core_strict_smp2_x86_64 rc=0 secs=906 free=35G
 preserve after: S_core_strict_smp2_x86_64 rc=0 pushed=1 head=c60d787
 === S_core_identity_x86_64 [058bcbc7e43b porcelain=0]: bash -c sha256sum build-x86_64/kernel_boot.elf build-x86_64/initramfs-core.cpio /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2/S_core_x86_64.boot.log* (start 19:13:51)
 S_core_identity_x86_64 rc=0 secs=0 free=35G
+preserve after: S_core_identity_x86_64 rc=0 pushed=1 head=532b14a
+=== R1_quiet_strict_smp2_x86_64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2/R1_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 ring-quiet (start 19:13:55)
+R1_quiet_strict_smp2_x86_64 rc=0 secs=64 free=35G
