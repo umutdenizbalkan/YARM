@@ -110,3 +110,6 @@ H6_perf_grader_self_test rc=0 secs=4 free=35G
 preserve after: H6_perf_grader_self_test rc=0 pushed=1 head=e0a48e1
 === H6_perf_report_self_test [058bcbc7e43b porcelain=0]: python3 -I scripts/vfs-perf-report.py --self-test (start 18:40:18)
 H6_perf_report_self_test rc=0 secs=0 free=35G
+preserve after: H6_perf_report_self_test rc=0 pushed=1 head=c13e53e
+=== H6_helper_self_test [058bcbc7e43b porcelain=0]: python3 -I scripts/riscv64-workload-obligations.py --self-test (start 18:40:20)
+H6_helper_self_test rc=0 secs=0 free=35G
