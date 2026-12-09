@@ -1,0 +1,9 @@
+lane1_tid=10008 home_cpu=1 first_dispatch_line=22765 recv_cpu0=0 recv_cpu1=2125
+0
+    106 IPCCALL_DIRECT_RECEIVE_CLAIM_LOST
+     87 IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering
+      1 IPC_SEND_SPLIT_CLAIM_LOST
+     63 NR6_SETTLE_WITNESS_HOLD kind=blocked receiver=10006 result=caught
+      1 NR6_SETTLE_WITNESS_HOLD kind=blocked receiver=10006 result=timeout
+     44 NR6_SETTLE_WITNESS_HOLD kind=claimed result=caught
+      1 NR6_SETTLE_WITNESS_HOLD kind=claimed result=timeout
