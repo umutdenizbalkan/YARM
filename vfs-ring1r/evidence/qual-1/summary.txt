@@ -92,3 +92,6 @@ H5_vr1_f2_settlement rc=0 secs=1 free=44G
 preserve after: H5_vr1_f2_settlement rc=0 pushed=1 head=9042cd8
 === H5_f3_receive_claim [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 f3_ stage199a2b2d stage199gc4 u3_ordinary_cap_sender_wake (start 07:22:12)
 H5_f3_receive_claim rc=0 secs=1 free=44G
+preserve after: H5_f3_receive_claim rc=0 pushed=1 head=ad7b5e2
+=== H6_ring_grader_self_test [79951f58e543 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 07:22:15)
+H6_ring_grader_self_test rc=0 secs=1 free=44G
