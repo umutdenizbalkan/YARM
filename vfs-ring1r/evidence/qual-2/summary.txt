@@ -20,3 +20,6 @@ H5_lock_census rc=0 secs=1 free=35G
 preserve after: H5_lock_census rc=0 pushed=1 head=399ae77
 === H4_user_rt_reply_settlement [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test reply_settlement (start 18:34:11)
 H4_user_rt_reply_settlement rc=0 secs=0 free=35G
+preserve after: H4_user_rt_reply_settlement rc=0 pushed=1 head=6604ffb
+=== H5_reply_scope [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test server_reply_settlement_scope (start 18:34:14)
+H5_reply_scope rc=0 secs=0 free=35G
