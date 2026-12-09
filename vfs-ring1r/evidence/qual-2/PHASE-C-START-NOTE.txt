@@ -1,0 +1,11 @@
+VFS-RING1 recovery qual-2 — phase C start note (2026-12-09)
+
+Attempt at 18:58:02Z (C=058bcbc7, RUN=qual-2, SKIP_HOSTED=1, SELECT=SELECT-phase-C.txt) ran NO step:
+summary.txt shows its start line, the candidate line and "done" in the same second, and no "===" step
+line. Cause: the runner's FROM gate (default FROM=X) opens only at X_scope, which sits inside the
+hosted block that SKIP_HOSTED=1 leaves out, so skip() dropped every live step before the SELECT check.
+Nothing booted, nothing was built, no verdict exists from that attempt; its lines stay in summary.txt.
+
+Phase C is started again with the runner unchanged (same file, sha256 prefix 1bb12d82c50045f7) and one
+added invocation parameter, FROM=B_core_x86_64 — the first live step, so the gate opens there and
+SELECT (the 66 fresh steps) decides the rest. Every other parameter is as in CARRY.txt.

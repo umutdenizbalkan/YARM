@@ -155,3 +155,8 @@ G7_tid_allocation_policy rc=0 secs=2 free=35G
 preserve after: G7_tid_allocation_policy rc=0 pushed=1 head=e936d06
 === G8_shell_syntax [058bcbc7e43b porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 18:41:01)
 G8_shell_syntax rc=0 secs=0 free=35G
+preserve after: G8_shell_syntax rc=0 pushed=1 head=e852bee
+vr1r qual qual-2 done 2026-12-09T18:41:03Z
+vr1r qual qual-2 mode=qual start 2026-12-09T18:58:02Z C=058bcbc7e43b29f0274456ab301cd85f595ff7ec BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=X ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=1bb12d82c50045f7
+candidate tree 0c25cd2c5cc186d8847ab7df8e406d0d8ada0e4c parent bbd7fb0adc9cb316daad45bd18bca09bc6ad347a
+vr1r qual qual-2 done 2026-12-09T18:58:02Z
