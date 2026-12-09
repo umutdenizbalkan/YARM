@@ -89,3 +89,6 @@ H5_test_d2_checker rc=0 secs=0 free=35G
 preserve after: H5_test_d2_checker rc=0 pushed=1 head=d4d2be8
 === H5_test_aarch64_reply_grader [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test aarch64_reply_grader (start 18:39:30)
 H5_test_aarch64_reply_grader rc=0 secs=23 free=35G
+preserve after: H5_test_aarch64_reply_grader rc=0 pushed=1 head=c1ea724
+=== H5_focused_guards [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 u6_ stage196a r04_consumer stage199d_runqueue_withdrawal reap stage29_whitelist syscall_abi (start 18:39:55)
+H5_focused_guards rc=0 secs=1 free=35G
