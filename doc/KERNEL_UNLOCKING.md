@@ -40013,3 +40013,76 @@ predeclared RISC-V `sync-verbose` qualification.
 boot's serial log, `samples.json`, grades, features and artifact binding, and a disposition,
 addendum or verdict for every failed or investigated step; the dev runs; the runners and tools;
 this record; `MANIFEST.sha256` and `OMITTED.sha256`.
+
+#### VFS-RING1 recovery — audit of `startup_slots_exclusive` (hand-rolled lock census)
+
+`5074912` ("make every startup-slot install/read/restore interval exclusive", the recovery's
+startup-slot repair) added a hand-rolled lock to `crates/yarm-user-rt/src/lib.rs` without auditing it
+first. The exact-count census `tests/kthread_plain_lock_scope.rs::every_hand_rolled_lock_is_in_the_audited_set`
+caught it in the recovery's `qual-1` (H3, rc 101: census `"crates/yarm-user-rt/src/lib.rs": 1`, not in
+the audited set), which therefore failed. This is the audit; the census now lists the site with
+count 1 (the one `compare_exchange_weak(false, true` line).
+
+**The site.** `runtime::startup_slots_exclusive() -> StartupSlotsExclusive`, a spin flag
+`STARTUP_SLOTS_EXCLUSIVE: AtomicBool` and the guard type's `Drop`. It protects the process-global
+startup slots (`STARTUP_ARG_SLOTS`, 18 `AtomicU64`) for hosted tests that install, read and restore
+them while the harness runs tests on parallel threads.
+
+**Build scope.** All three items are `#[cfg(not(target_os = "none"))]`: compiled into every hosted
+build of `yarm-user-rt`, test or not (its own lib tests, the test builds of crates that depend on
+it, and any hosted check or build of those crates), and into no freestanding build, so the kernel
+and every user image are unaffected. The item's doc comment says "hosted tests only"; that describes
+its use, and the `cfg` is wider. It cannot be `cfg(test)`: `yarm-fs-servers`' tests call it across
+the crate boundary, where `yarm-user-rt` is not compiled with `cfg(test)`.
+
+**Who holds it** (every call, by source search at the candidate; no production caller):
+- `yarm-user-rt` lib tests: `vc1b_startup_slots_keep_capability_ids_above_u32`,
+  `startup_process_manager_caps_require_both_slots`,
+  `startup_slots_an_install_between_install_and_read_is_the_recorded_none`,
+  `startup_initrd_slots_decode_from_slots_15_16`, and `startup_slots_exclusive_restores_and_excludes`
+  (twice: the test thread, and a second thread that must wait for it);
+- `yarm-fs-servers` initramfs tests: `build_runtime_backend_uses_placeholder_when_boot_initrd_missing`,
+  `build_runtime_backend_uses_placeholder_when_no_initrd_slots`,
+  `build_runtime_backend_uses_cpio_when_startup_slots_set`,
+  `build_runtime_backend_keeps_cpio_source_for_present_but_invalid_initrd`;
+- `crates/yarm-user-rt/tests/startup_slots_guard_unwind.rs` (new, its own process): a holder that
+  panics, and two reader threads.
+Each test takes the guard once, first, into a binding that lives to the end of the test body.
+
+**The interval.** Acquire: spin until `compare_exchange_weak(false, true, Acquire, Relaxed)` succeeds.
+Save: all 18 slots, `Relaxed` loads, after the acquisition. The holder then installs
+(`install_startup_arg_slots`) and reads (`startup_context`, `build_runtime_backend`) as it needs.
+Drop: `install_startup_arg_slots(saved)` (18 `Relaxed` stores), then `store(false, Release)`. Save,
+install, read and restore all lie inside the flag's hold. A guard that is never dropped
+(`mem::forget`) would leave the flag set and the next acquirer spinning; no caller does that.
+
+**Ordering.** The successful exchange's `Acquire` pairs with the previous holder's `Release` store, so
+every slot store of a holder, its restore included, happens-before the next holder's save and reads.
+A failed exchange is `Relaxed` and publishes nothing. The slot accesses themselves stay `Relaxed`; the
+flag orders them. No unguarded access shares a process with a holder: in the two test processes that
+write the slots (`yarm-user-rt` and `yarm-fs-servers` lib tests), every install and read is under the
+guard. `yarm-fs-servers`' other slot readers (the initramfs, devfs, ext4, fat and ramfs `run` and
+service-loop paths) are reached by no hosted test. Other test binaries are other processes and only
+read the zero default. A freestanding program installs its slots once at startup
+(`install_startup_args_from_abi`) before any reader, with no guard: the guard does not exist there.
+
+**Panic unwind.** Restore and release are in `Drop`, which runs when a holder unwinds. The workspace
+`profile.dev` sets `panic = "abort"`, so this is shown rather than assumed:
+`startup_slots_guard_unwind.rs` panics a holder after it installs 18 non-zero values distinct from the
+baseline. The panic is caught at the join, so the process unwound and did not abort. A fresh
+acquisition succeeds within 30 s, so the guard was released. All 18 slots read back as they were
+before the holder took them. The drop body cannot itself panic (bounded atomic stores), so an unwind
+never meets a second panic there. Between the successful exchange and the guard's construction, only
+in-bounds loads run, so no acquisition can leave the flag set without a guard to clear it.
+
+**Nested acquisition.** None. The guard is not reentrant: the same thread acquiring it again would
+spin forever. Nothing a holder calls while holding it acquires it: `install_startup_arg_slots`,
+`startup_arg_slot`, `startup_context`, `build_runtime_backend` and the drop path take no lock. The
+one acquisition attempted while another is held is on another thread, and deliberate: the exclusion
+test's waiter, which proceeds when the test thread drops its guard.
+
+**Not a kernel lock.** It is not reachable from kernel threads or interrupt handlers, so the §18.10.2
+scheduling-point rule does not apply. It is a hosted userspace test-fixture lock: a waiter burns its
+CPU until the holder's test body ends. The repair's parallel stresses (500 runs each, `yarm-user-rt`
+`startup` 5 tests and `yarm-fs-servers` `build_runtime_backend` 4 tests) recorded 0 failures in the
+recovery's `qual-1` (H7).

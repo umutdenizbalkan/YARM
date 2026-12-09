@@ -2699,6 +2699,7 @@ handlers.**
 | one-shot claims and flags (`CONSUMED`, x86 fatal-log latch, audit/first-trap flags) | — | not locks: never released, nothing waits on them |
 | syscall staging-buffer claim | — | syscall paths only; never held by a kernel thread |
 | userspace allocator lock (`yarm-freestanding-alloc`) | — | not linked into the kernel |
+| startup-slot test guard (`yarm-user-rt` `runtime::startup_slots_exclusive`, VFS-RING1 recovery) | — | `cfg(not(target_os = "none"))`: hosted builds only, held only by hosted tests; audited in KERNEL_UNLOCKING.md |
 
 The set of hand-rolled sites is pinned (`tests/kthread_plain_lock_scope.rs`): a new one fails the
 guard until it is audited here.

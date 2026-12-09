@@ -196,13 +196,18 @@ fn logging_takes_no_plain_lock() {
 fn every_hand_rolled_lock_is_in_the_audited_set() {
     // Each site is audited in doc/KERNEL_UNLOCKING.md (KTHREAD-CLOSURE1 Stage B): the plain and
     // masking lock types themselves, interrupt-masked console exclusion, boot-only locks, one-shot
-    // claims and flags, a syscall-only staging claim, the userspace allocator, and test code.
+    // claims and flags, a syscall-only staging claim, the userspace allocator, test code, and the
+    // hosted-only startup-slot guard of the userspace runtime (VFS-RING1 recovery).
     let found = census(|l| {
         l.contains("compare_exchange(false, true")
             || l.contains("compare_exchange_weak(false, true")
     });
     let audited: BTreeMap<String, usize> = [
         ("crates/yarm-freestanding-alloc/src/lib.rs", 2),
+        // `runtime::startup_slots_exclusive` (VFS-RING1 recovery): `cfg(not(target_os = "none"))`,
+        // so never in a freestanding image; held only by hosted tests around their startup-slot
+        // install / read / restore interval.
+        ("crates/yarm-user-rt/src/lib.rs", 1),
         ("src/arch/aarch64/boot.rs", 1),
         ("src/arch/boot_entry.rs", 2),
         ("src/arch/riscv64/console.rs", 1),
