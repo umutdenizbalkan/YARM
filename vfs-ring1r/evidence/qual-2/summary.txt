@@ -32,3 +32,6 @@ H7_slot_stress_fs_servers rc=0 secs=9 free=35G
 preserve after: H7_slot_stress_fs_servers rc=0 pushed=1 head=f9d0a8e
 === H4_crate_fs_servers [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib (start 18:34:58)
 H4_crate_fs_servers rc=0 secs=0 free=35G
+preserve after: H4_crate_fs_servers rc=0 pushed=1 head=079214a
+=== H4_crate_fs_servers_perf [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness -- --test-threads=1 (start 18:35:00)
+H4_crate_fs_servers_perf rc=0 secs=7 free=35G
