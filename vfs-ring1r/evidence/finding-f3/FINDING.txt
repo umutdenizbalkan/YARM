@@ -1,0 +1,40 @@
+VFS-RING1 recovery — FINDING F3 (pre-existing): NR 6's direct route and NR 1's plain delivery
+can both deliver into ONE blocked receive; one message is lost.
+====================================================================================
+(Re-recorded 2026-12-09 from the session record after the container replacement; the original
+log is lost — see ../../recovery/CONTAINER_REPLACEMENT.txt. The excerpts in transcript-excerpts/
+are verbatim tool output read from that log, with provenance.)
+
+Found by: dev boot dev10 (aarch64, sync-settle witness image at c960698e: directed placement
+spreads NR 6 participants over both CPUs). Not a qualification run.
+
+What the log showed (transcript-excerpts/excerpt_03.txt, excerpt_04.txt)
+- CPU1, VFS lane 10008, NR 1 plain send (the lane's wake to its dispatcher):
+    IPC_RECV_DELIVER_TO_WAITER tid=10002 endpoint=10 len=2 ...
+    DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid=10002
+    IPC_SEND_SPLIT_DONE cpu=1 tid=10008 endpoint=10 result=direct_delivery
+- CPU0, client 10012, NR 6 direct route, same receive:
+    IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 server_tid=10002 endpoint=10 ... record_index=4
+    record_generation=313 result=ok
+- Then the plain executor copied (IPC_SEND_BOUNDARY_USER_COPY_OK waiter_tid=10002) and woke a task
+  already Runnable (SCHED_WAKE_BEGIN tid=10002 old_status=Runnable).
+- VFS served the wake; record 4/313 was never replied (excerpt_01: 10012's last events). Client
+  10012 waited for ever; init waited on 10012; both CPUs idle until the 7000 s bound (boot killed
+  at the 2 h harness limit after one benchmark phase).
+
+Mechanism (source, unchanged since before dev ecdc4ed9)
+- The plain / reply-cap / ordinary-cap producers claimed a receiver by taking its TCB
+  `blocked_recv_state` (rank 2); the endpoint waiter record stayed until their executor ran.
+- NR 6's direct route (src/kernel/ipccall_direct_txn.rs) owned the receiver through its
+  trap-entry acknowledgement lease, copied payload + meta into the receiver's buffers, then claimed
+  the endpoint waiter record (rank 3) and committed the receiver on `Blocked(EndpointReceive)` +
+  ASID alone — never consulting `blocked_recv_state`. The producers never consulted the lease.
+- Two exclusivity tokens, no ordering between them: in the claimed-receiver state (waiter record
+  present, receive state taken — VR1-F2's disputed state) the direct route delivered a second time.
+- Pre-existing: git diff 1a8aceb6..c960698e is empty for ipccall_direct_txn.rs and
+  direct_ack_store.rs; ipccall_direct_txn.rs last changed in 79e898e9, an ancestor of ecdc4ed9.
+
+Repair (the user's decision, 2026-12-08): a separate fifth commit on wip/vfs-ring1r — NR 6 direct
+delivery and NR 1's producers claim the same receive generation before either writes to the
+receiver; the loser follows normal endpoint admission (FIFO, backpressure); a rollback restores only
+the exact wait that was claimed, only while it is still valid.

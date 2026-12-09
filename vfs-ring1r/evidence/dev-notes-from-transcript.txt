@@ -1,0 +1,13 @@
+Dev boots before the container replacement (their logs are lost; results as recorded in the
+session transcript). Dev boots are not qualification evidence; they shaped the witness.
+dev1 x86 c960698e-pre witness: 6 receiver-blocking holds, all timeout (receiver could not run).
+dev2/dev3 x86: no holds; every NR 6 participant on CPU 0 (load-chosen placement).
+dev4 x86 (directed placement): claimed 44 caught / 44 settled enqueued; blocked 0.
+dev5 x86: claimed 39/39; blocked 0 (receiver queued, not running, on CPU 0).
+dev6 x86: claimed 33/33, blocked 3/3, all enqueued, 0 refusals; hit 3600 s in phase 10 (3 rounds).
+dev7 x86 (one round): 648 s; SETTLE ok (15 + 5 settled, 0 refusals); abandon round 1 wrong.
+dev8 riscv64: 64 claimed + 56 blocked settled, 0 refusals; abandon rounds correct; lost at restart.
+dev9 x86 (4x bounds): abandon round 1 identically wrong; lost at restart.
+dev10 aarch64 at c960698e: hung after one phase — finding F3.
+dev11 x86 control (nc-sync-settle-refuse, directed placement): 612 waiter_ordering refusals,
+  control detected; abandon round 1 identical to dev7/dev9 (placement-attributed).

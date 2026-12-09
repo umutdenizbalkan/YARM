@@ -1,0 +1,29 @@
+# provenance: session transcript e3c47cf0-be59-5ee6-a6fa-73064b3ba043.jsonl line 582; timestamp 2026-12-08T23:54:22.851Z; message uuid 2314a883-482a-4a7f-9c04-7e3d28ac97e4; tool_use_id toolu_01NLL6kfmJNHMXGQwJsNe5ts
+# content: verbatim tool output (a Bash command reading vr1r-runs/dev10-a64-settle/boot.log in the replaced container)
+# command:
+#   S=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad; f=$S/vr1r-runs/dev10-a64-settle/boot.log; grep -a -n -E '(tid|incoming|caller_tid|replier_tid|requester_tid|sender|waiter_tid|woken)=(Some\()?10012\b' $f | tail -25 | cut -c1-210
+243953:IPC_REPLY_REPLIER_CAP_FAST_REVOKE caller_tid=10012 replier_tid=10002 cap=8257550 waiter_cap=8257550 expected=Reply { index: 7, generation: 132 } ok=true
+243954:IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=7 record_generation=132 replier_tid=10002 caller_tid=10012 replier_ok=1 caller_ok=0 result=ok
+244029:D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(10012)
+244041:D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=10012 count=1969
+244071:AARCH64_YIELD_DISPATCH_DEFER_BEGIN cpu=0 tid=10012
+244072:AARCH64_YIELD_DISPATCH_REENQUEUE_OK cpu=0 tid=10012
+244076:AARCH64_YIELD_DISPATCH_REVERIFY_OK tid=10012
+244155:D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(10012)
+244161:D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=10012 count=1970
+244198:IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 server_tid=10002 endpoint=10 endpoint_generation=1 server_reply_cap=8323086 record_index=4 record_generation=313 len=38 result=ok
+244220:YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10012
+244228:IPC_RECV_ENTER tid=10012 cap=65536
+244232:IPC_RECV_AFTER_CAP_OK tid=10012 cap=65536 endpoint=Endpoint { index: 29, generation: 1 }
+244234:SCHED_BLOCK tid=10012
+244236:D2_RECV_WAITER_TASK_BLOCKED tid=10012 wait_gen=273
+244238:IPC_RECV_BLOCKED_STATE_SAVE tid=10012 cap=65536 payload_ptr=0x19ffd688 payload_len=130 meta_ptr=0x19ffd600 meta_len=40 abi=recv_v2
+244240:D2_RECV_WAITER_PUBLISH endpoint=29 tid=10012 asid=13 recv_cap=65536
+244242:D2_RECV_WAITER_PUBLISHED tid=10012
+244244:IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=10012 caller_asid=13 record_index=4 record_generation=313 replier_tid=10002 blocked_recv_generation=273 finite_deadline=0 deadline_reserved=0 result=o
+244246:IPC_RECV_BLOCK_REGISTER endpoint=29 tid=10012
+244248:QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10012 cpu=0
+244250:IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10012 endpoint=29 wait_gen=273 result=blocked
+244258:D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=10012
+262325:IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 caller_asid=1 record_index=0 record_generation=35 replier_tid=10012 blocked_recv_generation=35 finite_deadline=0 deadline_reserved=0 result=ok
+262603:IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 caller_asid=1 record_index=0 record_generation=35 replier_tid=10012 blocked_recv_generation=36 finite_deadline=0 deadline_reserved=0 result=ok

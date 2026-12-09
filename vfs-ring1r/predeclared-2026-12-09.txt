@@ -1,0 +1,80 @@
+VFS-RING1 RECOVERY — predeclared 2026-12-09, before any step below runs
+=======================================================================
+Supersedes the 2026-12-08 qual-1 predeclaration, which was lost with the old container before any
+of its steps ran (recovery/CONTAINER_REPLACEMENT.txt). Scripts: vfs-ring1r/scripts/ (sha256 in
+scripts.sha256 beside this file). Branches: work wip/vfs-ring1r (c960698e now), evidence
+wip/vfs-ring1r-evidence (this branch), dev claude/yarm-kernel-unlock-u0-f2zh8p at ecdc4ed9.
+Rules: one step at a time; while a step runs nothing else runs on the host except reading logs and
+writing text; nothing is rerun in place (a rerun is a new named run, newly predeclared); every
+failed step is kept with a disposition; every finished step is committed and pushed here.
+
+A. Pre-fix reproduction of finding F3 at c960698e (scripts/f3_repro.sh)
+   Image: the AArch64 sync-settle witness, strict SMP2, TIMEOUT_SECS=5400, in a clean detached
+   worktree at c960698e. At most 3 attempts, one at a time, stopping at the first recurrence.
+   Judgement per attempt: scripts/f3_lost_delivery_check.py on its boot log —
+     result=recurred      a direct-route request whose reply record is never answered, with a
+                          competing plain delivery into the same server in the 40 lines before it;
+     result=not_recurred  otherwise (the attempt's smoke rc and phase count are recorded with it).
+   Each attempt's logs and DISPOSITION.txt are pushed to evidence/repro-f3/attemptN as it finishes.
+   Outcomes: a recurrence is the reproduction (labelled so; never presented as the lost dev10 log).
+   No recurrence in 3 attempts is recorded as such; finding F3 then rests on the transcript
+   excerpts and the deterministic hosted reproduction (part B's negative control). Either way the
+   repair proceeds; this part decides no verdict of part C.
+
+B. F3 commit and its hosted proof (work checkpoint, before part C)
+   The F3 repair is rebuilt as ONE separate commit on wip/vfs-ring1r, child of c960698e. Before
+   part C: `cargo test --lib -- --test-threads=1` passes; the f3_ module passes (both orderings,
+   both rollbacks, exact restore, source guards); with `--features nc-f3-direct-unclaimed` the
+   four ordering/rollback cases and the source guard fail and the restore case passes. Logs pushed
+   to evidence/f3-hosted/; wip/vfs-ring1r pushed (the checkpoint). The candidate C is that commit;
+   its hash is appended here as an addendum before any part-C step runs.
+
+C. qual-1: strict SMP2 qualification of C (scripts/vr1r_qual.sh, RUN=qual-1, fresh worktree)
+   Carry-forward: none (the kernel changed, and so did the container's QEMU and nightly).
+   Steps: every hosted, gate and live step of VFS-RING1's qualification, same commands and grading,
+   plus: H2C_nc_waiter_refuse, H2C_nc_f3_direct_unclaimed, H4_crate_fs_servers_settle,
+   H5_vr1_f2_settlement, H5_f3_receive_claim, H7 slot stresses (500 runs each); per port
+   T_settle, N_nc-sync-settle-refuse, D_settle_abandon, L_* reads. RISC-V P2 bound 14400 s; witness
+   and control bounds 7200 s (x86_64, aarch64), 14400 s (riscv64).
+   Verdicts:
+   - Hosted and gates: every step rc=0 except
+     H2C_nc_waiter_refuse_expect_fail: rc!=0, exactly the six VR1-F2 settlement cases fail
+       (vr1_f2_a_claimed_receiver_is_settled_by_enqueue_and_received_once,
+        vr1_f2_a_full_queue_is_the_blocking_origin_not_a_refusal,
+        vr1_f2_a_receiver_blocked_by_the_recheck_is_claimed_woken_and_receives_once,
+        vr1_f2_a_waiter_gone_before_the_recheck_is_settled_by_enqueue,
+        vr1_f2_an_older_sender_keeps_its_place,
+        vr1_f2_repeated_cycles_return_every_record_envelope_and_capability);
+     H2C_nc_f3_direct_unclaimed_expect_fail: rc!=0, exactly
+       f3_direct_claims_first_plain_is_admitted_and_received_next,
+       f3_plain_claims_first_direct_declines_and_is_received_next,
+       f3_direct_declines_after_its_claim_returns_the_receive_and_admits_behind_the_plain,
+       f3_direct_fault_after_its_claim_returns_the_receive_and_the_plain_is_received_once,
+       f3_one_claim_source_guards fail, and f3_restore_returns_only_the_exact_claimed_wait passes;
+     H4C_*_expect_fail: rc!=0 failing exactly their named ring tests, as in VFS-RING1's qual-1;
+     H4_crate_control_plane: rc!=0 with exactly the two inherited failures
+       sup_l5b_crash_test_binary_and_staging_are_test_gated and
+       sup_l6b_runtime_handoff_markers_and_guardrails_are_wired (289 passed).
+     H7: SLOT_STRESS ... failed=0 on both lines.
+   - Live, x86_64, aarch64, riscv64: S_core, R1/R2/R3, P1, P2, W_st1, W_life, W_fd, W_1b rc=0 under
+     their unchanged graders (core smoke incl. D2; on RISC-V the strict census with the fd
+     workload's NR 6 deliveries each tied to its call). P1/P2 carry the three-client request
+     counts, bytes, cursor offsets and closes (COUNTS, BYTES, DIRECT, VFS, SEAL). The two RISC-V
+     blockers of VFS-RING1 are named: P2_verbose_strict_smp2_riscv64 (hit its bound) and
+     W_fd_strict_smp2_riscv64 (census) — both must pass.
+   - N_nc-ring-*: rc=0, control detected, as before.
+   - T_settle (every port, AArch64 included): its grade passes SETTLE (no waiter_ordering or
+     delivery_error refusal; a caught hold of each kind; at least one settlement found=
+     receiver_not_claimable and one found=receiver_blocked, each outcome=enqueued result=ok) and
+     every other rule, except abandon-witness failures accepted when D_settle_abandon prints
+     result=attributed (all T failures are abandon-witness failures, SETTLE not among them, no NR 6
+     settlement inside the abandon rounds, the control's client outcomes identical per round —
+     from dev7/dev9/dev11, x86_64). A hang (timeout) is a failure.
+   - N_nc-sync-settle-refuse: rc=0 with control_detected=1 rule=SETTLE.
+   - D_settle_abandon: result=clean or result=attributed.
+   - Readings: L_* (lane home, settlement, claim-lost and wake-left-to-claimant counts); ring
+     benchmark R1/R3 medians reported beside qual-1r1's. CPU1 placement stays an observed
+     correlation for the default image; the directed claim is limited to what T and N show.
+   Delivery: all of C holds → record (docs only), the evidence branch completed, a fresh remote-head
+   and ancestry check, then fast-forward dev. Any C verdict fails → delivery stops, the failure is
+   reported with its disposition, and dev stays at ecdc4ed9.

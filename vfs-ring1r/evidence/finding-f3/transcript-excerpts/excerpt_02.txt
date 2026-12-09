@@ -1,0 +1,7 @@
+# provenance: session transcript e3c47cf0-be59-5ee6-a6fa-73064b3ba043.jsonl line 601; timestamp 2026-12-08T23:55:08.464Z; message uuid 9f5516de-56ca-42d1-9315-1ae58d734da1; tool_use_id toolu_013BLPManyxSGwV3bSBcN2MA
+# content: verbatim tool output (a Bash command reading vr1r-runs/dev10-a64-settle/boot.log in the replaced container)
+# command:
+#   S=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad; f=$S/vr1r-runs/dev10-a64-settle/boot.log; grep -a -n -E 'record_index=4 record_generation=313|reply_index=4 generation=313|Reply \{ index: 4, generation: 313' $f | cut -c1-220; grep -a -n 'server_reply_cap=8323086\|cap=8323086' $f | cut -c1-200 | head
+244198:IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 server_tid=10002 endpoint=10 endpoint_generation=1 server_reply_cap=8323086 record_index=4 record_generation=313 len=38 result=ok
+244244:IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=10012 caller_asid=13 record_index=4 record_generation=313 replier_tid=10002 blocked_recv_generation=273 finite_deadline=0 deadline_reserved=0 result=o
+244198:IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 server_tid=10002 endpoint=10 endpoint_generation=1 server_reply_cap=8323086 record_index=4 record_generation=313 len=38 result=ok

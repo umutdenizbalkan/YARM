@@ -1,0 +1,48 @@
+VFS-RING1 recovery — container replacement (recorded 2026-12-09)
+================================================================
+
+The session's cloud container was replaced on 2026-12-09 (before 05:32Z), after the F3 hosted
+proofs had passed and before anything about F3 was committed. Only pushed refs survived:
+  wip/vfs-ring1r            c960698e  (f89709b8 VR1-F2, d46c3340 fd census, 50749122 startup slots,
+                                       c960698e witness) — intact
+  wip/vfs-ring1             1a8aceb6  — intact (preserved)
+  wip/vfs-ring1-evidence    39f027f4  — intact (preserved; every original verdict unchanged)
+  claude/yarm-kernel-unlock-u0-f2zh8p ecdc4ed9 (dev) — intact, not moved
+
+LOST with the old container (never pushed):
+  - the uncommitted F3 repair and its hosted tests (passed; negative control failed as intended);
+  - the scratchpad: the rebuilt qualification runner and helpers, the qual-1 predeclaration (never
+    executed: no qual-1 step had run), all dev-boot logs dev1–dev11, and the F3 finding directory;
+  - THE ORIGINAL dev10 LOG (aarch64 sync-settle witness at c960698e, the boot that hung on the F3
+    lost delivery). It cannot be recovered. What survives of it is the set of verbatim excerpts the
+    session printed from it, preserved with their provenance under
+    evidence/finding-f3/transcript-excerpts/ (session transcript e3c47cf0-…jsonl, its sha256 beside
+    them; each excerpt names its transcript line, timestamp, message uuid, tool_use_id and the exact
+    command that produced it). The hang is re-attempted on c960698e under a declared attempt limit
+    (predeclared.txt, part A) as a REPRODUCTION, never as the original.
+  - the seven untracked doc/YARM_*.md files of the primary checkout. Restored on 2026-12-09 from
+    commit 782f573de9f1e782d2ce18797296f8a1964cc736 (wip/yarm-chatgpt-reconciliation-2026-11-09):
+    extracted to a temporary directory, each Git blob id verified, copied into doc/ only where
+    missing (all seven were missing), and confirmed untracked and not ignored:
+      944dcd28 YARM_BUGS_AND_LESSONS.md        edd0c9cf YARM_CHATGPT_RECONCILIATION.md
+      9d55025d YARM_DEVELOPMENT_HISTORY.md     d6b1fb65 YARM_KERNEL_UNLOCK_HISTORY.md
+      2697363d YARM_MASTER_CONTEXT_SEED.md     a0ddcb7f YARM_RECOVERY_SOURCES.md
+      dbc3f197 YARM_STAGE_LEDGER.md
+
+NEW CONTAINER ENVIRONMENT (differs from the old, whose versions were not recorded):
+  - QEMU 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20), installed here by apt for all three ports, with the
+    distribution's OpenSBI; the old container's QEMU was installed by hand and its version was never
+    written down.
+  - rustc 1.102.0-nightly (3839a756d 2026-12-08), synced at first use.
+  Every image is rebuilt and bound to its hashes by the step that boots it, so nothing earlier is
+  carried forward across this change.
+
+REBUILT from the session record (identical logic; recorded in this branch):
+  scripts/vr1r_qual.sh        from VFS-RING1's vr1_qual.sh (wip/vfs-ring1-evidence) plus the
+                              recorded transformations, the F3 steps, and per-step preservation
+                              (each finished step is committed and pushed here)
+  scripts/vr1r_slot_stress.sh, scripts/settle_abandon_check.py   verbatim from the session record
+  scripts/lane_home.py        from wip/vfs-ring1-evidence
+  scripts/f3_lost_delivery_check.py, scripts/f3_repro.sh         new (the reproduction, part A)
+NOT rebuilt: extract_fixture.py (its only products, the three RISC-V fd fixtures, are committed in
+d46c3340 with their provenance).

@@ -1,0 +1,98 @@
+# provenance: session transcript e3c47cf0-be59-5ee6-a6fa-73064b3ba043.jsonl line 608; timestamp 2026-12-08T23:55:33.626Z; message uuid c5bf10f0-4e1a-4ad0-9692-c3d03d5aca5f; tool_use_id toolu_01FQXK7PHZCQxv5x38Pcnb33
+# content: verbatim tool output (a Bash command reading vr1r-runs/dev10-a64-settle/boot.log in the replaced container)
+# command:
+#   S=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad; f=$S/vr1r-runs/dev10-a64-settle/boot.log; sed -n 244160,244260p $f | grep -a -v -E 'STAGE2B|^ASW' | cut -c1-230
+D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=10012 count=1970
+YARM_AARCH64_EXCEPTION_KIND sync_lower_a64
+AARCH64_SPLIT_ABI_IMPORT_OK nr=18
+AARCH64_SPLIT_ABI_IMPORT_DONE nr=18
+AARCH64_SPLIT_CONTEXT_SAVE_DONE x0=0x1
+AARCH64_SPLIT_SVC_ADVANCE_DONE pc=0x0000000000412420
+AARCH64_SPLIT_ABI_EXPORT_BEGIN err=0 x0_before=0x1
+AARCH64_SPLIT_ABI_EXPORT_DONE err=0 x0_after=0x0
+AARCH64_SPLIT_FINALIZE_OK nr=18 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=0 result=ok
+YARM_AARCH64_EXCEPTION_KIND sync_lower_a64
+AARCH64_SPLIT_ABI_IMPORT_OK nr=18
+SGI_IDLE_ADVANCE_FRAME_OK incoming=10008
+AARCH64_SPLIT_ABI_IMPORT_DONE nr=18
+SGI_IDLE_ADVANCE_USER_RETURN_ARMED cpu=1 incoming=10008
+AARCH64_SPLIT_CONTEXT_SAVE_DONE x0=0x1
+SGI_IDLE_ADVANCE_DRAIN_DONE cpu=1 incoming=10008 result=ok
+AARCH64_SPLIT_SVC_ADVANCE_DONE pc=0x000000000041238c
+AARCH64_IDLE_BOUNDARY_USER_RETURN cpu=1 elr=0x41a1b4 sp_el0=0x481180 spsr=0x60000000 result=ok
+AARCH64_SPLIT_ABI_EXPORT_BEGIN err=0 x0_before=0x1
+YARM_AARCH64_EXCEPTION_KIND irq_current_spx
+AARCH64_SPLIT_ABI_EXPORT_DONE err=0 x0_after=0x0
+AARCH64_SPLIT_ABI_IMPORT_OK nr=1
+AARCH64_SPLIT_FINALIZE_OK nr=18 result=ok
+AARCH64_SPLIT_ABI_IMPORT_DONE nr=1
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=0 result=ok
+IPC_RECV_DELIVER_TO_WAITER tid=10002 endpoint=10 len=2 reply_cap=18446744073709551615
+YARM_AARCH64_EXCEPTION_KIND sync_lower_a64
+IPC_SEND_BOUNDARY_SPLIT_BEGIN waiter_tid=10002 endpoint=10
+AARCH64_SPLIT_ABI_IMPORT_OK nr=6
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid=10002
+AARCH64_SPLIT_ABI_IMPORT_DONE nr=6
+IPC_SEND_BOUNDARY_PLAIN_SNAPSHOT_OK waiter_tid=10002
+IPC_SEND_SPLIT_DONE cpu=1 tid=10008 endpoint=10 result=direct_delivery
+IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 server_tid=10002 endpoint=10 endpoint_generation=1 server_reply_cap=8323086 record_index=4 record_generation=313 len=38 result=ok
+AARCH64_SPLIT_CONTEXT_SAVE_DONE x0=0x50006
+AARCH64_SPLIT_CONTEXT_SAVE_DONE x0=0x10003
+AARCH64_SPLIT_SVC_ADVANCE_DONE pc=0x000000000041a640
+AARCH64_SPLIT_SVC_ADVANCE_DONE pc=0x00000000004148b8
+AARCH64_SPLIT_ABI_EXPORT_BEGIN err=0 x0_before=0x50006
+AARCH64_SPLIT_ABI_EXPORT_BEGIN err=0 x0_before=0x10003
+AARCH64_SPLIT_ABI_EXPORT_DONE err=0 x0_after=0x0
+AARCH64_SPLIT_ABI_EXPORT_DONE err=0 x0_after=0x0
+AARCH64_SPLIT_FINALIZE_OK nr=1 result=ok
+AARCH64_SPLIT_FINALIZE_OK nr=6 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=1 cpu=1 result=post_work_committed finalized=1
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=6 cpu=0 result=ok
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=post_work_committed
+YARM_AARCH64_EXCEPTION_KIND sync_lower_a64
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid=10002
+AARCH64_SPLIT_ABI_IMPORT_OK nr=2
+DISPATCH_POST_WORK_GLOBAL_DROPPED_OK kind=blocked_waiter_plain
+AARCH64_SPLIT_ABI_IMPORT_DONE nr=2
+DISPATCH_POST_WORK_USER_COPY_OK kind=blocked_waiter_plain
+YARM_SPLIT_RECV_PROBE step=enter nr=2 cpu=0
+IPC_SEND_BOUNDARY_USER_COPY_OK waiter_tid=10002
+YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10012
+DISPATCH_POST_WORK_EXECUTE_OK kind=blocked_waiter_plain
+YARM_LOCK_SPLIT_IPC_RECV nr=2 phase=cap_plan result=ok endpoint_idx=29
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+SCHED_WAKE_BEGIN tid=10002 old_status=Runnable
+YARM_SPLIT_RECV_PROBE step=outcome result=fallback
+SCHED_WAKE_SET_RUNNABLE tid=10002 new_status=Runnable
+IPC_RECV_ENTER tid=10012 cap=65536
+DISPATCH_POST_WORK_WAKE_OK kind=blocked_waiter_plain
+YARM_RECV_CORE_ADAPTER kind=legacy_full_path is_kernel_task=false
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10002
+IPC_RECV_AFTER_CAP_OK tid=10012 cap=65536 endpoint=Endpoint { index: 29, generation: 1 }
+IPC_SEND_BOUNDARY_SPLIT_DONE result=ok waiter_tid=10002
+SCHED_BLOCK tid=10012
+IPC_RECV_V2_META_BLOCKED_WAITER_OK tid=10002 len=40
+D2_RECV_WAITER_TASK_BLOCKED tid=10012 wait_gen=273
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPC_RECV_BLOCKED_STATE_SAVE tid=10012 cap=65536 payload_ptr=0x19ffd688 payload_len=130 meta_ptr=0x19ffd600 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=29 tid=10012 asid=13 recv_cap=65536
+D2_RECV_WAITER_PUBLISHED tid=10012
+IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=10012 caller_asid=13 record_index=4 record_generation=313 replier_tid=10002 blocked_recv_generation=273 finite_deadline=0 deadline_reserved=0 result=o
+YARM_AARCH64_EXCEPTION_KIND sync_lower_a64
+IPC_RECV_BLOCK_REGISTER endpoint=29 tid=10012
+AARCH64_SPLIT_ABI_IMPORT_OK nr=9
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10012 cpu=0
+AARCH64_SPLIT_ABI_IMPORT_DONE nr=9
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10012 endpoint=29 wait_gen=273 result=blocked
+FUTEX_WAIT_SPLIT_BEGIN
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=2 cpu=0 result=queue_advance_committed outgoing=10012 captured=1
+FUTEX_WAIT_SPLIT_BLOCK_PUBLISH_OK tid=10008 addr=4347604 priority=exact
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=futex_wait_switch_required tid=10008 cpu=1
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+AARCH64_SPLIT_CONTEXT_SAVE_DONE x0=0x4256d4
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=10012
+AARCH64_SPLIT_SVC_ADVANCE_DONE pc=0x000000000041a7f0
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0

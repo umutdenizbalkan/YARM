@@ -1,0 +1,54 @@
+# provenance: session transcript e3c47cf0-be59-5ee6-a6fa-73064b3ba043.jsonl line 604; timestamp 2026-12-08T23:55:16.157Z; message uuid 4af5a183-db8b-49cb-90ff-504e70f9f553; tool_use_id toolu_012oEhBVC5Pv7WSQnuboWVcd
+# content: verbatim tool output (a Bash command reading vr1r-runs/dev10-a64-settle/boot.log in the replaced container)
+# command:
+#   S=/tmp/claude-0/-home-user-YARM/e3c47cf0-be59-5ee6-a6fa-73064b3ba043/scratchpad; f=$S/vr1r-runs/dev10-a64-settle/boot.log; sed -n 244150,244200p $f | grep -a -v -E 'STAGE2B|ABI_IMPORT|ABI_EXPORT|EXCEPTION_KIND|SVC_ADVANCE|CONTEXT_SAVE|FINALIZE_OK|^ASW' | cut -c1-200; echo ...; sed -n 244200,244420p $f | grep -a -E '10002|incoming=|IPCCALL|RECV_V2|WouldBlock|BLOCKED_SYSCALL|tid=2 ' | grep -a -v -E 'STAGE2B' | head -30 | cut -c1-200
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=2 cpu=0 result=queue_advance_committed outgoing=10006 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=10006
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(10012)
+D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=10012 count=1970
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=0 result=ok
+SGI_IDLE_ADVANCE_FRAME_OK incoming=10008
+SGI_IDLE_ADVANCE_USER_RETURN_ARMED cpu=1 incoming=10008
+SGI_IDLE_ADVANCE_DRAIN_DONE cpu=1 incoming=10008 result=ok
+AARCH64_IDLE_BOUNDARY_USER_RETURN cpu=1 elr=0x41a1b4 sp_el0=0x481180 spsr=0x60000000 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=0 result=ok
+IPC_RECV_DELIVER_TO_WAITER tid=10002 endpoint=10 len=2 reply_cap=18446744073709551615
+IPC_SEND_BOUNDARY_SPLIT_BEGIN waiter_tid=10002 endpoint=10
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid=10002
+IPC_SEND_BOUNDARY_PLAIN_SNAPSHOT_OK waiter_tid=10002
+IPC_SEND_SPLIT_DONE cpu=1 tid=10008 endpoint=10 result=direct_delivery
+IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 server_tid=10002 endpoint=10 endpoint_generation=1 server_reply_cap=8323086 record_index=4 record_generation=313 len=38 result=ok
+...
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid=10002
+IPC_SEND_BOUNDARY_USER_COPY_OK waiter_tid=10002
+SCHED_WAKE_BEGIN tid=10002 old_status=Runnable
+SCHED_WAKE_SET_RUNNABLE tid=10002 new_status=Runnable
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10002
+IPC_SEND_BOUNDARY_SPLIT_DONE result=ok waiter_tid=10002
+IPC_RECV_V2_META_BLOCKED_WAITER_OK tid=10002 len=40
+IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=10012 caller_asid=13 record_index=4 record_generation=313 replier_tid=10002 blocked_recv_generation=273 finite_deadline=0 deadline_reserved=0 result=o
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(2)
+AARCH64_BLOCKED_SYSCALL_COMPLETION_CONSUMED tid=2 class=IpcRecv result=9 blocked_generation=195 elr=0x0000000000405214 result=ok
+D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=2 count=1971
+AARCH64_FUTEX_WAIT_DISPATCH_SETTLED cpu=1 incoming=none reason=idle settlement=post_lock_idle
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=97
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=97
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=196
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x3f9fef2e payload_len=130 meta_ptr=0x3f9fefb0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=196 result=blocked
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(10002)
+D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=10002 count=1972
+IPC_RECV_V2_META_BLOCKED_WAITER_OK tid=10013 len=40
+IPC_REPLY_OBJECT_OK tid=10002 cap=7798799 reply_index=6 generation=135 target_endpoint=32
+IPC_REPLY_REPLIER_CAP_FAST_REVOKE caller_tid=10013 replier_tid=10002 cap=7798799 waiter_cap=7798799 expected=Reply { index: 6, generation: 135 } ok=true
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=6 record_generation=135 replier_tid=10002 caller_tid=10013 replier_ok=1 caller_ok=1 result=ok
