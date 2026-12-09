@@ -1,0 +1,26 @@
+qual-1 H3_integration — disposition (written 2026-12-09, while qual-1 continued)
+
+Verdict: FAIL against predeclared-2026-12-09.txt ("Hosted and gates: every step rc=0 except ..."; H3 is
+not among the exceptions). qual-1 therefore does not qualify candidate 79951f58, whatever its live steps
+show. dev stays at ecdc4ed9.
+
+Observed: rc=101; 1 failure, tests/kthread_plain_lock_scope.rs::every_hand_rolled_lock_is_in_the_audited_set
+(line 221): census found "crates/yarm-user-rt/src/lib.rs": 1, not in the audited set
+(H3_integration.log lines 4938-4943). All other integration tests passed.
+
+Attribution: commit 5074912 ("Hosted tests: make every startup-slot install/read/restore interval
+exclusive", this recovery's startup-slot repair) added a hosted-only spin guard,
+STARTUP_SLOTS_EXCLUSIVE.compare_exchange_weak(false, true, ...) in startup_slots_exclusive()
+(#[cfg(not(target_os = "none"))]). The gate requires each hand-rolled lock to be audited in
+doc/KERNEL_UNLOCKING.md and listed in the test's audited set first; 5074912 did neither. Not a kernel or
+image defect: the guard is compiled only for hosted test builds. It is a gate failure of this recovery's
+own repair. This recovery's records hold no H3 result on 5074912 or 79951f58 before qual-1, so it
+was first seen here.
+
+Other hosted verdicts in qual-1 matched the predeclaration exactly:
+  H2_hosted_lib rc=0; H2C_nc_waiter_refuse: exactly the six vr1_f2 cases; H2C_nc_f3_direct_unclaimed:
+  exactly the four F3 behavioural cases (guard and restore tests pass); H4_crate_control_plane: exactly
+  the two inherited failures; H4C_* rc!=0; H7 slot stresses rc=0.
+
+The remaining qual-1 steps were left running (not stopped) so that their evidence is complete; they are
+graded and recorded, but cannot turn qual-1 into a pass.

@@ -1,0 +1,44 @@
+Raw H3_integration failure, qual-1 (candidate 79951f58e543df838a8a228b53b9113b9e18c465).
+Source: H3_integration.log in this directory's parent, lines 4930-4965, verbatim; full log sha256:
+1b2a1062dde6f6e3bd7566d999402cbc907dd40f783094a6478a2e802fbcacdc  H3_integration.log
+summary line: H3_integration rc=101 secs=292 free=50G
+test result line(s) with failures:
+4967:test result: FAILED. 5 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+-----8<-----
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.14s
+
+
+running 6 tests
+every_hand_rolled_lock_is_in_the_audited_set --- FAILED
+.....
+failures:
+
+---- every_hand_rolled_lock_is_in_the_audited_set stdout ----
+
+thread 'every_hand_rolled_lock_is_in_the_audited_set' (10255) panicked at tests/kthread_plain_lock_scope.rs:221:5:
+assertion `left == right` failed: a new hand-rolled lock must be audited first
+  left: {"crates/yarm-freestanding-alloc/src/lib.rs": 2, "crates/yarm-user-rt/src/lib.rs": 1, "src/arch/aarch64/boot.rs": 1, "src/arch/boot_entry.rs": 2, "src/arch/riscv64/console.rs": 1, "src/arch/x86_64/descriptor_tables.rs": 2, "src/kernel/boot/mod.rs": 2, "src/kernel/boot/orchestrator_state.rs": 1, "src/kernel/boot/tests.rs": 2, "src/kernel/lock.rs": 4, "src/kernel/syscall/process.rs": 1}
+ right: {"crates/yarm-freestanding-alloc/src/lib.rs": 2, "src/arch/aarch64/boot.rs": 1, "src/arch/boot_entry.rs": 2, "src/arch/riscv64/console.rs": 1, "src/arch/x86_64/descriptor_tables.rs": 2, "src/kernel/boot/mod.rs": 2, "src/kernel/boot/orchestrator_state.rs": 1, "src/kernel/boot/tests.rs": 2, "src/kernel/lock.rs": 4, "src/kernel/syscall/process.rs": 1}
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/std/src/panicking.rs:686:5
+   1: core::panicking::panic_fmt
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/core/src/panicking.rs:450:23
+   3: core::panicking::assert_failed::<alloc::collections::btree::map::BTreeMap<alloc::string::String, usize>, alloc::collections::btree::map::BTreeMap<alloc::string::String, usize>>
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panicking.rs:410:5
+   4: kthread_plain_lock_scope::every_hand_rolled_lock_is_in_the_audited_set
+             at ./tests/kthread_plain_lock_scope.rs:221:5
+   5: kthread_plain_lock_scope::every_hand_rolled_lock_is_in_the_audited_set::{closure#0}
+             at ./tests/kthread_plain_lock_scope.rs:196:50
+   6: <kthread_plain_lock_scope::every_hand_rolled_lock_is_in_the_audited_set::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+             at /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+
+
+failures:
+    every_hand_rolled_lock_is_in_the_audited_set
+-----8<-----
