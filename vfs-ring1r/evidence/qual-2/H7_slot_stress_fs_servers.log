@@ -1,0 +1,3 @@
+binary /tmp/claude-0/s/237139476283/scratchpad/vr1r-q/target/debug/build/yarm-fs-servers/2bf6f111961de125/out/yarm_fs_servers-2bf6f111961de125 sha256 4ced3614dbc055580a4bf69f9da1d0c27f1fa233f0a26108cf73e290384d47ca
+filter=build_runtime_backend tests=4 threads=4 runs=500
+SLOT_STRESS pkg=yarm-fs-servers filter=build_runtime_backend tests=4 runs=500 failed=0
