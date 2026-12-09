@@ -1,0 +1,4 @@
+[storage-transport-witness] building aarch64 artifacts with storage-transport-witness
+[storage-transport-witness] booting QEMU -smp 2
+STORAGE_TRANSPORT_GRADE arch=aarch64 smp=2 result=ok failures=0
+STORAGE_TRANSPORT_WITNESS_SMOKE arch=aarch64 smp=2 profile=witness result=ok
