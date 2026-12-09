@@ -1,0 +1,7 @@
+ok scripts/qemu-riscv64-core-smoke.sh
+ok scripts/qemu-x86_64-core-smoke.sh
+ok scripts/qemu-aarch64-core-smoke.sh
+ok scripts/qemu-vfs-perf-smoke.sh
+ok scripts/qemu-vfs-fd-witness-smoke.sh
+ok scripts/qemu-vfs-mount-witness-smoke.sh
+ok scripts/qemu-vfs-lifetime-witness-smoke.sh

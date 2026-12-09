@@ -152,3 +152,6 @@ G6_kernel_arch_boundary rc=0 secs=0 free=35G
 preserve after: G6_kernel_arch_boundary rc=0 pushed=1 head=6fe31bb
 === G7_tid_allocation_policy [058bcbc7e43b porcelain=0]: bash scripts/check-tid-allocation-policy.sh (start 18:40:57)
 G7_tid_allocation_policy rc=0 secs=2 free=35G
+preserve after: G7_tid_allocation_policy rc=0 pushed=1 head=e936d06
+=== G8_shell_syntax [058bcbc7e43b porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 18:41:01)
+G8_shell_syntax rc=0 secs=0 free=35G
