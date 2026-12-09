@@ -1,0 +1,2 @@
+attempt=2 commit=c960698e5a76dca581551848e3e882ef668e387f started=2026-12-09T06:08:40Z secs=1415 smoke_rc=0 vp1_phases_ended=7
+F3_REPRO result=not_recurred direct=17783
