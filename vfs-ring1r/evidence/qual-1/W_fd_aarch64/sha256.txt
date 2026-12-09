@@ -1,0 +1,5 @@
+1c626cb8334c3167dd1c08a561818844c657683b16930f42e4ccc195ac7f266e  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/W_fd_aarch64/boot.log
+cef095e1320e44dece009a19b3016fdfb268d102c3cb7d425e9208617234cb1c  build-aarch64/yarm-aarch64.bin
+83ee549da890df0ea7f3275d95e9ad465152ebd85f7f5a5577a237043314ae90  build-aarch64/initramfs-core.cpio
+0272682d0035eafd852b5f04a244b6fcbf2349ccbde3b421e86e665edd1ca643  build-aarch64/rootfs/init
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
