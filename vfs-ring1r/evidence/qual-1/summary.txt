@@ -65,3 +65,6 @@ H4_crate_control_plane rc=101 secs=5 free=44G
 preserve after: H4_crate_control_plane rc=101 pushed=1 head=333b1ab
 === H4_check_control_plane_features [79951f58e543 porcelain=0]: bash -c for f in "" vfs-request-trace vfs-perf-witness vfs-perf-witness,vfs-request-trace vfs-perf-witness,vfs-perf-nc-wrong-bytes vfs-perf-witness,vfs-nc-sync-router vfs-perf-witness,vfs-session-nc-relay vfs-perf-witness,vfs-session-nc-wrong-bytes vfs-perf-witness,vfs-ring-witness vfs-perf-witness,vfs-ring-witness,vfs-ring-nc-bell-per-op vfs-perf-witness,nr6-settle-witness vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse vfs-perf-witness,nr6-settle-witness,nc-f3-direct-unclaimed; do echo "features=[$f]"; env -u CARGO_TARGET_DIR cargo check -q -p yarm-control-plane-servers ${f:+--features $f} || exit 1; done (start 07:20:58)
 H4_check_control_plane_features rc=0 secs=22 free=44G
+preserve after: H4_check_control_plane_features rc=0 pushed=1 head=2465472
+=== H5_test_vfs_perf_scope [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vfs_perf_scope (start 07:21:22)
+H5_test_vfs_perf_scope rc=0 secs=4 free=44G
