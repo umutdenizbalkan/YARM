@@ -1,0 +1,3 @@
+99040836ad56eadfea3290f45fc683a3f401a4a80892212d5983580167804fcd  /tmp/claude-0/s/237139476283/scratchpad/repro-f3/attempt1/boot.log
+4eac6c541fae1d8ba2c20b8408ea80fa069265ea1b7ee80ce23bd271d7b7df80  build-aarch64/yarm-aarch64.bin
+f2b11873105f98f2fbde2fba40844267f3a4b91413a20bd26dd78ee9a448e318  build-aarch64/initramfs-core.cpio
