@@ -1,0 +1,15 @@
+[fail] SEAL: VP1_SEAL result=fail fails=6
+[fail] SEAL: VR1_END fails=6
+[fail] WAKE: point=1 rep=0: the entry was stranded (lost wake)
+[fail] WAKE: point=1 rep=0: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=0: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=0: the backend's re-read did not find the work
+[fail] WAKE: point=1 rep=1: the entry was stranded (lost wake)
+[fail] WAKE: point=1 rep=1: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=1: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=1: the backend's re-read did not find the work
+[fail] WAKE: point=1 rep=2: the entry was stranded (lost wake)
+[fail] WAKE: point=1 rep=2: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=2: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=2: the backend's re-read did not find the work
+VFS_RING_GRADE arch=x86_64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-lost-wake,timer-contract-witness result=fail failures=14 quiet=1 races=9 runs=36
