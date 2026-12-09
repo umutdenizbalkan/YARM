@@ -1,0 +1,18 @@
+Part A attempt 1 — observation beside its predeclared verdict (written after the attempt; the
+verdict is not changed by it)
+Verdict (predeclared detector): F3_REPRO result=not_recurred — no unanswered direct-route request
+with a competing plain delivery; 17790 direct deliveries; the boot completed (1503 s), no hang.
+The boot's own grade (grade-perf.txt) is NOT clean, at c960698e:
+  - r=0 open n=3 c=1: ok=126 bad=1 errs=1, wrong digest; VFS saw vfs_nr6=861 / vfs_recv=861 for
+    863 requests (two requests not received as requests);
+  - VFS_CALLER_SESSION_FAIL / VFS_CLIENT_REPLY_REFUSED with err=InvalidCapability for reply caps
+    20840463 and 25034767; IPCREPLY_DIRECT_REFUSED_PRE_LOCK reason=reply_cap (the core smoke's two
+    boot blockers);
+  - SETTLE: no caught claimed hold in this boot (the witness's interleaving was not reached for
+    that kind).
+  At boot.log line 722156 the refused session follows VFS's receive of the lane's 2-byte plain wake
+  (IPC_RECV_DELIVER_TO_WAITER tid=10002 len=2) and its executor's copy and wake; the capability
+  20840463 appears nowhere else in the log. These are delivery-integrity failures of the kind F3
+  describes (one receive, the wrong contents), but the log does not establish the interleaving, so
+  they are recorded as an UNATTRIBUTED observation, not as a recurrence. The repaired candidate's
+  witness boots grade the same rules (COUNTS, BYTES, VFS, REFUSED, SETTLE) in part C.

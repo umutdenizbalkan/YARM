@@ -1,0 +1,11 @@
+Part A outcome (as predeclared): the F3 hang did NOT recur in 3 attempts at c960698e
+(AArch64 sync-settle witness, strict SMP2, TIMEOUT_SECS=5400; launch 0 stopped before booting).
+  attempt 1  05:43Z     1503 s  smoke rc=1  F3_REPRO not_recurred  (17790 direct deliveries)
+             grade not clean: see attempt1/OBSERVATION.txt (unattributed delivery-integrity
+             failures: 2 requests not received as requests, refused replies with InvalidCapability)
+  attempt 2              1415 s  smoke rc=0  F3_REPRO not_recurred  (17783)
+  attempt 3              1650 s  smoke rc=0  F3_REPRO not_recurred  (17784)
+Consequence (predeclared): finding F3 rests on the surviving transcript excerpts of the lost dev10
+log (evidence/finding-f3/transcript-excerpts) and on the deterministic hosted reproduction — the
+F3 tests under `nc-f3-direct-unclaimed` (part B). The repair proceeds; this part decides no verdict
+of part C. The window is narrow and timing-dependent: one hang in dev10, none in these three runs.
