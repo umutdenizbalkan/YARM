@@ -44,3 +44,6 @@ H4_crate_fs_servers_ring rc=0 secs=6 free=35G
 preserve after: H4_crate_fs_servers_ring rc=0 pushed=1 head=3800706
 === H4_crate_fs_servers_settle [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness,nr6-settle-witness -- --test-threads=1 (start 18:35:27)
 H4_crate_fs_servers_settle rc=0 secs=6 free=35G
+preserve after: H4_crate_fs_servers_settle rc=0 pushed=1 head=d2aebe5
+=== H4C_lost_wake_expect_fail [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-ring-nc-lost-wake -- --test-threads=1 ring_tests (start 18:35:36)
+H4C_lost_wake_expect_fail rc=101 secs=5 free=35G
