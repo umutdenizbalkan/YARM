@@ -185,7 +185,13 @@ pub fn run() {
                     &payload,
                 ) {
                     // SAFETY: the reply capability accompanied this received request.
-                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) };
+                    // VFS-RING1 recovery: settled — `WouldBlock` (the caller still blocking) is retried with
+                    // this capability and message, never dropped; any other answer is final.
+                    if let Err(err) =
+                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) }
+                    {
+                        yarm_user_rt::user_log!("DHCP_REPLY_REFUSED err={:?}", err);
+                    }
                 }
             }
             Ok(None) => {}

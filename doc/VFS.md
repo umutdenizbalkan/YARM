@@ -448,7 +448,11 @@ its next job. A reply refused because the client has gone (its deadline expired,
 a settled request: the router's own failure path runs (an OPEN is rolled back, §3.3), and the kernel
 frees the dead reply capability (F16, below). Servers on this path (VFS, ramfs, initramfs, devfs)
 reply through `ipc_reply_settled`, which retries the kernel's `WouldBlock` ("not now": the caller
-has not blocked yet) instead of dropping the reply.
+has not blocked yet) instead of dropping the reply. Since the VFS-RING1 recovery every server does
+(ext4 and fat included: a dropped `WouldBlock` from ext4 hung qual-1's W_1b RISC-V boot), no reply
+result is discarded, and a reply whose caller is still live after a full round of `WouldBlock` is
+held, not dropped (`doc/KERNEL_UNLOCKING.md`, "settled server replies";
+`tests/server_reply_settlement_scope.rs`).
 
 **Housekeeping and deferred closes.** The router's housekeeping (dead-session reclaim, pending
 backend-close retries) runs on the lane serving the request, and closes only backends that lane

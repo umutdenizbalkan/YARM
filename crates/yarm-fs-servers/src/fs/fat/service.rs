@@ -365,7 +365,13 @@ fn run_resident_service_loop(svc: &mut FatService) {
                     };
                     // VFS-CORRECT1A: router-forwarded operations are answered with a payload completion.
                     let response = svc.handle_completion(msg);
-                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &response) };
+                    // VFS-RING1 recovery: settled — `WouldBlock` (the caller still blocking) is retried with
+                    // this capability and message, never dropped; any other answer is final.
+                    if let Err(err) =
+                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) }
+                    {
+                        yarm_user_rt::user_log!("FAT_SRV_REPLY_REFUSED err={:?}", err);
+                    }
                 }
                 _ => {
                     let _ = yarm_user_rt::syscall::yield_now();

@@ -191,7 +191,9 @@ fn reply_words(reply_cap: u64, w: &[u64]) {
     }
     if let Ok(m) = Message::with_header(0, 0, 0, None, &buf[..w.len().min(16) * 8]) {
         // SAFETY: the one-shot reply capability of init's request.
-        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &m) };
+        if let Err(err) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &m) } {
+            yarm_user_rt::user_log!("RAMFS_WITNESS_REPLY_REFUSED err={:?}", err);
+        }
     }
 }
 

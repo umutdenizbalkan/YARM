@@ -121,7 +121,13 @@ fn serve<D: GpioDeviceOps>(driver: &D, recv_cap: u64) -> ! {
                 if let (Some(reply_cap), Some(reply)) =
                     (received.reply_cap, dispatch(driver, &received.message))
                 {
-                    let _ = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &reply) };
+                    // VFS-RING1 recovery: settled — `WouldBlock` (the caller still blocking) is retried with
+                    // this capability and message, never dropped; any other answer is final.
+                    if let Err(err) =
+                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) }
+                    {
+                        yarm_user_rt::user_log!("RP1_GPIO_REPLY_REFUSED err={:?}", err);
+                    }
                 }
             }
             Ok(None) => {}

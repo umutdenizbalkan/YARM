@@ -6174,7 +6174,15 @@ pub fn run() {
                         Ok(reply) => {
                             if let Some(cap) = reply_cap {
                                 // SAFETY: kernel validates reply capability rights/object.
-                                let _ = unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) };
+                                // VFS-RING1 recovery: settled, `WouldBlock` retried, never dropped.
+                                if let Err(err) =
+                                    unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &reply) }
+                                {
+                                    yarm_user_rt::user_log!(
+                                        "DRIVER_MANAGER_REPLY_REFUSED err={:?}",
+                                        err
+                                    );
+                                }
                             }
                         }
                         Err(e) => {

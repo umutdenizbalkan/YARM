@@ -489,12 +489,21 @@ fn run_resident_service_loop(svc: &mut RamFsService, readonly: bool) {
                         #[cfg(feature = "vfs-perf-witness")]
                         perf.note_direct(&direct);
                         // SAFETY: the one-shot reply capability of this request.
-                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
+                        if let Err(err) =
+                            unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) }
+                        {
+                            yarm_user_rt::user_log!("RAMFS_REPLY_REFUSED err={:?}", err);
+                        }
                         continue;
                     }
                     #[cfg(feature = "vfs-fd-witness")]
                     if let Some(r) = fd_witness_stat_reply(svc, &msg) {
-                        let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) };
+                        // SAFETY: the one-shot reply capability of this request.
+                        if let Err(err) =
+                            unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &r) }
+                        {
+                            yarm_user_rt::user_log!("RAMFS_REPLY_REFUSED err={:?}", err);
+                        }
                         continue;
                     }
                     // VFS-CORRECT1A: router-forwarded operations are answered with a payload completion.
@@ -525,8 +534,11 @@ fn run_resident_service_loop(svc: &mut RamFsService, readonly: bool) {
                     }
                     #[cfg(feature = "vfs-perf-witness")]
                     let response = perf.outgoing(msg.opcode, response);
-                    let _ =
-                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) };
+                    if let Err(err) =
+                        unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response) }
+                    {
+                        yarm_user_rt::user_log!("RAMFS_REPLY_REFUSED err={:?}", err);
+                    }
                 }
                 _ => {
                     let _ = yarm_user_rt::syscall::yield_now();

@@ -2011,14 +2011,14 @@ pub mod syscall {
         Ok(())
     }
 
-    /// VFS-SESSION1 — [`ipc_reply`], retried while the kernel answers `WouldBlock`.
+    /// VFS-SESSION1 — [`ipc_reply`], retried while the kernel answers `WouldBlock`; the policy is
+    /// [`settle_reply`] over the real kernel ([`SyscallReplyPort`]).
     ///
     /// NR 7 answers `WouldBlock` ("not now, retry") when the caller has not yet blocked on its
     /// reply endpoint — it sent its NR 6 and is about to receive — and the direct reply could not
     /// be queued for it. A server that drops that error loses the reply, and the caller waits
-    /// forever. This retries (yielding between attempts) up to [`REPLY_SETTLE_ATTEMPTS`] times and
-    /// returns the last answer; every other error is returned at once. The single-attempt
-    /// [`ipc_reply`] is unchanged for callers that run their own bounded retry.
+    /// forever. Every other error is returned at once. The single-attempt [`ipc_reply`] is kept
+    /// for the kernel-semantics oracles that must make exactly the attempts they count.
     ///
     /// # Safety
     /// As [`ipc_reply`].
@@ -2026,35 +2026,125 @@ pub mod syscall {
         reply_cap: u64,
         msg: &Message,
     ) -> core::result::Result<(), SyscallError> {
-        let mut attempt = 0u32;
-        loop {
-            // SAFETY: forwarded verbatim.
-            let r = unsafe { ipc_reply(reply_cap, msg) };
-            attempt += 1;
-            match r {
-                Err(SyscallError::WouldBlock) if attempt < REPLY_SETTLE_ATTEMPTS => {
-                    REPLY_SETTLE_RETRIES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-                    let _ = yield_now();
-                }
-                other => {
-                    if attempt > 1 || other.is_err() {
-                        crate::user_log!(
-                            "USER_RT_REPLY_SETTLED attempts={} ok={} err={:?}",
-                            attempt,
-                            other.is_ok() as u8,
-                            other.err()
-                        );
-                    }
-                    return other;
-                }
-            }
+        settle_reply(&mut SyscallReplyPort, reply_cap, msg, REPLY_SETTLE_ATTEMPTS)
+    }
+
+    /// VFS-RING1 recovery — what [`settle_reply`] needs from the kernel. [`SyscallReplyPort`] is
+    /// the real one; hosted tests drive the same policy with a scripted port.
+    pub trait ReplyPort {
+        /// One NR 7 attempt through `reply_cap` with `msg`.
+        fn reply(
+            &mut self,
+            reply_cap: u64,
+            msg: &Message,
+        ) -> core::result::Result<(), SyscallError>;
+        /// Whether the caller behind `reply_cap` is still waiting for it: NR 21 op 0 answers only
+        /// while the reply record is available and its caller's incarnation is live.
+        fn caller_live(&mut self, reply_cap: u64) -> bool;
+        /// Let the caller run, so it can finish blocking (`yield_now`).
+        fn pause(&mut self);
+    }
+
+    /// [`ReplyPort`] over the kernel: NR 7, NR 21 op 0 and NR 3 (yield).
+    #[derive(Debug, Default, Clone, Copy)]
+    pub struct SyscallReplyPort;
+
+    impl ReplyPort for SyscallReplyPort {
+        fn reply(
+            &mut self,
+            reply_cap: u64,
+            msg: &Message,
+        ) -> core::result::Result<(), SyscallError> {
+            // SAFETY: the caller of `ipc_reply_settled` upholds `ipc_reply`'s contract.
+            unsafe { ipc_reply(reply_cap, msg) }
+        }
+        fn caller_live(&mut self, reply_cap: u64) -> bool {
+            ipc_caller_session(reply_cap).is_ok()
+        }
+        fn pause(&mut self) {
+            let _ = yield_now();
         }
     }
 
-    /// The most attempts [`ipc_reply_settled`] makes.
+    /// VFS-RING1 recovery — settle one reply: deliver it, or obtain a permanent answer.
+    ///
+    /// Only `WouldBlock` is retried. Every NR 7 path that answers it commits nothing (no claim,
+    /// copy, enqueue or wake: the caller has not finished blocking), so the retry resends the same
+    /// capability and the same message. The request itself is never re-executed: this runs after
+    /// it. Any other answer is final and returned at once; a refusal whose caller is gone frees the
+    /// dead reply capability in the kernel (VFS-SESSION1 F16), which is the existing contract.
+    ///
+    /// After `attempts_per_round` consecutive `WouldBlock` answers the caller is asked about:
+    /// * still live — the reply is held (same capability, same message) and retried in a further
+    ///   round, never dropped; `USER_RT_REPLY_HELD` reports the first held round and each round
+    ///   whose count is a power of two;
+    /// * gone — one last attempt takes the kernel's permanent answer, which is returned.
+    ///
+    /// `USER_RT_REPLY_SETTLED attempts=… ok=… err=…` is logged as before: when more than one
+    /// attempt was made, or the answer is an error.
+    pub fn settle_reply<P: ReplyPort>(
+        port: &mut P,
+        reply_cap: u64,
+        msg: &Message,
+        attempts_per_round: u32,
+    ) -> core::result::Result<(), SyscallError> {
+        let round = attempts_per_round.max(1);
+        let mut attempts = 0u32;
+        let mut in_round = 0u32;
+        let mut held_rounds = 0u32;
+        let answer = loop {
+            let r = port.reply(reply_cap, msg);
+            attempts = attempts.saturating_add(1);
+            in_round += 1;
+            match r {
+                Err(SyscallError::WouldBlock) => {
+                    REPLY_SETTLE_RETRIES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                    if in_round < round {
+                        port.pause();
+                        continue;
+                    }
+                    if port.caller_live(reply_cap) {
+                        held_rounds = held_rounds.saturating_add(1);
+                        REPLY_SETTLE_HELD_ROUNDS
+                            .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                        if held_rounds.is_power_of_two() {
+                            crate::user_log!(
+                                "USER_RT_REPLY_HELD reply_cap={} attempts={} rounds={}",
+                                reply_cap,
+                                attempts,
+                                held_rounds
+                            );
+                        }
+                        in_round = 0;
+                        port.pause();
+                        continue;
+                    }
+                    let last = port.reply(reply_cap, msg);
+                    attempts = attempts.saturating_add(1);
+                    break last;
+                }
+                other => break other,
+            }
+        };
+        if attempts > 1 || answer.is_err() {
+            crate::user_log!(
+                "USER_RT_REPLY_SETTLED attempts={} ok={} err={:?}",
+                attempts,
+                answer.is_ok() as u8,
+                answer.err()
+            );
+        }
+        answer
+    }
+
+    /// The `WouldBlock` answers [`ipc_reply_settled`] takes before it asks whether the caller is
+    /// still live (one round of [`settle_reply`]).
     pub const REPLY_SETTLE_ATTEMPTS: u32 = 4096;
-    /// How many `WouldBlock` answers [`ipc_reply_settled`] retried, process-wide.
+    /// How many `WouldBlock` answers [`settle_reply`] retried, process-wide.
     pub static REPLY_SETTLE_RETRIES: core::sync::atomic::AtomicU64 =
+        core::sync::atomic::AtomicU64::new(0);
+    /// How many rounds [`settle_reply`] held a reply for a live caller, process-wide.
+    pub static REPLY_SETTLE_HELD_ROUNDS: core::sync::atomic::AtomicU64 =
         core::sync::atomic::AtomicU64::new(0);
 
     /// Read up to 4096 bytes from a named file in the boot initramfs CPIO at

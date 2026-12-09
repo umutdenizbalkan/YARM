@@ -40086,3 +40086,102 @@ scheduling-point rule does not apply. It is a hosted userspace test-fixture lock
 CPU until the holder's test body ends. The repair's parallel stresses (500 runs each, `yarm-user-rt`
 `startup` 5 tests and `yarm-fs-servers` `build_runtime_backend` 4 tests) recorded 0 failures in the
 recovery's `qual-1` (H7).
+
+#### VFS-RING1 recovery — settled server replies (the W_1b RISC-V hang)
+
+qual-1 (tested commit `79951f58`) failed `W_1b_strict_smp2_riscv64` on core smoke:
+`VFS_MOUNT_REGISTER_EXT4_OK` never appeared, and QEMU was stopped at the step's 1500 s bound. The
+boot shows the chain:
+
+1. init's NR 6 to VFS registers `/ext4`.
+2. VFS's mount lane (tid 10007, hart 1) makes an NR 6 call to ext4_srv (tid 10008).
+3. ext4_srv replies on hart 0 while the lane is still inside its block commit:
+   `IPC_REPLY_TERMINAL_ARMED_SPLIT`, then `IPCREPLY_DIRECT_CALLER_NOT_YET_BLOCKED`, then the
+   lane's `IPC_RECV_BLOCK_REGISTER`, then `IPCREPLY_SPLIT_REFUSED reason=caller_not_yet_blocked
+   err=WouldBlock`.
+4. ext4_srv's loop made one NR 7 attempt and discarded its result
+   (`let _ = …ipc_reply(…)`, unchanged since `55447e8`, before dev).
+5. The lane, VFS and init then waited forever.
+
+The kernel arm is deliberate (QEMU-SMP3: a reply that races its caller's block on another hart is
+answered with a non-mutating `WouldBlock` that the replier retries). The defect was in the replier.
+The disposition and raw excerpts are on the evidence branch (`vfs-ring1r/evidence/qual-1/dispositions/W_1b-riscv64-*`).
+
+**The policy.** `yarm_user_rt::syscall::settle_reply` (driven in production by `ipc_reply_settled`
+over `SyscallReplyPort`) works as follows:
+* **Retry only `WouldBlock`.** Every NR 7 path that answers `WouldBlock` commits nothing:
+  `caller_not_yet_blocked`, x86's pre-acknowledgement answer, `cap_delivery_declined` (handed back
+  re-sendable) and `caller_blocked_retry` (after the declined transaction settled). The retry
+  resends the same capability and the same message, yielding between attempts.
+* **The request is not re-executed.** The policy runs after it.
+* **Any other answer is final** and returned at once. A refusal whose caller is gone frees the dead
+  reply capability in the kernel (VFS-SESSION1 F16); that is the existing contract, and servers
+  only log the refusal.
+* **Exhaustion.** After `REPLY_SETTLE_ATTEMPTS` (4096) consecutive `WouldBlock` answers, the
+  caller is asked about (NR 21 op 0, which answers only while the reply record is available and
+  its caller's incarnation is live):
+  * still live — the reply is **held** (same capability, same message) and retried in a further
+    round. It is never dropped. `USER_RT_REPLY_HELD` reports the first held round and each
+    power-of-two round.
+  * gone — one last attempt takes the kernel's permanent answer.
+  The previous helper returned `WouldBlock` after 4096 attempts, which a server then logged or
+  dropped. That left a live caller waiting, as the single attempt did.
+* **Holding blocks the server thread.** No existing mechanism lets a replier wake its caller with
+  an explicit failure: NR 7 refusals are non-mutating, and terminal ownership belongs to reply,
+  timeout and peer death. So the replier holds the reply. Its thread waits only as long as the
+  caller stays between arming its terminal and blocking, inside its own NR 6. That ends in the
+  caller's block (the reply then commits) or the caller's death (the last attempt is then refused).
+* `USER_RT_REPLY_SETTLED attempts=… ok=… err=…` is logged exactly as before (more than one
+  attempt, or an error), so the graders' accounting of failed settled replies is unchanged.
+
+**The sites (audit of every `syscall::ipc_reply(` and `syscall::ipc_reply_settled(` call outside
+test modules).**
+
+| site | before | after |
+|---|---|---|
+| ext4 `service.rs` | one attempt, result discarded | `serve_received` → `settle_reply`; refusal logged `EXT4_SRV_REPLY_REFUSED` |
+| fat, dhcp, tcpip, netmgr, socket, dns, irqmux, virtio_net, rp1_gpio (`serve`, not yet called) | one attempt, discarded | `ipc_reply_settled`; refusal logged `<SERVER>_REPLY_REFUSED` |
+| driver_manager | one attempt, discarded | settled; `DRIVER_MANAGER_REPLY_REFUSED` |
+| process_manager: ordinary reply, decode-failure reply | one attempt, discarded | settled; `PM_REPLY_REFUSED`, `PM_DECODE_FAIL_REPLY_REFUSED` |
+| process_manager: restart reply | one attempt, result checked | settled; result checked as before |
+| blkcache, virtio_blk `reply_bytes` | one attempt, refusal logged | settled; refusal logged as before |
+| initramfs ×3, devfs ×2, ramfs ×3, ramfs perf witness ×1 | settled, result discarded | settled; refusal logged `<SERVER>_REPLY_REFUSED` |
+| VFS init query reply | settled, discarded | settled; `VFS_QUERY_REPLY_REFUSED` |
+| VFS lane-busy client reply | settled, discarded | settled; `VFS_CLIENT_REPLY_REFUSED`, the line every other refused VFS client reply logs |
+| VFS lanes, dispatcher, mount admin; ramfs lane donation; initramfs grant; perf witness release | settled, result used | unchanged |
+| init oracles ×9 (`run_x86_futex_wake_oracle`, `run_x86_shared_region_direct_oracle`, `run_x86_ipccall_direct_oracle`, `run_ipc_send_reply_cap_oracle`) | one attempt by design | unchanged: they count exactly the attempts they make (a duplicate reply, a late reply) |
+
+None of the changed replies carries a capability, so a refusal leaves nothing of the server's
+behind. Two arms send no reply at all, and both are unchanged and outside this repair:
+* the network and driver servers' encode-failure arms (`let Ok(..) = response.encode() else {
+  continue }`);
+* their `if let Ok(reply) = Message::with_header(..)` arms.
+
+**Tests.**
+* `crates/yarm-user-rt/tests/reply_settlement.rs` drives the policy with a scripted kernel. It
+  covers:
+  * `WouldBlock` then success: one commit, same capability and payload.
+  * Permanent refusals, final at once.
+  * A permanent refusal after `WouldBlock`s.
+  * Two exhausted rounds with a live caller: held, then delivered once.
+  * An exhausted round with the caller gone: the permanent answer.
+  * A zero round.
+* `crates/yarm-fs-servers/src/fs/ext4/service.rs` tests drive the real ext4 service through a
+  scripted kernel:
+  * The race: `WouldBlock` then success. The request executes once, one reply commits, and it is
+    the one execution's reply, through the request's capability.
+  * The exhaustion hold.
+  * Permanent refusal.
+  * No reply capability.
+  **Negative control:** with the original single attempt restored, exactly the race and
+  exhaustion tests fail.
+* `tests/server_reply_settlement_scope.rs` is the source guard. It requires:
+  * no call of `ipc_reply`, `ipc_reply_settled` or `settle_reply` discards its result (`let _`,
+    an underscore binding, a bare statement, `.ok();`, `.is_ok();`, `.is_err();`);
+  * single-attempt `ipc_reply` appears only at its audited count (the init oracles, 9).
+  It also self-tests its detector against each form, and blanks comments so a comment can neither
+  hide a discard nor count as a call. **Negative control:** against the sixth commit's tree it
+  fails, naming all 24 discards (the 13 single-attempt sites and the 11 discarded settled calls),
+  and process_manager, blkcache and virtio_blk on the single-attempt count. Its first version
+  missed discards preceded by a comment. That gap was found by this negative control, fixed by
+  blanking comments, and is pinned by a test.

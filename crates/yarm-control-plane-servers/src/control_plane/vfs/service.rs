@@ -354,7 +354,9 @@ mod vp1 {
         }
         if let Ok(m) = yarm_user_rt::ipc::Message::with_header(0, 0, 0, None, &buf) {
             // SAFETY: the one-shot reply capability of init's query.
-            let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &m) };
+            if let Err(err) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &m) } {
+                yarm_user_rt::user_log!("VFS_QUERY_REPLY_REFUSED err={:?}", err);
+            }
         }
         true
     }
@@ -794,7 +796,16 @@ fn dispatch(world: &'static super::lanes::World, msg: &yarm_user_rt::ipc::Messag
         if let Some(reply) = lane_busy_message(msg) {
             vp1_count!(CLIENT_REPLIES);
             // SAFETY: the reply capability this dispatcher received the request with.
-            let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) };
+            // A refused busy answer is a refused client reply like any other: logged as one, so
+            // every failed settled reply of VFS's has its `VFS_CLIENT_REPLY_REFUSED`.
+            if let Err(err) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) }
+            {
+                yarm_user_rt::user_log!(
+                    "VFS_CLIENT_REPLY_REFUSED reply_cap={} err={:?}",
+                    reply_cap,
+                    err
+                );
+            }
         }
     }
 }

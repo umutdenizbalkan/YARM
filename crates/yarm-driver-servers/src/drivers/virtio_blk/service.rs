@@ -289,9 +289,12 @@ fn build_resp(req_id: u32, status: i32, epoch: u64) -> BlkBackendResponse {
 fn reply_bytes(reply_cap: u64, opcode: u16, bytes: &[u8]) {
     if let Ok(message) = Message::with_header(0, opcode, 0, None, bytes) {
         // SAFETY: `reply_cap` is the one-shot reply capability of the request being answered.
-        if let Err(e) = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &message) } {
+        // VFS-RING1 recovery: settled — `WouldBlock` (the caller still blocking) is retried, so
+        // only a final refusal reaches this arm.
+        if let Err(e) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &message) } {
             // The caller is gone, or stopped waiting (its receive deadline settled the reply
-            // record): the reply is refused and the dead reply capability stays in this CNode.
+            // record): the reply is refused; a dead caller's reply capability is freed by the
+            // kernel on the refusal (VFS-SESSION1 F16).
             yarm_user_rt::user_log!(
                 "VIRTIO_BLK_REPLY_REFUSED opcode={:#x} reply_cap={} err={:?}",
                 opcode,

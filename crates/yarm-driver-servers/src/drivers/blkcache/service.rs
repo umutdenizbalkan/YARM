@@ -209,7 +209,9 @@ fn reply_bytes(reply_cap: Option<u64>, opcode: u16, bytes: &[u8]) {
         && let Ok(message) = Message::with_header(0, opcode, 0, None, bytes)
     {
         // SAFETY: the one-shot reply capability of the request being answered.
-        if let Err(e) = unsafe { yarm_user_rt::syscall::ipc_reply(reply_cap, &message) } {
+        // VFS-RING1 recovery: settled — `WouldBlock` (the caller still blocking) is retried, so
+        // only a final refusal reaches this arm.
+        if let Err(e) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &message) } {
             // The caller exited (or its own deadline settled the reply record) while its request
             // was being served: the reply is refused, nothing is delivered.
             yarm_user_rt::user_log!(

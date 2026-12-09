@@ -159,7 +159,9 @@ fn grant_error_reply(reply_cap: u64, status: u32, fd: u64) {
         .expect("header");
     let reply = Message::with_header(0, 0, 0, None, &bytes[..len]).expect("completion");
     // SAFETY: reply_cap is the one-shot reply capability of the request being answered.
-    let _ = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) };
+    if let Err(err) = unsafe { yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &reply) } {
+        yarm_user_rt::user_log!("INITRAMFS_REPLY_REFUSED err={:?}", err);
+    }
 }
 
 pub fn run() {
@@ -261,12 +263,14 @@ pub fn run() {
                         yarm_user_rt::user_log!(
                             "INITRAMFS_READ_BULK_UNSUPPORTED reason=nr27_removed_use_zc_grant"
                         );
-                        let _ = unsafe {
+                        if let Err(err) = unsafe {
                             yarm_user_rt::syscall::ipc_reply_settled(
                                 reply_cap,
                                 &yarm_user_rt::ipc::Message::new(1, &[]).expect("err msg"),
                             )
-                        };
+                        } {
+                            yarm_user_rt::user_log!("INITRAMFS_REPLY_REFUSED err={:?}", err);
+                        }
                     } else if msg.opcode == yarm_ipc_abi::vfs_abi::VFS_OP_FILE_GRANT_RO {
                         // Phase 3A: Caller requests a read-only MemoryObject cap for a CPIO file.
                         // This is the MANDATORY zero-copy ELF-load path (Stage 197A).
@@ -445,9 +449,11 @@ pub fn run() {
                             .map(|a| a.fd);
                         // VFS-CORRECT1A: router-forwarded operations are answered with a payload completion.
                         let response = svc.handle_completion(msg);
-                        let _ = unsafe {
+                        if let Err(err) = unsafe {
                             yarm_user_rt::syscall::ipc_reply_settled(reply_cap, &response)
-                        };
+                        } {
+                            yarm_user_rt::user_log!("INITRAMFS_REPLY_REFUSED err={:?}", err);
+                        }
                         if let Some(handle) = closing {
                             held_grants.close(handle, |cap| {
                                 let step = grant_releases

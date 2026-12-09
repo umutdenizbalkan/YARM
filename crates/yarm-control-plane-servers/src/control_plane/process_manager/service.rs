@@ -4070,7 +4070,9 @@ pub fn run() {
                                 reply.as_slice().len()
                             );
                             // SAFETY: kernel validates reply capability rights/object.
-                            let sent = unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) };
+                            // VFS-RING1 recovery: settled, `WouldBlock` retried, never dropped.
+                            let sent =
+                                unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &reply) };
                             if sent.is_ok() {
                                 yarm_user_rt::user_log!(
                                     "PM_RESTART_REPLY_SEND_OK request_id={} target_tid={} opcode={} abi_opcode={} len={}",
@@ -4083,7 +4085,16 @@ pub fn run() {
                             }
                         } else {
                             // SAFETY: kernel validates reply capability rights/object.
-                            let _ = unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) };
+                            // VFS-RING1 recovery: settled, `WouldBlock` retried, never dropped.
+                            if let Err(err) =
+                                unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &reply) }
+                            {
+                                yarm_user_rt::user_log!(
+                                    "PM_REPLY_REFUSED opcode={} err={:?}",
+                                    reply.opcode,
+                                    err
+                                );
+                            }
                         }
                     }
                 } else {
@@ -4098,7 +4109,16 @@ pub fn run() {
                             Message::with_header(0, msg.opcode, 0, None, &err_payload)
                         {
                             // SAFETY: kernel validates reply capability rights/object.
-                            let _ = unsafe { yarm_user_rt::syscall::ipc_reply(cap, &err_reply) };
+                            // VFS-RING1 recovery: settled, `WouldBlock` retried, never dropped.
+                            if let Err(err) =
+                                unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &err_reply) }
+                            {
+                                yarm_user_rt::user_log!(
+                                    "PM_DECODE_FAIL_REPLY_REFUSED opcode={} err={:?}",
+                                    msg.opcode,
+                                    err
+                                );
+                            }
                         }
                     }
                 }
