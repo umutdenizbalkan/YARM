@@ -149,3 +149,6 @@ G8_shell_syntax rc=0 secs=0 free=44G
 preserve after: G8_shell_syntax rc=0 pushed=1 head=3dc50be
 === B_core_x86_64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 07:23:08)
 B_core_x86_64 rc=0 secs=77 free=44G
+preserve after: B_core_x86_64 rc=0 pushed=1 head=f9c5a68
+=== S_core_strict_smp2_x86_64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-x86_64/kernel_boot.elf INITRAMFS_IMAGE=build-x86_64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_x86_64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_x86_64.smoke.log TIMEOUT_SECS=900 scripts/qemu-x86_64-core-smoke.sh (start 07:24:27)
+S_core_strict_smp2_x86_64 rc=0 secs=905 free=44G
