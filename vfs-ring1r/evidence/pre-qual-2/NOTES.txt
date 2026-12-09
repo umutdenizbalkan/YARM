@@ -1,0 +1,14 @@
+VFS-RING1 recovery — sixth commit pre-qual checks (worktree wip/vfs-ring1r at 79951f58 + the four
+sixth-commit files, before commit). Run after qual-1's runner exited (2026-12-09T17:47:04Z).
+
+fmt       rc=1  cargo fmt --all -- --check: one diff, a line wrap in the new
+                crates/yarm-user-rt/tests/startup_slots_guard_unwind.rs (assert_ne! args). Kept.
+census    rc=0  cargo test --test kthread_plain_lock_scope (6 passed) — the focused census.
+unwind    rc=0  cargo test -p yarm-user-rt --test startup_slots_guard_unwind (1 passed).
+h3        rc=0  env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1
+                (the full H3 step's command; 46 result lines, 7285 passed, 0 failed, 329 s).
+                H3 builds the root package's tests; it does not build the user-rt test file.
+Repair: rustfmt on that one file (whitespace only), then new runs, not reruns in place:
+fmt-2     rc=0
+unwind-2  rc=0  (1 passed)
+census-2  rc=0  (6 passed)

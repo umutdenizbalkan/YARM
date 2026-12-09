@@ -1,0 +1,23 @@
+=== negative control: ext4 serve_received with the original single NR 7 attempt (2026-12-09T18:01:10Z)
+50,55c50,51
+<     Some(yarm_user_rt::syscall::settle_reply(
+<         kernel,
+<         reply_cap,
+<         &response,
+<         yarm_user_rt::syscall::REPLY_SETTLE_ATTEMPTS,
+<     ))
+---
+>     // NEGATIVE CONTROL: the original defect, one NR 7 attempt.
+>     Some(kernel.reply(reply_cap, &response))
+---- fs::ext4::service::tests::an_exhausted_round_holds_the_reply_for_a_live_caller stdout ----
+thread 'fs::ext4::service::tests::an_exhausted_round_holds_the_reply_for_a_live_caller' (9379) panicked at crates/yarm-fs-servers/src/fs/ext4/service.rs:186:9:
+assertion `left == right` failed
+   2: core::panicking::assert_failed_inner
+   3: core::panicking::assert_failed::<core::option::Option<core::result::Result<(), yarm_user_rt::syscall::SyscallError>>, core::option::Option<core::result::Result<(), yarm_user_rt::syscall::SyscallError>>>
+---- fs::ext4::service::tests::a_reply_that_races_its_callers_block_is_retried_and_delivered_once stdout ----
+thread 'fs::ext4::service::tests::a_reply_that_races_its_callers_block_is_retried_and_delivered_once' (9377) panicked at crates/yarm-fs-servers/src/fs/ext4/service.rs:161:9:
+assertion `left == right` failed
+   2: core::panicking::assert_failed_inner
+   3: core::panicking::assert_failed::<core::option::Option<core::result::Result<(), yarm_user_rt::syscall::SyscallError>>, core::option::Option<core::result::Result<(), yarm_user_rt::syscall::SyscallError>>>
+test result: FAILED. 6 passed; 2 failed; 0 ignored; 0 measured; 648 filtered out; finished in 0.11s
+rc=101

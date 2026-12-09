@@ -1,0 +1,17 @@
+1a2,8
+> # VFS-RING1 RECOVERY qual-2 runner: vr1r_qual.sh (qual-1's runner) with these changes, nothing else:
+> # (1) SELECT: when set, only the steps named in it run (phase A: the hosted steps and gates; phase
+> # C: the live steps that need a fresh verdict); (2) H5_lock_census, the focused hand-rolled-lock
+> # census; (3) H4_user_rt_unwind, the startup-slot guard's panic-unwind test (sixth commit);
+> # (4) H4_user_rt_reply_settlement, the settled-reply policy tests; (5) H5_reply_scope, the
+> # no-discarded-reply source guard (seventh commit). Every other step command and every live step is
+> # byte-identical to qual-1's. Original header follows.
+55a63
+>   if [[ -n "${SELECT:-}" && " $SELECT " != *" $name "* ]]; then return 0; fi
+80a89,94
+> # qual-2: the startup-slot guard across a panic unwind (its own test binary), and the focused census
+> step H4_user_rt_unwind $CT -p yarm-user-rt --test startup_slots_guard_unwind
+> step H5_lock_census $CT --test kthread_plain_lock_scope
+> # qual-2: the settled-reply policy (its own test binary) and the no-discarded-reply source guard
+> step H4_user_rt_reply_settlement $CT -p yarm-user-rt --test reply_settlement
+> step H5_reply_scope $CT --test server_reply_settlement_scope

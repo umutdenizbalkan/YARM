@@ -1,0 +1,8 @@
+ M doc/KERNEL_UNLOCKING.md
+ M doc/SCHEDULING_CONTRACT.md
+ M tests/kthread_plain_lock_scope.rs
+?? crates/yarm-user-rt/tests/
+ doc/KERNEL_UNLOCKING.md           | 73 +++++++++++++++++++++++++++++++++++++++
+ doc/SCHEDULING_CONTRACT.md        |  1 +
+ tests/kthread_plain_lock_scope.rs |  7 +++-
+ 3 files changed, 80 insertions(+), 1 deletion(-)

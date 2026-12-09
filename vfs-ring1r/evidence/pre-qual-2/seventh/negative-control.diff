@@ -1,0 +1,10 @@
+50,55c50,51
+<     Some(yarm_user_rt::syscall::settle_reply(
+<         kernel,
+<         reply_cap,
+<         &response,
+<         yarm_user_rt::syscall::REPLY_SETTLE_ATTEMPTS,
+<     ))
+---
+>     // NEGATIVE CONTROL: the original defect, one NR 7 attempt.
+>     Some(kernel.reply(reply_cap, &response))

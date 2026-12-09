@@ -1,0 +1,22 @@
+VFS-RING1 recovery — seventh commit (058bcbc) pre-commit checks, run in the work worktree before the
+commit (sources then equal to 058bcbc except the docs, appended last; h3_after_docs and the gates ran
+after the docs). results.txt has every rc in run order.
+
+negative-control.log/.diff  ext4 serve_received with the original single NR 7 attempt: exactly the
+                            race and exhaustion tests fail (6 passed, 2 failed). Restored afterwards
+                            (service.rs.repaired is the restored file).
+guard-negative-control-1-detector-gap.log  first run of the source guard against bbd7fb0: it caught
+                            9 discards and missed those preceded by a comment — a detector gap, fixed
+                            by blanking comments (pinned by comments_neither_hide_a_discard_nor_count_as_calls).
+guard-negative-control-2.log  after the fix: all 24 discards named.
+guard-negative-control-3.log  final guard (both findings reported): the 24 discards and the
+                            single-attempt sites outside the audited count (incl. process_manager's
+                            restart reply, blkcache, virtio_blk).
+control_plane.log           `cargo test -p yarm-control-plane-servers` (all targets): fails on a doctest
+                            in supervisor/service.rs (SUPERVISOR_SHORT_RECV_TIMEOUT_TICKS doc block),
+                            a file this commit does not touch; the qualification never runs doctests.
+control_plane_lib.log       the qualification's own command (--lib --no-fail-fast): exactly the two
+                            inherited failures, 289 passed.
+h3.log, h3_after_docs.log   full H3: rc=0, 7289 passed (7285 + the four guard tests) both times.
+build_*.log                 the three ports' default image builds: rc=0.
+gate-*.log                  G1–G7 gate scripts: rc=0.

@@ -1,0 +1,30 @@
+=== guard negative control: tests/server_reply_settlement_scope.rs (repaired tree's file) compiled against the sixth commit's tree bbd7fb0 (2026-12-09T18:03:58Z)
+running 3 tests
+test no_reply_result_is_discarded_and_single_attempts_are_audited ... FAILED
+test test_modules_are_left_out_and_nothing_else ... ok
+test the_discard_detector_catches_each_discard_form ... ok
+failures:
+---- no_reply_result_is_discarded_and_single_attempts_are_audited stdout ----
+thread 'no_reply_result_is_discarded_and_single_attempts_are_audited' (9812) panicked at tests/server_reply_settlement_scope.rs:189:5:
+reply results discarded (a dropped WouldBlock loses the reply and the caller waits forever; a permanent refusal is the server's to handle):
+crates/yarm-driver-servers/src/drivers/rp1_gpio/service.rs:124 (syscall::ipc_reply(…)
+crates/yarm-fs-servers/src/fs/devfs/service.rs:166 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/devfs/service.rs:200 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ext4/service.rs:50 (syscall::ipc_reply(…)
+crates/yarm-fs-servers/src/fs/fat/service.rs:368 (syscall::ipc_reply(…)
+crates/yarm-fs-servers/src/fs/initramfs/service.rs:265 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/initramfs/service.rs:449 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ramfs/service.rs:497 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ramfs/service.rs:529 (syscall::ipc_reply_settled(…)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/std/src/panicking.rs:686:5
+   1: core::panicking::panic_fmt
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/core/src/panicking.rs:80:14
+   2: <server_reply_settlement_scope::no_reply_result_is_discarded_and_single_attempts_are_audited::{closure#0} as core::ops::function::FnOnce<()>>::call_once
+   3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/3839a756d1176bb00e7013adf66e7319e3a2e0e4/library/core/src/ops/function.rs:250:5
+failures:
+    no_reply_result_is_discarded_and_single_attempts_are_audited
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+rc=0

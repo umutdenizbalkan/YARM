@@ -1,0 +1,123 @@
+VFS-RING1 RECOVERY — qual-2 PREDECLARATION
+Written 2026-12-09, before any qual-2 step runs.
+
+Context
+  qual-1 (candidate 79951f58, scripts/vr1r_qual.sh) FAILED on two steps:
+  - H3_integration: every_hand_rolled_lock_is_in_the_audited_set
+    (evidence/qual-1/dispositions/H3-*).
+  - W_1b_strict_smp2_riscv64: ext4_srv's single NR 7 attempt dropped the kernel's WouldBlock; the
+    VFS mount lane and init waited until the bound (evidence/qual-1/dispositions/W_1b-riscv64-*).
+  qual-1's verdict stays FAILED. Every other qual-1 boot keeps its own result. dev stays at ecdc4ed9
+  until qual-2 passes.
+
+Candidate C2 = 058bcbc7e43b29f0274456ab301cd85f595ff7ec (wip/vfs-ring1r).
+  Chain: 79951f58 (F3) -> bbd7fb0 (6/7) -> 058bcbc (7/7).
+  - 6/7 audits the startup-slot test guard into the lock census.
+  - 7/7 settles every server reply: no reply result is discarded, and a live caller's reply is held
+    after an exhausted round.
+  `git diff --name-only 79951f58 C2` is exactly these 27 files:
+    crates/yarm-control-plane-servers/src/control_plane/{driver_manager,process_manager,vfs}/service.rs
+    crates/yarm-driver-servers/src/drivers/{blkcache,irqmux,rp1_gpio,virtio_blk,virtio_net}/service.rs
+    crates/yarm-fs-servers/src/fs/{devfs,ext4,fat,initramfs}/service.rs
+    crates/yarm-fs-servers/src/fs/ramfs/{perf_witness,service}.rs
+    crates/yarm-network-servers/src/network/{dhcp,dns,netmgr,socket,tcpip}/service.rs
+    crates/yarm-user-rt/src/lib.rs
+    crates/yarm-user-rt/tests/{reply_settlement,startup_slots_guard_unwind}.rs
+    doc/{KERNEL_UNLOCKING,SCHEDULING_CONTRACT,VFS}.md
+    tests/{kthread_plain_lock_scope,server_reply_settlement_scope}.rs
+  Nothing changes under src/ (kernel), scripts/ (runners, smokes, graders, build scripts), Cargo
+  manifests, fixtures or build configuration. The userspace crates change, so images that contain
+  them are expected to change (phase B measures it).
+
+Pre-qual checks, already run and recorded; not graded again here:
+  - On 6/7, in evidence/pre-qual-2/: fmt (failed on one line-wrap, kept; fmt-2 after rustfmt rc=0),
+    focused census, unwind test, full H3 (rc=0).
+  - On 7/7, in evidence/pre-qual-2/seventh/: fmt, the user-rt / fs / driver / network crate tests,
+    control-plane --lib (exactly the two inherited failures), full H3 (rc=0 twice, 7289 passed), the
+    three image builds, the seven gate scripts.
+  - The ext4 negative control: original single attempt restored -> exactly the race and exhaustion
+    tests fail.
+  - The source-guard negative controls against bbd7fb0. The first exposed a comment-blindness gap
+    in the detector, which was fixed. The third names all 24 discards and the three single-attempt
+    sites that use their result.
+
+Phase A — hosted steps and gates, fresh
+  Runner: scripts/vr1r_qual2.sh, RUN=qual-2, C=C2. It is vr1r_qual.sh plus SELECT and four hosted
+  steps; the diff is published as evidence/qual-2/RUNNER.diff.
+  SELECT = the 52 hosted and gate step names in evidence/qual-2/SELECT-phase-A.txt (qual-1's 48 plus
+  the four).
+  Verdicts: as qual-1's predeclaration (predeclared-2026-12-09.txt part C, with Addendum 1) for every
+  hosted step and gate. In addition:
+  - H3_integration: rc=0. This includes every_hand_rolled_lock_is_in_the_audited_set and the four
+    server_reply_settlement_scope tests.
+  - H5_lock_census: rc=0, 6 passed.
+  - H4_user_rt_unwind: rc=0, 1 passed.
+  - H4_user_rt_reply_settlement: rc=0, 6 passed.
+  - H5_reply_scope: rc=0, 4 passed.
+  - H4_crate_fs_servers: rc=0. It includes the four ext4 reply tests.
+  - H4_crate_control_plane: rc!=0 with exactly the two inherited failures
+    sup_l5b_crash_test_binary_and_staging_are_test_gated and
+    sup_l6b_runtime_handoff_markers_and_guardrails_are_wired, 289 passed.
+  Cited negative controls (not rerun):
+  - qual-1's H3 for the census.
+  - evidence/pre-qual-2/seventh/negative-control.log for ext4.
+  - evidence/pre-qual-2/seventh/guard-negative-control-3.log for the guard.
+
+Phase B — the carry-forward comparison (builds only; nothing boots)
+  scripts/vr1r_image_compare.sh with C=C2, REF=evidence/qual-1, OUT=evidence/qual-2/compare, all
+  three ports, and every live step of qual-1's runner, including the four ring controls and the
+  settle control (16 steps x 3 ports).
+  Published: compare.tsv, compare.log and every build log.
+
+  A qual-1 live step (step, port) is CARRIED FORWARD only when all of these hold:
+  (a) In qual-1 it completed and passed its predeclared verdict. A control passes by being detected
+      as declared. T_settle passes as declared, with D_settle_abandon clean or attributed.
+  (b) compare.tsv says IDENTICAL:
+      - the kernel and initramfs SHA-256, rebuilt at C2, equal the hashes the step recorded in its
+        own artifact binding and sha256.txt;
+      - the step's bound feature set equals the one its script passes.
+  (c) Grader, runner logic, inputs and boot arguments are unchanged:
+      - no file under scripts/ (and no Cargo manifest or build configuration) is in the diff above;
+      - the step's command line in vr1r_qual2.sh is textually the one in vr1r_qual.sh;
+      - container, QEMU and toolchain are the same as qual-1's (recorded).
+  Groups carry only whole, per port:
+  - B_core + S_core + S_core_identity;
+  - T_settle + N_nc-sync-settle-refuse + D_settle_abandon + L_T_settle + L_N_nc-sync-settle-refuse;
+  - L_P2_verbose with P2.
+  W_1b_strict_smp2_riscv64 failed in qual-1 and is never carried.
+  Everything else gets a fresh verdict in phase C: any failed, incomplete or missing step; any
+  step compared as CHANGED, NO_REFERENCE, FEATURE_MISMATCH or BUILD_FAILED; any step qual-1 did not
+  reach.
+  The carried and fresh lists go into evidence/qual-2/CARRY.txt, an addendum to this file pushed
+  before phase C.
+
+Phase C — fresh live steps
+  vr1r_qual2.sh with RUN=qual-2, C=C2, SKIP_HOSTED=1, and SELECT = the fresh list from CARRY.txt
+  (whole groups).
+  Verdicts: exactly qual-1's live verdicts (predeclared-2026-12-09.txt part C), with the same bounds
+  and graders.
+  The W_1b repair is established by the forced hosted interleaving and its negative control. A
+  passing live W_1b only shows the repaired images boot and grade; a boot that happens to miss the
+  window proves nothing about it.
+  Readings, not verdicts, for every fresh W_* and P2 boot:
+  - the IPCREPLY_DIRECT_CALLER_NOT_YET_BLOCKED count, by replier tid;
+  - for each, whether the reply then committed;
+  - USER_RT_REPLY_HELD lines (0 expected);
+  - <SERVER>_REPLY_REFUSED lines.
+
+Pass and delivery
+  qual-2 PASSES only if all of these hold:
+  - phase A holds;
+  - every live (step, port) of the matrix is carried or passes fresh;
+  - in particular, all of these pass, carried or fresh:
+    - the AArch64 witness (T_settle_strict_smp2_aarch64, with its control and D_settle_abandon);
+    - both original RISC-V blockers (P2_verbose_strict_smp2_riscv64, W_fd_strict_smp2_riscv64);
+    - W_1b_strict_smp2_riscv64, fresh.
+  If it passes:
+  1. The record (docs only) on wip/vfs-ring1r.
+  2. The evidence completed.
+  3. A fresh remote-head and ancestry check.
+  4. dev fast-forwarded from ecdc4ed9.
+  Anything else: stop, report with dispositions, dev stays at ecdc4ed9.
+  Nothing is rerun in place; a rerun is a new named run with its own predeclaration. Every finished
+  step is preserved on this branch as it finishes.

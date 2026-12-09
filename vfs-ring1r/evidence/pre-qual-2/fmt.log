@@ -1,0 +1,14 @@
+=== fmt: cargo fmt --all -- --check (2026-12-09T17:51:33Z)
+Diff in /tmp/claude-0/s/237139476283/scratchpad/vr1r/crates/yarm-user-rt/tests/startup_slots_guard_unwind.rs:75:
+     let after = read_under_guard_within(bound);
+     assert_eq!(after, before, "the unwind restored all 18 slots");
+     for (index, value) in INSTALLED.iter().enumerate() {
+[31m-        assert_ne!(after[index], *value, "slot {index}'s installed value did not survive");
+[m[32m+        assert_ne!(
+[m[32m+            after[index], *value,
+[m[32m+            "slot {index}'s installed value did not survive"
+[m[32m+        );
+[m     }
+ }
+ 
+fmt rc=1 secs=7

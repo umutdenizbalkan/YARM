@@ -1,0 +1,40 @@
+=== guard negative control (2nd, after blanking comments): repaired tree's tests/server_reply_settlement_scope.rs against the sixth commit's tree bbd7fb0 (2026-12-09T18:04:29Z)
+guard rc=101
+running 4 tests
+test comments_neither_hide_a_discard_nor_count_as_calls ... ok
+test no_reply_result_is_discarded_and_single_attempts_are_audited ... FAILED
+test test_modules_are_left_out_and_nothing_else ... ok
+test the_discard_detector_catches_each_discard_form ... ok
+failures:
+---- no_reply_result_is_discarded_and_single_attempts_are_audited stdout ----
+thread 'no_reply_result_is_discarded_and_single_attempts_are_audited' (10014) panicked at tests/server_reply_settlement_scope.rs:260:5:
+reply results discarded (a dropped WouldBlock loses the reply and the caller waits forever; a permanent refusal is the server's to handle):
+crates/yarm-control-plane-servers/src/control_plane/driver_manager/service.rs:6177 (syscall::ipc_reply(…)
+crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4086 (syscall::ipc_reply(…)
+crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4101 (syscall::ipc_reply(…)
+crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs:357 (syscall::ipc_reply_settled(…)
+crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs:797 (syscall::ipc_reply_settled(…)
+crates/yarm-driver-servers/src/drivers/irqmux/service.rs:527 (syscall::ipc_reply(…)
+crates/yarm-driver-servers/src/drivers/rp1_gpio/service.rs:124 (syscall::ipc_reply(…)
+crates/yarm-driver-servers/src/drivers/virtio_net/service.rs:280 (syscall::ipc_reply(…)
+crates/yarm-fs-servers/src/fs/devfs/service.rs:166 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/devfs/service.rs:200 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ext4/service.rs:50 (syscall::ipc_reply(…)
+crates/yarm-fs-servers/src/fs/fat/service.rs:368 (syscall::ipc_reply(…)
+crates/yarm-fs-servers/src/fs/initramfs/service.rs:162 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/initramfs/service.rs:265 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/initramfs/service.rs:449 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs:194 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ramfs/service.rs:492 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ramfs/service.rs:497 (syscall::ipc_reply_settled(…)
+crates/yarm-fs-servers/src/fs/ramfs/service.rs:529 (syscall::ipc_reply_settled(…)
+crates/yarm-network-servers/src/network/dhcp/service.rs:188 (syscall::ipc_reply(…)
+crates/yarm-network-servers/src/network/dns/service.rs:118 (syscall::ipc_reply(…)
+crates/yarm-network-servers/src/network/netmgr/service.rs:490 (syscall::ipc_reply(…)
+crates/yarm-network-servers/src/network/socket/service.rs:368 (syscall::ipc_reply(…)
+crates/yarm-network-servers/src/network/tcpip/service.rs:339 (syscall::ipc_reply(…)
+stack backtrace:
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+failures:
+    no_reply_result_is_discarded_and_single_attempts_are_audited
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
