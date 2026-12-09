@@ -2,3 +2,6 @@ vr1r qual qual-2 mode=qual start 2026-12-09T18:25:18Z C=058bcbc7e43b29f0274456ab
 candidate tree 0c25cd2c5cc186d8847ab7df8e406d0d8ada0e4c parent bbd7fb0adc9cb316daad45bd18bca09bc6ad347a
 === H1_fmt [058bcbc7e43b porcelain=0]: cargo fmt --all -- --check (start 18:25:18)
 H1_fmt rc=0 secs=6 free=35G
+preserve after: H1_fmt rc=0 pushed=1 head=cc48a6a
+=== H2_hosted_lib [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 (start 18:25:26)
+H2_hosted_lib rc=0 secs=194 free=35G
