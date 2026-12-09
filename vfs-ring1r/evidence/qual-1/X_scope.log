@@ -1,0 +1,29 @@
+ tests/riscv_split_census.rs                        |  165 +++
+ tests/vfs_perf_scope.rs                            |   16 +-
+ 26 files changed, 5059 insertions(+), 248 deletions(-)
+Cargo.toml
+crates/yarm-control-plane-servers/Cargo.toml
+crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs
+crates/yarm-driver-servers/Cargo.toml
+crates/yarm-fs-servers/Cargo.toml
+crates/yarm-fs-servers/src/fs/initramfs/service.rs
+crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs
+crates/yarm-user-rt/src/lib.rs
+scripts/fixtures/riscv-workload/fd-witness-deliver-child.txt
+scripts/fixtures/riscv-workload/fd-witness-deliver-init.txt
+scripts/fixtures/riscv-workload/fd-witness-deliver-thread.txt
+scripts/grade-vfs-perf.py
+scripts/qemu-riscv64-core-smoke.sh
+scripts/qemu-vfs-perf-smoke.sh
+scripts/riscv64-workload-obligations.py
+src/kernel/boot/ipc_state.rs
+src/kernel/boot/mod.rs
+src/kernel/boot/tests.rs
+src/kernel/ipccall_direct_txn.rs
+src/kernel/mod.rs
+src/kernel/nr6_settle_witness.rs
+src/kernel/scheduler.rs
+src/kernel/syscall_split.rs
+src/runtime.rs
+tests/riscv_split_census.rs
+tests/vfs_perf_scope.rs

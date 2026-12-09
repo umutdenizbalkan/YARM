@@ -1,0 +1,4 @@
+vr1r qual qual-1 mode=qual start 2026-12-09T07:08:15Z C=79951f58e543df838a8a228b53b9113b9e18c465 BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=X ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=5fb9d61b8aa0cde9
+candidate tree 953dc5d94fbb03e34a1155fd1032bc48df987c01 parent c960698e5a76dca581551848e3e882ef668e387f
+=== X_scope [79951f58e543 porcelain=0]: bash -c git diff --stat 1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 79951f58e543df838a8a228b53b9113b9e18c465 | tail -3; git diff --name-only 1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 79951f58e543df838a8a228b53b9113b9e18c465 (start 07:08:15)
+X_scope rc=0 secs=1 free=53G
