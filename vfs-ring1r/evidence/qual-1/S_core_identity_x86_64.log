@@ -1,0 +1,3 @@
+e11d504964ad7e6fb6a18c43f55dfe93fe4cccde059ad5abee484ed7f76a6b28  build-x86_64/kernel_boot.elf
+a188dba306603252d1e6e4071ef9c0f28164d05b64b4fc6eb3ef052b94815711  build-x86_64/initramfs-core.cpio
+d42430e113c70d2fe486d30169673dc0e1e9715fac3734c734c7ca4c4a233f40  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/S_core_x86_64.boot.log
