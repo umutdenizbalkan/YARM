@@ -1,0 +1,3 @@
+35e6f69a5d5e902e9cc3ab43badbd8ae761b3134f527da17eaab520564b7f6e7  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/R2_verbose_x86_64/boot.log
+db894b7ef4c78a2bf83e680b7f51679c7390735f05d827f280432a5f0f8083ab  build-x86_64/kernel_boot.elf
+46a5ad618543ed4e71ad19000db8a5712ee56d9717bf419982ec95f74e44201a  build-x86_64/initramfs-core.cpio
