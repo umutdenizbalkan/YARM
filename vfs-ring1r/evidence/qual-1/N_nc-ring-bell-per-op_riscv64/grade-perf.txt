@@ -1,0 +1,18 @@
+[fail] SEAL: VP1_SEAL result=fail fails=3
+[fail] SEAL: VR1_END fails=3
+[fail] WAKE: point=1 rep=0: signal=1, expected 0
+[fail] WAKE: point=1 rep=1: signal=1, expected 0
+[fail] WAKE: point=1 rep=2: signal=1, expected 0
+[fail] COALESCE: cell=3 ring z=64 d=8 round=0: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=5 ring z=64 d=32 round=0: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=7 ring z=64 d=128 round=0: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=11 ring z=4096 d=8 round=0: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=13 ring z=4096 d=32 round=0: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=17 ring z=16384 d=8 round=0: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=20 ring z=64 d=8 round=1: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=22 ring z=64 d=32 round=1: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=24 ring z=64 d=128 round=1: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=28 ring z=4096 d=8 round=1: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=30 ring z=4096 d=32 round=1: 256 ops took 256 doorbells and 256 IPC calls
+[fail] COALESCE: cell=34 ring z=16384 d=8 round=1: 256 ops took 256 doorbells and 256 IPC calls
+VFS_RING_GRADE arch=riscv64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-bell-per-op result=fail failures=17 quiet=1 races=9 runs=36
