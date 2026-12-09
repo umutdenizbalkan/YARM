@@ -314,3 +314,6 @@ P1_quiet_strict_smp2_riscv64 rc=0 secs=209 free=39G
 preserve after: P1_quiet_strict_smp2_riscv64 rc=0 pushed=1 head=0cbced8
 === P2_verbose_strict_smp2_riscv64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/P2_verbose_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 11:56:44)
 P2_verbose_strict_smp2_riscv64 rc=0 secs=6763 free=37G
+preserve after: P2_verbose_strict_smp2_riscv64 rc=0 pushed=1 head=354306a
+=== T_settle_strict_smp2_riscv64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/T_settle_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-settle (start 13:50:06)
+T_settle_strict_smp2_riscv64 rc=0 secs=4445 free=37G
