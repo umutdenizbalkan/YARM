@@ -78,3 +78,15 @@ C. qual-1: strict SMP2 qualification of C (scripts/vr1r_qual.sh, RUN=qual-1, fre
    Delivery: all of C holds → record (docs only), the evidence branch completed, a fresh remote-head
    and ancestry check, then fast-forward dev. Any C verdict fails → delivery stops, the failure is
    reported with its disposition, and dev stays at ecdc4ed9.
+
+ADDENDUM 1 (written 2026-12-09 after part B, before ANY part-C step runs)
+- Candidate C = 79951f58e543df838a8a228b53b9113b9e18c465 (wip/vfs-ring1r, pushed, remote verified).
+- Part A ended: no recurrence in 3 attempts (evidence/repro-f3/OUTCOME.txt).
+- Correction, H2C_nc_f3_direct_unclaimed_expect_fail: rc!=0 with EXACTLY these four failing —
+  f3_direct_claims_first_plain_is_admitted_and_received_next,
+  f3_plain_claims_first_direct_declines_and_is_received_next,
+  f3_direct_declines_after_its_claim_returns_the_receive_and_admits_behind_the_plain,
+  f3_direct_fault_after_its_claim_returns_the_receive_and_the_plain_is_received_once —
+  and f3_one_claim_source_guards and f3_restore_returns_only_the_exact_claimed_wait passing. The
+  original wording also expected the source guard to fail; a source guard cannot see a cfg feature
+  (evidence/f3-hosted/DISPOSITION.txt). No other verdict changes.

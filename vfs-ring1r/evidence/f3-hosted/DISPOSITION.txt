@@ -1,0 +1,20 @@
+Part B — F3 commit and its hosted proof (2026-12-09)
+F3 commit: 79951f58e543df838a8a228b53b9113b9e18c465 on wip/vfs-ring1r (child of c960698e), pushed
+and verified on the remote before part C.
+  hosted_lib.log.xz          cargo test --lib -- --test-threads=1: 6847 passed, 0 failed (rc=0)
+  f3_module.log              f3_ module: 6 passed (both orderings, both rollbacks, exact restore,
+                             source guards)
+  f3_nc_direct_unclaimed.log --features nc-f3-direct-unclaimed f3_: the four ordering/rollback
+                             cases FAIL as required —
+                               plain-first: the unclaimed direct route returns Ok (a second
+                               delivery into the receive the plain send owns): the F3 defect;
+                               direct-first and both rollbacks: no receive claim is ever taken, so
+                               the interleaving cannot occur and the route returns Ok.
+                             f3_restore_returns_only_the_exact_claimed_wait passes (as required).
+DEVIATION from the predeclaration: part B (and part C's H2C) also predicted that
+f3_one_claim_source_guards FAILS under the control. It PASSES, and must: a source guard reads the
+same source text (include_str) in both builds, so a cfg feature cannot change its outcome. This is
+an error in the predeclared expectation, not in the candidate; the behavioural control holds. Part
+C's H2C expectation is corrected by the addendum in predeclared-2026-12-09.txt before part C runs.
+Builds checked before part C (cargo check, all four feature sets incl. both controls, x86_64,
+aarch64, riscv64): 0 errors.
