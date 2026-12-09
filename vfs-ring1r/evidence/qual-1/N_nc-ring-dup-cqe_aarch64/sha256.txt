@@ -1,0 +1,3 @@
+58f4fb3ddbe8fbe7a9a3117de2f5e63358aa9755c5ea2c5dd45049312e9947bd  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/N_nc-ring-dup-cqe_aarch64/boot.log
+4732921445f7a559109873236330e429b8ebb4746ef9d1f2d240977473e94c67  build-aarch64/yarm-aarch64.bin
+c0c5ce9e1db4706e5351f7a3f13854fed77d81ea614fa18602d0e7867102fc20  build-aarch64/initramfs-core.cpio
