@@ -176,3 +176,6 @@ R1_quiet_strict_smp2_x86_64 rc=0 secs=64 free=35G
 preserve after: R1_quiet_strict_smp2_x86_64 rc=0 pushed=1 head=acfce90
 === R2_verbose_strict_smp2_x86_64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2/R2_verbose_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 ring-verbose (start 19:15:04)
 R2_verbose_strict_smp2_x86_64 rc=0 secs=78 free=35G
+preserve after: R2_verbose_strict_smp2_x86_64 rc=0 pushed=1 head=8a09e72
+=== R3_quiet_strict_smp2_x86_64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2/R3_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 ring-quiet (start 19:16:28)
+R3_quiet_strict_smp2_x86_64 rc=0 secs=67 free=35G
