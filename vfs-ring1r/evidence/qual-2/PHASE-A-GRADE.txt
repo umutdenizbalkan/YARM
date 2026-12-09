@@ -1,0 +1,32 @@
+VFS-RING1 recovery qual-2 — phase A grade (graded 2026-12-09 after the runner exited at 18:41:03Z)
+Candidate C2 = 058bcbc7e43b29f0274456ab301cd85f595ff7ec, graded against predeclared-qual-2-2026-12-09.txt
+(phase A verdicts = qual-1 part C + Addendum 1 + the qual-2 additions).
+
+Verdict: PHASE A PASSED. All 52 steps returned their predeclared rc; every one was preserved with pushed=1.
+
+rc=0 as required (46 steps): H1, H2_hosted_lib, H3_integration, H4_crate_user_rt, H4_user_rt_unwind,
+  H5_lock_census, H4_user_rt_reply_settlement, H5_reply_scope, H7 x2, H4_crate_fs_servers{,_perf,_nogen,
+  _ring,_settle}, H4_crate_ipc_abi, H4_crate_driver_servers{,_witness}, H4_check_control_plane_features,
+  H5_* (9), H6_* (10), G1-G8.
+
+New-step counts (predeclared):
+  H5_lock_census               6 passed, 0 failed   (required 6)
+  H4_user_rt_unwind            1 passed, 0 failed   (required 1)
+  H4_user_rt_reply_settlement  6 passed, 0 failed   (required 6)
+  H5_reply_scope               4 passed, 0 failed   (required 4)
+  H4_crate_fs_servers        656 passed, 0 failed   (includes the four ext4 serve_received tests)
+H7: SLOT_STRESS yarm-user-rt startup tests=5 runs=500 failed=0;
+    SLOT_STRESS yarm-fs-servers build_runtime_backend tests=4 runs=500 failed=0.
+
+Expected failures (rc=101), each failing set compared name for name with the predeclaration and with qual-1:
+  H4C_lost_wake_expect_fail   19 passed / 2 failed: arming_on_a_full_cq_rereads_the_head,
+                              arming_rereads_so_a_publish_before_or_after_the_arm_is_never_lost   — identical to qual-1
+  H4C_drop_cqe_expect_fail    20/1: every_accepted_entry_completes_exactly_once_over_many_passes — identical
+  H4C_dup_cqe_expect_fail     20/1: every_accepted_entry_completes_exactly_once_over_many_passes — identical
+  H2C_nc_waiter_refuse        3/6: the six vr1_f2_waiter_settlement cases                        — identical
+  H2C_nc_f3_direct_unclaimed  2/4: exactly the four f3_* cases of the corrected verdict;
+                              f3_one_claim_source_guards and f3_restore_returns_only_the_exact_claimed_wait pass — identical
+  H4_crate_control_plane      289/2: sup_l5b_crash_test_binary_and_staging_are_test_gated,
+                              sup_l6b_runtime_handoff_markers_and_guardrails_are_wired (the inherited pair) — identical
+
+Phase B (image comparison against qual-1) starts next; no phase C step runs before CARRY.txt is pushed.
