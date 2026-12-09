@@ -269,3 +269,6 @@ L_N_nc-sync-settle-refuse_aarch64 rc=0 secs=4 free=39G
 preserve after: L_N_nc-sync-settle-refuse_aarch64 rc=0 pushed=1 head=24cd986
 === W_st1_strict_smp2_aarch64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/W_st1_aarch64 scripts/qemu-storage-transport-witness-smoke.sh aarch64 2 witness (start 11:17:49)
 W_st1_strict_smp2_aarch64 rc=0 secs=84 free=39G
+preserve after: W_st1_strict_smp2_aarch64 rc=0 pushed=1 head=f10bd21
+=== W_life_strict_smp2_aarch64 [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-1/W_life_aarch64 scripts/qemu-vfs-lifetime-witness-smoke.sh aarch64 2 witness (start 11:19:24)
+W_life_strict_smp2_aarch64 rc=0 secs=68 free=39G
