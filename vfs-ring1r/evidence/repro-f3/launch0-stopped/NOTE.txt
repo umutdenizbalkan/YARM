@@ -1,0 +1,5 @@
+Launch 0 of part A was started at 05:43Z as a harness background command and stopped by the
+operator during its artifact BUILD, before QEMU booted (runner.out ends at "building aarch64
+artifacts"): three attempts could outlast the harness's 2-hour background limit, which would have
+killed an attempt mid-boot. No attempt booted; no attempt is counted. The script was relaunched
+unchanged in its own session (setsid), so the harness limit cannot cut it.
