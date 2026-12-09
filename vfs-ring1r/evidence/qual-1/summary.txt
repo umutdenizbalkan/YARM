@@ -113,3 +113,6 @@ H6_storage_grader_self_test rc=0 secs=0 free=44G
 preserve after: H6_storage_grader_self_test rc=0 pushed=1 head=906a165
 === H6_lifetime_grader_self_test [79951f58e543 porcelain=0]: python3 -I scripts/grade-vfs-lifetime-witness.py --self-test (start 07:22:34)
 H6_lifetime_grader_self_test rc=0 secs=0 free=44G
+preserve after: H6_lifetime_grader_self_test rc=0 pushed=1 head=467c76f
+=== H6_grader_self_test_fd [79951f58e543 porcelain=0]: python3 -I scripts/grade-vfs-fd-witness.py --self-test (start 07:22:36)
+H6_grader_self_test_fd rc=0 secs=0 free=44G
