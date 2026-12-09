@@ -1,0 +1,94 @@
+VFS-RING1 recovery qual-2 — CARRY.txt (addendum to predeclared-qual-2-2026-12-09.txt, pushed before phase C)
+Candidate C2 = 058bcbc7e43b29f0274456ab301cd85f595ff7ec; reference = evidence/qual-1 (79951f58).
+
+Phase B result (compare/compare.tsv, compare/compare.log, compare/builds/*.log; built
+2026-12-09T18:43:39Z..18:57:07Z, all builds rc=0, the host otherwise idle):
+  48 of 48 (step, port) pairs CHANGED. In every pair the kernel SHA-256 rebuilt at C2 equals the
+  hash qual-1's step recorded, and the initramfs SHA-256 differs. That is what the diff predicts:
+  commit seven changes the server binaries packed in every initramfs and nothing the kernel builds
+  from. No pair is IDENTICAL, NO_REFERENCE, FEATURE_MISMATCH or BUILD_FAILED.
+
+Carry rules applied:
+  (a) qual-1 passed every live step except W_1b_strict_smp2_riscv64 (never carried).
+  (b) fails for every pair (initramfs CHANGED), so no step qualifies.
+  (c) holds (recorded for completeness): nothing under scripts/, no Cargo manifest or build
+      configuration in 79951f58..058bcbc; every live step command line in vr1r_qual2.sh is textually
+      qual-1's (diff of vr1r_qual.sh and vr1r_qual2.sh: header comment, the SELECT filter and four
+      hosted steps only).
+
+CARRIED FORWARD: none.
+
+FRESH (phase C, all 66 live steps of qual-1's matrix, whole groups, in the runner's order; the exact
+SELECT string is SELECT-phase-C.txt):
+  B_core_x86_64
+  S_core_strict_smp2_x86_64
+  S_core_identity_x86_64
+  R1_quiet_strict_smp2_x86_64
+  R2_verbose_strict_smp2_x86_64
+  R3_quiet_strict_smp2_x86_64
+  N_nc-ring-lost-wake_strict_smp2_x86_64
+  N_nc-ring-drop-cqe_strict_smp2_x86_64
+  N_nc-ring-dup-cqe_strict_smp2_x86_64
+  N_nc-ring-bell-per-op_strict_smp2_x86_64
+  P1_quiet_strict_smp2_x86_64
+  P2_verbose_strict_smp2_x86_64
+  T_settle_strict_smp2_x86_64
+  N_nc-sync-settle-refuse_strict_smp2_x86_64
+  D_settle_abandon_x86_64
+  L_P2_verbose_x86_64
+  L_T_settle_x86_64
+  L_N_nc-sync-settle-refuse_x86_64
+  W_st1_strict_smp2_x86_64
+  W_life_strict_smp2_x86_64
+  W_fd_strict_smp2_x86_64
+  W_1b_strict_smp2_x86_64
+  B_core_aarch64
+  S_core_strict_smp2_aarch64
+  S_core_identity_aarch64
+  R1_quiet_strict_smp2_aarch64
+  R2_verbose_strict_smp2_aarch64
+  R3_quiet_strict_smp2_aarch64
+  N_nc-ring-lost-wake_strict_smp2_aarch64
+  N_nc-ring-drop-cqe_strict_smp2_aarch64
+  N_nc-ring-dup-cqe_strict_smp2_aarch64
+  N_nc-ring-bell-per-op_strict_smp2_aarch64
+  P1_quiet_strict_smp2_aarch64
+  P2_verbose_strict_smp2_aarch64
+  T_settle_strict_smp2_aarch64
+  N_nc-sync-settle-refuse_strict_smp2_aarch64
+  D_settle_abandon_aarch64
+  L_P2_verbose_aarch64
+  L_T_settle_aarch64
+  L_N_nc-sync-settle-refuse_aarch64
+  W_st1_strict_smp2_aarch64
+  W_life_strict_smp2_aarch64
+  W_fd_strict_smp2_aarch64
+  W_1b_strict_smp2_aarch64
+  B_core_riscv64
+  S_core_strict_smp2_riscv64
+  S_core_identity_riscv64
+  R1_quiet_strict_smp2_riscv64
+  R2_verbose_strict_smp2_riscv64
+  R3_quiet_strict_smp2_riscv64
+  N_nc-ring-lost-wake_strict_smp2_riscv64
+  N_nc-ring-drop-cqe_strict_smp2_riscv64
+  N_nc-ring-dup-cqe_strict_smp2_riscv64
+  N_nc-ring-bell-per-op_strict_smp2_riscv64
+  P1_quiet_strict_smp2_riscv64
+  P2_verbose_strict_smp2_riscv64
+  T_settle_strict_smp2_riscv64
+  N_nc-sync-settle-refuse_strict_smp2_riscv64
+  D_settle_abandon_riscv64
+  L_P2_verbose_riscv64
+  L_T_settle_riscv64
+  L_N_nc-sync-settle-refuse_riscv64
+  W_st1_strict_smp2_riscv64
+  W_life_strict_smp2_riscv64
+  W_fd_strict_smp2_riscv64
+  W_1b_strict_smp2_riscv64
+
+Phase C invocation:
+  C=058bcbc7e43b29f0274456ab301cd85f595ff7ec RUN=qual-2 SKIP_HOSTED=1 SELECT="$(cat SELECT-phase-C.txt)"
+  bash scripts/vr1r_qual2.sh   (setsid nohup; one step at a time; nothing else runs on the host)
+Verdicts, bounds, graders and readings: exactly as predeclared (qual-1 part C live verdicts; the
+qual-2 readings for every W_* and P2 boot).
