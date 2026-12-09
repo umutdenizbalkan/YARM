@@ -95,3 +95,6 @@ H5_f3_receive_claim rc=0 secs=1 free=44G
 preserve after: H5_f3_receive_claim rc=0 pushed=1 head=ad7b5e2
 === H6_ring_grader_self_test [79951f58e543 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 07:22:15)
 H6_ring_grader_self_test rc=0 secs=1 free=44G
+preserve after: H6_ring_grader_self_test rc=0 pushed=1 head=3fc1848
+=== H6_perf_grader_self_test [79951f58e543 porcelain=0]: python3 -I scripts/grade-vfs-perf.py --self-test (start 07:22:18)
+H6_perf_grader_self_test rc=0 secs=5 free=44G
