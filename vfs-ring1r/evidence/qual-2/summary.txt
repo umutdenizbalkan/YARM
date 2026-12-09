@@ -29,3 +29,6 @@ H7_slot_stress_user_rt rc=0 secs=28 free=35G
 preserve after: H7_slot_stress_user_rt rc=0 pushed=1 head=edf685c
 === H7_slot_stress_fs_servers [058bcbc7e43b porcelain=0]: bash /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/vr1r_slot_stress.sh yarm-fs-servers yarm_fs_servers build_runtime_backend 4 500 (start 18:34:47)
 H7_slot_stress_fs_servers rc=0 secs=9 free=35G
+preserve after: H7_slot_stress_fs_servers rc=0 pushed=1 head=f9d0a8e
+=== H4_crate_fs_servers [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib (start 18:34:58)
+H4_crate_fs_servers rc=0 secs=0 free=35G
