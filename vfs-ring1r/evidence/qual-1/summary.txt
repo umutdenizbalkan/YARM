@@ -68,3 +68,6 @@ H4_check_control_plane_features rc=0 secs=22 free=44G
 preserve after: H4_check_control_plane_features rc=0 pushed=1 head=2465472
 === H5_test_vfs_perf_scope [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vfs_perf_scope (start 07:21:22)
 H5_test_vfs_perf_scope rc=0 secs=4 free=44G
+preserve after: H5_test_vfs_perf_scope rc=0 pushed=1 head=d540e66
+=== H5_test_console_quiet_scope [79951f58e543 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vs1_console_quiet_scope (start 07:21:28)
+H5_test_console_quiet_scope rc=0 secs=0 free=44G
