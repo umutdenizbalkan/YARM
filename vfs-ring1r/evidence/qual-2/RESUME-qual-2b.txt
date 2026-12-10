@@ -1,0 +1,70 @@
+VFS-RING1 recovery — qual-2b predeclaration (addendum to predeclared-qual-2-2026-12-09.txt and
+CARRY.txt; written and pushed before any qual-2b step runs)
+
+Candidate: C2 = 058bcbc7e43b29f0274456ab301cd85f595ff7ec (unchanged). Runner: scripts/vr1r_qual2.sh,
+unchanged (sha256 prefix 1bb12d82c50045f7). Host environment as recorded in INTERRUPTED-DISPOSITION.txt.
+
+Why: qual-2 phase C was cut off by a host stop during W_fd_strict_smp2_x86_64 (no verdict).
+
+Steps: the 46 phase C steps qual-2 did not complete, in the runner's order (the exact SELECT string
+is SELECT-qual-2b.txt):
+  W_fd_strict_smp2_x86_64
+  W_1b_strict_smp2_x86_64
+  B_core_aarch64
+  S_core_strict_smp2_aarch64
+  S_core_identity_aarch64
+  R1_quiet_strict_smp2_aarch64
+  R2_verbose_strict_smp2_aarch64
+  R3_quiet_strict_smp2_aarch64
+  N_nc-ring-lost-wake_strict_smp2_aarch64
+  N_nc-ring-drop-cqe_strict_smp2_aarch64
+  N_nc-ring-dup-cqe_strict_smp2_aarch64
+  N_nc-ring-bell-per-op_strict_smp2_aarch64
+  P1_quiet_strict_smp2_aarch64
+  P2_verbose_strict_smp2_aarch64
+  T_settle_strict_smp2_aarch64
+  N_nc-sync-settle-refuse_strict_smp2_aarch64
+  D_settle_abandon_aarch64
+  L_P2_verbose_aarch64
+  L_T_settle_aarch64
+  L_N_nc-sync-settle-refuse_aarch64
+  W_st1_strict_smp2_aarch64
+  W_life_strict_smp2_aarch64
+  W_fd_strict_smp2_aarch64
+  W_1b_strict_smp2_aarch64
+  B_core_riscv64
+  S_core_strict_smp2_riscv64
+  S_core_identity_riscv64
+  R1_quiet_strict_smp2_riscv64
+  R2_verbose_strict_smp2_riscv64
+  R3_quiet_strict_smp2_riscv64
+  N_nc-ring-lost-wake_strict_smp2_riscv64
+  N_nc-ring-drop-cqe_strict_smp2_riscv64
+  N_nc-ring-dup-cqe_strict_smp2_riscv64
+  N_nc-ring-bell-per-op_strict_smp2_riscv64
+  P1_quiet_strict_smp2_riscv64
+  P2_verbose_strict_smp2_riscv64
+  T_settle_strict_smp2_riscv64
+  N_nc-sync-settle-refuse_strict_smp2_riscv64
+  D_settle_abandon_riscv64
+  L_P2_verbose_riscv64
+  L_T_settle_riscv64
+  L_N_nc-sync-settle-refuse_riscv64
+  W_st1_strict_smp2_riscv64
+  W_life_strict_smp2_riscv64
+  W_fd_strict_smp2_riscv64
+  W_1b_strict_smp2_riscv64
+
+Invocation: C=C2 RUN=qual-2b SKIP_HOSTED=1 FROM=W_fd_strict_smp2_x86_64 SELECT="$(cat SELECT-qual-2b.txt)"
+  bash scripts/vr1r_qual2.sh (setsid nohup; one step at a time; nothing else runs on the host).
+  Logs: evidence/qual-2b/, each step preserved and pushed as it finishes.
+  Every step builds the images it boots and binds their hashes, as in qual-2. The x86_64 W_fd and
+  W_1b steps build their own witness images and depend on no earlier x86_64 step's output; the
+  aarch64 and riscv64 groups run whole (B_core, S_core, S_core_identity; T_settle, its control,
+  D_settle_abandon and the L_* readings) inside qual-2b.
+
+Verdicts, bounds, graders and readings: exactly qual-2 phase C's (qual-1 part C live verdicts; the
+qual-2 readings for every W_* and P2 boot). qual-2 PASSES only if qual-2's 20 completed steps and
+qual-2b's 46 steps all pass, with the AArch64 witness, both original RISC-V blockers and a fresh
+W_1b_strict_smp2_riscv64 among them. If qual-2b is itself interrupted, the same procedure applies
+again under a new name (qual-2c); no step is rerun in place.

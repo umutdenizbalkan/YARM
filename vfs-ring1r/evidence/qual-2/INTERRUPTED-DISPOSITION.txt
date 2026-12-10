@@ -1,0 +1,21 @@
+VFS-RING1 recovery qual-2 — interruption disposition (recorded 2026-12-10T04:1xZ)
+
+What happened: the host running phase C stopped between 2026-12-09T21:03Z and 2026-12-10T04:10Z
+(at 04:10:49Z uptime was 0 minutes, no runner or QEMU process left). Not a container replacement:
+the scratchpad, the work, qualification and evidence worktrees and every pushed ref survived
+(evidence head 857eb55 = remote). QEMU 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20, all three ports) and
+rustc 1.102.0-nightly (3839a756d 2026-12-08) / cargo (17f7fa48a 2026-12-05) are the recorded ones.
+
+Completed in qual-2 phase C before the stop (each preserved with pushed=1; verdicts graded later
+against qual-1's live verdicts): the 20 x86_64 steps B_core .. W_life_strict_smp2_x86_64.
+
+INCOMPLETE — no verdict: W_fd_strict_smp2_x86_64. Its image built (build.log), QEMU started at
+20:42Z under TIMEOUT_SECS=1800 and the boot log stops at 21:03Z (about 21 of 30 minutes) with no
+result line. The partial logs are kept unchanged under W_fd_x86_64-interrupted/ (boot.log and
+core-smoke.log gzip -1; SHA256-uncompressed.txt gives the hashes of the originals). This attempt
+says nothing either way about W_fd x86_64 and is not graded.
+
+Not run in qual-2: the remaining 45 steps (W_1b x86_64; all 22 aarch64; all 22 riscv64 steps).
+
+Disposition: the incomplete step and the 45 unrun steps get fresh verdicts in a new named run,
+qual-2b, predeclared in RESUME-qual-2b.txt before it starts. Nothing in qual-2 is rerun in place.
