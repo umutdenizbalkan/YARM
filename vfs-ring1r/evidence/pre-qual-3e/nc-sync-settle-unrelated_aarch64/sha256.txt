@@ -1,0 +1,3 @@
+9bbc42789226777b975b78d51ff659ec1cc4a3484eb78aaf1e3a9c575e07d4d9  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/pre-qual-3e/nc-sync-settle-unrelated_aarch64/boot.log
+633ca2355f487e6d653d564807f34a915d7223aa59829ac47a98d8c379b91710  build-aarch64/yarm-aarch64.bin
+a325332d623e09cba5daef2a1c44a3d9a5934be5ab44c6461796e468fe6cd945  build-aarch64/initramfs-core.cpio
