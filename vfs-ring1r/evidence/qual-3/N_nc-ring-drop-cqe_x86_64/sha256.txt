@@ -1,0 +1,3 @@
+1b9037882b0a4e24ae4736c738b890989bc1eabb472e00d171d011dc56d9ad5f  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/N_nc-ring-drop-cqe_x86_64/boot.log
+7c10a07502a4193eee792781b2485a77d5fcb7bbfba164a4bc2d2bece5f901db  build-x86_64/kernel_boot.elf
+841e7a1352e1e1e9241510cfc39fa02c5895979a004167153a4b44887cda0fb0  build-x86_64/initramfs-core.cpio
