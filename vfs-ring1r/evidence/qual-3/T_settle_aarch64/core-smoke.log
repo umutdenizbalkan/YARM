@@ -1,0 +1,107 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=418d75bd03012c76b694ff821bdcd3672f04eb8bf442af667d0292a3431be215 kernel_features=nr6-settle-witness,vfs-perf-witness kernel_resolved_features=nr6-settle-witness,printk-witness-ring,vfs-perf-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/s/237139476283/scratchpad/vr1r-q/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=1 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=da075298a490b88e038ce70e9faceb27cc5e6f9527e4965603689d6b6427fcf7 initramfs_features=nr6-settle-witness,vfs-perf-witness initramfs_compile_env=none source=clean:702cb4bbd5392de5ebe2ea061e23d291cb42643b required=kernel=vfs-perf-witness,nr6-settle-witness,initramfs=vfs-perf-witness,nr6-settle-witness result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[ok] aarch64 core: terminal idle (VP1_SEAL) reached — QEMU stopped intentionally
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected)
+[ok] U9-RX4: REPLY won the terminal of record_index=0 record_generation=1 (queued route, cap 65538) — commit=1 resume=1 one-shot revoked, no timeout win
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=50254)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=70476)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=46257)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: AArch64 queued-plain reply-cap + framing witness chain complete
+D2_PUBLISH_RACE_CHECK verdict=ok races=60 split=60 broad=0 recovered=60 defects=0 unverified=0 lost_records=0
+  race line=46684 tid=10002 route=split wait_gen=122 record=None sender=10008 recovered=1
+  race line=49573 tid=10002 route=split wait_gen=130 record=None sender=10008 recovered=1
+  race line=66203 tid=10002 route=split wait_gen=176 record=None sender=10008 recovered=1
+  race line=82756 tid=10002 route=split wait_gen=223 record=None sender=10008 recovered=1
+  race line=89389 tid=10002 route=split wait_gen=242 record=None sender=10008 recovered=1
+  race line=97634 tid=10002 route=split wait_gen=265 record=None sender=10008 recovered=1
+  race line=110168 tid=10002 route=split wait_gen=298 record=None sender=10008 recovered=1
+  race line=131808 tid=10002 route=split wait_gen=358 record=None sender=10008 recovered=1
+  race line=505123 tid=10002 route=split wait_gen=1666 record=None sender=10008 recovered=1
+  race line=1016733 tid=10002 route=split wait_gen=3210 record=None sender=10008 recovered=1
+  race line=1036746 tid=10002 route=split wait_gen=3263 record=None sender=10008 recovered=1
+  race line=141854 tid=10008 route=split wait_gen=207 record=None sender=10006 recovered=1
+  race line=142281 tid=10008 route=split wait_gen=208 record=None sender=10006 recovered=1
+  race line=144546 tid=10008 route=split wait_gen=213 record=None sender=10006 recovered=1
+  race line=150189 tid=10008 route=split wait_gen=226 record=None sender=10006 recovered=1
+  race line=159142 tid=10008 route=split wait_gen=246 record=None sender=10006 recovered=1
+  race line=159970 tid=10008 route=split wait_gen=248 record=None sender=10006 recovered=1
+  race line=162671 tid=10008 route=split wait_gen=254 record=None sender=10006 recovered=1
+  race line=163555 tid=10008 route=split wait_gen=256 record=None sender=10006 recovered=1
+  race line=170378 tid=10008 route=split wait_gen=271 record=None sender=10006 recovered=1
+  race line=173137 tid=10008 route=split wait_gen=277 record=None sender=10006 recovered=1
+  race line=178072 tid=10008 route=split wait_gen=288 record=None sender=10006 recovered=1
+  race line=178922 tid=10008 route=split wait_gen=290 record=None sender=10006 recovered=1
+  race line=179877 tid=10008 route=split wait_gen=292 record=None sender=10006 recovered=1
+  race line=198561 tid=10008 route=split wait_gen=333 record=None sender=10006 recovered=1
+  race line=200908 tid=10008 route=split wait_gen=338 record=None sender=10006 recovered=1
+  race line=209184 tid=10008 route=split wait_gen=356 record=None sender=10006 recovered=1
+  race line=217456 tid=10008 route=split wait_gen=374 record=None sender=10006 recovered=1
+  race line=220634 tid=10008 route=split wait_gen=381 record=None sender=10006 recovered=1
+  race line=223263 tid=10008 route=split wait_gen=386 record=None sender=10006 recovered=1
+  race line=223681 tid=10008 route=split wait_gen=387 record=None sender=10006 recovered=1
+  race line=225189 tid=10008 route=split wait_gen=390 record=None sender=10006 recovered=1
+  race line=226030 tid=10008 route=split wait_gen=392 record=None sender=10006 recovered=1
+  race line=226448 tid=10008 route=split wait_gen=393 record=None sender=10006 recovered=1
+  race line=226877 tid=10008 route=split wait_gen=394 record=None sender=10006 recovered=1
+  race line=237024 tid=10008 route=split wait_gen=415 record=None sender=10006 recovered=1
+  race line=237442 tid=10008 route=split wait_gen=416 record=None sender=10006 recovered=1
+  race line=239388 tid=10008 route=split wait_gen=420 record=None sender=10006 recovered=1
+  race line=240742 tid=10008 route=split wait_gen=423 record=None sender=10006 recovered=1
+  race line=241160 tid=10008 route=split wait_gen=424 record=None sender=10006 recovered=1
+  race line=242091 tid=10008 route=split wait_gen=426 record=None sender=10006 recovered=1
+  race line=242612 tid=10008 route=split wait_gen=427 record=None sender=10006 recovered=1
+  race line=248894 tid=10008 route=split wait_gen=441 record=None sender=10006 recovered=1
+  race line=252990 tid=10008 route=split wait_gen=450 record=None sender=10006 recovered=1
+  race line=253407 tid=10008 route=split wait_gen=451 record=None sender=10006 recovered=1
+  race line=253918 tid=10008 route=split wait_gen=452 record=None sender=10006 recovered=1
+  race line=254336 tid=10008 route=split wait_gen=453 record=None sender=10006 recovered=1
+  race line=255688 tid=10008 route=split wait_gen=456 record=None sender=10006 recovered=1
+  race line=681737 tid=10008 route=split wait_gen=1484 record=None sender=10006 recovered=1
+  race line=694635 tid=10008 route=split wait_gen=1512 record=None sender=10006 recovered=1
+  race line=713381 tid=10008 route=split wait_gen=1552 record=None sender=10006 recovered=1
+  race line=716253 tid=10008 route=split wait_gen=1558 record=None sender=10006 recovered=1
+  race line=730118 tid=10008 route=split wait_gen=1588 record=None sender=10006 recovered=1
+  race line=730976 tid=10008 route=split wait_gen=1590 record=None sender=10006 recovered=1
+  race line=731920 tid=10008 route=split wait_gen=1592 record=None sender=10006 recovered=1
+  race line=735639 tid=10008 route=split wait_gen=1600 record=None sender=10006 recovered=1
+  race line=769683 tid=10008 route=split wait_gen=1673 record=None sender=10006 recovered=1
+  race line=776192 tid=10008 route=split wait_gen=1687 record=None sender=10006 recovered=1
+  race line=806506 tid=10008 route=split wait_gen=1751 record=None sender=10006 recovered=1
+  race line=809188 tid=10008 route=split wait_gen=1757 record=None sender=10006 recovered=1
+[ok] BAD / BOOT BLOCKERS: empty
+[ok] aarch64 Stage 195A: DebugLog split-dispatch live (NR 27 removed; queue-advancing Yield inert)
+[info] FAT smoke marker count: INIT_FAT_SPAWN_BEGIN=0
+[info] FAT smoke marker count: INIT_FAT_SPAWN_SKIPPED=1
+[info] FAT smoke marker count: INIT_FAT_SPAWN_OK=0
+[info] FAT smoke marker count: PM_IMAGE_ID_10_FAT_SRV=0
+[info] FAT smoke marker count: FAT_CONFIG_FOUND=0
+[info] FAT smoke marker count: FAT_BLOCK_BACKEND_STARTUP_CAP=0
+[info] FAT smoke marker count: FAT_MOUNT_READY=0
+[info] FAT smoke marker count: FAT_MOUNT_FAILED=0
+[info] FAT smoke marker count: VFS_MOUNT_REGISTER_FAT_OK=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_BEGIN=1
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_SKIPPED=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_OK=1
+[info] RAMFS smoke marker count: PM_IMAGE_ID_11_RAMFS_SRV=8
+[info] RAMFS smoke marker count: RAMFS_CONFIG_FOUND=0
+[info] RAMFS smoke marker count: RAMFS_CONFIG_DEFAULT=8
+[info] RAMFS smoke marker count: RAMFS_MOUNT_READY=8
+[info] RAMFS smoke marker count: RAMFS_MOUNT_FAILED=0
+[info] RAMFS smoke marker count: VFS_MOUNT_REGISTER_RAMFS_OK=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_BEGIN=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_SKIPPED=0
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_OK=1
+[info] EXT4 smoke marker count: PM_IMAGE_ID_12_EXT4_SRV=1
+[info] EXT4 smoke marker count: EXT4_SRV_READY=2
+[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled
+[ok] aarch64 core: clean terminal idle (VP1_SEAL) after all required markers — PASS
