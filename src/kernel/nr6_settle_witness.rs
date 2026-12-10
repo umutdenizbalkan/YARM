@@ -12,29 +12,34 @@
 //!   client declares itself the `first` role (`NR6_SETTLE_ROLE role=first`, through the existing
 //!   debug-log call); another declares itself the `second`'s parent, and its next NR 11 thread is
 //!   the `second`, homed on CPU 1 at its first placement ([`place_thread`]; production placement
-//!   is untouched, and a home is never rewritten). The second arms the probe at its own queued-
-//!   lane NR 6 admission, BEFORE it reads the admission ([`before_admission`]), only when it is
-//!   executing on CPU 1, and waits — bounded — for the first role's NR 6 to the same endpoint, on
-//!   CPU 0, while that endpoint's receiver is blocked in its receive. The first pairs where every
-//!   NR 6 enters: the direct lane, before it consumes the receiver's acknowledgement
-//!   ([`before_direct_admission`]), or the queued lane's admission if it gets there first. Both
-//!   callers' CPUs and the endpoint are checked before the probe holds anything. Once paired, the
-//!   first proceeds alone and takes the production delivery, whichever lane production picks: it
+//!   is untouched, and a home is never rewritten). Every NR 6 enters the direct lane, and the
+//!   probe sits there, before the call consumes the receiver's acknowledgement
+//!   ([`before_direct_admission`]). Each of the second's calls is observed there: its endpoint,
+//!   its CPU, its task. The first pairs at one of its own calls only when both callers are
+//!   verified and ready: the first on CPU 0; the second's last call to this same endpoint, on
+//!   CPU 1; the endpoint's receiver blocked in its receive; and the second running or runnable,
+//!   so not awaiting its own reply. Nobody waits to pair. A waiting caller would spin a CPU that
+//!   the other caller's progress may need (pre-qual-3c: the second, spinning on CPU 1, starved
+//!   VFS's own CPU-1 worker, so the first's reply, and its next call, never came). Once paired,
+//!   the first proceeds and takes the production delivery, whichever lane production picks: it
 //!   CLAIMS the blocked receive (the one token every delivery into a blocked receive takes). It
-//!   holds right after that claim, before its waiter record is cleared: in the direct lane after
-//!   step (4c) ([`after_direct_claim`]), in the queued lane before the completion clears
-//!   the record ([`before_waiter_clear`]); the receive is genuinely claimed and the record still
-//!   present, and the hold names its site. Only then is the second released into its
-//!   admission; it takes the production NR 6 path, finds the receiver claimed, publishes on the
-//!   queued lane and is settled by the production settlement, which determines and reports what
-//!   it found (`IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable`). The hold is released
-//!   when THAT caller's settlement — its endpoint, its TID — is observed ([`note_settled`]). Any
-//!   other settlement observed while the hold is up is recorded (`phase=unrelated`) and leaves
-//!   the hold armed: it can neither release nor fail it. A timeout of any wait, or pairing
-//!   attempts exhausted, fails the probe; each unpaired attempt is logged. (The previous witness
-//!   released its hold on a global count of settlements, which could not show which call
-//!   released it. Its successor paired and held only in the queued lane, which a CPU-0 caller of
-//!   a CPU-0 receiver almost never reaches: production serves it in the direct lane.)
+//!   holds right after that claim, before the receiver's waiter record is cleared: in the
+//!   direct lane after step (4c) ([`after_direct_claim`]), in the queued lane before the
+//!   completion clears the record ([`before_waiter_clear`]). The receive is genuinely claimed,
+//!   the record is still present, and the hold names its site. The second's next call is
+//!   checked at its entry (the paired endpoint, CPU 1) and waits there, briefly and bounded,
+//!   until the hold is up. It then takes the production NR 6 path: it finds no acknowledgement,
+//!   finds the receiver claimed, publishes on the queued lane, and is settled by the production
+//!   settlement, which determines and reports what it found
+//!   (`IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable`). The hold is released when
+//!   THAT caller's settlement is observed: the second's TID, on its CPU, on the paired endpoint
+//!   ([`on_settled`]). Any other settlement observed while the hold is up is recorded
+//!   (`phase=unrelated`) and leaves the hold armed: it can neither release nor fail it. A
+//!   pairing whose claim is never held is undone and logged (`phase=unpaired result=retry`). A
+//!   timeout of the hold, a mismatched second call, or exhausted pairing attempts fail the probe.
+//!   (Earlier forms of this witness: the first released its hold on a global count of
+//!   settlements, which could not show which call released it; the next two made the second
+//!   wait to pair.)
 //! * **Receiver blocking** (`kind=blocked`). An NR 6 caller whose admission read finds no waiter,
 //!   while that endpoint's last-seen receiver ([`note_receiver`]) is current on, or queued on,
 //!   another CPU — holds ([`before_publication`]) until a receiver has published itself on the
@@ -199,36 +204,42 @@ impl Roles {
     pub(crate) fn is_second(&self, tid: u64) -> bool {
         Self::is(&self.second, tid)
     }
+
+    /// The second's TID, once bound.
+    pub(crate) fn second_tid(&self) -> Option<u64> {
+        self.second.load(Ordering::Acquire).checked_sub(1)
+    }
 }
 
 pub(crate) static ROLES: Roles = Roles::new();
 
 // ── the claimed-receiver probe ──────────────────────────────────────────────────────────────
 
-/// Bounds, in spin iterations: one pairing attempt (the second's wait for the first); the
-/// second's wait for the held claim; the hold's wait for the second's settlement. Pairing
-/// attempts per boot (the second's NR 6 calls that arm).
-pub(crate) const PAIR_SPINS: u64 = 40_000_000;
+/// Bounds, in spin iterations: the paired second's wait, at its call, for the first's claim to be
+/// held; the hold's wait for the second's settlement. Pairings per boot. Logged first-role calls
+/// that could not pair.
 pub(crate) const CLAIM_SPINS: u64 = 40_000_000;
-pub(crate) const SETTLE_SPINS: u64 = 40_000_000;
-pub(crate) const MAX_ATTEMPTS: u32 = 64;
+pub(crate) const SETTLE_SPINS: u64 = 400_000_000;
+pub(crate) const MAX_ATTEMPTS: u32 = 16;
+const MAX_WAIT_LOGS: u32 = 32;
+/// No call of the second observed yet.
+const UNSEEN: usize = usize::MAX;
 
-/// Probe phases. `IDLE → ARMING → WAITING → PAIRING → PAIRED → HELD → SETTLING → MATCHED → DONE`,
-/// or a failure (`FAILED + Failure::code`) from `PAIRED`, `HELD` or `MATCHED`; an unpaired
-/// `WAITING` returns to `IDLE`. `ARMING`, `PAIRING` and `SETTLING` are exclusive: one writer
-/// fills the identities, then publishes the next phase with `Release`.
+/// Probe phases. `IDLE → PAIRING → PAIRED → HELD → SETTLING → MATCHED → DONE`, or a failure
+/// (`FAILED + Failure::code`) from `PAIRED`, `HELD` or `MATCHED`. A pairing whose claim is never
+/// held goes back to `IDLE` (a retry) until the attempts are exhausted. `PAIRING` and `SETTLING`
+/// are exclusive: one writer fills the identities, then publishes the next phase with `Release`.
 const IDLE: u32 = 0;
-const ARMING: u32 = 1;
-const WAITING: u32 = 2;
-const PAIRING: u32 = 3;
-const PAIRED: u32 = 4;
-const HELD: u32 = 5;
-const SETTLING: u32 = 6;
-const MATCHED: u32 = 7;
+const PAIRING: u32 = 1;
+const PAIRED: u32 = 2;
+const HELD: u32 = 3;
+const SETTLING: u32 = 4;
+const MATCHED: u32 = 5;
 const DONE: u32 = 8;
 const FAILED: u32 = 16;
 
-/// What a settlement found, as the probe records it.
+/// What the second's settlement found (a [`crate::kernel::boot::WaiterAppearedState`], or a
+/// settlement that reports no receiver state).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Found {
     ReceiverNotClaimable,
@@ -270,12 +281,14 @@ impl Found {
 /// Why a probe failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Failure {
-    /// The second waited its bound and the first never held a claim.
+    /// Every pairing's claim went unheld: the attempts are exhausted.
     ClaimNotHeld,
     /// The hold waited its bound and the second's settlement never came.
     SettleTimeout,
     /// The second's settlement found something other than a claimed receiver.
     FoundMismatch,
+    /// The second's paired call was on another endpoint or another CPU.
+    SecondMismatch,
 }
 
 impl Failure {
@@ -284,6 +297,7 @@ impl Failure {
             Failure::ClaimNotHeld => 1,
             Failure::SettleTimeout => 2,
             Failure::FoundMismatch => 3,
+            Failure::SecondMismatch => 4,
         }
     }
     const fn from_code(code: u32) -> Option<Failure> {
@@ -291,6 +305,7 @@ impl Failure {
             1 => Some(Failure::ClaimNotHeld),
             2 => Some(Failure::SettleTimeout),
             3 => Some(Failure::FoundMismatch),
+            4 => Some(Failure::SecondMismatch),
             _ => None,
         }
     }
@@ -299,28 +314,56 @@ impl Failure {
             Failure::ClaimNotHeld => "claim_not_held",
             Failure::SettleTimeout => "timeout",
             Failure::FoundMismatch => "found_mismatch",
+            Failure::SecondMismatch => "second_mismatch",
         }
     }
 }
 
-/// What [`Probe::at_admission`] made of one NR 6 admission.
+/// Why a first-role call did not pair (no attempt is spent).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WaitReason {
+    /// No call of the second has been observed yet.
+    SecondUnseen,
+    /// The second's last observed call was to another endpoint, or on another CPU.
+    SecondElsewhere,
+    /// The second is not ready to call: it is blocked (awaiting its own reply, asleep, gone).
+    SecondBusy,
+    /// The endpoint's receiver is not blocked in its receive.
+    ReceiverBusy,
+}
+
+impl WaitReason {
+    pub(crate) const fn slug(self) -> &'static str {
+        match self {
+            WaitReason::SecondUnseen => "second_unseen",
+            WaitReason::SecondElsewhere => "second_elsewhere",
+            WaitReason::SecondBusy => "second_busy",
+            WaitReason::ReceiverBusy => "receiver_busy",
+        }
+    }
+}
+
+/// What the probe made of one NR 6 at its direct-lane entry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Admission {
     /// Not part of the probe.
     NotInvolved,
-    /// A role caller on the wrong CPU: the probe does not arm (second) or pair (first) with it.
-    WrongCpu { second: bool, cpu: u32 },
-    /// The second waited for the first and none came; nothing is held and the probe is idle
-    /// (`attempt` counts from 1).
-    SecondUnpaired { attempt: u32 },
-    /// The second, paired, released into its admission while the first holds the claim.
-    SecondReleased { attempt: u32 },
-    /// The second, paired, and the first never held a claim in the bound (probe failed).
-    SecondTimedOut,
-    /// The second, paired, and the probe ended before it was released.
-    SecondAborted,
-    /// The first role's caller, paired with the waiting second: it proceeds to its delivery.
+    /// The first role's caller on the wrong CPU: it never pairs (reported once).
+    WrongCpu { cpu: u32 },
+    /// The first role's call could not pair here.
+    FirstWait(WaitReason),
+    /// The first role's call paired (`attempt` counts from 1): it proceeds to its delivery.
     FirstPaired { attempt: u32 },
+    /// The second's call while paired, released into its admission with the claim held.
+    SecondReleased { attempt: u32 },
+    /// The second's call while paired; the probe ended before it was released (the control
+    /// withholds it), and it proceeds unheld.
+    SecondAborted { attempt: u32 },
+    /// The second's call while paired came to another endpoint or on another CPU: failed.
+    SecondMismatch { endpoint: usize, cpu: u32 },
+    /// The second's call while paired waited its bound and no claim was held: the pairing is
+    /// undone (`exhausted`: the last attempt, and the probe failed).
+    SecondUnpaired { attempt: u32, exhausted: bool },
 }
 
 /// What [`Probe::settled`] made of one settlement.
@@ -356,7 +399,7 @@ pub(crate) struct Released {
 /// The claimed-receiver probe: one identified operation per boot (see the module docs).
 pub(crate) struct Probe {
     phase: AtomicU32,
-    /// The second may enter its admission (set by the hold after it is up).
+    /// The paired second may enter its admission (set by the hold once it is up).
     go: AtomicU32,
     attempts: AtomicU32,
     endpoint: AtomicUsize,
@@ -371,8 +414,16 @@ pub(crate) struct Probe {
     unrelated_seen: AtomicU32,
     unrelated_tid: AtomicU64,
     unrelated_endpoint: AtomicUsize,
-    /// A wrong-CPU refusal has been reported (bit 0: second, bit 1: first).
+    /// The first role on the wrong CPU has been reported.
     refused: AtomicU32,
+    /// The second's last observed call: its endpoint ([`UNSEEN`]: none), CPU and ASID.
+    seen_endpoint: AtomicUsize,
+    seen_cpu: AtomicU32,
+    seen_asid: AtomicU32,
+    /// First-role calls that could not pair, logged so far.
+    wait_logs: AtomicU32,
+    /// The paired second's queued-lane admission has been reported.
+    queued_seen: AtomicU32,
 }
 
 impl Probe {
@@ -394,6 +445,11 @@ impl Probe {
             unrelated_tid: AtomicU64::new(0),
             unrelated_endpoint: AtomicUsize::new(0),
             refused: AtomicU32::new(0),
+            seen_endpoint: AtomicUsize::new(UNSEEN),
+            seen_cpu: AtomicU32::new(u32::MAX),
+            seen_asid: AtomicU32::new(0),
+            wait_logs: AtomicU32::new(0),
+            queued_seen: AtomicU32::new(0),
         }
     }
 
@@ -420,103 +476,108 @@ impl Probe {
             .is_ok()
     }
 
-    /// A wrong-CPU refusal, reported once per role.
-    fn wrong_cpu(&self, second: bool, cpu: u32) -> Admission {
-        let bit = if second { 1 } else { 2 };
-        if self.refused.fetch_or(bit, Ordering::Relaxed) & bit != 0 {
+    /// The second's NR 6 on `cpu` to `endpoint`, its task in `asid`: what the first's pairing
+    /// reads. Every call of the second is observed, at its direct-lane entry.
+    pub(crate) fn observe_second(&self, endpoint: usize, cpu: u32, asid: u16) {
+        self.seen_cpu.store(cpu, Ordering::Relaxed);
+        self.seen_asid.store(u32::from(asid), Ordering::Relaxed);
+        self.seen_endpoint.store(endpoint, Ordering::Release);
+    }
+
+    /// A first-role NR 6 on `cpu` to `endpoint`, at its direct-lane entry, before it consumes the
+    /// receiver's acknowledgement. It pairs only on CPU 0, only when the second's last observed
+    /// call was to this endpoint on CPU 1, the endpoint's receiver is blocked in its receive
+    /// (`receiver_blocked`), and the second is ready to call (`second_ready(tid, asid)`: running
+    /// or runnable, so not awaiting its own reply). Waiting is the second's, briefly, at its own
+    /// call: no CPU the other caller needs is ever spun on while it still needs it.
+    pub(crate) fn at_first(
+        &self,
+        roles: &Roles,
+        endpoint: usize,
+        tid: u64,
+        cpu: u32,
+        receiver_blocked: impl Fn() -> Option<u64>,
+        second_ready: impl Fn(u64, u16) -> bool,
+    ) -> Admission {
+        if !roles.is_first(tid)
+            || self.phase.load(Ordering::Acquire) != IDLE
+            || self.attempts.load(Ordering::Relaxed) >= MAX_ATTEMPTS
+        {
             return Admission::NotInvolved;
         }
-        Admission::WrongCpu { second, cpu }
-    }
-
-    /// One NR 6 admission of `tid` on `cpu` to `endpoint`, BEFORE its admission read.
-    /// `receiver_blocked` reads the live admission: the receiver's TID if it is blocked in its
-    /// receive there. The spins bound the waits taken here.
-    pub(crate) fn at_admission(
-        &self,
-        roles: &Roles,
-        endpoint: usize,
-        tid: u64,
-        cpu: u32,
-        receiver_blocked: impl Fn() -> Option<u64>,
-        pair_spins: u64,
-        claim_spins: u64,
-    ) -> Admission {
-        if roles.is_second(tid) {
-            if self.phase.load(Ordering::Acquire) != IDLE {
+        if cpu != FIRST_CPU {
+            if self.refused.swap(1, Ordering::Relaxed) != 0 {
                 return Admission::NotInvolved;
             }
-            if cpu != SECOND_CPU {
-                return self.wrong_cpu(true, cpu);
-            }
-            return self.as_second(endpoint, tid, cpu, pair_spins, claim_spins);
+            return Admission::WrongCpu { cpu };
         }
-        self.at_direct_admission(roles, endpoint, tid, cpu, receiver_blocked)
-    }
-
-    /// One NR 6 of `tid` on `cpu` to `endpoint` entering the direct lane, BEFORE it consumes the
-    /// receiver's acknowledgement. Only the first role pairs here; the second arms only in the
-    /// queued lane ([`Self::at_admission`]), where it waits before its admission read.
-    pub(crate) fn at_direct_admission(
-        &self,
-        roles: &Roles,
-        endpoint: usize,
-        tid: u64,
-        cpu: u32,
-        receiver_blocked: impl Fn() -> Option<u64>,
-    ) -> Admission {
-        if roles.is_first(tid) && self.phase.load(Ordering::Acquire) == WAITING {
-            if cpu != FIRST_CPU {
-                return self.wrong_cpu(false, cpu);
-            }
-            return self.as_first(endpoint, tid, cpu, receiver_blocked);
+        let Some(second) = roles.second_tid() else {
+            return Admission::FirstWait(WaitReason::SecondUnseen);
+        };
+        let seen = self.seen_endpoint.load(Ordering::Acquire);
+        if seen == UNSEEN {
+            return Admission::FirstWait(WaitReason::SecondUnseen);
         }
-        Admission::NotInvolved
-    }
-
-    fn as_second(
-        &self,
-        endpoint: usize,
-        tid: u64,
-        cpu: u32,
-        pair_spins: u64,
-        claim_spins: u64,
-    ) -> Admission {
-        if self.attempts.load(Ordering::Relaxed) >= MAX_ATTEMPTS
-            || self
-                .phase
-                .compare_exchange(IDLE, ARMING, Ordering::AcqRel, Ordering::Relaxed)
-                .is_err()
+        let second_cpu = self.seen_cpu.load(Ordering::Relaxed);
+        if seen != endpoint || second_cpu != SECOND_CPU {
+            return Admission::FirstWait(WaitReason::SecondElsewhere);
+        }
+        let Some(receiver) = receiver_blocked() else {
+            return Admission::FirstWait(WaitReason::ReceiverBusy);
+        };
+        if !second_ready(second, self.seen_asid.load(Ordering::Relaxed) as u16) {
+            return Admission::FirstWait(WaitReason::SecondBusy);
+        }
+        if self
+            .phase
+            .compare_exchange(IDLE, PAIRING, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
         {
             return Admission::NotInvolved;
         }
         let attempt = self.attempts.fetch_add(1, Ordering::Relaxed) + 1;
         self.endpoint.store(endpoint, Ordering::Relaxed);
-        self.second.store(tid, Ordering::Relaxed);
-        self.second_cpu.store(cpu, Ordering::Relaxed);
-        self.phase.store(WAITING, Ordering::Release);
-        // Wait for the first role's admission to pair.
-        let mut spins = 0u64;
-        loop {
-            match self.phase.load(Ordering::Acquire) {
-                WAITING if spins >= pair_spins => {
-                    if self
-                        .phase
-                        .compare_exchange(WAITING, IDLE, Ordering::AcqRel, Ordering::Acquire)
-                        .is_ok()
-                    {
-                        return Admission::SecondUnpaired { attempt };
-                    }
-                }
-                // The first is writing its identity: it finishes without waiting on us.
-                WAITING | PAIRING => {}
-                _ => break,
-            }
-            spins = spins.saturating_add(1);
-            core::hint::spin_loop();
+        self.first.store(tid, Ordering::Relaxed);
+        self.first_cpu.store(cpu, Ordering::Relaxed);
+        self.second.store(second, Ordering::Relaxed);
+        self.second_cpu.store(second_cpu, Ordering::Relaxed);
+        self.receiver.store(receiver, Ordering::Relaxed);
+        self.go.store(0, Ordering::Relaxed);
+        self.phase.store(PAIRED, Ordering::Release);
+        Admission::FirstPaired { attempt }
+    }
+
+    /// A second-role NR 6 on `cpu` to `endpoint`, at its direct-lane entry, after
+    /// [`Self::observe_second`]. While a pairing is up, its call is checked (this endpoint,
+    /// CPU 1) and waits until the hold lets it go, so it reads its admission only with the
+    /// first's claim held. The wait for the claim is bounded; a pairing whose claim never comes
+    /// is undone (a retry) until the attempts are exhausted.
+    pub(crate) fn at_second(
+        &self,
+        roles: &Roles,
+        endpoint: usize,
+        tid: u64,
+        cpu: u32,
+        claim_spins: u64,
+    ) -> Admission {
+        if !roles.is_second(tid) {
+            return Admission::NotInvolved;
         }
-        // Paired: wait for the hold. Bounded while the claim is not yet held; once it is, the
-        // hold's own bound ends the probe.
+        let mut phase = self.phase.load(Ordering::Acquire);
+        while phase == PAIRING {
+            core::hint::spin_loop();
+            phase = self.phase.load(Ordering::Acquire);
+        }
+        if phase != PAIRED && phase != HELD {
+            return Admission::NotInvolved;
+        }
+        let attempt = self.attempts.load(Ordering::Relaxed);
+        if endpoint != self.endpoint.load(Ordering::Relaxed) || cpu != SECOND_CPU {
+            if !self.fail(PAIRED, Failure::SecondMismatch) {
+                self.fail(HELD, Failure::SecondMismatch);
+            }
+            return Admission::SecondMismatch { endpoint, cpu };
+        }
         let mut spins = 0u64;
         loop {
             if self.go.load(Ordering::Acquire) == 1 {
@@ -524,47 +585,25 @@ impl Probe {
             }
             let phase = self.phase.load(Ordering::Acquire);
             if Self::terminal(phase) {
-                return Admission::SecondAborted;
+                return Admission::SecondAborted { attempt };
             }
-            if phase == PAIRED && spins >= claim_spins && self.fail(PAIRED, Failure::ClaimNotHeld) {
-                return Admission::SecondTimedOut;
+            if phase == PAIRED && spins >= claim_spins {
+                let exhausted = attempt >= MAX_ATTEMPTS;
+                let next = if exhausted {
+                    FAILED + Failure::ClaimNotHeld.code()
+                } else {
+                    IDLE
+                };
+                if self
+                    .phase
+                    .compare_exchange(PAIRED, next, Ordering::AcqRel, Ordering::Acquire)
+                    .is_ok()
+                {
+                    return Admission::SecondUnpaired { attempt, exhausted };
+                }
             }
             spins = spins.saturating_add(1);
             core::hint::spin_loop();
-        }
-    }
-
-    fn as_first(
-        &self,
-        endpoint: usize,
-        tid: u64,
-        cpu: u32,
-        receiver_blocked: impl Fn() -> Option<u64>,
-    ) -> Admission {
-        if self.endpoint.load(Ordering::Relaxed) != endpoint {
-            return Admission::NotInvolved;
-        }
-        let Some(receiver) = receiver_blocked() else {
-            return Admission::NotInvolved;
-        };
-        if self
-            .phase
-            .compare_exchange(WAITING, PAIRING, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return Admission::NotInvolved;
-        }
-        // Exclusive now: the endpoint the second armed with is the one this caller is calling.
-        if self.endpoint.load(Ordering::Relaxed) != endpoint {
-            self.phase.store(WAITING, Ordering::Release);
-            return Admission::NotInvolved;
-        }
-        self.first.store(tid, Ordering::Relaxed);
-        self.first_cpu.store(cpu, Ordering::Relaxed);
-        self.receiver.store(receiver, Ordering::Relaxed);
-        self.phase.store(PAIRED, Ordering::Release);
-        Admission::FirstPaired {
-            attempt: self.attempts.load(Ordering::Relaxed),
         }
     }
 
@@ -627,13 +666,15 @@ impl Probe {
         Some(self.released(spins))
     }
 
-    /// A `WaiterAppeared` settlement of `tid`'s call on `endpoint` completed, finding `found`;
-    /// `record` is that call's reply record. While the hold is up, only the paired second's
-    /// settlement releases it; any other is recorded and leaves it armed.
+    /// A `WaiterAppeared` settlement of `tid`'s call on `cpu` to `endpoint` completed, finding
+    /// `found`; `record` is that call's reply record. While the hold is up, only the paired
+    /// second's settlement — its TID, on its CPU, on the paired endpoint — releases it; any other
+    /// is recorded and leaves it armed.
     pub(crate) fn settled(
         &self,
         endpoint: usize,
         tid: u64,
+        cpu: u32,
         found: Found,
         record_index: u64,
         record_generation: u64,
@@ -643,6 +684,7 @@ impl Probe {
         }
         if self.endpoint.load(Ordering::Relaxed) != endpoint
             || self.second.load(Ordering::Relaxed) != tid
+            || self.second_cpu.load(Ordering::Relaxed) != cpu
         {
             let n = self.unrelated_seen.fetch_add(1, Ordering::AcqRel) + 1;
             if n == 1 {
@@ -682,6 +724,16 @@ impl Probe {
             unrelated_tid: self.unrelated_tid.load(Ordering::Relaxed),
             unrelated_endpoint: self.unrelated_endpoint.load(Ordering::Relaxed),
         }
+    }
+
+    /// The paired second's queued-lane admission (once, while the hold is up): the evidence that
+    /// the released call took the production queued lane.
+    fn second_queued(&self, endpoint: usize, tid: u64) -> bool {
+        self.phase.load(Ordering::Acquire) == HELD
+            && self.go.load(Ordering::Acquire) == 1
+            && self.second.load(Ordering::Relaxed) == tid
+            && self.endpoint.load(Ordering::Relaxed) == endpoint
+            && self.queued_seen.swap(1, Ordering::Relaxed) == 0
     }
 }
 
@@ -727,7 +779,7 @@ pub(crate) fn place_thread(shared: &crate::runtime::SharedKernel, parent_tid: u6
 }
 
 /// The live admission of `endpoint_idx`, through the same lock-free split read the queued lane
-/// uses next: the receiver's TID if it is blocked in its recv-v2 receive there.
+/// uses: the receiver's TID if it is blocked in its recv-v2 receive there.
 #[cfg(feature = "nr6-settle-witness")]
 fn receiver_blocked(shared: &crate::runtime::SharedKernel, endpoint_idx: usize) -> Option<u64> {
     use crate::kernel::boot::EndpointSendAdmission;
@@ -739,31 +791,20 @@ fn receiver_blocked(shared: &crate::runtime::SharedKernel, endpoint_idx: usize) 
     }
 }
 
-/// Hook: a queued-lane NR 6 admission of `tid` on `cpu` to `endpoint_idx`, before its admission
-/// read. The second arms here; a first that reaches the queued lane while the second waits
-/// pairs here.
+/// The second is ready to call: its task is running or runnable (not blocked awaiting its own
+/// reply, asleep or gone).
 #[cfg(feature = "nr6-settle-witness")]
-pub(crate) fn before_admission(
-    shared: &crate::runtime::SharedKernel,
-    endpoint_idx: usize,
-    tid: u64,
-    cpu: crate::kernel::scheduler::CpuId,
-) {
-    let cpu = u32::from(cpu.0);
-    let adm = PROBE.at_admission(
-        &ROLES,
-        endpoint_idx,
-        tid,
-        cpu,
-        || receiver_blocked(shared, endpoint_idx),
-        PAIR_SPINS,
-        CLAIM_SPINS,
-    );
-    log_admission(endpoint_idx, tid, cpu, adm, "queued");
+fn second_ready(shared: &crate::runtime::SharedKernel, tid: u64, asid: u16) -> bool {
+    use crate::kernel::task::TaskStatus;
+    matches!(
+        shared.task_incarnation_status_split_read(tid, crate::kernel::vm::Asid(asid)),
+        Some(TaskStatus::Running | TaskStatus::Runnable)
+    )
 }
 
 /// Hook: an NR 6 of `tid` on `cpu` to `endpoint_idx` in the direct lane, every check passed,
-/// before it consumes the receiver's acknowledgement. Only the first role pairs here.
+/// before it consumes the receiver's acknowledgement. Every NR 6 enters here: the second's calls
+/// are observed (and, while paired, held until the claim is), and the first's are paired.
 #[cfg(feature = "nr6-settle-witness")]
 pub(crate) fn before_direct_admission(
     shared: &crate::runtime::SharedKernel,
@@ -772,54 +813,108 @@ pub(crate) fn before_direct_admission(
     cpu: crate::kernel::scheduler::CpuId,
 ) {
     let cpu = u32::from(cpu.0);
-    let adm = PROBE.at_direct_admission(&ROLES, endpoint_idx, tid, cpu, || {
-        receiver_blocked(shared, endpoint_idx)
-    });
-    log_admission(endpoint_idx, tid, cpu, adm, "direct");
-}
-
-#[cfg(feature = "nr6-settle-witness")]
-fn log_admission(endpoint_idx: usize, tid: u64, cpu: u32, adm: Admission, lane: &str) {
     let p = &PROBE;
-    match adm {
+    if ROLES.is_second(tid) {
+        p.observe_second(
+            endpoint_idx,
+            cpu,
+            shared.task_asid_for_tid_split_read(tid) as u16,
+        );
+        match p.at_second(&ROLES, endpoint_idx, tid, cpu, CLAIM_SPINS) {
+            Admission::SecondReleased { attempt } => {
+                log_arrived(endpoint_idx, tid, cpu, attempt, "released")
+            }
+            Admission::SecondAborted { attempt } => {
+                log_arrived(endpoint_idx, tid, cpu, attempt, "aborted")
+            }
+            Admission::SecondMismatch { endpoint, cpu } => crate::yarm_log!(
+                "NR6_SETTLE_PROBE phase=second endpoint={} want_endpoint={} second={} cpu={} want_cpu={} result={}",
+                endpoint,
+                p.endpoint.load(Ordering::Relaxed),
+                tid,
+                cpu,
+                SECOND_CPU,
+                Failure::SecondMismatch.slug()
+            ),
+            Admission::SecondUnpaired { attempt, exhausted } => crate::yarm_log!(
+                "NR6_SETTLE_PROBE phase=unpaired second={} attempt={} max={} reason={} result={}",
+                tid,
+                attempt,
+                MAX_ATTEMPTS,
+                Failure::ClaimNotHeld.slug(),
+                if exhausted { "exhausted" } else { "retry" }
+            ),
+            _ => {}
+        }
+        return;
+    }
+    match p.at_first(
+        &ROLES,
+        endpoint_idx,
+        tid,
+        cpu,
+        || receiver_blocked(shared, endpoint_idx),
+        |t, a| second_ready(shared, t, a),
+    ) {
         Admission::FirstPaired { attempt } => crate::yarm_log!(
-            "NR6_SETTLE_PROBE phase=paired lane={} endpoint={} first={} first_cpu={} second={} second_cpu={} receiver={} attempt={}",
-            lane,
+            "NR6_SETTLE_PROBE phase=paired lane=direct endpoint={} first={} first_cpu={} second={} second_cpu={} second_endpoint={} receiver={} attempt={}",
             endpoint_idx,
             tid,
             cpu,
             p.second.load(Ordering::Relaxed),
             p.second_cpu.load(Ordering::Relaxed),
+            p.seen_endpoint.load(Ordering::Relaxed),
             p.receiver.load(Ordering::Relaxed),
             attempt
         ),
-        Admission::SecondUnpaired { attempt } => crate::yarm_log!(
-            "NR6_SETTLE_PROBE phase=unpaired second={} attempt={} max={} result={}",
-            tid,
-            attempt,
-            MAX_ATTEMPTS,
-            if attempt >= MAX_ATTEMPTS {
-                "exhausted"
-            } else {
-                "retry"
-            }
-        ),
-        Admission::WrongCpu { second, cpu } => crate::yarm_log!(
-            "NR6_SETTLE_PROBE phase=refused role={} tid={} cpu={} want_cpu={} lane={} result=wrong_cpu",
-            if second { "second" } else { "first" },
+        Admission::FirstWait(why)
+            if p.wait_logs.fetch_add(1, Ordering::Relaxed) < MAX_WAIT_LOGS =>
+        {
+            crate::yarm_log!(
+                "NR6_SETTLE_PROBE phase=wait first={} endpoint={} reason={}",
+                tid,
+                endpoint_idx,
+                why.slug()
+            )
+        }
+        Admission::WrongCpu { cpu } => crate::yarm_log!(
+            "NR6_SETTLE_PROBE phase=refused role=first tid={} cpu={} want_cpu={} result=wrong_cpu",
             tid,
             cpu,
-            if second { SECOND_CPU } else { FIRST_CPU },
-            lane
-        ),
-        Admission::SecondTimedOut => crate::yarm_log!(
-            "NR6_SETTLE_PROBE phase=second endpoint={} first={} second={} result={}",
-            endpoint_idx,
-            p.first.load(Ordering::Relaxed),
-            tid,
-            Failure::ClaimNotHeld.slug()
+            FIRST_CPU
         ),
         _ => {}
+    }
+}
+
+#[cfg(feature = "nr6-settle-witness")]
+fn log_arrived(endpoint_idx: usize, tid: u64, cpu: u32, attempt: u32, result: &str) {
+    crate::yarm_log!(
+        "NR6_SETTLE_PROBE phase=arrived lane=direct endpoint={} second={} cpu={} attempt={} result={}",
+        endpoint_idx,
+        tid,
+        cpu,
+        attempt,
+        result
+    );
+}
+
+/// Hook: a queued-lane NR 6 admission of `tid` on `cpu` to `endpoint_idx`, before its admission
+/// read. The released second's call reports that it reached the queued lane.
+#[cfg(feature = "nr6-settle-witness")]
+pub(crate) fn before_admission(
+    _shared: &crate::runtime::SharedKernel,
+    endpoint_idx: usize,
+    tid: u64,
+    cpu: crate::kernel::scheduler::CpuId,
+) {
+    if PROBE.second_queued(endpoint_idx, tid) {
+        crate::yarm_log!(
+            "NR6_SETTLE_PROBE phase=queued endpoint={} second={} cpu={}",
+            endpoint_idx,
+            tid,
+            cpu.0
+        );
     }
 }
 
@@ -882,7 +977,7 @@ fn hold(endpoint_idx: usize, cpu: u32, caller: Option<u64>, waiter_tid: u64, sit
             // state the second would report), and the second is never released.
             let first = p.first.load(Ordering::Relaxed);
             let f = Found::ReceiverNotClaimable;
-            if let Settled::Unrelated { n } = p.settled(endpoint_idx, first, f, 0, 0) {
+            if let Settled::Unrelated { n } = p.settled(endpoint_idx, first, cpu, f, 0, 0) {
                 log_unrelated(endpoint_idx, first, f, n);
             }
             return false;
@@ -911,11 +1006,12 @@ fn hold(endpoint_idx: usize, cpu: u32, caller: Option<u64>, waiter_tid: u64, sit
     );
 }
 
-/// Hook: a `WaiterAppeared` settlement of `tid`'s call on `endpoint_idx` completed.
+/// Hook: a `WaiterAppeared` settlement of `tid`'s call on `cpu` to `endpoint_idx` completed.
 #[cfg(feature = "nr6-settle-witness")]
-pub(crate) fn note_settled(
+pub(crate) fn on_settled(
     endpoint_idx: usize,
     tid: u64,
+    cpu: crate::kernel::scheduler::CpuId,
     settled: &crate::kernel::boot::WaiterAppearedSettlement,
     record_index: usize,
     record_generation: u64,
@@ -936,6 +1032,7 @@ pub(crate) fn note_settled(
     let r = PROBE.settled(
         endpoint_idx,
         tid,
+        u32::from(cpu.0),
         found,
         record_index as u64,
         record_generation,
@@ -949,7 +1046,7 @@ pub(crate) fn note_settled(
 mod tests {
     //! The probe's state machine, driven by two real threads standing for the two CPUs (and, for
     //! the failure paths, step by step). The kernel hooks are thin: they pass the live admission,
-    //! the CPU and the settlement through to exactly these transitions.
+    //! the second's readiness, the CPU and the settlement through to exactly these transitions.
     use super::*;
     extern crate std;
     use std::sync::atomic::AtomicBool;
@@ -961,6 +1058,7 @@ mod tests {
     const SECOND: u64 = 30001;
     const OTHER: u64 = 10014;
     const RECEIVER_TID: u64 = 10002;
+    const ASID: u16 = 14;
 
     /// Roles as the witness image binds them: client 0 the first, client 1's thread the second.
     fn roles() -> Roles {
@@ -977,12 +1075,35 @@ mod tests {
         r
     }
 
+    fn blocked() -> Option<u64> {
+        Some(RECEIVER_TID)
+    }
+
+    fn ready(tid: u64, asid: u16) -> bool {
+        assert_eq!(
+            (tid, asid),
+            (SECOND, ASID),
+            "readiness is asked of the second's incarnation"
+        );
+        true
+    }
+
+    /// The first pairs on CPU 0, having seen the second's last call on CPU 1 to EP.
+    fn pair(p: &Probe, r: &Roles) -> u32 {
+        p.observe_second(EP, 1, ASID);
+        match p.at_first(r, EP, FIRST, 0, blocked, ready) {
+            Admission::FirstPaired { attempt } => attempt,
+            other => panic!("did not pair: {other:?}"),
+        }
+    }
+
     #[test]
     fn roles_bind_once_from_their_declarations_and_only_the_parents_first_thread_is_second() {
         let r = Roles::new();
         assert_eq!(r.declare(FIRST, "NR6_SETTLE_ROLE role=first "), None);
         assert_eq!(r.declare(FIRST, "VP1_CLIENT_READY idx=0"), None);
         assert!(!r.adopt_thread(PARENT, SECOND), "no parent declared yet");
+        assert_eq!(r.second_tid(), None);
         assert_eq!(
             r.declare(FIRST, DECLARE_FIRST),
             Some((Declared::First, true))
@@ -1000,37 +1121,36 @@ mod tests {
         assert!(r.adopt_thread(PARENT, SECOND));
         assert!(!r.adopt_thread(PARENT, SECOND + 1), "only the first thread");
         assert!(r.is_second(SECOND) && !r.is_second(SECOND + 1) && !r.is_second(PARENT));
+        assert_eq!(r.second_tid(), Some(SECOND));
     }
 
-    /// The whole operation on two threads: the second arms on CPU 1, the first pairs on CPU 0,
-    /// the claim is held, the second is released into its admission and settled — the hold
+    /// The whole operation on two threads: the first pairs, the second's call waits at its entry
+    /// until the claim is held, is released into its admission and settled — and the hold
     /// releases on THAT settlement and on nothing earlier.
     #[test]
     fn the_paired_seconds_settlement_and_only_it_releases_the_held_claim() {
         let p = Probe::new();
         let r = roles();
+        assert_eq!(pair(&p, &r), 1);
         let claimed = AtomicBool::new(false);
         let released = thread::scope(|s| {
             let second = s.spawn(|| {
-                let a = p.at_admission(&r, EP, SECOND, 1, || None, u64::MAX, u64::MAX);
+                let a = p.at_second(&r, EP, SECOND, 1, u64::MAX);
                 assert_eq!(a, Admission::SecondReleased { attempt: 1 });
                 // Released only once the claim is held.
                 assert!(claimed.load(Ordering::Acquire));
                 assert_eq!(p.phase.load(Ordering::Acquire), HELD);
+                assert!(p.second_queued(EP, SECOND));
+                assert!(!p.second_queued(EP, SECOND), "reported once");
                 assert_eq!(
-                    p.settled(EP, SECOND, Found::ReceiverNotClaimable, 4, 7),
+                    p.settled(EP, SECOND, 1, Found::ReceiverNotClaimable, 4, 7),
                     Settled::Matched
                 );
             });
             let first = s.spawn(|| {
-                while p.phase.load(Ordering::Acquire) != WAITING {
-                    core::hint::spin_loop();
-                }
-                let a = p.at_admission(&r, EP, FIRST, 0, || Some(RECEIVER_TID), 0, 0);
-                assert_eq!(a, Admission::FirstPaired { attempt: 1 });
-                // The production delivery claims the receive, then its completion holds.
+                // The production delivery claims the receive, then holds right after.
                 claimed.store(true, Ordering::Release);
-                p.before_clear(EP, 0, None, RECEIVER_TID, u64::MAX, |_| true)
+                p.before_clear(EP, 0, Some(FIRST), RECEIVER_TID, u64::MAX, |_| true)
             });
             second.join().unwrap();
             first.join().unwrap()
@@ -1045,179 +1165,232 @@ mod tests {
         assert_eq!((released.record_index, released.record_generation), (4, 7));
         assert_eq!(released.unrelated_seen, 0);
         assert_eq!(p.phase.load(Ordering::Acquire), DONE);
-        // One operation per boot: nothing arms again.
+        // One operation per boot: nothing pairs again.
         assert_eq!(
-            p.at_admission(&r, EP, SECOND, 1, || None, 0, 0),
+            p.at_first(&r, EP, FIRST, 0, blocked, ready),
             Admission::NotInvolved
         );
     }
 
-    /// The same operation when production serves the first in the direct lane: it pairs where
-    /// every NR 6 enters, and holds right after its direct claim on the receive, as itself.
+    /// The first pairs only on CPU 0, with the second's last call observed on CPU 1 to the same
+    /// endpoint, the receiver blocked and the second ready; each miss spends no attempt.
     #[test]
-    fn the_first_pairs_in_the_direct_lane_and_holds_its_own_direct_claim() {
+    fn the_first_pairs_only_with_both_callers_verified_and_the_second_ready() {
         let p = Probe::new();
         let r = roles();
-        let released = thread::scope(|s| {
-            let second = s.spawn(|| {
-                let a = p.at_admission(&r, EP, SECOND, 1, || None, u64::MAX, u64::MAX);
-                assert_eq!(a, Admission::SecondReleased { attempt: 1 });
-                assert_eq!(
-                    p.settled(EP, SECOND, Found::ReceiverNotClaimable, 5, 9),
-                    Settled::Matched
-                );
-            });
-            let first = s.spawn(|| {
-                while p.phase.load(Ordering::Acquire) != WAITING {
-                    core::hint::spin_loop();
-                }
-                let a = p.at_direct_admission(&r, EP, FIRST, 0, || Some(RECEIVER_TID));
-                assert_eq!(a, Admission::FirstPaired { attempt: 1 });
-                // Another caller's claim of the same receive on the same CPU is not the probe's.
-                let other = p.before_clear(EP, 0, Some(OTHER), RECEIVER_TID, 0, |_| true);
-                assert!(other.is_none());
-                assert_eq!(p.phase.load(Ordering::Acquire), PAIRED);
-                p.before_clear(EP, 0, Some(FIRST), RECEIVER_TID, u64::MAX, |_| true)
-            });
-            second.join().unwrap();
-            first.join().unwrap()
-        })
-        .expect("the paired first's direct claim holds");
-        assert_eq!(released.failure, None);
-        assert_eq!(released.found, Some(Found::ReceiverNotClaimable));
-        assert_eq!((released.record_index, released.record_generation), (5, 9));
-        assert_eq!(p.phase.load(Ordering::Acquire), DONE);
-    }
-
-    /// The direct lane never arms the second, and pairs the first only on CPU 0 while the
-    /// second waits, on the second's endpoint, with the receiver blocked.
-    #[test]
-    fn the_direct_lane_pairs_only_the_waiting_first() {
-        let p = Probe::new();
-        let r = roles();
-        let blocked = || Some(RECEIVER_TID);
+        for tid in [OTHER, PARENT, SECOND] {
+            assert_eq!(
+                p.at_first(&r, EP, tid, 0, blocked, ready),
+                Admission::NotInvolved
+            );
+        }
         assert_eq!(
-            p.at_direct_admission(&r, EP, SECOND, 1, blocked),
-            Admission::NotInvolved
+            p.at_first(&r, EP, FIRST, 0, blocked, ready),
+            Admission::FirstWait(WaitReason::SecondUnseen)
+        );
+        p.observe_second(EP + 1, 1, ASID);
+        assert_eq!(
+            p.at_first(&r, EP, FIRST, 0, blocked, ready),
+            Admission::FirstWait(WaitReason::SecondElsewhere)
+        );
+        p.observe_second(EP, 0, ASID);
+        assert_eq!(
+            p.at_first(&r, EP, FIRST, 0, blocked, ready),
+            Admission::FirstWait(WaitReason::SecondElsewhere)
+        );
+        p.observe_second(EP, 1, ASID);
+        assert_eq!(
+            p.at_first(&r, EP, FIRST, 0, || None, ready),
+            Admission::FirstWait(WaitReason::ReceiverBusy)
         );
         assert_eq!(
-            p.phase.load(Ordering::Acquire),
-            IDLE,
-            "the second arms only queued"
+            p.at_first(&r, EP, FIRST, 0, blocked, |_, _| false),
+            Admission::FirstWait(WaitReason::SecondBusy)
         );
         assert_eq!(
-            p.at_direct_admission(&r, EP, FIRST, 0, blocked),
+            p.at_first(&r, EP, FIRST, 1, blocked, ready),
+            Admission::WrongCpu { cpu: 1 }
+        );
+        assert_eq!(
+            p.at_first(&r, EP, FIRST, 1, blocked, ready),
             Admission::NotInvolved,
-            "nothing is waiting"
+            "reported once"
         );
-        p.endpoint.store(EP, Ordering::Relaxed);
-        p.second.store(SECOND, Ordering::Relaxed);
-        p.phase.store(WAITING, Ordering::Release);
+        assert_eq!(p.phase.load(Ordering::Acquire), IDLE);
+        assert_eq!(p.attempts.load(Ordering::Relaxed), 0);
         assert_eq!(
-            p.at_direct_admission(&r, EP, OTHER, 0, blocked),
-            Admission::NotInvolved
+            p.at_first(&r, EP, FIRST, 0, blocked, ready),
+            Admission::FirstPaired { attempt: 1 }
         );
+        assert_eq!(p.phase.load(Ordering::Acquire), PAIRED);
         assert_eq!(
-            p.at_direct_admission(&r, EP + 1, FIRST, 0, blocked),
-            Admission::NotInvolved
+            (
+                p.second.load(Ordering::Relaxed),
+                p.second_cpu.load(Ordering::Relaxed)
+            ),
+            (SECOND, 1)
         );
+    }
+
+    /// The second's paired call on another endpoint or CPU fails the probe; the second's calls
+    /// while nothing is paired, and other callers, are not held.
+    #[test]
+    fn the_seconds_paired_call_must_be_on_its_endpoint_and_cpu() {
+        let r = roles();
+        let p = Probe::new();
         assert_eq!(
-            p.at_direct_admission(&r, EP, FIRST, 0, || None),
-            Admission::NotInvolved
+            p.at_second(&r, EP, SECOND, 1, 0),
+            Admission::NotInvolved,
+            "nothing paired"
         );
+        pair(&p, &r);
+        assert_eq!(p.at_second(&r, EP, OTHER, 1, 0), Admission::NotInvolved);
         assert_eq!(
-            p.at_direct_admission(&r, EP, FIRST, 1, blocked),
-            Admission::WrongCpu {
-                second: false,
+            p.at_second(&r, EP + 1, SECOND, 1, 0),
+            Admission::SecondMismatch {
+                endpoint: EP + 1,
                 cpu: 1
             }
         );
-        assert_eq!(p.phase.load(Ordering::Acquire), WAITING);
         assert_eq!(
-            p.at_direct_admission(&r, EP, FIRST, 0, blocked),
-            Admission::FirstPaired { attempt: 0 }
+            Probe::failure_of(p.phase.load(Ordering::Acquire)),
+            Some(Failure::SecondMismatch)
         );
+        let p = Probe::new();
+        pair(&p, &r);
+        assert_eq!(
+            p.at_second(&r, EP, SECOND, 0, 0),
+            Admission::SecondMismatch {
+                endpoint: EP,
+                cpu: 0
+            }
+        );
+        // A first whose pairing failed never holds.
+        assert!(
+            p.before_clear(EP, 0, Some(FIRST), RECEIVER_TID, 0, |_| true)
+                .is_none()
+        );
+    }
+
+    /// A pairing whose claim never comes is undone (logged as a retry), the next pairs again,
+    /// and the last attempt fails the probe.
+    #[test]
+    fn an_unheld_pairing_is_retried_until_the_attempts_are_exhausted() {
+        let r = roles();
+        let p = Probe::new();
+        for attempt in 1..MAX_ATTEMPTS {
+            assert_eq!(pair(&p, &r), attempt);
+            assert_eq!(
+                p.at_second(&r, EP, SECOND, 1, 10),
+                Admission::SecondUnpaired {
+                    attempt,
+                    exhausted: false
+                }
+            );
+            assert_eq!(p.phase.load(Ordering::Acquire), IDLE);
+        }
+        assert_eq!(pair(&p, &r), MAX_ATTEMPTS);
+        assert_eq!(
+            p.at_second(&r, EP, SECOND, 1, 10),
+            Admission::SecondUnpaired {
+                attempt: MAX_ATTEMPTS,
+                exhausted: true
+            }
+        );
+        assert_eq!(
+            Probe::failure_of(p.phase.load(Ordering::Acquire)),
+            Some(Failure::ClaimNotHeld)
+        );
+        assert_eq!(
+            p.at_first(&r, EP, FIRST, 0, blocked, ready),
+            Admission::NotInvolved
+        );
+    }
+
+    /// The direct and the queued claim sites hold alike; the direct site also checks the caller.
+    #[test]
+    fn only_the_paired_firsts_claim_on_its_cpu_to_its_receiver_holds() {
+        let r = roles();
+        let p = Probe::new();
+        pair(&p, &r);
+        for (ep, cpu, caller, waiter) in [
+            (EP + 1, 0, None, RECEIVER_TID),
+            (EP, 1, None, RECEIVER_TID),
+            (EP, 0, None, 10003),
+            (EP, 0, Some(OTHER), RECEIVER_TID),
+        ] {
+            assert!(
+                p.before_clear(ep, cpu, caller, waiter, 0, |_| true)
+                    .is_none()
+            );
+        }
         assert_eq!(p.phase.load(Ordering::Acquire), PAIRED);
     }
 
-    /// Step-by-step setup to a paired operation (first on CPU 0, second on CPU 1).
-    fn paired(p: &Probe) {
-        p.attempts.store(1, Ordering::Relaxed);
-        p.endpoint.store(EP, Ordering::Relaxed);
-        p.second.store(SECOND, Ordering::Relaxed);
-        p.second_cpu.store(1, Ordering::Relaxed);
-        p.first.store(FIRST, Ordering::Relaxed);
-        p.first_cpu.store(0, Ordering::Relaxed);
-        p.receiver.store(RECEIVER_TID, Ordering::Relaxed);
-        p.phase.store(PAIRED, Ordering::Release);
-    }
-
+    /// Unrelated settlements while the hold is up — another caller, the second on another CPU,
+    /// the second on another endpoint — are recorded and leave the hold armed; the second's own
+    /// settlement then releases it.
     #[test]
-    fn unrelated_settlements_leave_the_hold_armed_and_the_seconds_own_then_releases_it() {
+    fn unrelated_settlements_leave_the_hold_armed_until_the_seconds_own() {
+        let r = roles();
         let p = Probe::new();
-        paired(&p);
-        let r = p
-            .before_clear(EP, 0, None, RECEIVER_TID, u64::MAX, |p| {
-                // Another caller on the same endpoint, the second on another endpoint, the first.
-                for (n, (ep, tid)) in [(EP, OTHER), (EP + 1, SECOND), (EP, FIRST)]
-                    .into_iter()
-                    .enumerate()
-                {
-                    assert_eq!(
-                        p.settled(ep, tid, Found::ReceiverNotClaimable, 9, 9),
-                        Settled::Unrelated { n: n as u32 + 1 }
-                    );
-                    assert_eq!(
-                        p.phase.load(Ordering::Acquire),
-                        HELD,
-                        "the hold stays armed"
-                    );
+        pair(&p, &r);
+        let rel = p
+            .before_clear(EP, 0, Some(FIRST), RECEIVER_TID, u64::MAX, |p| {
+                for (ep, tid, cpu) in [(EP, OTHER, 0), (EP, SECOND, 0), (EP + 1, SECOND, 1)] {
+                    assert!(matches!(
+                        p.settled(ep, tid, cpu, Found::ReceiverNotClaimable, 9, 9),
+                        Settled::Unrelated { .. }
+                    ));
+                    assert_eq!(p.phase.load(Ordering::Acquire), HELD, "still armed");
                 }
                 assert_eq!(
-                    p.settled(EP, SECOND, Found::ReceiverNotClaimable, 4, 7),
+                    p.settled(EP, SECOND, 1, Found::ReceiverNotClaimable, 4, 7),
                     Settled::Matched
                 );
                 true
             })
             .unwrap();
-        assert_eq!(r.failure, None);
-        assert_eq!(r.unrelated_seen, 3);
-        assert_eq!((r.unrelated_endpoint, r.unrelated_tid), (EP, OTHER));
-        assert_eq!((r.record_index, r.record_generation), (4, 7));
+        assert_eq!(rel.failure, None);
+        assert_eq!(rel.unrelated_seen, 3);
+        assert_eq!((rel.unrelated_endpoint, rel.unrelated_tid), (EP, OTHER));
+        assert_eq!((rel.record_index, rel.record_generation), (4, 7));
     }
 
     #[test]
     fn an_unrelated_settlement_alone_never_releases_the_hold_it_times_out() {
+        let r = roles();
         let p = Probe::new();
-        paired(&p);
-        let r = p
-            .before_clear(EP, 0, None, RECEIVER_TID, 100_000, |p| {
-                p.settled(EP, OTHER, Found::ReceiverNotClaimable, 9, 9);
+        pair(&p, &r);
+        let rel = p
+            .before_clear(EP, 0, Some(FIRST), RECEIVER_TID, 100_000, |p| {
+                p.settled(EP, OTHER, 0, Found::ReceiverNotClaimable, 9, 9);
                 true
             })
             .unwrap();
-        assert_eq!(r.failure, Some(Failure::SettleTimeout));
-        assert_eq!((r.unrelated_seen, r.unrelated_tid), (1, OTHER));
-        assert_eq!(r.found, None);
+        assert_eq!(rel.failure, Some(Failure::SettleTimeout));
+        assert_eq!((rel.unrelated_seen, rel.unrelated_tid), (1, OTHER));
+        assert_eq!(rel.found, None);
     }
 
     /// The negative control's shape (`nc-nr6-settle-unrelated`): an unrelated settlement with
-    /// the hold up and the second withheld — the hold stays armed to its bound, and the second,
-    /// waiting on two threads, is let go when the probe ends, never stranded.
+    /// the hold up and the second withheld at its call — the hold stays armed to its bound, and
+    /// the second is let go when the probe ends, never stranded.
     #[test]
     fn the_negative_control_leaves_the_hold_armed_to_its_bound_and_lets_the_second_go() {
-        let p = Probe::new();
         let r = roles();
+        let p = Probe::new();
+        pair(&p, &r);
         let (released, second) = thread::scope(|s| {
-            let second = s.spawn(|| p.at_admission(&r, EP, SECOND, 1, || None, u64::MAX, u64::MAX));
-            let first = s.spawn(|| {
-                while p.phase.load(Ordering::Acquire) != WAITING {
+            let second = s.spawn(|| {
+                while p.phase.load(Ordering::Acquire) != HELD {
                     core::hint::spin_loop();
                 }
-                let a = p.at_admission(&r, EP, FIRST, 0, || Some(RECEIVER_TID), 0, 0);
-                assert_eq!(a, Admission::FirstPaired { attempt: 1 });
-                p.before_clear(EP, 0, None, RECEIVER_TID, 1_000_000, |p| {
-                    let s = p.settled(EP, FIRST, Found::ReceiverNotClaimable, 0, 0);
+                p.at_second(&r, EP, SECOND, 1, u64::MAX)
+            });
+            let first = s.spawn(|| {
+                p.before_clear(EP, 0, Some(FIRST), RECEIVER_TID, 1_000_000, |p| {
+                    let s = p.settled(EP, FIRST, 0, Found::ReceiverNotClaimable, 0, 0);
                     assert_eq!(s, Settled::Unrelated { n: 1 });
                     false
                 })
@@ -1234,158 +1407,37 @@ mod tests {
             ),
             (1, FIRST, EP)
         );
-        assert_eq!(second, Admission::SecondAborted);
+        assert_eq!(second, Admission::SecondAborted { attempt: 1 });
     }
 
     #[test]
     fn a_settlement_that_did_not_find_a_claimed_receiver_fails_the_probe() {
+        let r = roles();
         let p = Probe::new();
-        paired(&p);
-        let r = p
+        pair(&p, &r);
+        let rel = p
             .before_clear(EP, 0, None, RECEIVER_TID, u64::MAX, |p| {
-                p.settled(EP, SECOND, Found::ReceiverBlocked, 4, 7);
+                p.settled(EP, SECOND, 1, Found::ReceiverBlocked, 4, 7);
                 true
             })
             .unwrap();
-        assert_eq!(r.failure, Some(Failure::FoundMismatch));
-        assert_eq!(r.found, Some(Found::ReceiverBlocked));
+        assert_eq!(rel.failure, Some(Failure::FoundMismatch));
+        assert_eq!(rel.found, Some(Found::ReceiverBlocked));
     }
 
     #[test]
     fn settlements_outside_the_hold_are_not_observed() {
+        let r = roles();
         let p = Probe::new();
-        paired(&p);
-        assert_eq!(
-            p.settled(EP, SECOND, Found::ReceiverNotClaimable, 4, 7),
-            Settled::Ignored
-        );
-        assert_eq!(
-            p.settled(EP, OTHER, Found::ReceiverNotClaimable, 4, 7),
-            Settled::Ignored
-        );
+        pair(&p, &r);
+        for tid in [SECOND, OTHER] {
+            assert_eq!(
+                p.settled(EP, tid, 1, Found::ReceiverNotClaimable, 4, 7),
+                Settled::Ignored
+            );
+        }
         assert_eq!(p.phase.load(Ordering::Acquire), PAIRED);
         assert_eq!(p.unrelated_seen.load(Ordering::Acquire), 0);
-    }
-
-    #[test]
-    fn only_the_paired_firsts_delivery_on_its_cpu_to_its_receiver_holds() {
-        let p = Probe::new();
-        paired(&p);
-        for (ep, cpu, waiter) in [
-            (EP + 1, 0, RECEIVER_TID),
-            (EP, 1, RECEIVER_TID),
-            (EP, 0, 10003),
-        ] {
-            assert!(p.before_clear(ep, cpu, None, waiter, 0, |_| true).is_none());
-        }
-        assert_eq!(p.phase.load(Ordering::Acquire), PAIRED);
-    }
-
-    #[test]
-    fn only_the_roles_on_their_cpus_arm_and_pair() {
-        let p = Probe::new();
-        let r = roles();
-        // Undeclared callers, the second's parent and the first while nothing waits: not involved.
-        for tid in [OTHER, PARENT, FIRST] {
-            assert_eq!(
-                p.at_admission(&r, EP, tid, 0, || Some(RECEIVER_TID), 0, 0),
-                Admission::NotInvolved
-            );
-        }
-        // The second on CPU 0 never arms (reported once).
-        assert_eq!(
-            p.at_admission(&r, EP, SECOND, 0, || None, 0, 0),
-            Admission::WrongCpu {
-                second: true,
-                cpu: 0
-            }
-        );
-        assert_eq!(
-            p.at_admission(&r, EP, SECOND, 0, || None, 0, 0),
-            Admission::NotInvolved
-        );
-        assert_eq!(p.phase.load(Ordering::Acquire), IDLE);
-        assert_eq!(p.attempts.load(Ordering::Relaxed), 0);
-        // On CPU 1 it arms, and with no first it gives the attempt up.
-        assert_eq!(
-            p.at_admission(&r, EP, SECOND, 1, || None, 10, 0),
-            Admission::SecondUnpaired { attempt: 1 }
-        );
-        assert_eq!(p.phase.load(Ordering::Acquire), IDLE);
-        // While the second waits: another endpoint, a blocked-receiver miss, an undeclared caller
-        // and the first on CPU 1 never pair.
-        p.endpoint.store(EP, Ordering::Relaxed);
-        p.second.store(SECOND, Ordering::Relaxed);
-        p.second_cpu.store(1, Ordering::Relaxed);
-        p.phase.store(WAITING, Ordering::Release);
-        assert_eq!(
-            p.at_admission(&r, EP + 1, FIRST, 0, || Some(RECEIVER_TID), 0, 0),
-            Admission::NotInvolved
-        );
-        assert_eq!(
-            p.at_admission(&r, EP, FIRST, 0, || None, 0, 0),
-            Admission::NotInvolved
-        );
-        assert_eq!(
-            p.at_admission(&r, EP, OTHER, 0, || Some(RECEIVER_TID), 0, 0),
-            Admission::NotInvolved
-        );
-        assert_eq!(
-            p.at_admission(&r, EP, FIRST, 1, || Some(RECEIVER_TID), 0, 0),
-            Admission::WrongCpu {
-                second: false,
-                cpu: 1
-            }
-        );
-        assert_eq!(p.phase.load(Ordering::Acquire), WAITING);
-        assert_eq!(
-            p.at_admission(&r, EP, FIRST, 0, || Some(RECEIVER_TID), 0, 0),
-            Admission::FirstPaired { attempt: 1 }
-        );
-        assert_eq!(p.phase.load(Ordering::Acquire), PAIRED);
-        assert_eq!(
-            (
-                p.first.load(Ordering::Relaxed),
-                p.first_cpu.load(Ordering::Relaxed),
-                p.receiver.load(Ordering::Relaxed)
-            ),
-            (FIRST, 0, RECEIVER_TID)
-        );
-    }
-
-    #[test]
-    fn a_second_whose_claim_is_never_held_fails_the_probe() {
-        let p = Probe::new();
-        let r = roles();
-        let a = thread::scope(|s| {
-            let second = s.spawn(|| p.at_admission(&r, EP, SECOND, 1, || None, u64::MAX, 1000));
-            while p.phase.load(Ordering::Acquire) != WAITING {
-                core::hint::spin_loop();
-            }
-            // Paired, and the first's delivery never reaches its completion.
-            assert_eq!(
-                p.at_admission(&r, EP, FIRST, 0, || Some(RECEIVER_TID), 0, 0),
-                Admission::FirstPaired { attempt: 1 }
-            );
-            second.join().unwrap()
-        });
-        assert_eq!(a, Admission::SecondTimedOut);
-        assert_eq!(p.released(0).failure, Some(Failure::ClaimNotHeld));
-    }
-
-    #[test]
-    fn pairing_attempts_are_bounded() {
-        let p = Probe::new();
-        let r = roles();
-        for n in 1..=MAX_ATTEMPTS {
-            assert_eq!(
-                p.at_admission(&r, EP, SECOND, 1, || None, 0, 0),
-                Admission::SecondUnpaired { attempt: n }
-            );
-        }
-        assert_eq!(
-            p.at_admission(&r, EP, SECOND, 1, || None, 0, 0),
-            Admission::NotInvolved
-        );
+        assert!(!p.second_queued(EP, SECOND), "not while unheld");
     }
 }

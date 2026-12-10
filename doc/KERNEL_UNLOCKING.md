@@ -40510,3 +40510,86 @@ first (right endpoint, receiver blocked, CPU 0). The perf grader's self-test gro
 
 **Scope.** Witness only: the probe module, two feature-gated hooks, and the perf grader. It
 changes every perf-smoke settle image's kernel, and the perf grader that every perf smoke uses.
+
+### VFS-RING1 recovery — the claimed-receiver witness pairs only verified, ready callers (witness only)
+
+**Why.** Commit twelve's probe paired in the right lane, and still never paired. The strict SMP2
+AArch64 boot of 9fd2b7c (pre-qual-3c) bound both roles (first 10012, second's parent 10013),
+homed the second's thread 10015 on CPU 1 (`home=1 result=ok`), and both callers finished their
+calls (256/256, 64/64). The probe logged 63 `phase=unpaired ... result=retry` attempts and no
+pairing. The cause was the pairing design itself. The second armed and then spun in the kernel
+on CPU 1, waiting for the first to pair. Meanwhile the first, on CPU 0, was blocked awaiting its
+own reply (`IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10012 endpoint=29`), and CPU 0 went idle. VFS
+answers a client only after its worker 10008, blocked on endpoint 22 **on CPU 1**, has answered
+VFS. The spinning second starved that worker, so the first's reply, and with it the first's next
+call, could not come until the second gave up. The two callers strictly alternated, and every
+attempt expired. A design that makes one caller wait, in the kernel, on a CPU the other
+caller's progress needs cannot pair.
+
+**The repair.**
+* *Nobody waits to pair.* Both roles are seen at the direct lane's entry
+  (`before_direct_admission`), where every NR 6 enters. Each of the second's calls is recorded
+  there: its endpoint, its CPU, its task's address space. The first pairs, at one of its own
+  calls, only when all of these hold: it is on CPU 0; the second's last observed call was to this
+  same endpoint, on CPU 1; the endpoint's receiver is blocked in its receive; and the second's
+  task is `Running` or `Runnable`, so it is not itself awaiting a reply (`second_ready`, read
+  through `task_incarnation_status_split_read`). Otherwise the first proceeds unpaired, and
+  logs why (`phase=wait reason=second_unseen|second_elsewhere|second_busy|receiver_busy`, at most
+  32 lines).
+* *The hold is on CPU 0.* The paired first takes the production delivery and holds right after
+  its genuine claim of the blocked receive (either site, as in commit twelve). CPU 1 stays free
+  for the second and for VFS's worker.
+* *The second is checked at its entry.* Its next call must be to the paired endpoint, on CPU 1
+  (otherwise `phase=second ... result=second_mismatch` fails the probe). It waits there, bounded,
+  until the hold is up (`phase=arrived ... result=released`), or until the probe ends
+  (`result=aborted`). If the first's claim was never held within the bound, the pairing is
+  undone (`phase=unpaired ... reason=claim_not_held result=retry`) and may be tried again, up to
+  16 attempts. The last is `result=exhausted` and fails the probe. The second then takes the
+  production NR 6 path, and its queued admission is logged (`phase=queued`).
+* *The release is matched to the call.* A settlement releases the hold only if it is the
+  paired endpoint's, by the second's TID, on the second's CPU (the hook is now `on_settled`,
+  given the settling CPU). Every other settlement observed while the hold is up is logged
+  (`phase=unrelated ... hold=armed`) and leaves the hold armed. The hold's bound is raised to
+  400,000,000 spins: the second needs only CPU 1 to reach its call, and a slow guest must not
+  turn into a timeout.
+The settlement call site in `syscall_split.rs` stays line-count-neutral (the hook's shorter name
+keeps it on one line), and a build without the feature compiles none of this.
+
+**Grading (SETTLE), changed.**
+* The paired line must be `lane=direct`, with the first on CPU 0, the second on CPU 1, the
+  second's observed endpoint equal to the paired endpoint, and VFS the receiver.
+* Pairings undone before the operation must be logged as undone, each between two pairings, and
+  the last pairing's attempt number must count them. Exhaustion, a refused role, and a
+  mismatched second call each fail.
+* The second's entry (`arrived`), if logged, is once, on CPU 1, at the paired endpoint, between
+  the pairing and the release, and `result=released`. Its queued admission, if logged, is once,
+  between the hold and the release. Its absence is allowed: the second's call may already have
+  been past its entry when the first paired.
+* Unchanged: one paired, held and released operation; the release `result=matched` by the
+  second's settlement `found=receiver_not_claimable`; the second's production
+  `IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable outcome=enqueued`; each record
+  published once and completed exactly once; and the control's signature (one unrelated
+  settlement that left the hold armed, then the hold's timeout), with the second withheld at its
+  entry (`result=aborted`) if it called during the hold.
+A boot with no pairing reports how many unpaired attempts it logged, and why the first could not
+pair. Replayed through this grader, pre-qual-3b fails SETTLE with no attempt logged, and
+pre-qual-3c fails SETTLE with 63.
+
+**Erratum (restated).** The global settlement counter that released the earlier witnesses' holds
+could not prove which call released a hold. No historical hold is attributed to an individual
+call except where its own log lines establish the link. The 16e4fd9 failed boot remains
+preserved with its verdict.
+
+**Tests.** The hosted probe tests are rewritten (11): pairing only with a ready, observed second
+on CPU 1 at the same endpoint and a blocked receiver; the wrong-CPU first; the second's entry
+released, aborted, mismatched (endpoint or CPU), or undone and retried; exhaustion; the matched
+release; unrelated settlements by another TID, CPU or endpoint leaving the hold armed; and the
+control. The perf grader's self-test now has 159 cases, among them: two undone pairings before
+the operation, an undone pairing never logged as undone, an earlier pairing never undone, the
+second's observed endpoint or CPU wrong, the second's entry on CPU 0, aborted, or twice, its
+queued admission before the hold, an in-flight second with no entry line, pre-qual-3c's shape,
+and controls that never held or released the second.
+
+**Scope.** Witness only: the probe module, one renamed feature-gated hook call, and the perf
+grader. It changes every perf-smoke settle image's kernel, and the perf grader that every perf
+smoke uses.

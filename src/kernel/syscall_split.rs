@@ -8322,7 +8322,7 @@ fn try_split_ipccall_queued_into_frame(
             let settled =
                 shared.settle_request_after_waiter_appeared_split(send_eidx, send_egen, msg);
             #[cfg(feature = "nr6-settle-witness")]
-            super::nr6_settle_witness::note_settled(send_eidx, tid, &settled, slot, generation);
+            super::nr6_settle_witness::on_settled(send_eidx, tid, cpu, &settled, slot, generation);
             match settled {
                 S::Enqueued { found, woken } => {
                     crate::yarm_log!(
