@@ -1,0 +1,31 @@
+VFS-RING1 recovery qual-2b — T_settle_strict_smp2_aarch64: FAIL (recorded 2026-12-10, during the run)
+
+Verdict: FAIL, as predeclared. rc=1 after 829 s; grade-perf.txt:
+  [fail] SETTLE: no caught hold of kind=claimed: the boot did not reach that interleaving
+  [fail] SETTLE: no settlement found=receiver_not_claimable: the disputed state was not exercised
+  VFS_PERF_GRADE arch=aarch64 smp=2 trace=off console=verbose result=fail failures=2
+Everything else in the boot completed and graded (sweeps, abandon rounds); the failure is coverage:
+the grader requires the disputed admission interleaving to be caught, and this boot never reached it.
+Preserved by the runner (pushed=1, evidence head 1dec28a). boot.log.gz sha256:
+  6ec65940437b9da91fff7ed09a94f11f3f0373fb280c138ec82e35a1def12bf2
+
+The same witness across every settle boot so far (NR6_SETTLE_WITNESS_HOLD kinds; found=receiver_not_claimable):
+  qual-1  x86_64   blocked 18  claimed 64  receiver_not_claimable 64  ok
+  qual-1  aarch64  blocked 39  claimed  2  receiver_not_claimable  1  ok
+  qual-1  riscv64  blocked 64  claimed 64  receiver_not_claimable 64  ok
+  qual-2  x86_64   blocked 16  claimed 64  receiver_not_claimable 64  ok
+  qual-2b aarch64  blocked 34  claimed  0  receiver_not_claimable  0  FAIL
+On x86_64 and riscv64 the claimed interleaving reaches the witness's cap every time. On aarch64 it is
+reached rarely: qual-1's pass rested on two caught holds and one qualifying settlement. The AArch64
+witness therefore does not reliably exercise the interleaving it exists to exercise; its qual-1 pass
+was real but marginal, and this boot is the case the task's rule anticipates ("a boot that happens
+to avoid it cannot establish the fix").
+
+Not attributed to a kernel defect: nothing hung, refused or mis-settled; the boot simply never
+produced the state. Whether commit seven's userspace changes shifted the aarch64 timing is not
+established; the kernel image is byte-identical to qual-1's (compare.tsv) and the difference is in
+userspace only.
+
+Consequence: qual-2 cannot pass (the AArch64 witness is a required verdict). dev stays at
+ecdc4ed9. The run continues so every remaining step keeps its own result (the precedent set for
+qual-1), including the fresh W_1b_strict_smp2_riscv64. No step is rerun in place.
