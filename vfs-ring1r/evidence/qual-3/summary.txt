@@ -134,3 +134,6 @@ H6_grader_self_test_mount rc=0 secs=1 free=26G
 preserve after: H6_grader_self_test_mount rc=0 pushed=1 head=ef9804d
 === H6_grader_self_test_correct [f13cc7d4f784 porcelain=0]: python3 -I scripts/grade-vfs-correct-witness.py --self-test (start 11:15:59)
 H6_grader_self_test_correct rc=0 secs=0 free=26G
+preserve after: H6_grader_self_test_correct rc=0 pushed=1 head=34cd02a
+=== H6_pm_late_self_test [f13cc7d4f784 porcelain=0]: python3 -I scripts/lib/pm-late-reply.py --self-test (start 11:16:01)
+H6_pm_late_self_test rc=0 secs=0 free=26G
