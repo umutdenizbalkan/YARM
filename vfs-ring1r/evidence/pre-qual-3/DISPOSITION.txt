@@ -1,0 +1,48 @@
+VFS-RING1 recovery pre-qual-3 — the claimed-receiver witness of commit eight (16e4fd9), strict SMP2 AArch64
+=====================================================================================================
+
+What ran (a development run before qual-3, not a qualification step), from a clean worktree
+detached at 16e4fd91fdbdd331071f6f6cf698cf4940136529:
+
+  sync-settle_strict_smp2_aarch64               rc=1  955 s   VFS_PERF_SMOKE result=fail grade_rc=1
+  nc-sync-settle-unrelated_strict_smp2_aarch64  rc=0  927 s   VFS_PERF_SMOKE result=ok control_detected=1 rule=SETTLE
+
+Verdicts (both kept as recorded):
+
+1. sync-settle FAILED. The probe never paired:
+     NR6_SETTLE_PROBE phase=unpaired attempts=256 result=exhausted
+     [fail] SETTLE: probe: no second caller ever paired (attempts exhausted)
+     [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0
+   Everything else SETTLE asks of this boot held: 25 caught blocking holds, 25 settlements
+   found=receiver_blocked (and 2 found=receiver_not_claimable outside the probe), no refusal.
+   Cause: commit eight paired two callers of one endpoint on two different CPUs. Every
+   SystemServer task, the benchmark clients included, is pinned to the bootstrap CPU 0 at spawn
+   on all three ports. Every caller of VFS's endpoint was on CPU 0, so no second caller on another
+   CPU could ever arrive. The fix is commit eleven's dedicated CPU-1 caller.
+
+2. nc-sync-settle-unrelated: the smoke reports control_detected=1, but THE DETECTION IS NOT
+   VALID. The control's probe also never paired (the same phase=unpaired line). Its hold never
+   went up, and its unrelated settlement was never injected. The smoke's check (any
+   "[fail] SETTLE:" line with a non-zero grade) was satisfied by the pairing failure, not by the
+   control's own signature. This boot demonstrates nothing about unrelated settlements. Commit
+   eleven makes the grader require the control's own signature (one pairing, the held claim,
+   the injected unrelated settlement leaving the hold armed, then the hold's timeout). Any other
+   outcome in a control image fails a separate CONTROL rule, which the smoke treats as not
+   detected.
+
+Erratum (the previous witness, before commit eight): it released its hold when a global
+settlement counter moved. That counter could not show which call released a hold. The older
+"caught" claimed-receiver holds on x86_64 and riscv64 (endpoint 10) cannot be attributed to a
+competing caller of the held endpoint. Those boots' logs place every caller of endpoint 10 on
+CPU 0. None of them logs which settlement moved the counter, so no individual release is
+attributed to any particular call. Individual historical events are attributed only where their
+own log lines establish the link. The documentation section of
+commit eleven records this.
+
+Host note: this was a development run. While the first boot ran, only short Python self-tests and
+text edits ran on the host. No other build or boot ran.
+
+Images (sha256.txt in each directory):
+  sync-settle:              kernel e47018c2…  initramfs 14990d69…
+  nc-sync-settle-unrelated: kernel ddb87da3…  initramfs ee343671…
+Boot logs are gzip -n compressed (boot.log.gz, boot.norm.log.gz); boot.log sha256 in sha256.txt.

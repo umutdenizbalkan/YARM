@@ -1,0 +1,1 @@
+features=vfs-perf-witness,nr6-settle-witness,nc-nr6-settle-unrelated trace_expect=off console_expect=verbose progress_expect=lanes direct_expect=on ring=0
