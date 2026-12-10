@@ -86,3 +86,6 @@ H5_test_riscv_census rc=0 secs=5 free=26G
 preserve after: H5_test_riscv_census rc=0 pushed=1 head=0c3d025
 === H5_test_d2_checker [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test d2_publish_race_checker (start 11:14:53)
 H5_test_d2_checker rc=0 secs=0 free=26G
+preserve after: H5_test_d2_checker rc=0 pushed=1 head=97a3b83
+=== H5_test_aarch64_reply_grader [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test aarch64_reply_grader (start 11:14:55)
+H5_test_aarch64_reply_grader rc=0 secs=20 free=26G
