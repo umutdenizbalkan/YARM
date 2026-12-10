@@ -1,0 +1,36 @@
+qual-2d (C2 = 058bcbc7, riscv64, predeclared in qual-2b/RESUME-qual-2c.txt) — verdicts and disposition
+
+  W_st1_strict_smp2_riscv64  rc=0  STORAGE_TRANSPORT_GRADE result=ok failures=0   PASS
+  W_life_strict_smp2_riscv64 rc=1  VFS_LIFETIME_WITNESS_SEAL result=fail failures=1 FAIL (INJECTED)
+  W_fd_strict_smp2_riscv64   rc=1  VFS_FD_WITNESS_SEAL result=fail fails=1         FAIL (FAILREPLY)
+Both failures are final for qual-2 (already FAILED); nothing is rerun in place.
+
+What passed inside the failing steps: W_fd riscv64's core smoke passed with the independent RISC-V
+fd census (RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 nr29_ok=6 nr12=1
+nr16=2), VFS_CORRECT_WITNESS_SEAL result=ok, and every fd-grader rule but FAILREPLY. W_life
+riscv64's core smoke passed and every lifetime-grader rule but INJECTED.
+
+Cause (one, the same in both): one extra failed settled reply, from the process manager (tid 3):
+  W_fd:  failed settled replies [('3','1','Some(WrongObject)'), ('10002','1','Some(InvalidCapability)')]
+  W_life: [('10000',..InvalidCapability), ('10002',..InvalidCapability), ('3','1','Some(WrongObject)')]
+The chain, in both boots (and in qual-2c W_1b and qual-2d W_st1 riscv64):
+  the supervisor (tid 2) queries the process manager for its own lifecycle record at startup with
+  a short bounded receive (SUP-L7G: SUPERVISOR_SHORT_RECV_TIMEOUT_TICKS);
+  IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED terminal=Timeout caller_tid=2 record 0/1;
+  the PM's later reply: IPCREPLY_DIRECT_REFUSED_PRE_LOCK record 0/1 replier_tid=3 terminal=Settled
+    (reply_copies=0 caller_wakes=0 mutations=0);
+  USER_LOG tid=3 USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject);
+  USER_LOG tid=3 PM_REPLY_REFUSED opcode=12 err=WrongObject;
+  USER_LOG tid=2 SUPERVISOR_LIFECYCLE_QUERY_TIMEOUT (before or after the PM lines: order varies).
+Prevalence: the supervisor's query times out in EVERY riscv64 boot checked (all 19 riscv64 boots of
+qual-1 and qual-2/2b/2c/2d) and in no x86_64 or aarch64 boot. Before commit seven the PM's late
+reply was discarded silently (qual-1: PM_REPLY_REFUSED 0, PM settled lines 0); commit seven settles
+it and logs it. The kernel's behaviour is correct (one terminal per record; the late reply refused
+pre-lock with nothing mutated). The W_fd (FAILREPLY) and W_life (INJECTED) graders require the
+failed settled replies of the WHOLE boot to equal the witness's own, so the surfaced line fails
+them. Same class as qual-2b's W_st1 aarch64 (commit-seven output not yet taught to a grader).
+Also affected on riscv64, not yet run on C2: grade-vfs-perf.py REFUSED (failed settled replies
+other than VFS's are 'stray'), and the eighth/ninth commits' W_st1 COMPANION rule as drafted
+(a companion without a witness refusal fails).
+qual-1's riscv64 W_life passed and W_fd failed on the original fd census; those verdicts stand.
+Repair: not chosen here; put to the user (grading accounting vs a supervisor change).
