@@ -1,0 +1,3 @@
+ed0cbaf9565fb9bc1abbe6d2ed8166597198dc68c904ed422e3dfd5b76a880f7  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/N_nc-sync-settle-unrelated_x86_64/boot.log
+a2e2bab8c20cee8ad7e13b3222e3bf1c1b39921e33f9c2da9c4a5028c5879cbb  build-x86_64/kernel_boot.elf
+aa2086fa7bf331f02b9386e3a73bf47674ed42a867f535495b40765c91c8c1d7  build-x86_64/initramfs-core.cpio
