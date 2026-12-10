@@ -336,3 +336,6 @@ N_nc-ring-dup-cqe_strict_smp2_riscv64 rc=0 secs=83 free=21G
 preserve after: N_nc-ring-dup-cqe_strict_smp2_riscv64 rc=0 pushed=1 head=8b11fd0
 === N_nc-ring-bell-per-op_strict_smp2_riscv64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/N_nc-ring-bell-per-op_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-ring-bell-per-op (start 16:18:24)
 N_nc-ring-bell-per-op_strict_smp2_riscv64 rc=0 secs=77 free=21G
+preserve after: N_nc-ring-bell-per-op_strict_smp2_riscv64 rc=0 pushed=1 head=e7c47ed
+=== P1_quiet_strict_smp2_riscv64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/P1_quiet_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-quiet (start 16:19:49)
+P1_quiet_strict_smp2_riscv64 rc=1 secs=117 free=21G
