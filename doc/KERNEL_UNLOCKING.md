@@ -40255,3 +40255,47 @@ The grader's self-test covers each failure the grader names.
 
 **Scope.** Witness only. No production decision changes. Every edit outside the witness module
 keeps the line numbers of production code, so the feature-off kernel images are unchanged.
+
+### VFS-RING1 recovery — the storage witness's companion lines (W_st1 smoke and grader)
+
+**Why.** Commit seven routes every server reply through the user runtime's `settle_reply`, which
+logs each refused reply as `USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)` just
+before the server's own tagged refusal line. The storage transport witness (W_st1) refuses five
+replies on purpose: the block service's late, queue and backend-replacement replies, its
+replacement's reply to the exited owner, and the original blkcache's reply to that owner. The
+smoke's INJECTED list excused the five tagged refusals but not their new companions, so qual-2's
+W_st1 on AArch64 (the only core smoke whose blocker scan includes `WrongObject`) failed with five
+unexcused companion lines. The refusals themselves were correct; the grading had not been taught
+the commit-seven output.
+
+**Smoke.** `qemu-storage-transport-witness-smoke.sh` adds that exact companion line, anchored, to
+INJECTED (passed to the core smoke as its blocker exclusion), so the blocker scan no longer flags
+it on any port. Excusing it there is safe only because the grader now accounts for every one.
+
+**Grader.** `grade-storage-transport-witness.py` gains the COMPANION rule:
+
+- each witness operation that refuses (late, queue, backend replacement, owner exit) is the span
+  from its `ST1_*_BEGIN` to its result line, and each must exist;
+- every failed settled reply (`ok=0`) must be exactly the companion form above;
+- each validated refusal is paired one-to-one with an unused companion earlier in the log, from
+  the same TID and in the same operation; other output (including the other CPU's) may sit
+  between them;
+- a refusal without a companion, a companion without a refusal (another TID, another operation,
+  an extra one) or a companion of another form fails;
+- the pairs must be exactly late/queue/backend-replacement by the original block service,
+  owner-exit by its replacement, and owner-exit by the original blkcache.
+
+**Checks.** The self-test fixture now carries a companion before each refusal and passes. Its
+controls each fail COMPANION: one companion's TID changed with the total still five, a missing
+companion, an extra companion, a companion of another form (`attempts=2`), a companion after its
+refusal, and a companion moved into another operation. Unrelated lines between a companion and
+its refusal still pass. A replay over the saved boots (the aarch64 core smoke's blocker scan, then
+the grader) shows: on qual-2b's failed AArch64 boot the new exclusion removes all five blocker hits
+and COMPANION pairs all five lines (three for the block service, one for its replacement, one for
+blkcache) and the grade passes; qual-2's x86_64 boot pairs the same five; boots of images before
+commit seven (qual-1) carry no companions and fail COMPANION, as they must; qual-2d's riscv64 boot
+pairs the five and fails only on the process manager's late lifecycle reply, which the tenth commit
+accounts for.
+
+**Scope.** Only the W_st1 smoke and its grader change; no kernel, server or image change. W_st1
+is predeclared fresh on all three ports for qual-3, because its shared grader changed.

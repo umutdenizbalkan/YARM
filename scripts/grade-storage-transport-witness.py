@@ -50,6 +50,16 @@ runs init (client) -> blkcache -> the memory-backed block service. Rules:
             owner exit), one BLKCACHE_REPLY_REFUSED opcode=14 from the original blkcache, and one
             IPCREPLY_DIRECT_REFUSED_PRE_LOCK terminal=IdentityMismatch by that blkcache, of the
             record the exited owner's call opened.
+  COMPANION every refusal INJECTED validates has exactly one companion line from the user runtime's
+            settled-reply policy, `USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)`
+            (VFS-RING1 recovery, commit seven: virtio-blk and blkcache reply through
+            `settle_reply`, which logs every refused reply; the smoke excuses that exact line too).
+            Each is paired with its refusal one-to-one: the same TID, the same witness operation
+            (late, queue, backend replacement, owner exit: from its ST1_*_BEGIN to its result
+            line), before the refusal, with any other output between them. So: three from the
+            original block service, one from its replacement, one from the original blkcache. A
+            refusal without a companion, a companion without a refusal (another TID, another
+            operation, an extra one) or a failed settled reply of any other form fails.
   LEDGER    the kernel ledger at each checkpoint (the last ST1_LEDGER of init before its
             ST1_CHECKPOINT): warm holds exactly blkcache's staging object (one object, two pages);
             every steady step (cycles, inline, refusals, late, queue, partial) equals warm in
@@ -73,6 +83,48 @@ STEADY = ["read_1", "write_1", "read_3", "write_3", "read_8", "write_8",
           "inline", "refusals", "late", "queue", "partial"]
 ORDER = ["warm"] + STEADY + ["backend_replaced", "cache_replaced", "owner_exit"]
 COUNTS = ("objects", "pages", "cap_refs", "map_refs", "transfer_mappings")
+# COMPANION: the witness operations that cause refusals, each from its BEGIN line to its result line.
+ST1_OPS = (("late", "ST1_LATE_BEGIN", "ST1_LATE "), ("queue", "ST1_QUEUE_BEGIN", "ST1_QUEUE "),
+           ("backend_replace", "ST1_BACKEND_REPLACE_BEGIN", "ST1_BACKEND_REPLACE "),
+           ("owner_exit", "ST1_OWNER_EXIT_BEGIN", "ST1_OWNER_EXIT "))
+REFUSALS = ("msg=VIRTIO_BLK_REPLY_REFUSED ", "msg=BLKCACHE_REPLY_REFUSED ")
+COMPANION_EXACT = "msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)"
+
+
+def grade_companions(lines, fail):
+    """COMPANION (see the module docs). Returns the pairs as (operation, tid) for the report."""
+    spans = []
+    for name, begin, end in ST1_OPS:
+        b, _ = first(lines, begin)
+        e = next((i for i in range(b + 1, len(lines)) if end in lines[i]), None) if b is not None else None
+        if b is None or e is None:
+            fail("COMPANION", f"witness operation {name} has no {begin} .. {end.strip()} span")
+        else:
+            spans.append((name, b, e))
+    op_of = lambda i: next((n for n, b, e in spans if b <= i <= e), None)
+    tid_of = lambda l: kv(l[l.index("USER_LOG "):]).get("tid") if "USER_LOG " in l else None
+    comps = []
+    for i, l in enumerate(lines):
+        if "msg=USER_RT_REPLY_SETTLED " in l and " ok=0 " in l + " ":
+            if not l.rstrip().endswith(COMPANION_EXACT):
+                fail("COMPANION", f"a failed settled reply of another form: {l.strip()[:120]}")
+            comps.append(i)
+    used, pairs = set(), []
+    for j, l in enumerate(lines):
+        if not any(r in l for r in REFUSALS):
+            continue
+        t, op = tid_of(l), op_of(j)
+        cand = [i for i in comps if i < j and i not in used and tid_of(lines[i]) == t and op_of(i) == op]
+        if not cand:
+            fail("COMPANION", f"refusal without its companion (tid {t}, operation {op}): {l.strip()[:120]}")
+            continue
+        used.add(cand[-1])
+        pairs.append((op, t))
+    for i in comps:
+        if i not in used:
+            fail("COMPANION", f"companion without a refusal of the same TID and operation (tid "
+                              f"{tid_of(lines[i])}, operation {op_of(i)})")
+    return pairs
 
 
 def kv(line):
@@ -273,6 +325,11 @@ def grade(text, core_rc):
                          f"(want one by {bc1} of the owner's call record {sorted(child_recs)})")
     if not [l for l in lines if "PM_ST1_REAP_EXITED_CHILD" in l and "status=0" in l]:
         fail("OWNER", "PM did not reap the child")
+    pairs = grade_companions(lines, fail)
+    want = sorted([("late", vb1), ("queue", vb1), ("backend_replace", vb1), ("owner_exit", vb2),
+                   ("owner_exit", bc1)], key=str)
+    if sorted(pairs, key=str) != want:
+        fail("COMPANION", f"companion pairs {sorted(pairs, key=str)} (want {want})")
 
     # ── ledger ──
     pids = {"1"}
@@ -387,6 +444,7 @@ def _fixture():
     cp("refusals")
     L += ["ST1_LATE_BEGIN delay_ms=1500", "BLKCACHE_ST_TIMED_OUT request_id=0x1 slot=0 quarantined=1",
           "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=7 record_index=2 record_generation=5",
+          "USER_LOG tid=9 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)",
           "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=7 err=WrongObject",
           "BLKCACHE_ST_QUARANTINE_LIFTED request_id=0x1 by=later_completion",
           "ST1_LATE a_status=TimedOut a_wrote_nothing=1 b_status=Ok b_data_ok=1 a_data_absent=1"]
@@ -395,6 +453,7 @@ def _fixture():
           "IPCCALL_PARK_SPLIT_PUBLISHED tid=8 endpoint=18 endpoint_generation=1 reply_cap=9 record_index=3 "
           "record_generation=1 result=blocking_publication_pending",
           "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=9 record_index=3 record_generation=1",
+          "USER_LOG tid=9 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)",
           "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=9 err=WrongObject",
           "BLKCACHE_ST_QUARANTINE_LIFTED request_id=0x2 by=later_completion",
           "ST1_QUEUE c_status=TimedOut flood_sent=8 flood_err=TimedOut d_status=Ok d_data_ok=1 d_ms=2900",
@@ -406,6 +465,7 @@ def _fixture():
           "BLKCACHE_ST_STAGING_RELEASED reason=backend_replaced",
           "BLKCACHE_ST_STAGING_READY backend_epoch=0xb reg_id=1 generation=1",
           "IPCREPLY_DEAD_SLOT_RECLAIMED route=split replier_tid=9 cap=8 record_index=4 record_generation=2",
+          "USER_LOG tid=9 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)",
           "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=8 err=WrongObject",
           "ST1_BACKEND_REPLACE new_tid=20 f_status=TimedOut replaced=1 admin=1 seeded=1 g_status=Ok "
           "g_from_new_device=1 h_status=Ok h_from_new_device=1"]
@@ -417,9 +477,11 @@ def _fixture():
     L += ["ST1_OWNER_EXIT_BEGIN", "ST1_CHILD_EXIT registered=1 sent=1 forwarded=1 request_outstanding=1",
           "IPCCALL_DIRECT_SPLIT_OK caller_tid=22 server_tid=8 endpoint=15 endpoint_generation=1 server_reply_cap=5 "
           "record_index=0 record_generation=338 len=50 result=ok",
+          "USER_LOG tid=20 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)",
           "USER_LOG tid=20 msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=9 err=WrongObject",
           "IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=0 record_generation=338 replier_tid=8 terminal=IdentityMismatch "
           "reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok",
+          "USER_LOG tid=8 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)",
           "USER_LOG tid=8 msg=BLKCACHE_REPLY_REFUSED opcode=14 reply_cap=5 err=WrongObject",
           "BLKCACHE_ST_OWNERS_SWEPT count=1", "PM_ST1_REAP_EXITED_CHILD tid=22 sender_tid=1 status=0",
           "ST1_OWNER_EXIT child=22 after_status=Ok reap_status=0"]
@@ -449,6 +511,41 @@ def self_test():
         "INJECTED": ("replier_tid=8 terminal=IdentityMismatch", "replier_tid=9 terminal=IdentityMismatch", 0),
         "INJECTED ": ("USER_LOG tid=20 msg=VIRTIO_BLK_REPLY_REFUSED", "USER_LOG tid=9 msg=VIRTIO_BLK_REPLY_REFUSED", 0),
     }
+    comp = "msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)"
+    # COMPANION controls. The total stays five where it says so; each must fail COMPANION.
+    companion_controls = {
+        # One companion's TID changed (the late operation's, block service 9 -> its replacement 20).
+        "a companion with another TID (total still five)":
+            (f"USER_LOG tid=9 {comp}", f"USER_LOG tid=20 {comp}"),
+        "a missing companion":
+            (f"USER_LOG tid=9 {comp}\n", ""),
+        "an extra companion":
+            (f"USER_LOG tid=9 {comp}\n", f"USER_LOG tid=9 {comp}\nUSER_LOG tid=9 {comp}\n"),
+        "a companion of another form":
+            (f"USER_LOG tid=8 {comp}", "USER_LOG tid=8 msg=USER_RT_REPLY_SETTLED attempts=2 ok=0 err=Some(WrongObject)"),
+        "a companion after its refusal":
+            (f"USER_LOG tid=8 {comp}\nUSER_LOG tid=8 msg=BLKCACHE_REPLY_REFUSED opcode=14 reply_cap=5 err=WrongObject",
+             f"USER_LOG tid=8 msg=BLKCACHE_REPLY_REFUSED opcode=14 reply_cap=5 err=WrongObject\nUSER_LOG tid=8 {comp}"),
+    }
+    for why, (old, new) in companion_controls.items():
+        assert good.count(old) >= 1, why
+        text = good.replace(old, new, 1)
+        if "total still five" in why:
+            assert text.count(comp) == 5, why
+        got = {r for r, _ in grade(text, 0)}
+        assert "COMPANION" in got, (why, got)
+    # A companion moved into another operation (blkcache's, from owner exit into the cache
+    # replacement just before it): same TID, still five, wrong operation.
+    lines = good.splitlines()
+    k = lines.index(f"USER_LOG tid=8 {comp}")
+    moved = lines.pop(k)
+    lines.insert(next(n for n, l in enumerate(lines) if "ST1_OWNER_EXIT_BEGIN" in l), moved)
+    assert "COMPANION" in {r for r, _ in grade("\n".join(lines), 0)}
+    # Other SMP output between a companion and its refusal changes nothing.
+    lines = good.splitlines()
+    k = lines.index(f"USER_LOG tid=8 {comp}")
+    lines[k + 1:k + 1] = ["YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle", "USER_LOG tid=1 msg=unrelated"]
+    assert grade("\n".join(lines), 0) == [], grade("\n".join(lines), 0)
     for rule, (old, new, rc) in mutations.items():
         text = good if old is None else good.replace(old, new, 1)
         got = {r for r, _ in grade(text, rc)}

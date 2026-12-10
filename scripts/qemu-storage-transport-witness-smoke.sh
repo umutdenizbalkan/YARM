@@ -82,9 +82,12 @@ fi
 # witness causes: the block services' four refused late replies (late, queue, backend replacement,
 # owner exit), blkcache's one refused reply to the exited owner, and the kernel's pre-lock refusal
 # of that reply (its caller is gone: IdentityMismatch; a refusal of a settled record is already
-# excused by every core smoke).
+# excused by every core smoke), and the user runtime's companion line for each of the five refused
+# replies (`settle_reply` logs every refused reply; the grader's COMPANION rule pairs each with its
+# refusal, same TID and operation).
 INJECTED='USER_LOG tid=[0-9]+ msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_cap=[0-9]+ err=WrongObject$'
 INJECTED+='|USER_LOG tid=[0-9]+ msg=BLKCACHE_REPLY_REFUSED opcode=14 reply_cap=[0-9]+ err=WrongObject$'
+INJECTED+='|USER_LOG tid=[0-9]+ msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(WrongObject\)$'
 INJECTED+='|IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=[0-9]+ record_generation=[0-9]+ replier_tid=[0-9]+ terminal=IdentityMismatch reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok$'
 INJECTED="${ST1_INJECTED_REGEX:-$INJECTED}"
 # The x86_64 and RISC-V core smokes have no terminal-marker stop (they run QEMU to TIMEOUT_SECS;
