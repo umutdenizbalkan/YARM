@@ -5,3 +5,6 @@ H1_fmt rc=0 secs=5 free=26G
 preserve after: H1_fmt rc=0 pushed=1 head=d2dec6f
 === H2_hosted_lib [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 (start 11:01:29)
 H2_hosted_lib rc=0 secs=201 free=26G
+preserve after: H2_hosted_lib rc=0 pushed=1 head=b807459
+=== H3_integration [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1 (start 11:04:52)
+H3_integration rc=0 secs=290 free=26G
