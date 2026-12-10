@@ -107,3 +107,6 @@ H5_settle_probe rc=0 secs=1 free=26G
 preserve after: H5_settle_probe rc=0 pushed=1 head=1a439ab
 === H6_ring_grader_self_test [f13cc7d4f784 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 11:15:33)
 H6_ring_grader_self_test rc=0 secs=0 free=26G
+preserve after: H6_ring_grader_self_test rc=0 pushed=1 head=3df770c
+=== H6_perf_grader_self_test [f13cc7d4f784 porcelain=0]: python3 -I scripts/grade-vfs-perf.py --self-test (start 11:15:35)
+H6_perf_grader_self_test rc=0 secs=5 free=26G
