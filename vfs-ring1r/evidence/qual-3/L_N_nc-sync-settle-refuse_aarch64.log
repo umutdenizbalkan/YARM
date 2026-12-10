@@ -1,0 +1,7 @@
+lane1_tid=10008 home_cpu=1 first_dispatch_line=13501 recv_cpu0=0 recv_cpu1=2619
+0
+      1 IPCCALL_DELIVER_SPLIT_REFUSED reason=delivery_error
+      2 IPCCALL_DIRECT_RECEIVE_CLAIM_LOST
+      1 IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering
+     33 NR6_SETTLE_WITNESS_HOLD kind=blocked receiver=10002 result=caught
+     31 NR6_SETTLE_WITNESS_HOLD kind=blocked receiver=10006 result=caught
