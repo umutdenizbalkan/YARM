@@ -14,3 +14,6 @@ S_core_strict_smp2_aarch64 rc=0 secs=14 free=32G
 preserve after: S_core_strict_smp2_aarch64 rc=0 pushed=1 head=e6fe3d9
 === S_core_identity_aarch64 [058bcbc7e43b porcelain=0]: bash -c sha256sum build-aarch64/yarm-aarch64.bin build-aarch64/initramfs-core.cpio /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2b/S_core_aarch64.boot.log* (start 05:08:57)
 S_core_identity_aarch64 rc=0 secs=0 free=32G
+preserve after: S_core_identity_aarch64 rc=0 pushed=1 head=0420a05
+=== R1_quiet_strict_smp2_aarch64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2b/R1_quiet_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 ring-quiet (start 05:08:59)
+R1_quiet_strict_smp2_aarch64 rc=0 secs=25 free=32G
