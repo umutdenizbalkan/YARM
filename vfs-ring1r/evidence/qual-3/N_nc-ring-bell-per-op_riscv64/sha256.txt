@@ -1,0 +1,3 @@
+5f630ea388931868efd6e12dbf6070e5457302a9afa7a7a5d07a3775689da514  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/N_nc-ring-bell-per-op_riscv64/boot.log
+7be8b43f1717a67b1e675691d9cd5dffde68e4e5ae6dce3cccd2dbb79d04f5d1  build-riscv64/yarm-riscv64.bin
+d8e84e57b2d3cee54b92aa59f12bac3441ce5eac04ccfd184bc6da667b8a662b  build-riscv64/initramfs-core.cpio
