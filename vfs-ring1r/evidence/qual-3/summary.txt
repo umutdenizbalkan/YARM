@@ -171,3 +171,6 @@ vr1r qual qual-3 mode=qual start 2026-12-10T11:35:50Z C=f13cc7d4f7845babdfe961bd
 candidate tree 702cb4bbd5392de5ebe2ea061e23d291cb42643b parent c71f2d58ca071bdf51ca9076f9b44fe0a8f442a7
 === B_core_x86_64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 11:35:50)
 B_core_x86_64 rc=0 secs=5 free=26G
+preserve after: B_core_x86_64 rc=0 pushed=1 head=ba37992
+=== S_core_strict_smp2_x86_64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-x86_64/kernel_boot.elf INITRAMFS_IMAGE=build-x86_64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/S_core_x86_64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/S_core_x86_64.smoke.log TIMEOUT_SECS=900 scripts/qemu-x86_64-core-smoke.sh (start 11:35:58)
+S_core_strict_smp2_x86_64 rc=0 secs=904 free=26G
