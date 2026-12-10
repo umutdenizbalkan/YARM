@@ -1,0 +1,30 @@
+qual-2c W_1b_strict_smp2_riscv64 — verdict and predeclared readings (C2 = 058bcbc7)
+
+Verdict: PASS. rc=0, secs=1689 (bound TIMEOUT_SECS=1500 applies to the boot; the remainder is the
+build), core-smoke.rc=0, VFS_CORRECT_WITNESS_SEAL result=ok (bytes=300 grants=5 nr29_spawns=5),
+VFS_MOUNT_WITNESS_SEAL wide=1 result=ok, profile=wide result=ok. Preserved pushed=1 (7280ed1).
+qual-1's W_1b riscv64 on f97d5c88's successor 79951f58 failed CORE (rc=1) with one
+IPCREPLY_DIRECT_CALLER_NOT_YET_BLOCKED; that verdict stands. This is the fresh strict RISC-V W_1b
+result on C2.
+
+Readings (boot.log):
+  IPCREPLY_DIRECT_CALLER_NOT_YET_BLOCKED: 0
+  USER_RT_REPLY_HELD: 0
+  IPCREPLY_DIRECT_TERMINAL_CLAIM: 104, all terminal=Reply resolution=commit
+  *_REPLY_REFUSED: 1 — PM_REPLY_REFUSED opcode=12 err=WrongObject (tid 3), preceded by its
+    USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject).
+    Cause, from the log: init (tid 2) sent the lifecycle query (opcode 12) as a finite-deadline call
+    (IPCCALL_QUEUED_SPLIT_OK record 0/1, IPC_REPLY_TIMEOUT_ARMED deadline=8);
+    IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED terminal=Timeout for record 0/1; the process manager's
+    later reply met terminal=Settled and was refused pre-lock (reply_copies=0 caller_wakes=0
+    mutations=0), slot reclaimed; init logged SUPERVISOR_LIFECYCLE_QUERY_TIMEOUT and carried on.
+    One terminal per record (Timeout), the late reply surfaced rather than silent: the behaviour
+    commit seven intends. The riscv64 core smoke does not scan WrongObject; no blocker fired.
+  For comparison: qual-2b W_1b x86_64 and aarch64 had 0 refusals, 0 not-yet-blocked, 0 held.
+
+Host note (disclosure): during this boot (06:05:47Z-06:34:02Z) one hosted command ran besides the
+step: `python3 scripts/grade-storage-transport-witness.py --self-test` in the separate development
+worktree (a sub-second, single-threaded Python self-test; no build, boot or cargo). It breaks the
+"text only while a step runs" rule predeclared in RESUME-qual-2c.txt. It does not touch the step's
+image, inputs or grader; the step's verdict is recorded as above with this note attached. No other
+command ran during the boot apart from log reads.
