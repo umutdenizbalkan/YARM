@@ -38,3 +38,6 @@ H4_crate_fs_servers_perf rc=0 secs=5 free=26G
 preserve after: H4_crate_fs_servers_perf rc=0 pushed=1 head=4663330
 === H4_crate_fs_servers_nogen [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-session-nc-no-generation -- --test-threads=1 regio (start 11:10:43)
 H4_crate_fs_servers_nogen rc=0 secs=4 free=26G
+preserve after: H4_crate_fs_servers_nogen rc=0 pushed=1 head=87c22c2
+=== H4_crate_fs_servers_ring [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness,vfs-ring-witness -- --test-threads=1 (start 11:10:49)
+H4_crate_fs_servers_ring rc=0 secs=3 free=26G
