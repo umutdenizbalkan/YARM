@@ -59,3 +59,6 @@ H2C_nc_waiter_refuse_expect_fail rc=101 secs=73 free=26G
 preserve after: H2C_nc_waiter_refuse_expect_fail rc=101 pushed=1 head=8d67b39
 === H2C_nc_f3_direct_unclaimed_expect_fail [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib --features nc-f3-direct-unclaimed -- --test-threads=1 f3_ (start 11:12:38)
 H2C_nc_f3_direct_unclaimed_expect_fail rc=101 secs=72 free=26G
+preserve after: H2C_nc_f3_direct_unclaimed_expect_fail rc=101 pushed=1 head=be6cbc1
+=== H4_crate_ipc_abi [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-ipc-abi --lib (start 11:13:52)
+H4_crate_ipc_abi rc=0 secs=1 free=26G
