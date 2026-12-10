@@ -481,6 +481,8 @@ def grade_settle(lines, features, fail, out):
 
 
 SETTLE_PROBE = "NR6_SETTLE_PROBE "
+# The kernel console's line limit (src/kernel/printk.rs PRB_MSG_MAX): a longer line is cut off.
+PRB_MSG_MAX = 192
 # The probe's roles and the paired callers' own counts (kernel/nr6_settle_witness.rs,
 # ramfs/settle_pair.rs, init's vfs_perf_witness::settle_pair): fixed before qualification.
 SETTLE_FIRST_CALLS, SETTLE_SECOND_CALLS = 256, 64
@@ -523,6 +525,8 @@ def grade_settle_probe(lines, fail, out, control=False):
     timeout. That signature, and only that, fails SETTLE. A control boot without it fails
     CONTROL (the control did not run), which its smoke does not count as detection."""
     pl = [(i, _after(l, SETTLE_PROBE)) for i, l in enumerate(lines) if SETTLE_PROBE in l]
+    # A line at the console's limit (printk::PRB_MSG_MAX) was cut off: its last fields are lost.
+    cut = [l for l in lines if "NR6_SETTLE" in l and len(l.rstrip("\r\n")) >= PRB_MSG_MAX]
     by = lambda ph: [(i, p) for i, p in pl if p.get("phase") == ph]
     paired, held, rel, unrel = by("paired"), by("held"), by("released"), by("unrelated")
     arrived, queued = by("arrived"), by("queued")
@@ -543,6 +547,8 @@ def grade_settle_probe(lines, fail, out, control=False):
                waits=waits, control=control)
     out["settle"]["probe"] = res
     bad = lambda why: fail("CONTROL" if control else "SETTLE", f"probe: {why}")
+    for l in cut:
+        bad(f"a witness line reached the console's {PRB_MSG_MAX}-byte limit and was cut off: {l[:80]}...")
 
     # The roles, bound from the clients' declarations, and the second's placement.
     first_tid, parent = clients.get("0"), clients.get("1")
@@ -567,6 +573,14 @@ def grade_settle_probe(lines, fail, out, control=False):
             f"{waits}")
         return
     (pi, p), (hi, h), (ri, r) = paired[-1], held[0], rel[0]
+    # The release is two lines (each under the console's line limit): the released line, then, as
+    # the holding CPU's next probe line, its detail (record, spins, unrelated settlements).
+    nxt = next(((i, q) for i, q in pl if i > ri), (None, {}))
+    detail = by("release_detail")
+    if len(detail) != 1 or nxt[1].get("phase") != "release_detail":
+        bad(f"the release's detail is not its next probe line, once ({len(detail)} detail lines)")
+    r = {**r, **{k: v for k, v in nxt[1].items() if k != "phase"}} if nxt[1].get("phase") == \
+        "release_detail" else r
     # Every earlier pairing was undone, in order, before the next one.
     if len(retries) != len(paired) - 1 or p.get("attempt") != str(len(paired)) \
             or any(not (paired[k][0] < retries[k][0] < paired[k + 1][0]) for k in range(len(retries))):
@@ -1257,9 +1271,11 @@ def self_test():
              P + "phase=held site=queued endpoint=10 first=10012 second=10016 receiver=10002",
              P + "phase=arrived lane=direct endpoint=10 second=10016 cpu=1 attempt=1 result=released",
              P + "phase=queued endpoint=10 second=10016 cpu=1",
+             # The release is two lines; `around` splits them.
              P + "phase=released site=queued endpoint=10 first=10012 second=10016 receiver=10002 "
-             "found=receiver_not_claimable record_index=3 record_generation=7 spins=900 unrelated_seen=0 "
-             "unrelated_tid=0 unrelated_endpoint=0 result=matched",
+             "found=receiver_not_claimable result=matched\n"
+             + P + "phase=release_detail record_index=3 record_generation=7 spins=900 unrelated_seen=0 "
+             "unrelated_tid=0 unrelated_endpoint=0",
              "IPCCALL_QUEUED_SPLIT_SETTLED tid=10016 endpoint=10 found=receiver_not_claimable "
              "outcome=enqueued woken=0 result=ok",
              "IPCCALL_QUEUED_SPLIT_OK tid=10016 endpoint=10 endpoint_generation=1 reply_cap=65541 "
@@ -1288,7 +1304,8 @@ def self_test():
                "outcome=enqueued woken=10006 result=ok"]
     waits = [P + "phase=wait first=10012 endpoint=10 reason=second_unseen",
              P + "phase=wait first=10012 endpoint=10 reason=second_busy"]
-    around = lambda p_, r_=roles, q_=pair: blocked + r_ + waits + p_ + q_
+    flat = lambda xs: [y for x in xs for y in x.split("\n")]
+    around = lambda p_, r_=roles, q_=pair: blocked + r_ + waits + flat(p_) + q_
     settled = around(probe)
     sub = lambda i, a, b: around([x.replace(a, b) if j == i else x for j, x in enumerate(probe)])
     drop = lambda *i: around([x for j, x in enumerate(probe) if j not in i])
@@ -1354,7 +1371,7 @@ def self_test():
                                        + direct[D_PUB1 + 1:]), "the direct delivery after the hold is another caller's"),
             (False, one_round + around(direct) + [direct[D_T1]], "the first's direct request completed twice"),
             (False, one_round, "a witness boot that avoided both interleavings"),
-            (False, one_round + roles + probe + pair, "no caught blocking hold"),
+            (False, one_round + roles + flat(probe) + pair, "no caught blocking hold"),
             (False, one_round + blocked, "no claimed-receiver probe"),
             (False, one_round + sub(REL, "result=matched", "result=timeout"), "a probe that timed out"),
             (False, one_round + around(with_unrel[:3] + with_unrel[4:]),
@@ -1398,7 +1415,21 @@ def self_test():
              "the second's client never answered init"),
             (False, one_round + around(probe, roles, pair[:1]), "no second caller counts"),
             (False, one_round + settled + [probe[2]], "two holds"),
-            (False, one_round + around([probe[0], probe[2], probe[1]] + probe[3:]), "lines out of order")):
+            (False, one_round + around([probe[0], probe[2], probe[1]] + probe[3:]), "lines out of order"),
+            (False, one_round + around(probe[:REL] + [(P + "phase=released site=queued endpoint=10 first=10012 "
+                                                       "second=10016 receiver=10002 found=receiver_not_claimable "
+                                                       "record_index=3 record_generation=7 spins=900 unrelated_seen"
+                                                       "=0 unrelated_tid=0 unrelated_endpoint=0 result=matched")[:192]]
+                                       + probe[REL + 1:]),
+             "pre-qual-3e's one-line release, cut off at the console's limit"),
+            (False, one_round + around(probe[:REL] + [probe[REL].split("\n")[0]] + probe[REL + 1:]),
+             "a release with no detail"),
+            (False, one_round + around(probe[:REL] + [probe[REL].split("\n")[0], probe[4],
+                                                      probe[REL].split("\n")[1]] + probe[REL + 1:]),
+             "a release whose detail is not its next probe line"),
+            (False, one_round + around(probe + [probe[REL].split("\n")[1]]), "two release details"),
+            (False, one_round + around(swap(probe, "record_generation=7 spins", "record_generation=8 spins")),
+             "a release detail naming another record")):
         n += 1
         f, _ = grade(lines, 0, "ungated", None, "any", features=wf)
         got = [r for r, _ in f]
@@ -1407,8 +1438,8 @@ def self_test():
     # fails CONTROL (the control did not run), which its smoke does not count as detection.
     cf = wf + ",nc-nr6-settle-unrelated"
     timeout = (P + "phase=released site=direct endpoint=10 first=10012 second=10016 receiver=10002 found=none "
-               "record_index=0 record_generation=0 spins=400000000 unrelated_seen=1 unrelated_tid=10012 "
-               "unrelated_endpoint=10 result=timeout")
+               "result=timeout\n" + P + "phase=release_detail record_index=0 record_generation=0 spins=400000000 "
+               "unrelated_seen=1 unrelated_tid=10012 unrelated_endpoint=10")
     aborted = P + "phase=arrived lane=direct endpoint=10 second=10016 cpu=1 attempt=1 result=aborted"
     sig = [paired_l, dsite(probe[2]), unrel, timeout, aborted]
     for detected, lines, why in (

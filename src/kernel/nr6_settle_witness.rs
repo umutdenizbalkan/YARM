@@ -988,21 +988,27 @@ fn hold(endpoint_idx: usize, cpu: u32, caller: Option<u64>, waiter_tid: u64, sit
     else {
         return;
     };
+    // Two lines, each under the console's line limit (`printk::PRB_MSG_MAX`, 192 bytes) even with
+    // 10-digit TIDs: one line of all these fields was cut off there (pre-qual-3e), losing its
+    // `result`. The detail is the holding CPU's next probe line.
     crate::yarm_log!(
-        "NR6_SETTLE_PROBE phase=released site={} endpoint={} first={} second={} receiver={} found={} record_index={} record_generation={} spins={} unrelated_seen={} unrelated_tid={} unrelated_endpoint={} result={}",
+        "NR6_SETTLE_PROBE phase=released site={} endpoint={} first={} second={} receiver={} found={} result={}",
         site,
         r.endpoint,
         r.first,
         r.second,
         r.receiver,
         Found::slug(r.found),
+        r.failure.map_or("matched", Failure::slug)
+    );
+    crate::yarm_log!(
+        "NR6_SETTLE_PROBE phase=release_detail record_index={} record_generation={} spins={} unrelated_seen={} unrelated_tid={} unrelated_endpoint={}",
         r.record_index,
         r.record_generation,
         r.spins,
         r.unrelated_seen,
         r.unrelated_tid,
-        r.unrelated_endpoint,
-        r.failure.map_or("matched", Failure::slug)
+        r.unrelated_endpoint
     );
 }
 

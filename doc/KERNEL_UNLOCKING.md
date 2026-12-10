@@ -40618,3 +40618,37 @@ changes.
 
 **Scope.** One witness-only user file (compiled only with `nr6-settle-witness`). It changes the
 witness images' initramfs, and no other image.
+
+### VFS-RING1 recovery — the claimed-receiver witness's release fits the console line (witness only)
+
+**Why.** With commit fourteen's pause, the strict SMP2 AArch64 boot of c71f2d5 (pre-qual-3e)
+performed the probe's operation. The first (10012, CPU 0) and the second (10015, CPU 1) paired
+in the direct lane on attempt 1, at VFS's endpoint 10. The first held right after its direct
+claim of VFS's receive, the second arrived on CPU 1 and was let through
+(`phase=arrived ... result=released`), and the second's settlement, `found=receiver_not_claimable`
+for record (2, 31), released the hold after 97,543 spins. The second then published that record
+(`IPCCALL_QUEUED_SPLIT_OK tid=10015 ... record_index=2 record_generation=31`). Both callers
+completed every call. The control boot did the same up to its hold, then took the first's
+injected settlement as unrelated (`hold=armed`), withheld the second
+(`phase=arrived ... result=aborted`), and ran the hold to its 400,000,000-spin bound. Yet the
+witness boot failed SETTLE ("hold released result=None"). The released line carried thirteen
+fields, about 230 bytes, and the kernel console's line limit is 192 bytes
+(`printk::PRB_MSG_MAX`), on every port. The line was cut off at `unrelated_seen=0 un`, so its
+`unrelated_tid`, `unrelated_endpoint` and `result` never reached the log.
+
+**The repair.** The release is now two lines: `phase=released` (site, endpoint, the three tasks,
+`found`, `result`), then `phase=release_detail` (record, spins, unrelated settlements), logged
+next by the holding CPU. Both fit the limit even with 10-digit task IDs (at most 186 and 176
+bytes). Every other probe line is at most 166 bytes.
+
+**Grading (SETTLE), changed.** Any `NR6_SETTLE` line at the console's limit fails as cut off.
+The release's detail must be the next probe line after the released line, and the only one. Its
+fields join the release's. No other rule changes.
+
+**Tests.** The perf grader's self-test grows to 164 cases: pre-qual-3e's one-line release cut
+at 192 bytes, a release with no detail, a detail that is not the next probe line, two details,
+and a detail naming another record. The hosted probe tests are unchanged (the probe's state
+machine is unchanged).
+
+**Scope.** Witness only: one log call in the probe module, and the perf grader. It changes the
+witness images' kernels, and the perf grader that every perf smoke uses.
