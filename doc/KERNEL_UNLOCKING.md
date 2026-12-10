@@ -40347,3 +40347,96 @@ sealed; their qual-2d verdicts stay FAILED.
 
 **Scope.** Graders, one shared module and four smokes' blocker exclusions; no kernel, server or
 image change. Every grading path it touches is predeclared fresh on all three ports for qual-3.
+
+### VFS-RING1 recovery — the claimed-receiver witness's dedicated CPU-1 caller (witness only)
+
+**Why.** Commit eight's probe paired two callers of one endpoint on two different CPUs. It never
+paired. The strict SMP2 AArch64 boot of 16e4fd9 (pre-qual-3) logged `NR6_SETTLE_PROBE
+phase=unpaired attempts=256 result=exhausted` and failed SETTLE. Every `SystemServer` task is
+pinned to the bootstrap CPU at spawn on all three ports, the benchmark clients included, so
+every caller of VFS's endpoint ran on CPU 0. The same boot's unrelated-settlement control
+reported `control_detected=1`, but only through that same pairing failure. Its hold never went
+up and nothing was injected, so that detection is recorded as not valid.
+
+**Roles, not TIDs.** The witness image names the probe's two callers by role, bound at run time
+from what they declare (`kernel::nr6_settle_witness::Roles`):
+* Benchmark client 0 logs `NR6_SETTLE_ROLE role=first` through the existing debug-log call, and
+  is the `first`. Like every client it runs on CPU 0.
+* Benchmark client 1 logs `NR6_SETTLE_ROLE role=second_parent`, then spawns one thread (NR 11).
+  That thread is the `second`. Just before its first enqueue, the witness kernel fixes the
+  thread's home to CPU 1 (`place_thread`, `NR6_SETTLE_PLACE ... home=1 result=ok`), so its first
+  placement commits there.
+Each role binds once (`NR6_SETTLE_ROLE_BOUND`). Production placement is unchanged: nothing else
+is homed, a home is never rewritten, and a build without the feature compiles neither hook. The
+syscall ABI is unchanged: the declarations are ordinary NR 15 lines, read only by the witness
+kernel. The two hooks are line-count-neutral in `runtime.rs` and `syscall_split.rs`.
+
+**The probe.** It is still one identified operation per boot.
+1. *Arming, by the second.* At its own NR 6 admission, before the admission read, the second arms
+   the probe, and only when it is executing on CPU 1. It then waits (bounded, 40M spins) for the
+   first role's admission on CPU 0 to the same endpoint while the endpoint's receiver is blocked.
+   An attempt with no partner holds nothing. After 64 attempts, the second's call count, the
+   probe reports `phase=unpaired ... result=exhausted`. A role caller on the wrong CPU is
+   refused (`phase=refused ... result=wrong_cpu`).
+2. *The genuine claim.* The first proceeds alone through the production delivery, which claims
+   the blocked receive. Its completion holds before clearing the waiter record, as before.
+3. *The production path.* Only then is the second released into its admission. The production
+   settlement finds and reports `found=receiver_not_claimable`.
+4. *Release by that call only.* The hold is released (`result=matched`) only by the second's own
+   settlement, on its endpoint with its TID. Any other settlement observed while the hold is up
+   is recorded (`phase=unrelated ... hold=armed`, `unrelated_seen=`) and leaves the hold armed.
+   It can neither release the hold nor fail it. A timeout of any wait fails the probe.
+
+**The callers' own side** (`ramfs/settle_pair.rs`, init's `vfs_perf_witness::settle_pair`, before
+any benchmark phase). Init starts both roles at one instant. Client 0 makes 256 STATX calls
+through VFS. Client 1's thread makes 64, with the client's VFS capability and the client's own
+endpoint as its reply endpoint. Meanwhile the client's service thread receives nothing until the
+thread is done. Each counts calls answered with the fixture's size, and init logs
+`VR1_SETTLE_PAIR_FIRST` / `VR1_SETTLE_PAIR_SECOND`.
+
+**Grading (SETTLE).** The grader requires all of the following:
+* the roles bound to clients 0 and 1, once each;
+* the second's thread placed once on CPU 1;
+* exactly one paired, held and released operation, whose paired line names client 0 on CPU 0,
+  the placed thread on CPU 1, and VFS (`VFS_SRV_ENTRY`'s TID) as the receiver;
+* no refusal, timeout or exhausted pairing;
+* every unrelated line inside the hold with `hold=armed`, and their count equal to
+  `unrelated_seen`;
+* `result=matched` with `found=receiver_not_claimable`, the second's own production settlement,
+  and its publication carrying the probe's record;
+* exactly one committed reply for each of the two calls' records;
+* both callers' counts complete (256/256 and 64/64, nothing wrong, both answered).
+
+**Negative control `nc-nr6-settle-unrelated`.** Once the hold is up, the hold offers the
+settlement observer the first caller's settlement (same endpoint, `found=receiver_not_claimable`)
+and withholds the second's release. Only the resulting signature fails SETTLE: one paired, held
+operation; exactly one unrelated settlement, the first's, that left the hold armed; and the
+hold's own `result=timeout` with `unrelated_seen=1`. Any other control boot fails the new CONTROL
+rule (the control's mechanism did not run), and the perf smoke never counts a boot with a
+CONTROL failure as a detection. Re-graded this way, pre-qual-3's control boot fails CONTROL.
+
+**Erratum.** Commit eight's section above, and the witness before it, credited caught
+claimed-receiver holds on x86_64 and riscv64 (the cap of 64 reached on endpoint 10). Those holds
+were released by a global settlement counter, which cannot show which call released a hold. The
+boots' logs place every caller of endpoint 10 on CPU 0, so none of those releases can be credited
+to a competing caller of the held endpoint. No individual historical hold is attributed to any
+particular call unless its own log lines establish the link, and none of those boots logs which
+settlement moved the counter. Commit eight's control description ("the probe must end
+`result=unrelated`") is superseded: an unrelated settlement now leaves the hold armed.
+
+**Tests.** The hosted probe tests (`kernel::nr6_settle_witness::tests`, 11) cover:
+* role binding: once each, from exact declarations only, and only the parent's first thread;
+* the whole operation on two threads standing for the two CPUs;
+* unrelated settlements that leave the hold armed until the second's own releases it;
+* an unrelated settlement alone, which times out;
+* the control's shape on two threads, where the second is let go when the probe ends;
+* the found-state mismatch, settlements outside the hold, and the delivery identity check;
+* wrong-CPU and undeclared callers, a claim never held, and the bound on attempts.
+The perf grader's self-test (138 cases) covers each SETTLE requirement and the control's
+signature against six near misses, including pre-qual-3's never-paired control.
+
+**Scope.** Witness only: the probe module, two feature-gated hooks, the fs servers' client role,
+init's witness step and its feature forwarding, the perf grader and the perf smoke's control
+verdict. Every perf-smoke settle step (sync-settle, nc-sync-settle-refuse,
+nc-sync-settle-unrelated) is predeclared fresh on all three ports for qual-3, after the strict
+SMP2 AArch64 witness has shown the matched pair.

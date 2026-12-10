@@ -310,6 +310,12 @@ impl PerfState {
     /// `true` when the message was this benchmark's and has been dealt with.
     pub fn on_message(&mut self, received: &ReceivedMessage) -> bool {
         let msg = &received.message;
+        // VR1-F2: the claimed-receiver witness's paired callers (`settle_pair`).
+        #[cfg(feature = "nr6-settle-witness")]
+        if received.sender_tid == INIT_TID && msg.opcode == settle_pair::VR1_OP_SETTLE_PAIR {
+            settle_pair::serve(self.vfs, self.recv, received);
+            return true;
+        }
         if received.sender_tid == INIT_TID
             && ((0x7601..=0x7607).contains(&msg.opcode) || (0x7609..=0x760F).contains(&msg.opcode))
         {
@@ -862,6 +868,11 @@ impl PerfState {
         }
     }
 }
+
+/// VR1-F2: the claimed-receiver witness's two callers (`nr6-settle-witness` only).
+#[cfg(feature = "nr6-settle-witness")]
+#[path = "settle_pair.rs"]
+pub mod settle_pair;
 
 #[cfg(test)]
 mod tests {

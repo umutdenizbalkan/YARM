@@ -91,6 +91,14 @@ from before the witness):
            and generation (no copies, wakes or mutations), the PM's settled-reply line and
            PM_REPLY_REFUSED opcode=12. Its lines are then left out of this grader's own counts,
            which stay exact; an incomplete chain, or a second one, fails.
+  SETTLE   (VR1-F2) no ordinary NR 6 refused while a receiver changed state. In the directed witness
+           image (`nr6-settle-witness`): a caught blocking hold, and the claimed-receiver probe's
+           one operation between the ROLE callers (client 0 on CPU 0, client 1's thread homed on
+           CPU 1) on VFS's endpoint, released by the paired caller's own production settlement,
+           both calls completed exactly once (grade_settle, grade_settle_probe).
+  CONTROL  (VR1-F2, `nc-nr6-settle-unrelated` only) the control did not reach its own signature
+           (a paired, held claim; one unrelated settlement that left the hold armed; the hold's
+           timeout). The smoke never counts a boot with a CONTROL failure as a detection.
 
 Output: per kind and concurrency, operations/s, bytes/s, p50/p99 latency and the sample count;
 per completed operation, VFS's NR 15 calls and IPC legs; the blocking repetitions.
@@ -469,53 +477,116 @@ def grade_settle(lines, features, fail, out):
             fail("SETTLE", "no caught hold of kind=blocked: the boot did not reach that interleaving")
         if found["receiver_blocked"] == 0:
             fail("SETTLE", "no settlement found=receiver_blocked: the disputed state was not exercised")
-        grade_settle_probe(lines, fail, out)
+        grade_settle_probe(lines, fail, out, control="nc-nr6-settle-unrelated" in features)
 
 
 SETTLE_PROBE = "NR6_SETTLE_PROBE "
+# The probe's roles and the paired callers' own counts (kernel/nr6_settle_witness.rs,
+# ramfs/settle_pair.rs, init's vfs_perf_witness::settle_pair): fixed before qualification.
+SETTLE_FIRST_CALLS, SETTLE_SECOND_CALLS = 256, 64
+SETTLE_FIRST_CPU, SETTLE_SECOND_CPU = "0", "1"
 
 
-def grade_settle_probe(lines, fail, out):
-    """The claimed-receiver probe (kernel/nr6_settle_witness.rs): ONE identified operation. Its
-    two callers were paired on two CPUs, the first's delivery held a genuine receive claim, the
-    paired second took the production NR 6 path and the PRODUCTION settlement found and reported
-    the claimed receiver; the hold was released by that caller's settlement (result=matched), not
-    by a timeout or an unrelated call. Then both calls completed exactly once: the first's
-    delivered request (its IPCCALL_DELIVER_SPLIT_OK record) and the second's queued request (the
-    record the probe and its IPCCALL_QUEUED_SPLIT_OK name) each have exactly one committed reply."""
-    pl = [(i, kv(l[l.index(SETTLE_PROBE):])) for i, l in enumerate(lines) if SETTLE_PROBE in l]
+def _after(l, marker):
+    return kv(l[l.index(marker):]) if marker in l else None
+
+
+def grade_settle_probe(lines, fail, out, control=False):
+    """The claimed-receiver probe (kernel/nr6_settle_witness.rs): ONE identified operation between
+    two callers bound by ROLE. Client 0 declared the `first` role; client 1 declared itself the
+    `second`'s parent, and its one thread, homed on CPU 1 at its first placement, is the second.
+    The second armed on CPU 1, the first paired on CPU 0 on the same endpoint while VFS (the
+    receiver) was blocked, and the first's delivery held a genuine receive claim. The second then
+    took the production NR 6 path, and the PRODUCTION settlement found and reported the claimed
+    receiver. The hold was released by THAT settlement (result=matched): not by a timeout, and
+    not by any other settlement, which may only be recorded (phase=unrelated hold=armed). Both
+    calls completed exactly once: the first's delivered request (its IPCCALL_DELIVER_SPLIT_OK
+    record) and the second's queued request (the record the probe and its IPCCALL_QUEUED_SPLIT_OK
+    name) each have exactly one committed reply, and each caller counted every one of its calls
+    answered correctly.
+
+    `control` (`nc-nr6-settle-unrelated`): the hold is offered the first caller's settlement and
+    the second is withheld. Its signature is the same paired, held operation, with exactly one
+    unrelated settlement (the first's, this endpoint) that left the hold armed, then the hold's
+    own timeout. That signature, and only that, fails SETTLE. A control boot without it fails
+    CONTROL (the control did not run), which its smoke does not count as detection."""
+    pl = [(i, _after(l, SETTLE_PROBE)) for i, l in enumerate(lines) if SETTLE_PROBE in l]
     by = lambda ph: [(i, p) for i, p in pl if p.get("phase") == ph]
-    paired, held, rel = by("paired"), by("held"), by("released")
-    res = dict(paired=len(paired), held=len(held), released=len(rel),
-               second_timeouts=len(by("second")), exhausted=len(by("unpaired")))
+    paired, held, rel, unrel = by("paired"), by("held"), by("released"), by("unrelated")
+    roles = [_after(l, "NR6_SETTLE_ROLE_BOUND ") for l in lines if "NR6_SETTLE_ROLE_BOUND " in l]
+    place = [_after(l, "NR6_SETTLE_PLACE ") for l in lines if "NR6_SETTLE_PLACE " in l]
+    clients = {c.get("idx"): c.get("tid") for c in
+               (_after(l, "msg=VP1_CLIENT idx=") for l in lines if "msg=VP1_CLIENT idx=" in l)}
+    vfs = next((m.group(1) for m in (re.search(r"USER_LOG tid=(\d+) msg=VFS_SRV_ENTRY", l) for l in lines)
+                if m), None)
+    res = dict(paired=len(paired), held=len(held), released=len(rel), unrelated=len(unrel),
+               second_timeouts=len(by("second")), exhausted=len(by("unpaired")),
+               refused=len(by("refused")), control=control)
     out["settle"]["probe"] = res
-    for i, p in by("second"):
-        fail("SETTLE", f"probe: the paired second's claim was never held (result={p.get('result')})")
+    bad = lambda why: fail("CONTROL" if control else "SETTLE", f"probe: {why}")
+
+    # The roles, bound from the clients' declarations, and the second's placement.
+    first_tid, parent = clients.get("0"), clients.get("1")
+    want_roles = sorted([("first", first_tid, "ok"), ("second_parent", parent, "ok")])
+    got_roles = sorted((r.get("role"), r.get("tid"), r.get("result")) for r in roles)
+    second_tid = place[0].get("tid") if len(place) == 1 else None
+    res.update(first_tid=first_tid, second_parent=parent, second_tid=second_tid, vfs_tid=vfs)
+    if None in (first_tid, parent, vfs) or got_roles != want_roles:
+        bad(f"roles {got_roles} are not client 0 first and client 1 second_parent ({want_roles})")
+    if len(place) != 1 or (place[0].get("role"), place[0].get("parent"), place[0].get("home"),
+                           place[0].get("result")) != ("second", parent, SETTLE_SECOND_CPU, "ok"):
+        bad(f"the second's thread was not placed once on CPU {SETTLE_SECOND_CPU} for client 1: {place}")
+    for _, p in by("refused"):
+        bad(f"a role caller on the wrong CPU: {p}")
+    for _, p in by("second"):
+        bad(f"the paired second's claim was never held (result={p.get('result')})")
     if by("unpaired"):
-        fail("SETTLE", "probe: no second caller ever paired (attempts exhausted)")
+        bad("the second's pairing attempts were exhausted: no first caller paired")
     if len(rel) != 1 or len(held) != 1 or len(paired) != 1:
-        fail("SETTLE", f"probe: expected one paired/held/released operation, got "
-                       f"{len(paired)}/{len(held)}/{len(rel)}")
+        bad(f"expected one paired/held/released operation, got {len(paired)}/{len(held)}/{len(rel)}")
         return
     (pi, p), (hi, h), (ri, r) = paired[0], held[0], rel[0]
     res.update(result=r.get("result"), found=r.get("found"), endpoint=r.get("endpoint"),
-               first=r.get("first"), second=r.get("second"), receiver=r.get("receiver"))
+               first=r.get("first"), second=r.get("second"), receiver=r.get("receiver"),
+               unrelated_seen=r.get("unrelated_seen"))
     if not pi < hi < ri:
-        fail("SETTLE", "probe: paired, held and released lines out of order")
+        bad("paired, held and released lines out of order")
     ids = ("endpoint", "first", "second", "receiver")
     if any(p.get(k) != r.get(k) for k in ids) or any(h.get(k) != r.get(k) for k in ids):
-        fail("SETTLE", "probe: paired/held/released name different operations")
-    if p.get("first_cpu") == p.get("second_cpu"):
-        fail("SETTLE", "probe: both callers on one CPU")
+        bad("paired/held/released name different operations")
+    # Both callers' actual CPUs and the endpoint, as the probe checked them before it held anything.
+    want = dict(first=first_tid, first_cpu=SETTLE_FIRST_CPU, second=second_tid,
+                second_cpu=SETTLE_SECOND_CPU, receiver=vfs)
+    if any(p.get(k) != v for k, v in want.items()):
+        bad(f"the paired callers are not the roles on their CPUs calling VFS: "
+            f"{ {k: p.get(k) for k in want} } (want {want})")
+    ep = r.get("endpoint")
+    # Unrelated settlements: each left the hold armed, all inside the hold, and the count agrees.
+    inside = [u for i, u in unrel if hi < i < ri]
+    if len(inside) != len(unrel) or any(u.get("hold") != "armed" for u in inside) \
+            or str(len(unrel)) != r.get("unrelated_seen"):
+        bad(f"unrelated settlements outside the hold, or not leaving it armed, or miscounted: "
+            f"{len(inside)}/{len(unrel)} vs unrelated_seen={r.get('unrelated_seen')}")
+    if control:
+        u = unrel[0][1] if len(unrel) == 1 else {}
+        sig = (r.get("result") == "timeout" and r.get("found") == "none" and len(unrel) == 1
+               and (u.get("tid"), u.get("endpoint"), u.get("found"), u.get("n"))
+               == (first_tid, ep, "receiver_not_claimable", "1")
+               and (r.get("unrelated_tid"), r.get("unrelated_endpoint")) == (first_tid, ep))
+        if sig:
+            fail("SETTLE", "probe (control): one unrelated settlement left the hold armed and the hold "
+                           "ended at its bound (result=timeout): the paired caller's never came")
+        else:
+            bad(f"the control's signature is missing: result={r.get('result')} found={r.get('found')} "
+                f"unrelated={unrel}")
+        return
     if r.get("result") != "matched":
-        fail("SETTLE", f"probe: hold released result={r.get('result')} (unrelated_tid="
-                       f"{r.get('unrelated_tid')} unrelated_endpoint={r.get('unrelated_endpoint')}), "
-                       f"not by the paired caller's settlement")
+        bad(f"hold released result={r.get('result')}, not by the paired caller's settlement")
         return
     if r.get("found") != "receiver_not_claimable":
-        fail("SETTLE", f"probe: the paired caller's settlement found={r.get('found')}")
+        bad(f"the paired caller's settlement found={r.get('found')}")
         return
-    ep, first, second, recv = r["endpoint"], r["first"], r["second"], r["receiver"]
+    first, second, recv = r["first"], r["second"], r["receiver"]
     rec2 = (r.get("record_index"), r.get("record_generation"))
     # The production lines: the second's own settlement (after the hold went up) and publication.
     after = [kv(l[l.index(m):]) for l in lines[hi + 1:]
@@ -523,11 +594,11 @@ def grade_settle_probe(lines, fail, out):
     own = [x for x in after if x.get("tid") == second and x.get("endpoint") == ep]
     sett = next((x for x in own if "found" in x), None)
     if sett is None or sett.get("found") != "receiver_not_claimable" or sett.get("outcome") != "enqueued":
-        fail("SETTLE", f"probe: the second's production settlement is not found=receiver_not_claimable "
-                       f"outcome=enqueued ({sett})")
+        bad(f"the second's production settlement is not found=receiver_not_claimable "
+            f"outcome=enqueued ({sett})")
     pub = [x for x in own if "record_index" in x]
     if not pub or (pub[0].get("record_index"), pub[0].get("record_generation")) != rec2:
-        fail("SETTLE", f"probe: the second's publication does not carry the probe's record {rec2}")
+        bad(f"the second's publication does not carry the probe's record {rec2}")
     # The first's delivery: its last delivered request to the receiver before the hold.
     deliv = [kv(l[l.index("IPCCALL_DELIVER_SPLIT_OK "):]) for l in lines[:hi]
              if "IPCCALL_DELIVER_SPLIT_OK " in l]
@@ -535,7 +606,7 @@ def grade_settle_probe(lines, fail, out):
              and x.get("waiter_tid") == recv]
     rec1 = (deliv[-1].get("record_index"), deliv[-1].get("record_generation")) if deliv else None
     if rec1 is None:
-        fail("SETTLE", "probe: no delivery by the first caller to the receiver before the hold")
+        bad("no delivery by the first caller to the receiver before the hold")
     res.update(first_record=rec1, second_record=rec2)
     for who, rec in (("first", rec1), ("second", rec2)):
         if rec is None:
@@ -548,10 +619,22 @@ def grade_settle_probe(lines, fail, out):
         commits = [t for t in terms if t.get("terminal") == "Reply" and t.get("resolution") == "commit"]
         res[f"{who}_published"], res[f"{who}_commits"] = pubs, len(commits)
         if pubs != 1:
-            fail("SETTLE", f"probe: the {who} caller's request {rec} published {pubs} times")
+            bad(f"the {who} caller's request {rec} published {pubs} times")
         if len(commits) != 1 or len(terms) != 1:
-            fail("SETTLE", f"probe: the {who} caller's request {rec} completed {len(commits)} times "
-                           f"({len(terms)} terminals): not exactly once")
+            bad(f"the {who} caller's request {rec} completed {len(commits)} times "
+                f"({len(terms)} terminals): not exactly once")
+    # The callers' own side: every call answered once, with the fixture's size.
+    f1 = [_after(l, "VR1_SETTLE_PAIR_FIRST ") for l in lines if "msg=VR1_SETTLE_PAIR_FIRST " in l]
+    f2 = [_after(l, "VR1_SETTLE_PAIR_SECOND ") for l in lines if "msg=VR1_SETTLE_PAIR_SECOND " in l]
+    n1, n2 = str(SETTLE_FIRST_CALLS), str(SETTLE_SECOND_CALLS)
+    res.update(first_calls=f1, second_calls=f2)
+    if len(f1) != 1 or (f1[0].get("tid"), f1[0].get("requests"), f1[0].get("ok"), f1[0].get("bad"),
+                        f1[0].get("errs"), f1[0].get("answered")) != (first_tid, n1, n1, "0", "0", "1"):
+        bad(f"the first caller's own calls are not {n1} answered correctly: {f1}")
+    if len(f2) != 1 or (f2[0].get("parent"), f2[0].get("thread"), f2[0].get("spawned"),
+                        f2[0].get("requests"), f2[0].get("ok"), f2[0].get("bad"), f2[0].get("errs"),
+                        f2[0].get("answered")) != (parent, second_tid, "1", n2, n2, "0", "0", "1"):
+        bad(f"the second caller's own calls are not {n2} answered correctly by its thread: {f2}")
 
 
 # init's seal checks belonging to the delegated-session witness (init/vs1_direct.rs).
@@ -1112,38 +1195,62 @@ def self_test():
                           "waiter_tid=10002 err=InvalidArgs result=ok"], "SETTLE", "a lost-claim refusal")
     probe = ["IPCCALL_DELIVER_SPLIT_OK tid=10012 endpoint=10 waiter_tid=10002 reply_cap=131077 "
              "record_index=4 record_generation=2 len=38 result=ok",
-             "NR6_SETTLE_PROBE phase=paired endpoint=10 first=10012 first_cpu=0 second=10013 "
+             "NR6_SETTLE_PROBE phase=paired endpoint=10 first=10012 first_cpu=0 second=10016 "
              "second_cpu=1 receiver=10002 attempt=1",
-             "NR6_SETTLE_PROBE phase=held endpoint=10 first=10012 second=10013 receiver=10002",
-             "NR6_SETTLE_PROBE phase=released endpoint=10 first=10012 second=10013 receiver=10002 "
-             "found=receiver_not_claimable record_index=3 record_generation=7 spins=900 unrelated_tid=0 "
-             "unrelated_endpoint=0 result=matched",
-             "IPCCALL_QUEUED_SPLIT_SETTLED tid=10013 endpoint=10 found=receiver_not_claimable "
+             "NR6_SETTLE_PROBE phase=held endpoint=10 first=10012 second=10016 receiver=10002",
+             "NR6_SETTLE_PROBE phase=released endpoint=10 first=10012 second=10016 receiver=10002 "
+             "found=receiver_not_claimable record_index=3 record_generation=7 spins=900 unrelated_seen=0 "
+             "unrelated_tid=0 unrelated_endpoint=0 result=matched",
+             "IPCCALL_QUEUED_SPLIT_SETTLED tid=10016 endpoint=10 found=receiver_not_claimable "
              "outcome=enqueued woken=0 result=ok",
-             "IPCCALL_QUEUED_SPLIT_OK tid=10013 endpoint=10 endpoint_generation=1 reply_cap=65541 "
+             "IPCCALL_QUEUED_SPLIT_OK tid=10016 endpoint=10 endpoint_generation=1 reply_cap=65541 "
              "record_index=3 record_generation=7 len=38 result=ok",
              "IPCREPLY_DIRECT_TERMINAL_CLAIM record_index=4 record_generation=2 replier_tid=10002 "
              "terminal=Reply resolution=commit settled=1 result=ok",
              "IPCREPLY_DIRECT_TERMINAL_CLAIM record_index=3 record_generation=7 replier_tid=10002 "
              "terminal=Reply resolution=commit settled=1 result=ok"]
+    # The roles (client 0 first, client 1's thread 10016 the second, homed on CPU 1), and the
+    # callers' own counts.
+    roles = ["USER_LOG tid=1 msg=VP1_CLIENT idx=0 tid=10012 send_cap=40 setup_sent=1",
+             "USER_LOG tid=1 msg=VP1_CLIENT idx=1 tid=10013 send_cap=41 setup_sent=1",
+             "USER_LOG tid=1 msg=VP1_CLIENT idx=2 tid=10014 send_cap=42 setup_sent=1",
+             "USER_LOG tid=10013 msg=NR6_SETTLE_ROLE role=second_parent",
+             "NR6_SETTLE_ROLE_BOUND role=second_parent tid=10013 result=ok",
+             "NR6_SETTLE_PLACE role=second parent=10013 tid=10016 home=1 result=ok",
+             "USER_LOG tid=10012 msg=NR6_SETTLE_ROLE role=first",
+             "NR6_SETTLE_ROLE_BOUND role=first tid=10012 result=ok"]
+    pair = ["USER_LOG tid=1 msg=VR1_SETTLE_PAIR_FIRST tid=10012 role=0 requests=256 ok=256 bad=0 "
+            "errs=0 answered=1",
+            "USER_LOG tid=1 msg=VR1_SETTLE_PAIR_SECOND parent=10013 thread=10016 spawned=1 role=1 "
+            "requests=64 ok=64 bad=0 errs=0 answered=1"]
     blocked = ["NR6_SETTLE_WITNESS_HOLD kind=blocked n=0 endpoint=21 receiver=10006 result=caught",
                "IPCCALL_QUEUED_SPLIT_SETTLED tid=10008 endpoint=21 found=receiver_blocked "
                "outcome=enqueued woken=10006 result=ok"]
-    settled = blocked + probe
+    around = lambda p_, r_=roles, q_=pair: blocked + r_ + p_ + q_
+    settled = around(probe)
     rel = 3  # index of the released line in `probe`
-    sub = lambda i, a, b: blocked + [x.replace(a, b) if j == i else x for j, x in enumerate(probe)]
-    drop = lambda *i: blocked + [x for j, x in enumerate(probe) if j not in i]
+    sub = lambda i, a, b: around([x.replace(a, b) if j == i else x for j, x in enumerate(probe)])
+    drop = lambda *i: around([x for j, x in enumerate(probe) if j not in i])
+    swap = lambda lst, a, b: [x.replace(a, b) for x in lst]
+    unrel = ("NR6_SETTLE_PROBE phase=unrelated endpoint=10 tid=10012 found=receiver_not_claimable n=1 "
+             "hold=armed")
+    with_unrel = probe[:3] + [unrel, probe[3].replace("unrelated_seen=0 unrelated_tid=0 unrelated_endpoint=0",
+                                                    "unrelated_seen=1 unrelated_tid=10012 unrelated_endpoint=10")] + probe[4:]
     wf = "vfs-perf-witness,nr6-settle-witness"
     one_round = synthetic(rounds=1)
     for ok, lines, why in (
             (True, one_round + settled, "a witness boot whose probe matched, with a blocking hold"),
+            (True, one_round + around(with_unrel),
+             "an unrelated settlement that left the hold armed, then the paired one released it"),
             (False, one_round, "a witness boot that avoided both interleavings"),
-            (False, one_round + probe, "no caught blocking hold"),
+            (False, one_round + roles + probe + pair, "no caught blocking hold"),
             (False, one_round + blocked, "no claimed-receiver probe"),
             (False, one_round + sub(rel, "result=matched", "result=timeout"), "a probe that timed out"),
-            (False, one_round + sub(rel, "unrelated_tid=0 unrelated_endpoint=0 result=matched",
-                                    "unrelated_tid=10014 unrelated_endpoint=10 result=unrelated"),
-             "a probe released by an unrelated settlement"),
+            (False, one_round + around(with_unrel[:3] + with_unrel[4:]),
+             "an unrelated settlement the probe counted but never logged"),
+            (False, one_round + around(swap(with_unrel, " hold=armed", "")),
+             "an unrelated settlement that did not leave the hold armed"),
+            (False, one_round + around([unrel] + probe), "an unrelated settlement outside the hold"),
             (False, one_round + sub(rel, "found=receiver_not_claimable", "found=receiver_blocked"),
              "a probe whose paired settlement found a blocked receiver"),
             (False, one_round + sub(4, "found=receiver_not_claimable", "found=waiter_gone"),
@@ -1153,16 +1260,68 @@ def self_test():
             (False, one_round + drop(0), "no delivery by the first before the hold"),
             (False, one_round + drop(7), "the second's request never completed"),
             (False, one_round + settled + [probe[6]], "the first's request completed twice"),
-            (False, one_round + sub(1, "second_cpu=1", "second_cpu=0"), "both callers on one CPU"),
+            (False, one_round + sub(1, "second_cpu=1", "second_cpu=0"), "the second on CPU 0"),
+            (False, one_round + sub(1, "first_cpu=0", "first_cpu=1"), "the first on CPU 1"),
+            (False, one_round + around(swap(probe, "receiver=10002", "receiver=10003")),
+             "a paired endpoint whose receiver is not VFS"),
+            (False, one_round + around(swap(probe, "first=10012", "first=10014")),
+             "a first that is not the first role's client"),
+            (False, one_round + around(probe, [x for x in roles if "NR6_SETTLE_PLACE" not in x]),
+             "no placement of the second's thread"),
+            (False, one_round + around(probe, swap(roles, "home=1 result=ok", "home=0 result=off_target")),
+             "the second's thread homed on CPU 0"),
+            (False, one_round + around(probe, swap(roles, "role=first tid=10012", "role=first tid=10014")),
+             "the first role bound to another client"),
+            (False, one_round + around(probe, roles + ["NR6_SETTLE_ROLE_BOUND role=first tid=10014 "
+                                                       "result=already_bound"]),
+             "a second declaration of a role"),
+            (False, one_round + settled + ["NR6_SETTLE_PROBE phase=refused role=second tid=10016 cpu=0 "
+                                           "want_cpu=1 result=wrong_cpu"], "a role caller on the wrong CPU"),
+            (False, one_round + settled + ["NR6_SETTLE_PROBE phase=unpaired second=10016 attempts=64 "
+                                           "result=exhausted"], "exhausted pairing attempts"),
+            (False, one_round + around(probe, roles, swap(pair, "ok=256", "ok=255")),
+             "a first call answered wrongly"),
+            (False, one_round + around(probe, roles, swap(pair, "thread=10016", "thread=10017")),
+             "the second's counts come from another thread"),
+            (False, one_round + around(probe, roles, swap(pair, "spawned=1 role=1 requests=64 ok=64 bad=0 "
+                                                                "errs=0 answered=1",
+                                                          "spawned=1 role=1 requests=64 ok=64 bad=0 "
+                                                          "errs=0 answered=0")),
+             "the second's client never answered init"),
+            (False, one_round + around(probe, roles, pair[:1]), "no second caller counts"),
             (False, one_round + settled + [probe[1]], "two paired operations"),
-            (False, one_round + blocked + probe[:3] + ["NR6_SETTLE_PROBE phase=second endpoint=10 "
-                                                     "first=10012 second=10013 result=claim_not_held"],
+            (False, one_round + around(probe[:3] + ["NR6_SETTLE_PROBE phase=second endpoint=10 "
+                                                    "first=10012 second=10016 result=claim_not_held"]),
              "a second whose claim was never held"),
-            (False, one_round + blocked + [probe[2], probe[1]] + probe[3:], "lines out of order")):
+            (False, one_round + around([probe[0], probe[2], probe[1]] + probe[3:]), "lines out of order")):
         n += 1
         f, _ = grade(lines, 0, "ungated", None, "any", features=wf)
         got = [r for r, _ in f]
         assert (not f) if ok else ("SETTLE" in got), (why, f)
+    # The unrelated-settlement control: its signature alone fails SETTLE; any other control boot
+    # fails CONTROL (the control did not run), which its smoke does not count as detection.
+    cf = wf + ",nc-nr6-settle-unrelated"
+    sig = probe[:3] + [unrel, "NR6_SETTLE_PROBE phase=released endpoint=10 first=10012 second=10016 "
+                              "receiver=10002 found=none record_index=0 record_generation=0 spins=40000000 "
+                              "unrelated_seen=1 unrelated_tid=10012 unrelated_endpoint=10 result=timeout"]
+    for detected, lines, why in (
+            (True, one_round + around(sig), "the control's signature"),
+            (False, one_round + blocked + roles + pair + ["NR6_SETTLE_PROBE phase=unpaired second=10016 "
+                                                          "attempts=64 result=exhausted"],
+             "a control whose probe never paired (pre-qual-3's false detection)"),
+            (False, one_round + settled, "a control whose hold was released by the paired caller"),
+            (False, one_round + around(sig[:3] + sig[4:]), "a control that timed out with no unrelated "
+                                                           "settlement"),
+            (False, one_round + around(sig[:4] + [unrel.replace("n=1", "n=2")] + sig[4:]),
+             "a control with two unrelated settlements"),
+            (False, one_round + around(swap(sig, "tid=10012 found=", "tid=10014 found=")),
+             "a control whose unrelated settlement is not the first's"),
+            (False, one_round + around(swap(sig, "result=timeout", "result=claim_not_held")),
+             "a control that ended otherwise")):
+        n += 1
+        f, _ = grade(lines, 0, "ungated", None, "any", features=cf)
+        got = [r for r, _ in f]
+        assert ("SETTLE" in got and "CONTROL" not in got) if detected else ("CONTROL" in got), (why, f)
     # The witness image declares one round, every other image three: either mismatch is PARAMS.
     for lines, feats, why in ((good + settled, wf, "a witness image that ran three rounds"),
                               (one_round, "vfs-perf-witness", "an ordinary image that ran one round")):

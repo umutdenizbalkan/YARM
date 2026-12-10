@@ -6694,13 +6694,13 @@ fn try_split_debug_log_into_frame(
             crate::kernel::printk::console_mode_note_user_line(tid as u64, true);
             crate::yarm_log_always!("USER_LOG tid={} msg={}", tid, msg);
             crate::kernel::printk::console_mode_note_user_line(tid as u64, false);
-            // Stage 199A2D2C2B2: terminal cross-CPU request-OK marker, gated on observing the resumed
-            // CPU-1 server's X86_AP_RECV_V2_CONTINUED marker here (the off-lock DebugLog path).
+            #[cfg(feature = "nr6-settle-witness")] // VR1-F2: the probe's role declarations
+            crate::kernel::nr6_settle_witness::observe_user_marker(tid as u64, msg);
+            // Stage 199A2D2C2B2: cross-CPU request-OK marker, on the CPU-1 server's resumed marker.
             crate::kernel::boot::maybe_emit_ipccall_direct_smp_request_ok(msg);
             // QEMU-SMP1-ACCEPTANCE §4: the request oracle's transaction record.
             crate::kernel::boot::observe_smp_request_user_marker(msg, tid);
-            // Stage 199A2D2C2C: terminal cross-CPU reply-OK marker, gated on observing the resumed
-            // CPU-0 client's X86_BSP_REPLY_USER_VALIDATED marker here (the off-lock DebugLog path).
+            // Stage 199A2D2C2C: cross-CPU reply-OK marker, on the CPU-0 client's validated marker.
             crate::kernel::boot::maybe_emit_ipcreply_direct_smp_reply_ok(msg);
             // QEMU-SMP1 §4: the reply profile's state-derived progress summary.
             crate::kernel::boot::maybe_emit_smp1_reply_progress_summary(msg);

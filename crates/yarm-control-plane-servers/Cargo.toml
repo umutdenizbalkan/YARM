@@ -128,9 +128,10 @@ vfs-ring-nc-lost-wake = []
 vfs-ring-nc-drop-cqe = []
 vfs-ring-nc-dup-cqe = []
 vfs-ring-nc-bell-per-op = []
-# VR1-F2 — kernel features (see the root manifest), accepted and inert here so one feature list
-# builds every image.
-nr6-settle-witness = []
+# VR1-F2 — kernel features (see the root manifest), accepted here so one feature list builds every
+# image. `nr6-settle-witness` also drives init's paired callers (`vfs_perf_witness::settle_pair`),
+# whose client role lives in the fs servers.
+nr6-settle-witness = ["yarm-fs-servers/nr6-settle-witness"]
 nc-nr6-waiter-refuse = []
 nc-nr6-settle-unrelated = []
 nc-f3-direct-unclaimed = []

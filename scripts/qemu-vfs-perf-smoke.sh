@@ -123,8 +123,9 @@ case "$PROFILE" in
   # its control with the pre-repair refusal (`nc-nr6-waiter-refuse`), which must fail SETTLE.
   sync-settle)    FEATURES=vfs-perf-witness,nr6-settle-witness; TRACE=off; EXPECT_RULE= ;;
   nc-sync-settle-refuse) FEATURES=vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse; TRACE=off; EXPECT_RULE=SETTLE ;;
-  # Its second control: the claimed-receiver probe's hold is offered another call's settlement
-  # before the paired caller runs (`nc-nr6-settle-unrelated`); the probe and SETTLE must fail.
+  # Its second control: the claimed-receiver probe's held claim is offered another call's
+  # settlement and the paired caller is withheld (`nc-nr6-settle-unrelated`). The hold must stay
+  # armed to its bound; only that signature fails SETTLE (anything else fails CONTROL: not detected).
   nc-sync-settle-unrelated) FEATURES=vfs-perf-witness,nr6-settle-witness,nc-nr6-settle-unrelated; TRACE=off; EXPECT_RULE=SETTLE ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
@@ -269,6 +270,12 @@ fi
 others=$(grep '^\[fail\] ' "$LOGDIR/grade-perf.txt" | grep -v "^\[fail\] $EXPECT_RULE:" | wc -l)
 if [[ "$EXPECT_RULE" == PROGRESS ]] && (( others > 0 )); then
   echo "$SEAL result=fail control_detected=0 rule=$EXPECT_RULE other_failures=$others grade_rc=$rc"
+  exit 1
+fi
+# A control whose own mechanism did not run is never a detection: the grader says so with CONTROL
+# (VR1-F2: the unrelated-settlement control's probe must pair and hold before its signature counts).
+if grep -q '^\[fail\] CONTROL:' "$LOGDIR/grade-perf.txt"; then
+  echo "$SEAL result=fail control_detected=0 rule=$EXPECT_RULE control_not_run=1 grade_rc=$rc"
   exit 1
 fi
 if (( rc != 0 )) && grep -q "^\[fail\] $EXPECT_RULE:" "$LOGDIR/grade-perf.txt"; then

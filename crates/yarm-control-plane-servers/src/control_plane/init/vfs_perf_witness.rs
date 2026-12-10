@@ -973,6 +973,9 @@ pub(super) fn run(
         );
         return b.fails == 0;
     }
+    // VR1-F2: the claimed-receiver witness's paired callers, before any phase.
+    #[cfg(feature = "nr6-settle-witness")]
+    b.settle_pair();
     // PERF1's phases first and unchanged (STATX, READ; one client, then all), then VFS-SESSION1's
     // OPEN/CLOSE (one, then all) and the bracket calibration (one client).
     for round in 0..ROUNDS {
@@ -1024,3 +1027,74 @@ pub(super) fn run(
     );
     b.fails == 0
 }
+
+/// VR1-F2 (`nr6-settle-witness`): the claimed-receiver probe's two callers. Client 0 is the
+/// `first` role, on CPU 0 like every benchmark client. Client 1 declares itself the `second`'s
+/// parent and calls through one thread, which the witness kernel homes on CPU 1. Both start
+/// calling VFS at one instant (`yarm_fs_servers::ramfs::perf_witness::settle_pair`). Init
+/// records what each caller counted; the kernel's `NR6_SETTLE_*` lines carry the probe's own
+/// operation, and the grader ties the two together.
+#[cfg(feature = "nr6-settle-witness")]
+impl Bench {
+    fn settle_pair(&mut self) {
+        use yarm_fs_servers::ramfs::perf_witness::settle_pair::{
+            FIRST_CALLS, ROLE_FIRST, ROLE_SECOND, SECOND_CALLS, VR1_OP_SETTLE_PAIR,
+        };
+        let ((t0, s0), (t1, s1)) = (self.clients[0], self.clients[1]);
+        let start_at = now_ns() + START_DELAY_NS * TIME_SCALE;
+        yarm_user_rt::user_log!(
+            "VR1_SETTLE_PAIR_BEGIN first_tid={} second_parent_tid={} first_calls={} second_calls={} start_at={}",
+            t0,
+            t1,
+            FIRST_CALLS,
+            SECOND_CALLS,
+            start_at
+        );
+        let sent1 = self.call(
+            s1,
+            VR1_OP_SETTLE_PAIR,
+            &[ROLE_SECOND, SECOND_CALLS, start_at],
+        );
+        let sent0 = self.call(s0, VR1_OP_SETTLE_PAIR, &[ROLE_FIRST, FIRST_CALLS, start_at]);
+        let mut out = [NONE8; 2];
+        self.collect_until(&[t0, t1], &mut out, now_ns() + SETTLE_PAIR_NS);
+        let f = out[0].unwrap_or([u64::MAX; 8]);
+        let s = out[1].unwrap_or([u64::MAX; 8]);
+        yarm_user_rt::user_log!(
+            "VR1_SETTLE_PAIR_FIRST tid={} role={} requests={} ok={} bad={} errs={} answered={}",
+            t0,
+            f[0],
+            f[1],
+            f[2],
+            f[3],
+            f[4],
+            out[0].is_some() as u8
+        );
+        yarm_user_rt::user_log!(
+            "VR1_SETTLE_PAIR_SECOND parent={} thread={} spawned={} role={} requests={} ok={} bad={} errs={} answered={}",
+            t1,
+            s[5],
+            s[6],
+            s[0],
+            s[1],
+            s[2],
+            s[3],
+            s[4],
+            out[1].is_some() as u8
+        );
+        let all = |w: &[u64; 8], role: u64, n: u64| w[..5] == [role, n, n, 0, 0];
+        self.check(
+            "settle_pair",
+            sent0
+                && sent1
+                && all(&f, ROLE_FIRST, FIRST_CALLS)
+                && all(&s, ROLE_SECOND, SECOND_CALLS)
+                && s[6] == 1,
+        );
+    }
+}
+
+/// VR1-F2: the bound on the paired callers' whole run (both call loops, the second's pairing
+/// attempts and the probe's holds).
+#[cfg(feature = "nr6-settle-witness")]
+const SETTLE_PAIR_NS: u64 = 10_000_000_000 * TIME_SCALE;

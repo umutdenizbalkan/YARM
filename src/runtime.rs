@@ -4370,9 +4370,9 @@ impl SharedKernel {
 
         // (3) rank 10, with the task lock released.
         self.apply_tid_allocation_delta_split(delta);
-
-        // (4) rank 1, last. A failed enqueue undoes the exact incarnation — the same repair the
-        //     broad path now performs, through the same owner.
+        // (4) rank 1, last: a failed enqueue undoes the exact incarnation, as the broad path does.
+        #[cfg(feature = "nr6-settle-witness")] // VR1-F2: the witness role thread's home, CPU 1
+        crate::kernel::nr6_settle_witness::place_thread(self, parent_tid, tid);
         match self.enqueue_task_split(cpu, tid) {
             Ok(_) => {
                 crate::yarm_log!(
