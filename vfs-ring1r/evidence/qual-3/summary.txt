@@ -68,3 +68,6 @@ H4_crate_driver_servers rc=0 secs=3 free=26G
 preserve after: H4_crate_driver_servers rc=0 pushed=1 head=2a97d7a
 === H4_crate_driver_servers_witness [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib --features storage-transport-witness (start 11:14:00)
 H4_crate_driver_servers_witness rc=0 secs=3 free=26G
+preserve after: H4_crate_driver_servers_witness rc=0 pushed=1 head=96c2f46
+=== H4_crate_control_plane [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-control-plane-servers --lib --no-fail-fast (start 11:14:05)
+H4_crate_control_plane rc=101 secs=6 free=26G
