@@ -276,3 +276,6 @@ P2_verbose_strict_smp2_aarch64 rc=0 secs=781 free=21G
 preserve after: P2_verbose_strict_smp2_aarch64 rc=0 pushed=1 head=755d772
 === T_settle_strict_smp2_aarch64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/T_settle_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-settle (start 15:02:51)
 T_settle_strict_smp2_aarch64 rc=0 secs=903 free=21G
+preserve after: T_settle_strict_smp2_aarch64 rc=0 pushed=1 head=a9f6a16
+=== N_nc-sync-settle-refuse_strict_smp2_aarch64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/N_nc-sync-settle-refuse_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-sync-settle-refuse (start 15:18:10)
+N_nc-sync-settle-refuse_strict_smp2_aarch64 rc=0 secs=898 free=21G
