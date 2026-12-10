@@ -104,3 +104,6 @@ H5_f3_receive_claim rc=0 secs=1 free=26G
 preserve after: H5_f3_receive_claim rc=0 pushed=1 head=31869bd
 === H5_settle_probe [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 nr6_settle_witness (start 11:15:30)
 H5_settle_probe rc=0 secs=1 free=26G
+preserve after: H5_settle_probe rc=0 pushed=1 head=1a439ab
+=== H6_ring_grader_self_test [f13cc7d4f784 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 11:15:33)
+H6_ring_grader_self_test rc=0 secs=0 free=26G
