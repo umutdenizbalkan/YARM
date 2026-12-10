@@ -58,11 +58,35 @@ Rules (each failure names its rule):
              VL1_PM_SPAWN_REFUSED_EXPECTED, and the five image-14 PM_ELF_ZC_FAIL lines the strict
              core smokes excuse (one grant_ro_malformed, three grant_ro_status, one
              spawn_from_mo_unsupported) with no other PM_ELF_ZC_FAIL.
+  PM_LATE    (VFS-RING1 recovery, tenth commit; scripts/lib/pm-late-reply.py, one rule on every
+             port) zero or one process-manager late reply to the supervisor's startup lifecycle
+             query, accepted only with its whole chain: the supervisor's query and timeout, the
+             kernel's single Timeout commit and the PM's pre-lock refusal of the same record index
+             and generation (no copies, wakes or mutations), the PM's settled-reply line and
+             PM_REPLY_REFUSED opcode=12. Its lines are then left out of this grader's own counts,
+             which stay exact; an incomplete chain, or a second one, fails.
 Exit status 0 = sealed, 1 = not sealed. --self-test checks the rules on synthetic boots.
 """
 import argparse
 import re
 import sys
+
+
+def _pm_late_reply():
+    """scripts/lib/pm-late-reply.py, the shared PM_LATE check, loaded by path (this grader runs
+    under `python3 -I`; no bytecode is written beside it)."""
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "pm-late-reply.py")
+    spec = importlib.util.spec_from_file_location("pm_late_reply", path)
+    mod = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = keep
+    return mod
+
 
 KV = re.compile(r"(\w+)=(\S+)")
 CHECKPOINTS = [
@@ -333,9 +357,14 @@ def grade(lines):
         fail("INJECTED", f"stale-reply refusals {len(stale)} (want 2), VFS refused replies {len(refused)} (want 1)")
     # VFS-SESSION1: each refused stale reply also ends a settled reply in the user runtime, which
     # logs it (the smoke excuses exactly this line): one per refusal, from the refused replier.
+    pm = _pm_late_reply().account(b.lines)
+    for why in pm["problems"]:
+        fail("PM_LATE", why)
+    facts["pm_late_reply"] = pm["report"]
     settled = sorted((u[0], kv(u[1]).get("attempts"), kv(u[1]).get("err"))
-                     for u in (user(l) for l in b.lines)
-                     if u and u[1].startswith("USER_RT_REPLY_SETTLED ") and kv(u[1]).get("ok") == "0")
+                     for i, u in ((i, user(l)) for i, l in enumerate(b.lines))
+                     if u and u[1].startswith("USER_RT_REPLY_SETTLED ") and kv(u[1]).get("ok") == "0"
+                     and i not in pm["lines"])
     repliers = sorted((kv(l[l.index("IPCREPLY_DIRECT_REFUSED_PRE_LOCK "):]).get("replier_tid"), "1",
                        "Some(InvalidCapability)") for l in stale)
     if settled != repliers:
@@ -534,6 +563,12 @@ def self_test():
         f, _ = grade(lines)
         if not any(x.startswith("INJECTED: failed settled replies") for x in f):
             print(f"[self-test] {name} failed settled reply did not fail INJECTED:", f)
+            ok = False
+    # PM_LATE: the shared cases, on this grader's synthetic boot.
+    for why, (extra, want_ok) in _pm_late_reply().variants().items():
+        f, _ = grade(clean[:1] + extra + clean[1:])
+        if (not f) != want_ok:
+            print(f"[self-test] PM_LATE {why}: {'failed' if f else 'passed'}:", f)
             ok = False
     print(f"[self-test] {'ok' if ok else 'FAIL'}")
     return 0 if ok else 1

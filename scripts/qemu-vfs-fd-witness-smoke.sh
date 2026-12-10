@@ -81,7 +81,8 @@ cp "$ROOTFS_INIT" "$LOGDIR/rootfs-init.bin" 2>/dev/null || true
 # Lines this witness produces on purpose, which the AArch64 core smoke's generic blocker scan would
 # flag: its one injected fault. VFS answers one OPENAT through a stale reply capability (the same
 # slot, the next generation); the kernel refuses that reply pre-lock and VFS logs the refusal.
-# grade-vfs-fd-witness.py requires each line exactly once. Nothing else is passed. In particular
+# grade-vfs-fd-witness.py requires each line exactly once. Nothing else is passed but the PM_LATE
+# lines below. In particular
 # D2_PUBLISH_RACE_UNWIND is graded, in every core smoke and in this witness's grader, by the one
 # checker (scripts/check-d2-publish-race.py, IPC-D2-RULE1, doc/AI_AGENT_RULES.md §14.3), never
 # excused: at SMP >= 2 the witness's second thread and fork child can run on another CPU than VFS
@@ -91,6 +92,13 @@ INJECTED='IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 rec
 # VFS-SESSION1: VFS replies through the user runtime's settled reply, which logs the same refused
 # reply once more (exactly once; the grader requires it from the refused replier).
 INJECTED+='|USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(InvalidCapability\)$'
+# VFS-RING1 recovery (tenth commit): the process manager's late reply to the supervisor's startup
+# lifecycle query, zero or one per boot on every port (every riscv64 boot measured: the query's
+# short bounded receive times out first). Its two runtime lines are excused here only because the
+# grader's PM_LATE rule (scripts/lib/pm-late-reply.py) accepts at most one, and only with its whole
+# chain tied by record index and generation; the kernel's pre-lock refusal of that settled record
+# is already excused by every core smoke.
+INJECTED+='|USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(WrongObject\)$|PM_REPLY_REFUSED opcode=12 err=WrongObject$'
 note "booting QEMU -smp $SMP"
 env \
   KERNEL_IMAGE="$DEST" \

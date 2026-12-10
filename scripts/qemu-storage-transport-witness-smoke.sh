@@ -89,6 +89,13 @@ INJECTED='USER_LOG tid=[0-9]+ msg=VIRTIO_BLK_REPLY_REFUSED opcode=0x213 reply_ca
 INJECTED+='|USER_LOG tid=[0-9]+ msg=BLKCACHE_REPLY_REFUSED opcode=14 reply_cap=[0-9]+ err=WrongObject$'
 INJECTED+='|USER_LOG tid=[0-9]+ msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(WrongObject\)$'
 INJECTED+='|IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=[0-9]+ record_generation=[0-9]+ replier_tid=[0-9]+ terminal=IdentityMismatch reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok$'
+# VFS-RING1 recovery (tenth commit): the process manager's late reply to the supervisor's startup
+# lifecycle query, zero or one per boot on every port (every riscv64 boot measured: the query's
+# short bounded receive times out first). Its settled-reply line is excused above, its refusal here, only because the
+# grader's PM_LATE rule (scripts/lib/pm-late-reply.py) accepts at most one, and only with its whole
+# chain tied by record index and generation; the kernel's pre-lock refusal of that settled record
+# is already excused by every core smoke.
+INJECTED+='|USER_LOG tid=[0-9]+ msg=PM_REPLY_REFUSED opcode=12 err=WrongObject$'
 INJECTED="${ST1_INJECTED_REGEX:-$INJECTED}"
 # The x86_64 and RISC-V core smokes have no terminal-marker stop (they run QEMU to TIMEOUT_SECS;
 # neither checks QEMU's exit status, which is reported only). Here a watcher stops this boot's QEMU

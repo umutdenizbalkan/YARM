@@ -40299,3 +40299,51 @@ accounts for.
 
 **Scope.** Only the W_st1 smoke and its grader change; no kernel, server or image change. W_st1
 is predeclared fresh on all three ports for qual-3, because its shared grader changed.
+
+
+### VFS-RING1 recovery — the process manager's late lifecycle reply, one shared accounting rule
+
+**Why.** At startup the supervisor asks the process manager for its own lifecycle record with a
+short bounded receive (SUP-L7G). On riscv64 the process manager answers after that deadline in
+every boot measured (all 19 riscv64 boots of qual-1 and qual-2; no x86_64 or aarch64 boot). The
+kernel ends the record with Timeout and refuses the late reply before taking any lock, with
+nothing copied, woken or changed. Before commit seven that reply was dropped silently. Commit
+seven settles it, so the user runtime now logs it as a failed settled reply, and the process
+manager logs `PM_REPLY_REFUSED opcode=12`. The kernel is right, but four graders count failed or
+refused replies across the whole boot: W_fd (FAILREPLY), W_life (INJECTED), the perf REFUSED rule
+and W_st1's COMPANION rule. On riscv64 the one extra line fails them, which is how qual-2d's
+W_life and W_fd failed.
+
+**The rule (PM_LATE).** One module, `scripts/lib/pm-late-reply.py`, is loaded by path by all four
+graders, and the rule is the same on every port. A boot may carry zero or one such late reply. It
+is accepted only when the whole chain is in the log. Each link is tied by record index and
+generation and by the TIDs the lines name, never by line order across CPUs; only each task's own
+lines are read in program order:
+
+- the supervisor's single lifecycle query, then its timeout (and no lifecycle record found);
+- the process manager received opcode 12 from that supervisor and logged its reply, then exactly
+  one settled-reply line of the exact refused form, then `PM_REPLY_REFUSED opcode=12
+  err=WrongObject`, the only such line in the boot;
+- the kernel's single Timeout commit of one record for that supervisor, and the pre-lock refusal
+  of the same index and generation by that process manager (`terminal=Settled reply_copies=0
+  caller_wakes=0 mutations=0`), with no other terminal for that record.
+
+The accepted chain's three lines are left out of the grader's own counts, which stay exact. An
+incomplete chain, a second refusal, another generation at the same index, a non-zero copy, wake
+or mutation count, or another opcode fails PM_LATE. With no `PM_REPLY_REFUSED`, nothing is
+accepted, so a stray settled-reply line still fails the grader's own count: a TID of 3 or a
+WrongObject line alone proves nothing. W_st1 still owes all five of its own companions. The four
+smokes excuse the two runtime lines from the AArch64 blocker scan, which is safe only because
+PM_LATE bounds them. The kernel's refusal of a settled record is already excused by every core
+smoke.
+
+**Checks.** The module's self-test covers a clean boot, a complete chain (other TIDs and records,
+and either order across CPUs), a wrong generation at the same index, each missing link, extra
+refusals, companions and Timeout commits, a terminal claim of the record, non-zero counts, another
+opcode, replier or caller, and a TID with WrongObject lines alone. Each grader's self-test runs
+the shared cases on its own synthetic boot. Replaying qual-2d's two failed riscv64 logs, the new
+graders accept the chain (record 0/1, supervisor 2, process manager 3) and grade both boots
+sealed; their qual-2d verdicts stay FAILED.
+
+**Scope.** Graders, one shared module and four smokes' blocker exclusions; no kernel, server or
+image change. Every grading path it touches is predeclared fresh on all three ports for qual-3.

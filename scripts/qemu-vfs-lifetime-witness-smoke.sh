@@ -90,6 +90,13 @@ INJECTED+='|VFS_CLIENT_REPLY_REFUSED reply_cap=[0-9]+ err=InvalidCapability$'
 INJECTED+='|USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(InvalidCapability\)$'
 INJECTED+='|PM_VFS_SPAWN_FAIL image_id=14 err=(Malformed|Unsupported)$'
 INJECTED+='|VL1_PM_SPAWN_REFUSED_EXPECTED image_id=14 err=(Malformed|Unsupported)$'
+# VFS-RING1 recovery (tenth commit): the process manager's late reply to the supervisor's startup
+# lifecycle query, zero or one per boot on every port (every riscv64 boot measured: the query's
+# short bounded receive times out first). Its two runtime lines are excused here only because the
+# grader's PM_LATE rule (scripts/lib/pm-late-reply.py) accepts at most one, and only with its whole
+# chain tied by record index and generation; the kernel's pre-lock refusal of that settled record
+# is already excused by every core smoke.
+INJECTED+='|USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some\(WrongObject\)$|PM_REPLY_REFUSED opcode=12 err=WrongObject$'
 # PM's loader-failure line for each of the five image-14 requests, which the strict x86_64 and
 # AArch64 core smokes otherwise forbid (Phase 3B); the grader's INJECTED rule requires exactly
 # these five and no other PM_ELF_ZC_FAIL.

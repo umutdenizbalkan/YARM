@@ -32,6 +32,13 @@ Rules (each failure names its rule):
              and the close of that handle; exactly one VFS_CLIENT_REPLY_REFUSED and one
              IPCREPLY_DIRECT_REFUSED_PRE_LOCK ... reason=reply_cap in the whole boot, and exactly
              one failed USER_RT_REPLY_SETTLED (attempts=1, InvalidCapability) from that replier.
+  PM_LATE    (VFS-RING1 recovery, tenth commit; scripts/lib/pm-late-reply.py, one rule on every
+             port) zero or one process-manager late reply to the supervisor's startup lifecycle
+             query, accepted only with its whole chain: the supervisor's query and timeout, the
+             kernel's single Timeout commit and the PM's pre-lock refusal of the same record index
+             and generation (no copies, wakes or mutations), the PM's settled-reply line and
+             PM_REPLY_REFUSED opcode=12. Its lines are then left out of this grader's own counts,
+             which stay exact; an incomplete chain, or a second one, fails.
   THREAD     the fd a second thread (tid T != init) opened (VFS_FD_OPEN tid=T) is read and
              closed by init's main thread (VFS_FD_CLOSE tid=init, same session) after
              VC1C_THREAD_EXIT; both reads were the right bytes.
@@ -68,6 +75,23 @@ def _d2_checker():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _pm_late_reply():
+    """scripts/lib/pm-late-reply.py, the shared PM_LATE check, loaded by path (this grader runs
+    under `python3 -I`; no bytecode is written beside it)."""
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "pm-late-reply.py")
+    spec = importlib.util.spec_from_file_location("pm_late_reply", path)
+    mod = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = keep
+    return mod
+
 
 LEN = 96
 WIDE = 1 << 32
@@ -302,7 +326,11 @@ def grade(log, core_rc, want_wide):
     # VFS-SESSION1: VFS replies through the user runtime's settled reply, which logs a reply that
     # failed (the smoke excuses exactly this line from the AArch64 blocker scan): exactly one, from
     # the replier the kernel refused.
-    settled = [x for x in tagged(log, "USER_RT_REPLY_SETTLED") if x.get("ok") == "0"]
+    pm = _pm_late_reply().account(log)
+    for why in pm["problems"]:
+        fail("PM_LATE", why)
+    facts["pm_late_reply"] = pm["report"]
+    settled = [x for x in tagged(log, "USER_RT_REPLY_SETTLED") if x.get("ok") == "0" and x["_at"] not in pm["lines"]]
     if [(x.get("attempts"), x.get("err"), x["_tid"]) for x in settled] != \
             [("1", "Some(InvalidCapability)", kref[0].get("replier_tid") if kref else None)]:
         fail("FAILREPLY", f"failed settled replies {[(x['_tid'], x.get('attempts'), x.get('err')) for x in settled]} "
@@ -539,6 +567,10 @@ def self_test():
     f, facts = grade(good + legal, 0, True)
     assert not f and facts["publish_race_unwinds"] == 2 and facts["races_recovered"] == 2, (f, facts)
     must_fail(good + [x for x in legal if "resolution=commit" not in x or "record_index=5 " not in x], "RACE")
+    # PM_LATE: the shared cases, on this grader's synthetic boot.
+    for why, (extra, ok) in _pm_late_reply().variants().items():
+        f, _ = grade(good[:1] + extra + good[1:], 0, True)
+        assert (not f) == ok, (why, f)
     print("VFS_FD_WITNESS_GRADER_SELF_TEST result=ok")
 
 

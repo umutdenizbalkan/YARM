@@ -60,6 +60,14 @@ runs init (client) -> blkcache -> the memory-backed block service. Rules:
             original block service, one from its replacement, one from the original blkcache. A
             refusal without a companion, a companion without a refusal (another TID, another
             operation, an extra one) or a failed settled reply of any other form fails.
+  PM_LATE   (VFS-RING1 recovery, tenth commit; scripts/lib/pm-late-reply.py, one rule on every
+            port) zero or one process-manager late reply to the supervisor's startup lifecycle
+            query, accepted only with its whole chain: the supervisor's query and timeout, the
+            kernel's single Timeout commit and the PM's pre-lock refusal of the same record index
+            and generation (no copies, wakes or mutations), the PM's settled-reply line and
+            PM_REPLY_REFUSED opcode=12. Its lines are then left out of this grader's own counts,
+            which stay exact; an incomplete chain, or a second one, fails.
+            Here: the witness still owes all five of its own companions (COMPANION).
   LEDGER    the kernel ledger at each checkpoint (the last ST1_LEDGER of init before its
             ST1_CHECKPOINT): warm holds exactly blkcache's staging object (one object, two pages);
             every steady step (cycles, inline, refusals, late, queue, partial) equals warm in
@@ -79,6 +87,23 @@ import argparse
 import re
 import sys
 
+
+def _pm_late_reply():
+    """scripts/lib/pm-late-reply.py, the shared PM_LATE check, loaded by path (this grader runs
+    under `python3 -I`; no bytecode is written beside it)."""
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "pm-late-reply.py")
+    spec = importlib.util.spec_from_file_location("pm_late_reply", path)
+    mod = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = keep
+    return mod
+
+
 STEADY = ["read_1", "write_1", "read_3", "write_3", "read_8", "write_8",
           "inline", "refusals", "late", "queue", "partial"]
 ORDER = ["warm"] + STEADY + ["backend_replaced", "cache_replaced", "owner_exit"]
@@ -91,8 +116,9 @@ REFUSALS = ("msg=VIRTIO_BLK_REPLY_REFUSED ", "msg=BLKCACHE_REPLY_REFUSED ")
 COMPANION_EXACT = "msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)"
 
 
-def grade_companions(lines, fail):
-    """COMPANION (see the module docs). Returns the pairs as (operation, tid) for the report."""
+def grade_companions(lines, fail, excused=frozenset()):
+    """COMPANION (see the module docs). Returns the pairs as (operation, tid) for the report.
+    `excused`: the line indices of an accepted PM_LATE chain, left out of the count."""
     spans = []
     for name, begin, end in ST1_OPS:
         b, _ = first(lines, begin)
@@ -105,7 +131,7 @@ def grade_companions(lines, fail):
     tid_of = lambda l: kv(l[l.index("USER_LOG "):]).get("tid") if "USER_LOG " in l else None
     comps = []
     for i, l in enumerate(lines):
-        if "msg=USER_RT_REPLY_SETTLED " in l and " ok=0 " in l + " ":
+        if "msg=USER_RT_REPLY_SETTLED " in l and " ok=0 " in l + " " and i not in excused:
             if not l.rstrip().endswith(COMPANION_EXACT):
                 fail("COMPANION", f"a failed settled reply of another form: {l.strip()[:120]}")
             comps.append(i)
@@ -325,7 +351,10 @@ def grade(text, core_rc):
                          f"(want one by {bc1} of the owner's call record {sorted(child_recs)})")
     if not [l for l in lines if "PM_ST1_REAP_EXITED_CHILD" in l and "status=0" in l]:
         fail("OWNER", "PM did not reap the child")
-    pairs = grade_companions(lines, fail)
+    pm = _pm_late_reply().account(lines)
+    for why in pm["problems"]:
+        fail("PM_LATE", why)
+    pairs = grade_companions(lines, fail, pm["lines"])
     want = sorted([("late", vb1), ("queue", vb1), ("backend_replace", vb1), ("owner_exit", vb2),
                    ("owner_exit", bc1)], key=str)
     if sorted(pairs, key=str) != want:
@@ -579,6 +608,15 @@ def self_test():
     lines[j] = lines[j].replace("occupied=10", "occupied=11")
     assert "occupied=11" in lines[j]
     assert "LEDGER" in {r for r, _ in grade("\n".join(lines), 0)}
+    # PM_LATE: the shared cases, on this grader's boot; the witness's five companions stay owed.
+    head, *rest = good.splitlines()
+    for why, (extra, want_ok) in _pm_late_reply().variants().items():
+        got = {r for r, _ in grade("\n".join([head] + extra + rest), 0)}
+        assert (not got) == want_ok and (want_ok or "PM_LATE" in got), (why, got)
+    chain = _pm_late_reply().variants()["a complete chain"][0]
+    k = next(n for n, l in enumerate(rest) if l == f"USER_LOG tid=9 {comp}")
+    got = {r for r, _ in grade("\n".join([head] + chain + rest[:k] + rest[k + 1:]), 0)}
+    assert got == {"COMPANION"}, got
     print("[self-test] ok")
 
 

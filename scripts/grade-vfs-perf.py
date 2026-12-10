@@ -84,6 +84,13 @@ from before the witness):
            replies are refused too.
            The AArch64 core smoke's blocker scan flags these (WrongObject, InvalidCapability); the
            smoke excuses exactly these four line forms, and this rule is what bounds them.
+  PM_LATE  (VFS-RING1 recovery, tenth commit; scripts/lib/pm-late-reply.py, one rule on every
+           port) zero or one process-manager late reply to the supervisor's startup lifecycle
+           query, accepted only with its whole chain: the supervisor's query and timeout, the
+           kernel's single Timeout commit and the PM's pre-lock refusal of the same record index
+           and generation (no copies, wakes or mutations), the PM's settled-reply line and
+           PM_REPLY_REFUSED opcode=12. Its lines are then left out of this grader's own counts,
+           which stay exact; an incomplete chain, or a second one, fails.
 
 Output: per kind and concurrency, operations/s, bytes/s, p50/p99 latency and the sample count;
 per completed operation, VFS's NR 15 calls and IPC legs; the blocking repetitions.
@@ -94,6 +101,23 @@ import argparse
 import json
 import re
 import sys
+
+
+def _pm_late_reply():
+    """scripts/lib/pm-late-reply.py, the shared PM_LATE check, loaded by path (this grader runs
+    under `python3 -I`; no bytecode is written beside it)."""
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "pm-late-reply.py")
+    spec = importlib.util.spec_from_file_location("pm_late_reply", path)
+    mod = importlib.util.module_from_spec(spec)
+    keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = keep
+    return mod
+
 
 BASE_WORKLOAD = dict(clients=3, rounds=3, warmup=16, samples=128, read_len=64, file_len=9216,
                      block_reps=3, hold_ns=300000000, start_delay_ns=20000000)
@@ -667,8 +691,13 @@ ABANDON_SENT = 7
 
 
 def grade_refused(b, fail, out):
-    """REFUSED (see the rule list at the top)."""
-    settled = [(t, f) for _, t, g, f in b.user if g == "USER_RT_REPLY_SETTLED" and f.get("ok") == "0"]
+    """REFUSED (see the rule list at the top), with PM_LATE."""
+    pm = _pm_late_reply().account(b.lines)
+    for why in pm["problems"]:
+        fail("PM_LATE", why)
+    out["pm_late_reply"] = pm["report"]
+    settled = [(t, f) for i, t, g, f in b.user
+               if g == "USER_RT_REPLY_SETTLED" and f.get("ok") == "0" and i not in pm["lines"]]
     refused = [(t, f) for _, t, g, f in b.user if g == "VFS_CLIENT_REPLY_REFUSED"]
     stray = [(t, f.get("err")) for t, f in settled if t not in b.vfs_tids or f.get("err") != "Some(WrongObject)"]
     stray += [(t, f.get("err")) for t, f in refused if t not in b.vfs_tids or f.get("err") != "WrongObject"]
@@ -1375,6 +1404,12 @@ def self_test():
                   for x in lanes_ok], 0, "off", None, "any", "lanes")
     assert {r for r, _ in f} == {"REFUSED"}, f
     n += 1
+    # PM_LATE: the shared cases, on this grader's lanes boot (the counts above stay exact).
+    for why, (extra, want_ok) in _pm_late_reply().variants().items():
+        f, out_p = grade(lanes_ok[:1] + extra + lanes_ok[1:], 0, "off", None, "any", "lanes")
+        assert (not f) == want_ok and (want_ok or {"PM_LATE", "REFUSED"} <= {r for r, _ in f}), (why, f)
+        assert not want_ok or out_p["refused"] == out_r["refused"], (why, out_p.get("refused"))
+        n += 1
     # Not graded under the synchronous-router control (quiet image; backends' replies refused too).
     sync_extra = synthetic("off", progress="sync") + [
         "USER_LOG tid=10006 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)"]
