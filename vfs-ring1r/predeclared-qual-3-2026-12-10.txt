@@ -1,0 +1,152 @@
+VFS-RING1 RECOVERY — qual-3 PREDECLARATION
+Written 2026-12-10, before any qual-3 step runs.
+
+Context
+  qual-2 (candidate C2 = 058bcbc7, scripts/vr1r_qual2.sh) FAILED on:
+  - T_settle_strict_smp2_aarch64 and the readings that depend on it (D_settle_abandon_aarch64): the
+    claimed-receiver witness's hold could be released by an unrelated settlement
+    (evidence/qual-2b/dispositions/T_settle-aarch64-DISPOSITION.txt);
+  - W_st1_strict_smp2_aarch64: the storage witness smoke did not account for the WrongObject
+    refusal companions (evidence/qual-2b/dispositions/W_st1-aarch64-DISPOSITION.txt);
+  - W_life_strict_smp2_riscv64 and W_fd_strict_smp2_riscv64 (qual-2d): a PM late reply to the
+    supervisor's startup lifecycle query (evidence/qual-2d/DISPOSITION.txt).
+  Every qual-2-family verdict stays as recorded (qual-2, qual-2b, qual-2c, qual-2d). The pre-qual-3
+  to pre-qual-3e development boots keep their failed or no-verdict dispositions, including the
+  16e4fd9 failed boot (pre-qual-3). dev stays at ecdc4ed9 until qual-3 passes.
+
+Candidate C3 = f13cc7d4f7845babdfe961bd59cfbc7e55850f0e (wip/vfs-ring1r).
+  Chain from C2: 058bcbc (7) -> 16e4fd9 (8) -> 25dd4f0 (9) -> 638165e (10) -> 3047408 (11)
+  -> 9fd2b7c (12) -> 729a566 (13) -> c71f2d5 (14) -> f13cc7d (15).
+  - 8, 11-15: the claimed-receiver witness (kernel module nr6_settle_witness, feature
+    nr6-settle-witness; its control nc-nr6-settle-unrelated; the witness image's two role
+    callers, settle_pair; the perf-smoke profile nc-sync-settle-unrelated; grade-vfs-perf.py SETTLE).
+  - 9: the storage witness's refusal companions (qemu-storage-transport-witness-smoke.sh,
+    grade-storage-transport-witness.py).
+  - 10: the shared PM late-reply accounting (scripts/lib/pm-late-reply.py) used by W_fd, W_life,
+    the perf grader's REFUSED rule and W_st1.
+  `git diff --name-only 058bcbc f13cc7d` is exactly these 22 files:
+    Cargo.toml
+    crates/yarm-control-plane-servers/Cargo.toml
+    crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs
+    crates/yarm-driver-servers/Cargo.toml
+    crates/yarm-fs-servers/Cargo.toml
+    crates/yarm-fs-servers/src/fs/ramfs/{perf_witness,settle_pair}.rs
+    doc/KERNEL_UNLOCKING.md
+    scripts/{grade-storage-transport-witness,grade-vfs-fd-witness,grade-vfs-lifetime-witness,grade-vfs-perf}.py
+    scripts/lib/pm-late-reply.py
+    scripts/{qemu-storage-transport-witness-smoke,qemu-vfs-fd-witness-smoke,qemu-vfs-lifetime-witness-smoke,qemu-vfs-perf-smoke}.sh
+    src/kernel/{ipccall_direct_txn,mod,nr6_settle_witness,syscall_split}.rs
+    src/runtime.rs
+  Every production source edit is feature-gated and line-count-neutral (panic locations embed
+  file:line). Images built without the witness features are expected to be byte-identical; phase B
+  measures it.
+
+Pre-qual evidence (development runs, already recorded; not graded again here)
+  - evidence/pre-qual-3, 3b, 3c, 3d, 3e: the witness boots of commits 8 and 11-14 on strict SMP2
+    AArch64, each failed or without verdict, with its cause and the fix that followed.
+  - evidence/pre-qual-3f (f13cc7d = C3): sync-settle PASSED, showing the matched pair (claim, the
+    second's production receiver_not_claimable settlement, both records completed once), and the
+    control nc-sync-settle-unrelated PASSED by detection (the unrelated settlement left the hold
+    armed to its bound).
+  - Each commit's hosted checks (fmt, the probe's tests, feature checks, the perf grader's
+    self-test and log replays, the full hosted lib, integration tests, AArch64 builds).
+
+Phase A — hosted steps and gates, fresh
+  Runner: scripts/vr1r_qual3.sh, RUN=qual-3, C=C3. It is vr1r_qual2.sh with five listed changes
+  (two hosted steps, two widened checks, one live control step); the diff is published as
+  evidence/qual-3/RUNNER.diff.
+  SELECT = the 54 hosted and gate step names in evidence/qual-3/SELECT-phase-A.txt (qual-2's 52
+  plus H5_settle_probe and H6_pm_late_self_test).
+  Verdicts: as qual-2's predeclaration for every step it names, with these additions:
+  - H5_settle_probe: rc=0, 11 passed.
+  - H6_pm_late_self_test: rc=0.
+  - H6_perf_grader_self_test: rc=0 ("self-test ok (164 cases)").
+  - H4_check_control_plane_features: rc=0, including vfs-perf-witness,nr6-settle-witness,
+    nc-nr6-settle-unrelated.
+  - G8_shell_syntax: rc=0, including the storage witness smoke.
+  - H4_crate_control_plane: rc!=0 with exactly the two inherited failures, as in qual-2.
+
+Phase B — the carry-forward comparison (builds only; nothing boots)
+  scripts/vr1r_image_compare.sh at C=C3, once per reference run, against the run that holds each
+  step's C2 verdict:
+    REF=qual-2   ARCHS=x86_64          OUT=evidence/qual-3/compare-qual-2
+    REF=qual-2b  ARCHS="x86_64 aarch64" OUT=evidence/qual-3/compare-qual-2b
+    REF=qual-2c  ARCHS=riscv64         OUT=evidence/qual-3/compare-qual-2c
+  Published: each compare.tsv, compare.log and the build logs.
+
+  A reference live step (step, port) is CARRIED FORWARD only when all of these hold:
+  (a) it completed and passed its predeclared verdict in its reference run;
+  (b) its compare.tsv row says IDENTICAL: kernel and initramfs SHA-256 rebuilt at C3 equal the
+      hashes the step recorded, and its bound feature set equals the one its script passes;
+  (c) its grading is unchanged: no file its command runs (its smoke, the core smoke, every grader
+      and checker they call) is in the diff above; its command line in vr1r_qual3.sh is textually
+      the reference runner's; container, QEMU and toolchain are as recorded.
+  Groups carry only whole, per port: B_core + S_core + S_core_identity.
+  Known now from the diff, whatever (b) says, these are FRESH on all three ports:
+  - every perf-smoke step (qemu-vfs-perf-smoke.sh and grade-vfs-perf.py change): R1_quiet,
+    R2_verbose, R3_quiet, the four N_nc-ring-*, P1_quiet, P2_verbose, T_settle,
+    N_nc-sync-settle-refuse, N_nc-sync-settle-unrelated, and the readings D_settle_abandon and L_*;
+  - W_st1, W_life, W_fd (their smokes or graders change).
+  The only possible carries: B_core + S_core + S_core_identity on x86_64 (qual-2) and aarch64
+  (qual-2b); W_1b on x86_64 and aarch64 (qual-2b) and riscv64 (qual-2c). The core and mount
+  smokes and their graders (grade-vfs-mount-witness.py, grade-vfs-correct-witness.py,
+  check-d2-publish-race.py, check-aarch64-boot-completion.py, riscv64-workload-obligations.py)
+  are unchanged. The storage grader is only named in the core smokes' comments, never run by them.
+  riscv64's core group is FRESH: qual-2b's S_core riscv64 was interrupted.
+  The carried and fresh lists go into evidence/qual-3/CARRY.txt, an addendum to this file pushed
+  before phase C.
+
+Phase C — fresh live steps
+  vr1r_qual3.sh with RUN=qual-3, C=C3, SKIP_HOSTED=1, SELECT = the fresh list from CARRY.txt
+  (whole groups), one step at a time.
+  Verdicts: qual-2's live verdicts, with the graders at C3, and in particular:
+  - T_settle_strict_smp2_<arch> (sync-settle): VFS_PERF_SMOKE result=ok. Its SETTLE rule requires
+    the caught blocking hold settled found=receiver_blocked, and the claimed-receiver probe's one
+    matched operation:
+    * the roles bound once from client 0 (first) and client 1 (second's parent);
+    * the second's thread homed on CPU 1;
+    * one pairing in the direct lane with the first on CPU 0 and the second last seen on CPU 1 at
+      the same VFS endpoint, after any logged undone attempts;
+    * one hold at a genuine receive claim, released result=matched by the second's own settlement
+      found=receiver_not_claimable, with every other settlement during the hold left it armed;
+    * the second's production IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable
+      outcome=enqueued, and its publication of the release's record;
+    * both calls' records published once and completed exactly once;
+    * both callers' counts complete (256 and 64 answered correctly);
+    * no refusal.
+    A timeout, exhausted pairing attempts, a mismatched second call, a cut-off witness line or a
+    boot that never paired fails it.
+  - N_nc-sync-settle-refuse_strict_smp2_<arch>: rc=0 by detection, as in qual-2.
+  - N_nc-sync-settle-unrelated_strict_smp2_<arch>: rc=0 by detection: the smoke's EXPECT_RULE is
+    SETTLE, and the boot must fail SETTLE alone on the control's signature (the same paired, held
+    operation; exactly one unrelated settlement, the first's, on the paired endpoint, logged
+    hold=armed; the hold ending result=timeout found=none at its bound; the second, if it called,
+    withheld result=aborted). Any other failure is CONTROL (not run), not detection.
+  - W_st1_strict_smp2_<arch>: STORAGE_TRANSPORT_GRADE result=ok, including COMPANION (one
+    USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject) for each validated refusal) and the
+    shared PM_LATE accounting.
+  - W_fd and W_life on every port: their graders' result=ok, with the shared PM_LATE accounting (zero
+    or one PM late reply, accepted only with the full chain on the same record index and
+    generation).
+  - P2_verbose_strict_smp2_riscv64 and W_fd_strict_smp2_riscv64: fresh strict RISC-V
+    sync-verbose and fd verdicts, required to pass.
+  - P1/P2: the three-client request counts, offsets, bytes and closes as their grader checks them.
+  Readings, not verdicts: the probe's lines (pairing attempts, waits, spins), both records and
+  their reply commits, D_settle_abandon and L_* as in qual-2, and the REFUSED and PM_LATE counts.
+
+Pass and delivery
+  qual-3 PASSES only if all of these hold:
+  - phase A holds;
+  - every live (step, port) of the matrix is carried or passes fresh;
+  - in particular, all of these pass, fresh: T_settle with both controls on all three ports;
+    W_st1, W_life and W_fd on all three ports; P2_verbose and W_fd on riscv64.
+  If it passes:
+  1. The record (docs only) on wip/vfs-ring1r.
+  2. The evidence completed.
+  3. A fresh remote-head and ancestry check.
+  4. dev fast-forwarded from ecdc4ed9.
+  Anything else: stop, report with dispositions; dev stays at ecdc4ed9.
+  Nothing is rerun in place; a rerun is a new named run with its own predeclaration. Every
+  finished step is preserved on the evidence branch as it finishes. While a step runs, nothing
+  else runs on the host but log reading and text edits, and a background watcher stays armed for
+  the whole run.

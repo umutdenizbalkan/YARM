@@ -1,0 +1,73 @@
+VFS-RING1 recovery pre-qual-3f — the claimed-receiver witness of commit fifteen (f13cc7d = C3), strict SMP2 AArch64
+=================================================================================================================
+
+What ran (a development run before qual-3, not a qualification step), from a clean worktree
+detached at f13cc7d4f7845babdfe961bd59cfbc7e55850f0e:
+
+  sync-settle_strict_smp2_aarch64               rc=0  916 s   VFS_PERF_SMOKE result=ok
+  nc-sync-settle-unrelated_strict_smp2_aarch64  rc=0  921 s   result=ok control_detected=1 rule=SETTLE
+
+Verdicts: both PASSED. These are development results; qual-3 grades the witness fresh on all
+three ports.
+
+1. sync-settle PASSED (VFS_PERF_GRADE result=ok failures=0). The matched pair, from the log:
+   Roles and placement, verified before the probe armed:
+     NR6_SETTLE_ROLE_BOUND role=second_parent tid=10013 result=ok
+     NR6_SETTLE_PLACE role=second parent=10013 tid=10015 home=1 result=ok
+     NR6_SETTLE_ROLE_BOUND role=first tid=10012 result=ok
+   One unpaired check before the pairing ("phase=wait ... reason=receiver_busy"), then:
+     NR6_SETTLE_PROBE phase=paired lane=direct endpoint=10 first=10012 first_cpu=0 second=10015
+       second_cpu=1 second_endpoint=10 receiver=10002 attempt=1
+     NR6_SETTLE_PROBE phase=held site=direct endpoint=10 first=10012 second=10015 receiver=10002
+     NR6_SETTLE_PROBE phase=arrived lane=direct endpoint=10 second=10015 cpu=1 attempt=1 result=released
+     NR6_SETTLE_PROBE phase=queued endpoint=10 second=10015 cpu=1
+     IPCCALL_QUEUED_SPLIT_SETTLED tid=10015 endpoint=10 found=receiver_not_claimable outcome=enqueued
+       woken=0 result=ok
+     IPCCALL_QUEUED_SPLIT_OK tid=10015 endpoint=10 ... record_index=2 record_generation=31 ... result=ok
+     NR6_SETTLE_PROBE phase=released site=direct endpoint=10 first=10012 second=10015 receiver=10002
+       found=receiver_not_claimable result=matched
+     NR6_SETTLE_PROBE phase=release_detail record_index=2 record_generation=31 spins=75672
+       unrelated_seen=0 unrelated_tid=0 unrelated_endpoint=0
+   * The first delivery held a genuine receive claim: the first held right after its direct
+     lane's claim of VFS's blocked receive (site=direct), before VFS's waiter record was cleared.
+   * The identified second call took the production NR 6 path: it found no acknowledgement and
+     the receiver claimed, and the production settlement reported found=receiver_not_claimable.
+     The release names the second (10015) and its record (2, 31), which the second's own
+     settlement and publication carry.
+   * Exactly once: the first's call is direct record (3, 2), published after the release
+     (IPCCALL_DIRECT_SPLIT_OK caller_tid=10012 ... record_index=3 record_generation=2). Records
+     (3, 2) and (2, 31) are each published once and each completed by one
+     IPCREPLY_DIRECT_TERMINAL_CLAIM ... terminal=Reply resolution=commit settled=1.
+   * Both callers completed every call: VR1_SETTLE_PAIR_FIRST 256/256, VR1_SETTLE_PAIR_SECOND
+     64/64 (thread=10015).
+   * No unrelated settlement occurred during the hold. No witness line reached the console's
+     192-byte limit.
+
+2. nc-sync-settle-unrelated PASSED by detection (the control ran and failed SETTLE alone):
+     [fail] SETTLE: probe (control): one unrelated settlement left the hold armed and the hold
+            ended at its bound (result=timeout): the paired caller's never came
+   Its probe lines:
+     phase=paired ... first=10012 first_cpu=0 second=10015 second_cpu=1 second_endpoint=10 ... attempt=1
+     phase=held site=direct endpoint=10 first=10012 second=10015 receiver=10002
+     phase=unrelated endpoint=10 tid=10012 found=receiver_not_claimable n=1 hold=armed
+     phase=arrived lane=direct endpoint=10 second=10015 cpu=1 attempt=1 result=aborted
+     phase=released site=direct ... found=none result=timeout
+     phase=release_detail record_index=0 record_generation=0 spins=400000000 unrelated_seen=1
+       unrelated_tid=10012 unrelated_endpoint=10
+   The control offers the hold one unrelated settlement (the first's own identity, the paired
+   endpoint, the state the second would report). It left the hold armed. The second was withheld
+   at its entry, and the hold ended only at its bound. Both callers still completed every call
+   (256/256, 64/64).
+
+Erratum (kept from pre-qual-3): the old global settlement counter could not prove which call
+released a hold. No historical hold is attributed to an individual call except where its own
+log lines establish the link.
+
+Host note: this was a development run. While the boots ran (10:29:28Z to 11:00:05Z), only log
+reading and text edits ran on the host.
+
+Images (sha256.txt in each directory):
+  sync-settle:              kernel 418d75bd…  initramfs da075298… (the initramfs of pre-qual-3e:
+                            commit fifteen changed only the kernel)
+  nc-sync-settle-unrelated: kernel 1e01fe87…  initramfs a325332d…
+Boot logs are gzip -n compressed. Each boot.log's sha256 is in its directory's sha256.txt.

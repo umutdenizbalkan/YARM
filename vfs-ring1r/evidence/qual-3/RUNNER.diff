@@ -1,0 +1,60 @@
+--- scripts/vr1r_qual2.sh	2026-12-09 18:23:42.220072159 +0000
++++ scripts/vr1r_qual3.sh	2026-12-10 10:47:49.085742968 +0000
+@@ -1,4 +1,12 @@
+ #!/usr/bin/env bash
++# VFS-RING1 RECOVERY qual-3 runner: vr1r_qual2.sh (qual-2's runner) with these changes, nothing else:
++# (1) H5_settle_probe, the claimed-receiver probe's hosted tests (kernel::nr6_settle_witness);
++# (2) H6_pm_late_self_test, the shared PM_LATE module's self-test (scripts/lib/pm-late-reply.py);
++# (3) H4_check_control_plane_features also checks vfs-perf-witness,nr6-settle-witness,nc-nr6-settle-unrelated;
++# (4) G8_shell_syntax also checks the storage witness smoke;
++# (5) the live step N_nc-sync-settle-unrelated_strict_smp2_<arch> (perf-smoke profile
++#     nc-sync-settle-unrelated, TIMEOUT_SECS=$TS) right after N_nc-sync-settle-refuse.
++# Every other step command is byte-identical to qual-2's. qual-2's header follows.
+ # VFS-RING1 RECOVERY qual-2 runner: vr1r_qual.sh (qual-1's runner) with these changes, nothing else:
+ # (1) SELECT: when set, only the steps named in it run (phase A: the hosted steps and gates; phase
+ # C: the live steps that need a fresh verdict); (2) H5_lock_census, the focused hand-rolled-lock
+@@ -114,7 +122,7 @@
+ step H4_crate_driver_servers $CT -p yarm-driver-servers --lib
+ step H4_crate_driver_servers_witness $CT -p yarm-driver-servers --lib --features storage-transport-witness
+ step H4_crate_control_plane $CT -p yarm-control-plane-servers --lib --no-fail-fast
+-step H4_check_control_plane_features bash -c 'for f in "" vfs-request-trace vfs-perf-witness vfs-perf-witness,vfs-request-trace vfs-perf-witness,vfs-perf-nc-wrong-bytes vfs-perf-witness,vfs-nc-sync-router vfs-perf-witness,vfs-session-nc-relay vfs-perf-witness,vfs-session-nc-wrong-bytes vfs-perf-witness,vfs-ring-witness vfs-perf-witness,vfs-ring-witness,vfs-ring-nc-bell-per-op vfs-perf-witness,nr6-settle-witness vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse vfs-perf-witness,nr6-settle-witness,nc-f3-direct-unclaimed; do echo "features=[$f]"; env -u CARGO_TARGET_DIR cargo check -q -p yarm-control-plane-servers ${f:+--features $f} || exit 1; done'
++step H4_check_control_plane_features bash -c 'for f in "" vfs-request-trace vfs-perf-witness vfs-perf-witness,vfs-request-trace vfs-perf-witness,vfs-perf-nc-wrong-bytes vfs-perf-witness,vfs-nc-sync-router vfs-perf-witness,vfs-session-nc-relay vfs-perf-witness,vfs-session-nc-wrong-bytes vfs-perf-witness,vfs-ring-witness vfs-perf-witness,vfs-ring-witness,vfs-ring-nc-bell-per-op vfs-perf-witness,nr6-settle-witness vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse vfs-perf-witness,nr6-settle-witness,nc-f3-direct-unclaimed vfs-perf-witness,nr6-settle-witness,nc-nr6-settle-unrelated; do echo "features=[$f]"; env -u CARGO_TARGET_DIR cargo check -q -p yarm-control-plane-servers ${f:+--features $f} || exit 1; done'
+ step H5_test_vfs_perf_scope $CT --test vfs_perf_scope
+ step H5_test_console_quiet_scope $CT --test vs1_console_quiet_scope
+ step H5_test_riscv_census $CT --test riscv_split_census
+@@ -124,6 +132,8 @@
+ step H5_vs1_kernel_repairs $CT --lib -- --test-threads=1 vs1_k1 vs1_k2 cap_relinquish u3_ordinary_cap_sender_wake
+ step H5_vr1_f2_settlement $CT --lib -- --test-threads=1 vr1_f2_ u9_ipc_residual2 stage199gc4_reply_cap_delivery_policy stage199d_delivery_projection_differential
+ step H5_f3_receive_claim $CT --lib -- --test-threads=1 f3_ stage199a2b2d stage199gc4 u3_ordinary_cap_sender_wake
++# qual-3: the claimed-receiver probe's state machine (commits eight and eleven to fifteen)
++step H5_settle_probe $CT --lib -- --test-threads=1 nr6_settle_witness
+ step H6_ring_grader_self_test python3 -I scripts/grade-vfs-ring.py --self-test
+ step H6_perf_grader_self_test python3 -I scripts/grade-vfs-perf.py --self-test
+ step H6_perf_report_self_test python3 -I scripts/vfs-perf-report.py --self-test
+@@ -134,6 +144,8 @@
+ step H6_grader_self_test_fd python3 -I scripts/grade-vfs-fd-witness.py --self-test
+ step H6_grader_self_test_mount python3 -I scripts/grade-vfs-mount-witness.py --self-test
+ step H6_grader_self_test_correct python3 -I scripts/grade-vfs-correct-witness.py --self-test
++# qual-3: the shared PM_LATE accounting (tenth commit)
++step H6_pm_late_self_test python3 -I scripts/lib/pm-late-reply.py --self-test
+ step G1_contract_gate bash scripts/check-current-contracts.sh
+ step G2_doc_enforcement_abi bash scripts/check-contract-doc-enforcement.sh
+ step G3_proc_vfs_codec_freeze bash scripts/check-proc-vfs-codec-freeze.sh
+@@ -141,7 +153,7 @@
+ step G5_service_domain_ownership bash scripts/check-service-domain-ownership.sh
+ step G6_kernel_arch_boundary bash scripts/check-kernel-arch-boundary.sh
+ step G7_tid_allocation_policy bash scripts/check-tid-allocation-policy.sh
+-step G8_shell_syntax bash -c 'for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done'
++step G8_shell_syntax bash -c 'for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh scripts/qemu-storage-transport-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done'
+ fi
+ 
+ # ── live, strict SMP2, per architecture ──
+@@ -176,6 +188,8 @@
+   # no refusal) and its control with the pre-repair refusal (must fail SETTLE)
+   step T_settle_strict_smp2_$t $STRICT TIMEOUT_SECS=$TS LOGDIR=$O/T_settle_$t scripts/qemu-vfs-perf-smoke.sh $t 2 sync-settle
+   step N_nc-sync-settle-refuse_strict_smp2_$t $STRICT TIMEOUT_SECS=$TS LOGDIR=$O/N_nc-sync-settle-refuse_$t scripts/qemu-vfs-perf-smoke.sh $t 2 nc-sync-settle-refuse
++  # qual-3: the unrelated-settlement control (must fail SETTLE on its own signature, never CONTROL)
++  step N_nc-sync-settle-unrelated_strict_smp2_$t $STRICT TIMEOUT_SECS=$TS LOGDIR=$O/N_nc-sync-settle-unrelated_$t scripts/qemu-vfs-perf-smoke.sh $t 2 nc-sync-settle-unrelated
+   # reads only: the predeclared abandon-window check of the witness boot against its control
+   step D_settle_abandon_$t python3 -I $T/settle_abandon_check.py $O/T_settle_$t $O/N_nc-sync-settle-refuse_$t
+   # reads only: VFS's /ram lane placement and the settlement counts of the three verbose boots
