@@ -1,0 +1,19 @@
+[vfs-perf] building riscv64 artifacts with vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-lost-wake
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=25101 30s after VP1_SEAL at 2026-12-10T16:15:06Z
+[fail] SEAL: VP1_SEAL result=fail fails=6
+[fail] SEAL: VR1_END fails=6
+[fail] WAKE: point=1 rep=0: the entry was stranded (lost wake)
+[fail] WAKE: point=1 rep=0: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=0: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=0: the backend's re-read did not find the work
+[fail] WAKE: point=1 rep=1: the entry was stranded (lost wake)
+[fail] WAKE: point=1 rep=1: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=1: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=1: the backend's re-read did not find the work
+[fail] WAKE: point=1 rep=2: the entry was stranded (lost wake)
+[fail] WAKE: point=1 rep=2: the backend's re-read did not find the work
+[fail] WAKE: point=3 rep=2: the entry was stranded (lost wake)
+[fail] WAKE: point=3 rep=2: the backend's re-read did not find the work
+VFS_RING_GRADE arch=riscv64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-lost-wake result=fail failures=14 quiet=1 races=9 runs=36
+VFS_PERF_SMOKE arch=riscv64 smp=2 profile=nc-ring-lost-wake result=ok control_detected=1 rule=WAKE
