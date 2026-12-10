@@ -1,0 +1,1 @@
+SETTLE_ABANDON_CHECK result=fail 1 failure(s) outside the abandon witness, first: [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0 after 0 logged unpaired attempts; first-role calls that could not pair: {'receiver_
