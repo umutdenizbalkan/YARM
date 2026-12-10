@@ -5,3 +5,6 @@ W_fd_strict_smp2_x86_64 rc=0 secs=1835 free=32G
 preserve after: W_fd_strict_smp2_x86_64 rc=0 pushed=1 head=f8b9ce9
 === W_1b_strict_smp2_x86_64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2b/W_1b_x86_64 scripts/qemu-vfs-mount-witness-smoke.sh x86_64 2 wide (start 04:43:08)
 W_1b_strict_smp2_x86_64 rc=0 secs=1518 free=32G
+preserve after: W_1b_strict_smp2_x86_64 rc=0 pushed=1 head=70e3b83
+=== B_core_aarch64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-aarch64-artifacts.sh (start 05:08:31)
+B_core_aarch64 rc=0 secs=8 free=32G
