@@ -1,0 +1,21 @@
+VFS-RING1 recovery qual-3 — phase A grade (C3 = f13cc7d4f7845babdfe961bd59cfbc7e55850f0e)
+Run 2026-12-10T11:01:22Z to 11:16:27Z, vr1r_qual3.sh, SELECT = SELECT-phase-A.txt (54 steps).
+
+Verdict: PHASE A HOLDS. Every one of the 54 steps ran and meets its predeclared verdict.
+- Every step's rc equals qual-2's for the same step (52 steps), and the two new steps are rc=0:
+    H5_settle_probe: rc=0, 11 passed.
+    H6_pm_late_self_test: rc=0 ("pm-late-reply self-test ok").
+- H6_perf_grader_self_test: rc=0, "grade-vfs-perf self-test ok (164 cases)".
+- H4_check_control_plane_features: rc=0, 14 feature sets including
+  vfs-perf-witness,nr6-settle-witness,nc-nr6-settle-unrelated.
+- G8_shell_syntax: rc=0, including scripts/qemu-storage-transport-witness-smoke.sh.
+- H4_crate_control_plane: rc=101 with exactly the two inherited failures
+  (sup_l5b_crash_test_binary_and_staging_are_test_gated,
+  sup_l6b_runtime_handoff_markers_and_guardrails_are_wired), 289 passed.
+- Expected-fail controls, each detected as in qual-2 (same pass/fail counts and failing test names):
+    H4C_lost_wake 19 passed / 2 failed; H4C_drop_cqe 20/1; H4C_dup_cqe 20/1;
+    H2C_nc_waiter_refuse 3/6; H2C_nc_f3_direct_unclaimed 2/4.
+  The two H2C runs differ from qual-2 only in their "filtered out" count (11 more library tests
+  at C3: the probe's tests).
+- H5_lock_census 6, H4_user_rt_unwind 1, H4_user_rt_reply_settlement 6, H5_reply_scope 4 passed,
+  each as in qual-2. H1, H2, H3, the slot stresses, crate tests, self-tests and gates G1-G8: rc=0.
