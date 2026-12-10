@@ -6094,10 +6094,10 @@ impl SharedKernel {
             return Ok(());
         };
 
-        // VR1-F2 witness (`nr6-settle-witness`, default-off): a caller that saw this receive
-        // claimed settles before the record is cleared. No lock is held here.
+        // VR1-F2 witness (`nr6-settle-witness`, default-off): the probe's paired delivery holds
+        // its claim here until the paired caller has settled. No lock is held here.
         #[cfg(feature = "nr6-settle-witness")]
-        crate::kernel::nr6_settle_witness::before_waiter_clear(endpoint_idx);
+        crate::kernel::nr6_settle_witness::before_waiter_clear(endpoint_idx, cpu, waiter_tid);
 
         // (3) rank 3 — the central identity-keyed clear. Slot clearing, the direct-ack lease
         // release and the waiter-census unlink all remain owned by that one path; the slot is

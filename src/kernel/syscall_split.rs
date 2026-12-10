@@ -8095,14 +8095,14 @@ fn try_split_ipccall_queued_into_frame(
         return refuse(frame, SyscallError::Internal, "caller_cnode_missing");
     };
 
-    // (A) rank 3 read — which of the three arms this request belongs to.
-    //
-    // A parked recv-v2 receiver is the DELIVERY arm, not a decline: `ipc_send_routed` hands the
-    // message straight to it. U9-IPC-RESIDUAL1 declined here, which is how a receiver parking
-    // between the acknowledgement probe and this read sent an ordinary NR 6 to the broad path.
-    //
-    // VR1-F2: a delivery that loses its claim on the receive to another delivery (nothing
-    // consumed, every resource returned) continues below, on the queued path.
+    // (A) rank 3 read — which of the three arms this request belongs to. A parked recv-v2
+    // receiver is the DELIVERY arm, not a decline: `ipc_send_routed` hands the message straight
+    // to it (U9-IPC-RESIDUAL1 declined here, sending an ordinary NR 6 to the broad path). VR1-F2:
+    // a delivery that loses its claim on the receive to another delivery (nothing consumed,
+    // every resource returned) continues below, on the queued path. The witness's claimed-
+    // receiver probe pairs two callers of one endpoint here, before either reads the admission.
+    #[cfg(feature = "nr6-settle-witness")]
+    super::nr6_settle_witness::before_admission(shared, send_eidx, tid, cpu);
     if let EndpointSendAdmission::ReceiverWaiter(waiter) =
         shared.endpoint_send_admission_split_read(send_eidx)
         && shared.is_task_recv_v2_blocked_split_read(waiter.tid.0)
@@ -8125,7 +8125,8 @@ fn try_split_ipccall_queued_into_frame(
             Err(Nr6DeliveryClaimLost) => {}
         }
     }
-    // VR1-F2 witness (`nr6-settle-witness`, default-off): make the disputed states happen.
+    // VR1-F2 witness (`nr6-settle-witness`, default-off): the receiver-blocking state (the
+    // claimed receiver is the probe's, above). A receiver found but not blocked is remembered.
     #[cfg(feature = "nr6-settle-witness")]
     match shared.endpoint_send_admission_split_read(send_eidx) {
         EndpointSendAdmission::ReceiverWaiter(waiter)
@@ -8136,7 +8137,6 @@ fn try_split_ipccall_queued_into_frame(
                 waiter.tid.0,
                 waiter.asid.0,
             );
-            crate::kernel::nr6_settle_witness::note_claim_seen(send_eidx);
         }
         EndpointSendAdmission::NoWaiters => {
             crate::kernel::nr6_settle_witness::before_publication(
@@ -8322,7 +8322,7 @@ fn try_split_ipccall_queued_into_frame(
             let settled =
                 shared.settle_request_after_waiter_appeared_split(send_eidx, send_egen, msg);
             #[cfg(feature = "nr6-settle-witness")]
-            crate::kernel::nr6_settle_witness::note_settled();
+            super::nr6_settle_witness::note_settled(send_eidx, tid, &settled, slot, generation);
             match settled {
                 S::Enqueued { found, woken } => {
                     crate::yarm_log!(

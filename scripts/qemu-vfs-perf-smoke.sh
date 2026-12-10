@@ -123,6 +123,9 @@ case "$PROFILE" in
   # its control with the pre-repair refusal (`nc-nr6-waiter-refuse`), which must fail SETTLE.
   sync-settle)    FEATURES=vfs-perf-witness,nr6-settle-witness; TRACE=off; EXPECT_RULE= ;;
   nc-sync-settle-refuse) FEATURES=vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse; TRACE=off; EXPECT_RULE=SETTLE ;;
+  # Its second control: the claimed-receiver probe's hold is offered another call's settlement
+  # before the paired caller runs (`nc-nr6-settle-unrelated`); the probe and SETTLE must fail.
+  nc-sync-settle-unrelated) FEATURES=vfs-perf-witness,nr6-settle-witness,nc-nr6-settle-unrelated; TRACE=off; EXPECT_RULE=SETTLE ;;
   *) echo "[vfs-perf][fail] unknown profile: $PROFILE"; exit 1 ;;
 esac
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 run builds it

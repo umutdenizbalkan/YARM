@@ -423,18 +423,17 @@ SETTLE_FOUND = ("receiver_not_claimable", "receiver_blocked", "waiter_gone")
 
 def grade_settle(lines, features, fail, out):
     """SETTLE: no ordinary NR 6 refused during waiter ordering, in any benchmark boot. With the
-    directed witness (`nr6-settle-witness`) the disputed states must also have HAPPENED: at least
-    one caught hold of each kind and at least one settlement that found a claimed receiver and one
-    that found a blocked receiver — a boot that avoided the interleaving cannot pass."""
+    directed witness (`nr6-settle-witness`) the disputed states must also have HAPPENED: the
+    claimed-receiver probe's one operation (grade_settle_probe), and at least one caught blocking
+    hold with a settlement that found a blocked receiver — a boot that avoided either cannot pass."""
     refused = [l.strip() for l in lines if any(r in l for r in SETTLE_REFUSALS)]
     settled = [kv(l[l.index("IPCCALL_QUEUED_SPLIT_SETTLED "):]) for l in lines
                if "IPCCALL_QUEUED_SPLIT_SETTLED " in l]
     holds = [kv(l[l.index("NR6_SETTLE_WITNESS_HOLD "):]) for l in lines if "NR6_SETTLE_WITNESS_HOLD " in l]
     found = {k: sum(1 for s in settled if s.get("found") == k) for k in SETTLE_FOUND}
-    caught = {k: sum(1 for h in holds if h.get("kind") == k and h.get("result") == "caught")
-              for k in ("claimed", "blocked")}
+    caught = sum(1 for h in holds if h.get("kind") == "blocked" and h.get("result") == "caught")
     out["settle"] = dict(refused=len(refused), settled=len(settled), found=found, holds=len(holds),
-                         caught=caught,
+                         caught=dict(blocked=caught),
                          parked=sum(1 for s in settled if s.get("outcome") == "park"))
     if refused:
         fail("SETTLE", f"{len(refused)} ordinary NR 6 calls refused while a receiver changed state, "
@@ -442,14 +441,93 @@ def grade_settle(lines, features, fail, out):
     if any(s.get("result") != "ok" for s in settled):
         fail("SETTLE", "a settlement that did not end result=ok")
     if "nr6-settle-witness" in features:
-        if not holds:
-            fail("SETTLE", "a witness image printed no NR6_SETTLE_WITNESS_HOLD")
-        for k, c in caught.items():
-            if c == 0:
-                fail("SETTLE", f"no caught hold of kind={k}: the boot did not reach that interleaving")
-        for k in ("receiver_not_claimable", "receiver_blocked"):
-            if found[k] == 0:
-                fail("SETTLE", f"no settlement found={k}: the disputed state was not exercised")
+        if caught == 0:
+            fail("SETTLE", "no caught hold of kind=blocked: the boot did not reach that interleaving")
+        if found["receiver_blocked"] == 0:
+            fail("SETTLE", "no settlement found=receiver_blocked: the disputed state was not exercised")
+        grade_settle_probe(lines, fail, out)
+
+
+SETTLE_PROBE = "NR6_SETTLE_PROBE "
+
+
+def grade_settle_probe(lines, fail, out):
+    """The claimed-receiver probe (kernel/nr6_settle_witness.rs): ONE identified operation. Its
+    two callers were paired on two CPUs, the first's delivery held a genuine receive claim, the
+    paired second took the production NR 6 path and the PRODUCTION settlement found and reported
+    the claimed receiver; the hold was released by that caller's settlement (result=matched), not
+    by a timeout or an unrelated call. Then both calls completed exactly once: the first's
+    delivered request (its IPCCALL_DELIVER_SPLIT_OK record) and the second's queued request (the
+    record the probe and its IPCCALL_QUEUED_SPLIT_OK name) each have exactly one committed reply."""
+    pl = [(i, kv(l[l.index(SETTLE_PROBE):])) for i, l in enumerate(lines) if SETTLE_PROBE in l]
+    by = lambda ph: [(i, p) for i, p in pl if p.get("phase") == ph]
+    paired, held, rel = by("paired"), by("held"), by("released")
+    res = dict(paired=len(paired), held=len(held), released=len(rel),
+               second_timeouts=len(by("second")), exhausted=len(by("unpaired")))
+    out["settle"]["probe"] = res
+    for i, p in by("second"):
+        fail("SETTLE", f"probe: the paired second's claim was never held (result={p.get('result')})")
+    if by("unpaired"):
+        fail("SETTLE", "probe: no second caller ever paired (attempts exhausted)")
+    if len(rel) != 1 or len(held) != 1 or len(paired) != 1:
+        fail("SETTLE", f"probe: expected one paired/held/released operation, got "
+                       f"{len(paired)}/{len(held)}/{len(rel)}")
+        return
+    (pi, p), (hi, h), (ri, r) = paired[0], held[0], rel[0]
+    res.update(result=r.get("result"), found=r.get("found"), endpoint=r.get("endpoint"),
+               first=r.get("first"), second=r.get("second"), receiver=r.get("receiver"))
+    if not pi < hi < ri:
+        fail("SETTLE", "probe: paired, held and released lines out of order")
+    ids = ("endpoint", "first", "second", "receiver")
+    if any(p.get(k) != r.get(k) for k in ids) or any(h.get(k) != r.get(k) for k in ids):
+        fail("SETTLE", "probe: paired/held/released name different operations")
+    if p.get("first_cpu") == p.get("second_cpu"):
+        fail("SETTLE", "probe: both callers on one CPU")
+    if r.get("result") != "matched":
+        fail("SETTLE", f"probe: hold released result={r.get('result')} (unrelated_tid="
+                       f"{r.get('unrelated_tid')} unrelated_endpoint={r.get('unrelated_endpoint')}), "
+                       f"not by the paired caller's settlement")
+        return
+    if r.get("found") != "receiver_not_claimable":
+        fail("SETTLE", f"probe: the paired caller's settlement found={r.get('found')}")
+        return
+    ep, first, second, recv = r["endpoint"], r["first"], r["second"], r["receiver"]
+    rec2 = (r.get("record_index"), r.get("record_generation"))
+    # The production lines: the second's own settlement (after the hold went up) and publication.
+    after = [kv(l[l.index(m):]) for l in lines[hi + 1:]
+             for m in ("IPCCALL_QUEUED_SPLIT_SETTLED ", "IPCCALL_QUEUED_SPLIT_OK ") if m in l]
+    own = [x for x in after if x.get("tid") == second and x.get("endpoint") == ep]
+    sett = next((x for x in own if "found" in x), None)
+    if sett is None or sett.get("found") != "receiver_not_claimable" or sett.get("outcome") != "enqueued":
+        fail("SETTLE", f"probe: the second's production settlement is not found=receiver_not_claimable "
+                       f"outcome=enqueued ({sett})")
+    pub = [x for x in own if "record_index" in x]
+    if not pub or (pub[0].get("record_index"), pub[0].get("record_generation")) != rec2:
+        fail("SETTLE", f"probe: the second's publication does not carry the probe's record {rec2}")
+    # The first's delivery: its last delivered request to the receiver before the hold.
+    deliv = [kv(l[l.index("IPCCALL_DELIVER_SPLIT_OK "):]) for l in lines[:hi]
+             if "IPCCALL_DELIVER_SPLIT_OK " in l]
+    deliv = [x for x in deliv if x.get("tid") == first and x.get("endpoint") == ep
+             and x.get("waiter_tid") == recv]
+    rec1 = (deliv[-1].get("record_index"), deliv[-1].get("record_generation")) if deliv else None
+    if rec1 is None:
+        fail("SETTLE", "probe: no delivery by the first caller to the receiver before the hold")
+    res.update(first_record=rec1, second_record=rec2)
+    for who, rec in (("first", rec1), ("second", rec2)):
+        if rec is None:
+            continue
+        mark = f"record_index={rec[0]} record_generation={rec[1]} "
+        pubs = sum(1 for l in lines if ("IPCCALL_QUEUED_SPLIT_OK " in l or "IPCCALL_DELIVER_SPLIT_OK " in l)
+                   and mark in l + " ")
+        terms = [kv(l[l.index("IPCREPLY_DIRECT_TERMINAL_CLAIM "):]) for l in lines
+                 if "IPCREPLY_DIRECT_TERMINAL_CLAIM " in l and mark in l]
+        commits = [t for t in terms if t.get("terminal") == "Reply" and t.get("resolution") == "commit"]
+        res[f"{who}_published"], res[f"{who}_commits"] = pubs, len(commits)
+        if pubs != 1:
+            fail("SETTLE", f"probe: the {who} caller's request {rec} published {pubs} times")
+        if len(commits) != 1 or len(terms) != 1:
+            fail("SETTLE", f"probe: the {who} caller's request {rec} completed {len(commits)} times "
+                           f"({len(terms)} terminals): not exactly once")
 
 
 # init's seal checks belonging to the delegated-session witness (init/vs1_direct.rs).
@@ -1003,20 +1081,55 @@ def self_test():
                           "endpoint_generation=1 err=WouldBlock result=ok"], "SETTLE", "a waiter_ordering refusal")
     expect(False, good + ["IPCCALL_DELIVER_SPLIT_REFUSED reason=delivery_error tid=10014 endpoint=10 "
                           "waiter_tid=10002 err=InvalidArgs result=ok"], "SETTLE", "a lost-claim refusal")
-    settled = ["NR6_SETTLE_WITNESS_HOLD kind=claimed n=0 endpoint=10 result=caught",
-               "NR6_SETTLE_WITNESS_HOLD kind=blocked n=0 endpoint=10 result=caught",
-               "IPCCALL_QUEUED_SPLIT_SETTLED tid=10012 endpoint=10 found=receiver_not_claimable "
-               "outcome=enqueued woken=0 result=ok",
-               "IPCCALL_QUEUED_SPLIT_SETTLED tid=10013 endpoint=10 found=receiver_blocked "
-               "outcome=enqueued woken=10002 result=ok"]
+    probe = ["IPCCALL_DELIVER_SPLIT_OK tid=10012 endpoint=10 waiter_tid=10002 reply_cap=131077 "
+             "record_index=4 record_generation=2 len=38 result=ok",
+             "NR6_SETTLE_PROBE phase=paired endpoint=10 first=10012 first_cpu=0 second=10013 "
+             "second_cpu=1 receiver=10002 attempt=1",
+             "NR6_SETTLE_PROBE phase=held endpoint=10 first=10012 second=10013 receiver=10002",
+             "NR6_SETTLE_PROBE phase=released endpoint=10 first=10012 second=10013 receiver=10002 "
+             "found=receiver_not_claimable record_index=3 record_generation=7 spins=900 unrelated_tid=0 "
+             "unrelated_endpoint=0 result=matched",
+             "IPCCALL_QUEUED_SPLIT_SETTLED tid=10013 endpoint=10 found=receiver_not_claimable "
+             "outcome=enqueued woken=0 result=ok",
+             "IPCCALL_QUEUED_SPLIT_OK tid=10013 endpoint=10 endpoint_generation=1 reply_cap=65541 "
+             "record_index=3 record_generation=7 len=38 result=ok",
+             "IPCREPLY_DIRECT_TERMINAL_CLAIM record_index=4 record_generation=2 replier_tid=10002 "
+             "terminal=Reply resolution=commit settled=1 result=ok",
+             "IPCREPLY_DIRECT_TERMINAL_CLAIM record_index=3 record_generation=7 replier_tid=10002 "
+             "terminal=Reply resolution=commit settled=1 result=ok"]
+    blocked = ["NR6_SETTLE_WITNESS_HOLD kind=blocked n=0 endpoint=21 receiver=10006 result=caught",
+               "IPCCALL_QUEUED_SPLIT_SETTLED tid=10008 endpoint=21 found=receiver_blocked "
+               "outcome=enqueued woken=10006 result=ok"]
+    settled = blocked + probe
+    rel = 3  # index of the released line in `probe`
+    sub = lambda i, a, b: blocked + [x.replace(a, b) if j == i else x for j, x in enumerate(probe)]
+    drop = lambda *i: blocked + [x for j, x in enumerate(probe) if j not in i]
     wf = "vfs-perf-witness,nr6-settle-witness"
     one_round = synthetic(rounds=1)
-    for ok, lines, why in ((True, one_round + settled, "a witness boot that exercised both states"),
-                           (False, one_round, "a witness boot that avoided the interleaving"),
-                           (False, one_round + settled[1:], "no caught claimed hold"),
-                           (False, one_round + settled[:3], "no settlement that found a blocked receiver"),
-                           (False, one_round + [x.replace("result=caught", "result=timeout") for x in settled],
-                            "holds that only timed out")):
+    for ok, lines, why in (
+            (True, one_round + settled, "a witness boot whose probe matched, with a blocking hold"),
+            (False, one_round, "a witness boot that avoided both interleavings"),
+            (False, one_round + probe, "no caught blocking hold"),
+            (False, one_round + blocked, "no claimed-receiver probe"),
+            (False, one_round + sub(rel, "result=matched", "result=timeout"), "a probe that timed out"),
+            (False, one_round + sub(rel, "unrelated_tid=0 unrelated_endpoint=0 result=matched",
+                                    "unrelated_tid=10014 unrelated_endpoint=10 result=unrelated"),
+             "a probe released by an unrelated settlement"),
+            (False, one_round + sub(rel, "found=receiver_not_claimable", "found=receiver_blocked"),
+             "a probe whose paired settlement found a blocked receiver"),
+            (False, one_round + sub(4, "found=receiver_not_claimable", "found=waiter_gone"),
+             "the second's production settlement did not find the claimed receiver"),
+            (False, one_round + sub(5, "record_generation=7", "record_generation=8"),
+             "the second's publication is another record"),
+            (False, one_round + drop(0), "no delivery by the first before the hold"),
+            (False, one_round + drop(7), "the second's request never completed"),
+            (False, one_round + settled + [probe[6]], "the first's request completed twice"),
+            (False, one_round + sub(1, "second_cpu=1", "second_cpu=0"), "both callers on one CPU"),
+            (False, one_round + settled + [probe[1]], "two paired operations"),
+            (False, one_round + blocked + probe[:3] + ["NR6_SETTLE_PROBE phase=second endpoint=10 "
+                                                     "first=10012 second=10013 result=claim_not_held"],
+             "a second whose claim was never held"),
+            (False, one_round + blocked + [probe[2], probe[1]] + probe[3:], "lines out of order")):
         n += 1
         f, _ = grade(lines, 0, "ungated", None, "any", features=wf)
         got = [r for r, _ in f]

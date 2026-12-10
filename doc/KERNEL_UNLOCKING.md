@@ -40185,3 +40185,73 @@ behind. Two arms send no reply at all, and both are unchanged and outside this r
   and process_manager, blkcache and virtio_blk on the single-attempt count. Its first version
   missed discards preceded by a comment. That gap was found by this negative control, fixed by
   blanking comments, and is pinned by a test.
+
+### VFS-RING1 recovery — the claimed-receiver witness made deterministic (witness only)
+
+**Why.** VR1-F2's directed witness (`nr6-settle-witness`) reached the claimed-receiver state only
+when an NR 6 caller happened to read the admission while another CPU's delivery held the
+receiver's claim. On x86_64 and riscv64 that happened often (the hold reached its cap of 64 in
+every boot). On AArch64 it was rare: qual-1's pass rested on two caught holds and one qualifying
+settlement, and qual-2b's boot reached none (`T_settle_strict_smp2_aarch64` failed SETTLE: "no
+caught hold of kind=claimed"). The old hold also ended on a global settlement count, so any call
+settling anywhere could release it.
+
+**The probe (`src/kernel/nr6_settle_witness.rs`).** One identified operation per boot, built
+only with `nr6-settle-witness`:
+1. **Pairing, before either admission read** (`before_admission`, at the top of NR 6's queued
+   lane). A first caller arrives while the endpoint's receiver is blocked in its receive, on an
+   endpoint more than one caller has used. It waits, bounded, for a second caller of that
+   endpoint on another CPU and with another TID. An attempt with no partner holds nothing and is
+   abandoned (at most 256). The identified operation is the first attempt that pairs.
+2. **The genuine claim.** The first proceeds alone through the production delivery: it claims
+   the blocked receive. Its completion, about to clear the receiver's waiter record
+   (`before_waiter_clear`, in `complete_blocked_waiter_delivery_split`, no lock held), holds only
+   if it is the paired first's delivery: the same endpoint, the same CPU and the same receiver.
+3. **The production path.** Only once the claim is held is the second released into its own
+   admission. It reads the receiver as claimed, publishes on the queued lane and is settled by
+   the production settlement, which determines and reports `found=receiver_not_claimable`.
+4. **Release by that caller's settlement only** (`note_settled`, at the one settlement site,
+   given the endpoint, the TID, the settlement and the reply record). The first settlement
+   observed while the hold is up decides. If it is the paired second's on the probe's endpoint,
+   the hold is released `result=matched`. Any other settlement fails the probe
+   (`result=unrelated`), and so does a timeout (`result=timeout`), a second whose claim was never
+   held (`phase=second result=claim_not_held`), or a paired settlement that found anything but a
+   claimed receiver (`result=found_mismatch`).
+
+Every wait is a spin on atomics with no lock held, bounded in iterations (pairing 4M per attempt,
+the second's wait 40M, the hold 40M). The probe prints `NR6_SETTLE_PROBE phase=paired`, `held`
+and `released` lines (or a failure). The receiver-blocking hold (`kind=blocked`) is unchanged.
+The completion lingers and the global count of the old claimed hold are removed.
+
+**Grading (`scripts/grade-vfs-perf.py`, SETTLE, witness images only).** The grader requires all
+of the following:
+* exactly one paired, held and released operation, in that order, naming the same endpoint,
+  first, second and receiver, with the callers on two CPUs;
+* `result=matched` and `found=receiver_not_claimable`;
+* the second's own production `IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable
+  outcome=enqueued` after the hold went up, and its `IPCCALL_QUEUED_SPLIT_OK` carrying the
+  probe's reply record;
+* exactly-once completion: the first's delivered request (its `IPCCALL_DELIVER_SPLIT_OK` record)
+  and the second's queued request are each published once and have exactly one reply terminal,
+  `terminal=Reply resolution=commit`;
+* as before, a caught blocking hold and a `found=receiver_blocked` settlement, and no refusal.
+
+**Negative control `nc-nr6-settle-unrelated`** (perf-smoke profile `nc-sync-settle-unrelated`,
+`EXPECT_RULE=SETTLE`). With the hold up and before the second is released, the hold is offered a
+settlement of another call: the first caller's identity on the same endpoint, the event the old
+global count accepted. The probe must end `result=unrelated` and the boot must fail SETTLE.
+
+**Tests.** The probe's state machine is compiled into the hosted kernel tests
+(`kernel::nr6_settle_witness::tests`):
+* two threads standing for the two CPUs: the second is released only after the claim is held,
+  and the hold is released by its settlement;
+* step-by-step failure paths: a timeout; an unrelated settlement (another caller, another
+  endpoint, the first's own identity), after which the second's settlement changes nothing; the
+  control's injection; a settlement that found a blocked receiver; settlements outside the hold;
+  deliveries other than the paired first's; an unpaired first; a second whose claim is never
+  held; the attempt bound.
+
+The grader's self-test covers each failure the grader names.
+
+**Scope.** Witness only. No production decision changes. Every edit outside the witness module
+keeps the line numbers of production code, so the feature-off kernel images are unchanged.

@@ -132,6 +132,7 @@ vfs-ring-nc-bell-per-op = []
 # builds every image.
 nr6-settle-witness = []
 nc-nr6-waiter-refuse = []
+nc-nr6-settle-unrelated = []
 nc-f3-direct-unclaimed = []
 # VFS-PERF1 — the VFS benchmark (default off): init's driver (control plane), ramfs's fixture, hold
 # backend and client roles (fs servers). NC `wrong-bytes`: ramfs corrupts every 37th READ

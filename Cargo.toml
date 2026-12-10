@@ -313,6 +313,10 @@ nr6-settle-witness = ["printk-witness-ring"]
 # refuse every settlement state but a blocked receiver with `WouldBlock`, and answer a lost
 # delivery claim with `InvalidArgs`.
 nc-nr6-waiter-refuse = []
+# `nc-nr6-settle-unrelated` (negative control, never in a product build): the witness's held
+# claim is offered another call's settlement before the paired caller is released; the probe must
+# fail (`result=unrelated`) — an unrelated settlement cannot release it.
+nc-nr6-settle-unrelated = ["nr6-settle-witness"]
 # `nc-f3-direct-unclaimed` (negative control, never in a product build): NR 6's direct route as
 # it was before F3 — it delivers into a blocked receive without claiming it, so a concurrent
 # NR 1 delivery can land in the same receive and one message is lost. The F3 hosted tests must
