@@ -1,0 +1,4 @@
+vr1r qual qual-3 mode=qual start 2026-12-10T11:01:22Z C=f13cc7d4f7845babdfe961bd59cfbc7e55850f0e BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=X ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=4259bb9ec7606ce9
+candidate tree 702cb4bbd5392de5ebe2ea061e23d291cb42643b parent c71f2d58ca071bdf51ca9076f9b44fe0a8f442a7
+=== H1_fmt [f13cc7d4f784 porcelain=0]: cargo fmt --all -- --check (start 11:01:22)
+H1_fmt rc=0 secs=5 free=26G
