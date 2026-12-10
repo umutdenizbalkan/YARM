@@ -1,0 +1,4 @@
+vr1r qual qual-2c mode=qual start 2026-12-10T06:05:47Z C=058bcbc7e43b29f0274456ab301cd85f595ff7ec BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=W_1b_strict_smp2_riscv64 ONLY_ARCH=riscv64 ARCHS=x86_64 aarch64 riscv64 runner=1bb12d82c50045f7
+candidate tree 0c25cd2c5cc186d8847ab7df8e406d0d8ada0e4c parent bbd7fb0adc9cb316daad45bd18bca09bc6ad347a
+=== W_1b_strict_smp2_riscv64 [058bcbc7e43b porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2c/W_1b_riscv64 scripts/qemu-vfs-mount-witness-smoke.sh riscv64 2 wide (start 06:05:47)
+W_1b_strict_smp2_riscv64 rc=0 secs=1689 free=31G
