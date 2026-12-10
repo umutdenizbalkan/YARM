@@ -1,0 +1,60 @@
+VFS-RING1 recovery pre-qual-3b — the claimed-receiver witness of commit eleven (3047408), strict SMP2 AArch64
+=========================================================================================================
+
+What ran (a development run before qual-3, not a qualification step), from a clean worktree
+detached at 304740815899b3c21f118eabef06f72dc1ca48f7:
+
+  sync-settle_strict_smp2_aarch64               rc=1  956 s   VFS_PERF_SMOKE result=fail grade_rc=1
+  nc-sync-settle-unrelated_strict_smp2_aarch64  NOT RUN: stopped during its build (08:52:08Z)
+
+Verdicts:
+
+1. sync-settle FAILED, with exactly one failure:
+     [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0
+   Every other rule held, including SETTLE's other requirements: 21 caught blocking holds, 21
+   settlements found=receiver_blocked, 1 found=receiver_not_claimable outside the probe, no
+   refusal. Commit eleven's placement worked:
+     NR6_SETTLE_ROLE_BOUND role=second_parent tid=10013 result=ok
+     NR6_SETTLE_PLACE role=second parent=10013 tid=10015 home=1 result=ok
+     NR6_SETTLE_ROLE_BOUND role=first tid=10012 result=ok
+   Both callers completed every call:
+     VR1_SETTLE_PAIR_FIRST tid=10012 role=0 requests=256 ok=256 bad=0 errs=0 answered=1
+     VR1_SETTLE_PAIR_SECOND parent=10013 thread=10015 spawned=1 role=1 requests=64 ok=64 ...
+   The second's thread ran on CPU 1 (every IPC_RECV_BLOCK_SPLIT_DONE for tid 10015 is cpu=1).
+   Both callers called VFS's endpoint 10 (receiver 10002). The boot printed NO NR6_SETTLE_PROBE
+   line.
+
+   Cause, from the log. Every NR 6 enters the direct lane first. Over the pairing phase (from
+   VR1_SETTLE_PAIR_BEGIN to VR1_SETTLE_PAIR_FIRST):
+     first  (10012, CPU 0): 247 IPCCALL_DIRECT_SPLIT_OK (direct lane), 9 IPCCALL_QUEUED_SPLIT_OK
+     second (10015, CPU 1): 63 IPCCALL_DELIVER_SPLIT_OK (queued lane), 1 IPCCALL_DIRECT_SPLIT_OK
+   * The first, on the receiver's own CPU, was served by the direct lane, which never calls the
+     probe's hooks. Commit eleven paired and held only in the queued lane. The first's 9 queued
+     calls were enqueued behind a busy VFS, where no receiver was blocked to pair against.
+   * The second armed in the queued lane on each of its 63 queued calls, waited its bound and
+     returned unpaired. Exhaustion was logged only at attempt 64, so the boot never logged its own
+     failure.
+   Fix: commit twelve. The first pairs where every NR 6 enters (the direct lane, before it
+   consumes the acknowledgement), and holds right after the direct lane's receive claim (step 4c)
+   as well as at the queued site. Every unpaired attempt is logged. Replayed through commit
+   twelve's grader, this boot fails SETTLE the same way ("got 0/0/0 after 0 logged unpaired
+   attempts").
+
+2. nc-sync-settle-unrelated was NOT RUN. Commit eleven cannot pair, so its control's mechanism
+   (an unrelated settlement offered while the hold is up) could not have run either. Under commit
+   eleven's own rule that boot could only fail CONTROL, so it would have demonstrated nothing.
+   The runner was stopped while the control image was building (build.log kept). No boot
+   started, and no verdict exists or is claimed.
+
+Erratum (kept from pre-qual-3): the old global settlement counter could not prove which call
+released a hold. No historical hold is attributed to an individual call except where its own
+log lines establish the link.
+
+Host note: this was a development run. While the boot ran, only log reading and text edits ran on
+the host (commit twelve's source and documentation). No build, test or other boot ran until the
+boot's verdict line was written.
+
+Images (sync-settle_aarch64/sha256.txt):
+  sync-settle: kernel 184758c8…  initramfs d2921f1a…
+Boot logs are gzip -n compressed (boot.log.gz, boot.norm.log.gz). boot.log sha256 is in
+sha256.txt.

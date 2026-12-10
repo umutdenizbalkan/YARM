@@ -1,0 +1,5 @@
+pre-qual-3b start 2026-12-10T08:36:00Z C=304740815899b3c21f118eabef06f72dc1ca48f7
+=== sync-settle_strict_smp2_aarch64 (start 08:36:00)
+sync-settle_strict_smp2_aarch64 rc=1 secs=956
+=== nc-sync-settle-unrelated_strict_smp2_aarch64 (start 08:51:56)
+nc-sync-settle-unrelated_strict_smp2_aarch64 STOPPED 08:52:08 during its build: not run (3047408 cannot pair; superseded by commit twelve)
