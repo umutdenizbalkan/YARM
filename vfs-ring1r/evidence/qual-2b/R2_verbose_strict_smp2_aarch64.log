@@ -1,0 +1,4 @@
+[vfs-perf] building aarch64 artifacts with vfs-perf-witness,vfs-ring-witness
+[vfs-perf] booting QEMU -smp 2
+VFS_RING_GRADE arch=aarch64 smp=2 features=vfs-perf-witness,vfs-ring-witness result=ok failures=0 quiet=0 races=9 runs=18
+VFS_PERF_SMOKE arch=aarch64 smp=2 profile=ring-verbose result=ok
