@@ -56,3 +56,6 @@ H4C_dup_cqe_expect_fail rc=101 secs=4 free=26G
 preserve after: H4C_dup_cqe_expect_fail rc=101 pushed=1 head=8952204
 === H2C_nc_waiter_refuse_expect_fail [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib --features nc-nr6-waiter-refuse -- --test-threads=1 vr1_f2_ (start 11:11:22)
 H2C_nc_waiter_refuse_expect_fail rc=101 secs=73 free=26G
+preserve after: H2C_nc_waiter_refuse_expect_fail rc=101 pushed=1 head=8d67b39
+=== H2C_nc_f3_direct_unclaimed_expect_fail [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib --features nc-f3-direct-unclaimed -- --test-threads=1 f3_ (start 11:12:38)
+H2C_nc_f3_direct_unclaimed_expect_fail rc=101 secs=72 free=26G
