@@ -1,0 +1,5 @@
+pre-qual-3d start 2026-12-10T09:34:36Z C=729a5666868baed911190147725448376fe04f47
+=== sync-settle_strict_smp2_aarch64 (start 09:34:36)
+sync-settle_strict_smp2_aarch64 rc=1 secs=925
+=== nc-sync-settle-unrelated_strict_smp2_aarch64 (start 09:50:01)
+nc-sync-settle-unrelated_strict_smp2_aarch64 STOPPED 09:52:38 during its boot (after the pairing phase, before grading): no verdict; the probe never paired (32 logged waits, no paired line; the sync boot's cause applies)

@@ -1,0 +1,56 @@
+VFS-RING1 recovery pre-qual-3d — the claimed-receiver witness of commit thirteen (729a566), strict SMP2 AArch64
+==============================================================================================================
+
+What ran (a development run before qual-3, not a qualification step), from a clean worktree
+detached at 729a5666868baed911190147725448376fe04f47:
+
+  sync-settle_strict_smp2_aarch64               rc=1  925 s   VFS_PERF_SMOKE result=fail grade_rc=1
+  nc-sync-settle-unrelated_strict_smp2_aarch64  STOPPED during its boot (09:52:38Z): no verdict
+
+Verdicts:
+
+1. sync-settle FAILED, with exactly one failure:
+     [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0 after 0 logged
+            unpaired attempts; first-role calls that could not pair: {'receiver_busy': 1,
+            'second_busy': 31}
+   Every other rule held. Roles and placement as before:
+     NR6_SETTLE_ROLE_BOUND role=second_parent tid=10013 result=ok
+     NR6_SETTLE_PLACE role=second parent=10013 tid=10015 home=1 result=ok
+     NR6_SETTLE_ROLE_BOUND role=first tid=10012 result=ok
+   Both callers completed every call (256/256 and 64/64, answered=1). Commit thirteen's starvation
+   fix held: nobody waited to pair, and nothing spun on CPU 1.
+
+   Cause, from the log. The first's pairing check never found the second ready. The probe logs
+   at most 32 of the first's unpaired checks: 31 "phase=wait ... reason=second_busy" and one
+   "reason=receiver_busy". At each of the 31 second_busy checks, VFS was blocked in its receive,
+   and the second's latest state in the log was
+     IPC_RECV_BLOCK_SPLIT_DONE cpu=1 tid=10015 endpoint=32 ... result=blocked
+   with no delivery to it since: the second was awaiting VFS's reply to its own call. VFS takes a
+   call, hands it to its worker and returns to its receive, so "VFS blocked, the second awaiting
+   its reply" is the common state. The second called back-to-back and was almost never between
+   calls. The rule was right to refuse that state: a second awaiting VFS's reply cannot make its
+   next call while the first holds VFS's receive, so such a hold could only time out.
+   Fix: commit fourteen (c71f2d5). The second's thread (witness image only) stays runnable on CPU 1 for a
+   bounded 40 ms pause after each answered call, yielding throughout so VFS's CPU-1 worker still
+   runs. No kernel or grading change.
+
+2. nc-sync-settle-unrelated has NO VERDICT. Its image built and its boot started. The run was
+   stopped at 09:52:38Z, after the boot's pairing phase and before grading, once its log showed
+   the same 32 logged waits, no paired line, and both callers complete (256/256, 64/64). The sync
+   boot's cause applies to it unchanged. Under the control rule such a boot could only fail
+   CONTROL, so it would have demonstrated nothing. Its build log and its partial boot log
+   (boot.partial.log.gz) are kept. No verdict exists or is claimed.
+
+Erratum (kept from pre-qual-3): the old global settlement counter could not prove which call
+released a hold. No historical hold is attributed to an individual call except where its own
+log lines establish the link.
+
+Host note: this was a development run. While the boots ran (09:34:36Z to 09:52:38Z), only log
+reading and text edits ran on the host. Commit fourteen's checks and builds started after the
+control was stopped.
+
+Images (sync-settle_aarch64/sha256.txt):
+  sync-settle: kernel 5db8eccb…  initramfs d2921f1a… (the same initramfs as pre-qual-3b and 3c:
+  commit thirteen changed only the kernel)
+Boot logs are gzip -n compressed. boot.log sha256 is in sync-settle_aarch64/sha256.txt, and the
+partial control log's in nc-sync-settle-unrelated_aarch64/sha256.txt.
