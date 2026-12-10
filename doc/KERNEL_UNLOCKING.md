@@ -40440,3 +40440,73 @@ init's witness step and its feature forwarding, the perf grader and the perf smo
 verdict. Every perf-smoke settle step (sync-settle, nc-sync-settle-refuse,
 nc-sync-settle-unrelated) is predeclared fresh on all three ports for qual-3, after the strict
 SMP2 AArch64 witness has shown the matched pair.
+
+### VFS-RING1 recovery — the claimed-receiver witness pairs where every NR 6 enters (witness only)
+
+**Why.** Commit eleven's probe placed its two callers correctly, and still never paired. The
+strict SMP2 AArch64 boot of 3047408 (pre-qual-3b) bound both roles, homed the second's thread on
+CPU 1 (`NR6_SETTLE_PLACE ... home=1 result=ok`), and both callers finished their calls (256/256,
+64/64), with no `NR6_SETTLE_PROBE` line at all. Both called VFS's endpoint (10), but on
+different lanes:
+* Every NR 6 enters the direct lane first. The first caller, on CPU 0, calls a receiver that is
+  blocked on CPU 0, so the direct lane consumes the receiver's acknowledgement and serves the
+  call there: 247 of its 256 calls (`IPCCALL_DIRECT_SPLIT_OK caller_tid=10012`). The other 9
+  went queued while VFS was busy, so no receiver was blocked to pair against.
+* Commit eleven paired and held only in the queued lane (its `before_admission` and
+  `before_waiter_clear`), which the first therefore almost never reached.
+* The second, on CPU 1, found no claimable acknowledgement for 63 of its 64 calls (VFS busy), and
+  armed in the queued lane each time (`IPCCALL_DELIVER_SPLIT_OK tid=10015`, 63; one call went
+  direct). Each attempt waited and returned unpaired. 63 is below the
+  attempt bound of 64, so the exhaustion line was never printed: the boot gave no positive
+  account of its own failure.
+
+**The repair.**
+* *Pairing where every NR 6 enters.* The first role now pairs in the direct lane, after every
+  check and before it consumes the acknowledgement (`before_direct_admission`, called from
+  `try_split_ipccall_direct_into_frame`). It still pairs only while the second waits, on the
+  second's endpoint, on CPU 0, with the receiver blocked in its receive. The second still arms
+  only in the queued lane, before its admission read. The paired line names the lane
+  (`lane=direct|queued`).
+* *Holding a genuine claim on either lane.* The direct lane takes the same receive token as every
+  delivery into a blocked receive: `claim_endpoint_receive_split` at step (4c), before its first
+  mutation, and long before it claims the receiver's waiter record at step (9). The first now
+  holds right after that claim (`after_direct_claim`, in `ipc_call_direct_request_txn`) as well
+  as at the queued site. Between those steps the receive is claimed and its record still
+  published, which is exactly what the production settlement reports as
+  `found=receiver_not_claimable`. The direct site also checks that the claiming caller is the
+  paired first. The held and released lines name the site (`site=direct|queued`). Production
+  still decides the lane, the claim and the settlement. The hook only waits, bounded, with no
+  lock held.
+* *Every unpaired attempt is logged* (`phase=unpaired ... attempt=N max=64 result=retry`, and the
+  last `result=exhausted`), so a boot that never pairs says so however many attempts it made.
+Both production call sites are line-count-neutral (`syscall_split.rs`, `ipccall_direct_txn.rs`),
+and a build without the feature compiles neither.
+
+**Grading (SETTLE), changed.** These are added to commit eleven's requirements:
+* the paired line names a lane, and the held and released lines name the same site;
+* logged `result=retry` attempts are allowed before the pairing, and any exhausted attempt fails;
+* the first's record comes from the site. For `site=queued` it is its last
+  `IPCCALL_DELIVER_SPLIT_OK` to the receiver before the hold. For `site=direct` it is its first
+  `IPCCALL_DIRECT_SPLIT_OK` to the receiver after the hold (its record does not exist until
+  then);
+* each record's publication is counted across the queued, delivered and direct lines, and must
+  be exactly one.
+A boot with no pairing now reports how many unpaired attempts it logged. Replayed through this
+grader, pre-qual-3b's boot fails SETTLE (no paired operation).
+
+**Erratum (carried from commit eleven, restated).** The global settlement counter that released
+the earlier witnesses' holds could not prove which call released a hold. No historical hold is
+attributed to an individual call except where its own log lines establish the link.
+
+**Tests.** Two hosted probe tests are added (13 in all): the whole operation held at the direct
+claim, where another caller's claim of the same receive on the same CPU is not taken for the
+probe's; and the direct-lane admission, which never arms the second and pairs only the waiting
+first (right endpoint, receiver blocked, CPU 0). The perf grader's self-test grows to 148 cases:
+* a direct-site pass, and a pass after five retries;
+* 63 retries and no pairing (pre-qual-3b's shape), and exhaustion;
+* mismatched sites, and no direct delivery after the hold;
+* a record published twice, and a direct delivery by another caller;
+* a direct request completed twice, and a paired line without a lane.
+
+**Scope.** Witness only: the probe module, two feature-gated hooks, and the perf grader. It
+changes every perf-smoke settle image's kernel, and the perf grader that every perf smoke uses.

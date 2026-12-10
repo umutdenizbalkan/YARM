@@ -483,9 +483,9 @@ impl SharedKernel {
                 self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
                 return Err(IpcCallDirectError::WouldBlock);
             };
-            // The acknowledgement and this claim name the same receive: the acknowledgement is
-            // published by that receive's own blocking phase and released with its waiter record,
-            // and the claim is exact to the record's wait generation.
+            // The ack (published by this receive, released with its record) and claim name it.
+            #[cfg(feature = "nr6-settle-witness")] // VR1-F2: the probe's paired first holds here
+            crate::kernel::nr6_settle_witness::after_direct_claim(self, ack, snapshot.caller.tid.0);
             Some(claimed)
         };
         // NEGATIVE CONTROL (`nc-f3-direct-unclaimed`): the pre-F3 route, which never claims the

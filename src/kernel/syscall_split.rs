@@ -7881,10 +7881,10 @@ fn try_split_ipccall_direct_into_frame(
         REQUEST_COUNTERS.note_failed(crate::kernel::syscall::SyscallError::InvalidArgs);
         return SplitDispatchDisposition::Complete(Ok(()));
     };
-    // Consume the acknowledgement published for EXACTLY this endpoint incarnation, at most
-    // once (Stage 199D endpoint-keyed, generation-bearing store). A pair belonging to any
-    // other endpoint, any other endpoint generation, or already consumed by a duplicate
-    // trap yields `None` — no copy result is used, nothing is mutated, NR6 stays legacy.
+    // Consume the ack for EXACTLY this endpoint incarnation, at most once (Stage 199D): any other
+    // endpoint/generation, or a duplicate trap's, yields `None` — nothing used, nothing mutated.
+    #[cfg(feature = "nr6-settle-witness")] // VR1-F2: the probe's first pairs where NR 6 enters
+    crate::kernel::nr6_settle_witness::before_direct_admission(shared, send_eidx, tid, cpu);
     let Some((ack, ack_seq)) = crate::kernel::boot::ipccall_direct_ack::claim(send_eidx, send_egen)
     else {
         // U9-IPC-RESIDUAL1 §2 — CHOOSE THE MODE, before any mutation.
