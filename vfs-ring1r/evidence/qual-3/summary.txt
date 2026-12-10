@@ -11,3 +11,6 @@ H3_integration rc=0 secs=290 free=26G
 preserve after: H3_integration rc=0 pushed=1 head=4b31dce
 === H4_crate_user_rt [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib (start 11:09:44)
 H4_crate_user_rt rc=0 secs=0 free=26G
+preserve after: H4_crate_user_rt rc=0 pushed=1 head=92eb333
+=== H4_user_rt_unwind [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test startup_slots_guard_unwind (start 11:09:46)
+H4_user_rt_unwind rc=0 secs=1 free=26G
