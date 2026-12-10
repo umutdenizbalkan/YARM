@@ -1,0 +1,3 @@
+b5207048dc4afed96e0134d021497ecfa73ee7d31cb1c1ef48579b0a92f0cfba  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/N_nc-ring-lost-wake_x86_64/boot.log
+bae798e3b8eb9509fd1b0fdb95dc3350d32119f85d0863bba8327b8d37566825  build-x86_64/kernel_boot.elf
+5c6b5e191e4501ba0423a6ac0d79ea85b74af79ca690a1112c84b0ee335ecf06  build-x86_64/initramfs-core.cpio
