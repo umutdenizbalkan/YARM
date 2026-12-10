@@ -1,0 +1,23 @@
+VFS-RING1 recovery qual-2b — interruption disposition (recorded 2026-12-10T06:0xZ)
+
+The host stopped again at about 06:01Z (at 06:04:35Z uptime was 0 min; no runner or QEMU left).
+Same container: scratchpad, worktrees and refs intact (evidence head c7b9562 = remote); QEMU 8.2.2
+and rustc 1.102.0-nightly (3839a756d 2026-12-08) unchanged.
+
+Completed in qual-2b (24 of 46, each preserved with pushed=1):
+  W_fd_strict_smp2_x86_64 rc=0, W_1b_strict_smp2_x86_64 rc=0, the 22 aarch64 steps (rc=0 except
+  T_settle_strict_smp2_aarch64 rc=1, D_settle_abandon_aarch64 rc=1, W_st1_strict_smp2_aarch64 rc=1;
+  dispositions/), B_core_riscv64 rc=0.
+INCOMPLETE — no verdict: S_core_strict_smp2_riscv64 (QEMU running since ~05:5xZ; its log stops
+mid-line at 06:01Z). Partial logs kept unchanged under S_core_riscv64-interrupted/ (gzip -1;
+SHA256-uncompressed.txt holds the originals' hashes). Not graded.
+Not run: the other 20 riscv64 steps.
+
+qual-2 has already FAILED (T_settle/D_settle_abandon aarch64, W_st1 aarch64). Both host stops came
+about two hours into a run, and the riscv64 group contains boots of 1.2-1.9 h each before its last
+step, the fresh W_1b_strict_smp2_riscv64 that must be recorded whatever it shows. So:
+  qual-2c = W_1b_strict_smp2_riscv64 alone (first, ~30 min), then
+  qual-2d = W_st1, W_life, W_fd _strict_smp2_riscv64.
+  (RESUME-qual-2c.txt.) The 18 remaining riscv64 steps (B_core .. L_N_nc-sync-settle-refuse and
+  S_core) are NOT run under qual-2: their verdicts could not change qual-2's, and qual-3 runs
+  whatever it cannot carry. They are recorded as not run.

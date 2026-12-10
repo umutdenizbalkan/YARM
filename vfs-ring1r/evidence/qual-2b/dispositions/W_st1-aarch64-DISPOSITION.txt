@@ -1,0 +1,27 @@
+VFS-RING1 recovery qual-2b — W_st1_strict_smp2_aarch64: FAIL (recorded 2026-12-10, during the run)
+
+Verdict: FAIL, as predeclared (rc=1 after 41 s). STORAGE_TRANSPORT_GRADE result=fail failures=1:
+"[fail] CORE: core smoke rc=1". The aarch64 core smoke reached the witness's terminal
+(ST1_WITNESS_DONE), every U9-RX4 check and D2 (verdict=ok, races=0) passed, then its generic blocker
+scan failed on five lines:
+  USER_LOG tid=10005 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)   (x3, virtio_blk)
+  USER_LOG tid=10004 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)   (blkcache)
+  USER_LOG tid=10010 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)   (replacement virtio_blk)
+Each is immediately followed by the witness's own, already-excused line for the same refusal
+(VIRTIO_BLK_REPLY_REFUSED opcode=0x213 ... err=WrongObject / BLKCACHE_REPLY_REFUSED opcode=14 ...).
+
+Cause: a commit-seven grading interaction, not a behaviour change. The storage witness injects
+exactly these five refusals (grade-storage-transport-witness.py counts them) and its smoke names each
+injected line in INJECTED -> WITNESS_BLOCKER_EXCLUDE_REGEX. Commit seven routed virtio_blk and
+blkcache replies through settle_reply, which logs USER_RT_REPLY_SETTLED for every refused reply;
+INJECTED does not name that companion line (the fd and lifetime witness smokes already name theirs,
+for InvalidCapability). Only the aarch64 core smoke's BLOCKER_REGEX contains WrongObject, so the
+same five lines passed on x86_64 (qual-2) and are expected to fail riscv64 only if its scan differs.
+Refusal counts per W_st1 boot (BLKCACHE / IPCREPLY_DIRECT_REFUSED_PRE_LOCK / VIRTIO_BLK / settled ok=0):
+  qual-1 aarch64 1/5/4/-   qual-1 x86_64 1/5/4/-   qual-1 riscv64 1/6/4/-
+  qual-2 x86_64  1/5/4/5   qual-2b aarch64 1/5/4/5
+The kernel's refusals are the same set before and after commit seven.
+
+This is a defect in commit seven's change set (its grader-risk check covered the VFS lane-busy line
+but missed this smoke's exclusion list). It needs its own repair commit and fresh W_st1 verdicts.
+Consequence: qual-2 cannot pass; dev stays at ecdc4ed9; the run continues.

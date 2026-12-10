@@ -1,0 +1,15 @@
+VFS-RING1 recovery — qual-2c and qual-2d predeclaration (addendum to predeclared-qual-2-2026-12-09.txt,
+CARRY.txt and RESUME-qual-2b.txt; pushed before either runs)
+
+Candidate C2 = 058bcbc7e43b29f0274456ab301cd85f595ff7ec; runner scripts/vr1r_qual2.sh unchanged
+(sha256 prefix 1bb12d82c50045f7); environment as in INTERRUPTED-DISPOSITION.txt.
+qual-2c: C=C2 RUN=qual-2c ONLY_ARCH=riscv64 FROM=W_1b_strict_smp2_riscv64 SELECT="W_1b_strict_smp2_riscv64"
+qual-2d: C=C2 RUN=qual-2d ONLY_ARCH=riscv64 FROM=W_st1_strict_smp2_riscv64
+         SELECT="W_st1_strict_smp2_riscv64 W_life_strict_smp2_riscv64 W_fd_strict_smp2_riscv64"
+(ONLY_ARCH skips the hosted block as in every earlier ONLY_ARCH run.) Each witness step builds the
+image it boots and depends on no other step. Verdicts, bounds and graders: exactly qual-1 part C's
+(W_1b: TIMEOUT_SECS=1500, grade-vfs-mount-witness), plus the qual-2 readings
+(IPCREPLY_DIRECT_CALLER_NOT_YET_BLOCKED by replier and whether each committed; USER_RT_REPLY_HELD;
+*_REPLY_REFUSED). A further host stop: same procedure under the next name; nothing rerun in place.
+Host use while they run: development of the witness commit in a separate worktree is limited to
+reading and writing text (no build, test or boot), as before.
