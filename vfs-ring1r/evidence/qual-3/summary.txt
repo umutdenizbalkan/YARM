@@ -249,3 +249,6 @@ S_core_identity_aarch64 rc=0 secs=0 free=21G
 preserve after: S_core_identity_aarch64 rc=0 pushed=1 head=75a505e
 === R1_quiet_strict_smp2_aarch64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/R1_quiet_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 ring-quiet (start 14:43:20)
 R1_quiet_strict_smp2_aarch64 rc=0 secs=28 free=21G
+preserve after: R1_quiet_strict_smp2_aarch64 rc=0 pushed=1 head=de0a4b0
+=== R2_verbose_strict_smp2_aarch64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/R2_verbose_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 ring-verbose (start 14:43:56)
+R2_verbose_strict_smp2_aarch64 rc=0 secs=47 free=21G
