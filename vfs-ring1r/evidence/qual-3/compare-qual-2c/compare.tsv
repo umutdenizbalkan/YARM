@@ -1,0 +1,17 @@
+step	port	features	ref_kernel	new_kernel	ref_initramfs	new_initramfs	verdict
+S_core	riscv64	default	-	-	-	-	NO_REFERENCE
+R1_quiet	riscv64	vfs-perf-witness,vfs-ring-witness,console-quiet	-	-	-	-	NO_REFERENCE
+R2_verbose	riscv64	vfs-perf-witness,vfs-ring-witness	-	-	-	-	NO_REFERENCE
+R3_quiet	riscv64	vfs-perf-witness,vfs-ring-witness,console-quiet	-	-	-	-	NO_REFERENCE
+N_nc-ring-lost-wake	riscv64	vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-lost-wake	-	-	-	-	NO_REFERENCE
+N_nc-ring-drop-cqe	riscv64	vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-drop-cqe	-	-	-	-	NO_REFERENCE
+N_nc-ring-dup-cqe	riscv64	vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-dup-cqe	-	-	-	-	NO_REFERENCE
+N_nc-ring-bell-per-op	riscv64	vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-bell-per-op	-	-	-	-	NO_REFERENCE
+P1_quiet	riscv64	vfs-perf-witness,console-quiet	-	-	-	-	NO_REFERENCE
+P2_verbose	riscv64	vfs-perf-witness	-	-	-	-	NO_REFERENCE
+T_settle	riscv64	vfs-perf-witness,nr6-settle-witness	-	-	-	-	NO_REFERENCE
+N_nc-sync-settle-refuse	riscv64	vfs-perf-witness,nr6-settle-witness,nc-nr6-waiter-refuse	-	-	-	-	NO_REFERENCE
+W_st1	riscv64	storage-transport-witness	-	-	-	-	NO_REFERENCE
+W_life	riscv64	vfs-lifetime-witness,vfs-request-trace	-	-	-	-	NO_REFERENCE
+W_fd	riscv64	cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace	-	-	-	-	NO_REFERENCE
+W_1b	riscv64	cap-gen-witness,vfs-correct-witness,vfs-mount-witness,vfs-request-trace	288d6fb8fe81953e1d282a6de33d42e856a4eb019913547bcb022fa8a3dcd31f	288d6fb8fe81953e1d282a6de33d42e856a4eb019913547bcb022fa8a3dcd31f	7106cf1a5b14cad5e4314e767da6bc49f63c712337aac472cb01440cba10693f	5cc4f7c7d4c05d964ba960c99bd6cd183689f0fb3fb07ec3e5f2e5c886edebf2	CHANGED

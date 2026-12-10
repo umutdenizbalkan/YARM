@@ -1,0 +1,4 @@
+compare C=f13cc7d4f7845babdfe961bd59cfbc7e55850f0e tree=702cb4bbd5392de5ebe2ea061e23d291cb42643b REF=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2c start 2026-12-10T11:33:56Z script=c80a50a4edeb599e
+build port=riscv64 features=cap-gen-witness,vfs-correct-witness,vfs-mount-witness,vfs-request-trace rc=0 kernel=288d6fb8fe81953e1d282a6de33d42e856a4eb019913547bcb022fa8a3dcd31f initramfs=5cc4f7c7d4c05d964ba960c99bd6cd183689f0fb3fb07ec3e5f2e5c886edebf2 log=riscv64.cap-gen-witness+vfs-correct-witness+vfs-mount-witness+vfs-request-trace.log
+compare done 2026-12-10T11:34:33Z
+NO_REFERENCE=15 CHANGED=1 

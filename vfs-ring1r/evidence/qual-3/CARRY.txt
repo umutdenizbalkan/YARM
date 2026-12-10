@@ -1,0 +1,34 @@
+VFS-RING1 recovery qual-3 — CARRY.txt (addendum to predeclared-qual-3-2026-12-10.txt, written
+after phase B and before phase C)
+
+Phase B ran scripts/vr1r_image_compare.sh at C3 = f13cc7d4f7845babdfe961bd59cfbc7e55850f0e:
+  REF=qual-2   ARCHS=x86_64           NO_REFERENCE=2  CHANGED=14   (compare-qual-2/)
+  REF=qual-2b  ARCHS="x86_64 aarch64" NO_REFERENCE=14 CHANGED=18   (compare-qual-2b/)
+  REF=qual-2c  ARCHS=riscv64          NO_REFERENCE=15 CHANGED=1    (compare-qual-2c/)
+No row is IDENTICAL. NO_REFERENCE rows are steps that run did not hold (each step is compared
+against the run that holds its C2 verdict).
+
+The carry candidates named in the predeclaration all compare CHANGED:
+  S_core x86_64 (qual-2), S_core aarch64 (qual-2b): kernel identical, initramfs changed.
+  W_1b x86_64, aarch64 (qual-2b), W_1b riscv64 (qual-2c): kernel identical, initramfs changed.
+
+Why (recorded, not a verdict). Every kernel built without a witness feature is byte-identical to
+C2's: the kernel edits are feature-gated and line-count-neutral. Every initramfs changed. Commit
+eight inserted six cfg-gated lines into crates/yarm-fs-servers/src/fs/ramfs/perf_witness.rs,
+which every image compiles (ramfs/mod.rs: `pub mod perf_witness;`). The edit is not line-neutral,
+so the panic locations of the code below it move, and every initramfs that holds the fs servers
+changes. The witness images' kernels (T_settle, N_nc-sync-settle-*) change by design.
+
+CARRIED: none.
+FRESH: every live step on all three ports, 69 steps (SELECT-phase-C.txt), in runner order:
+  per port (x86_64, aarch64, riscv64):
+    B_core, S_core_strict_smp2, S_core_identity,
+    R1_quiet, R2_verbose, R3_quiet, N_nc-ring-{lost-wake,drop-cqe,dup-cqe,bell-per-op},
+    P1_quiet, P2_verbose, T_settle, N_nc-sync-settle-refuse, N_nc-sync-settle-unrelated,
+    D_settle_abandon, L_P2_verbose, L_T_settle, L_N_nc-sync-settle-refuse,
+    W_st1, W_life, W_fd, W_1b
+  (every boot step strict SMP2). Verdicts: the predeclaration's phase C.
+
+Phase C runs vr1r_qual3.sh with RUN=qual-3, C=C3, SKIP_HOSTED=1, SELECT = SELECT-phase-C.txt. The
+runner is started detached from this session's tool calls (a tool call's time bound would
+otherwise end it); a watcher stays armed throughout.
