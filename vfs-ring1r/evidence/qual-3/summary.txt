@@ -240,3 +240,6 @@ W_1b_strict_smp2_x86_64 rc=0 secs=1517 free=21G
 preserve after: W_1b_strict_smp2_x86_64 rc=0 pushed=1 head=8355131
 === B_core_aarch64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-aarch64-artifacts.sh (start 14:42:38)
 B_core_aarch64 rc=0 secs=6 free=21G
+preserve after: B_core_aarch64 rc=0 pushed=1 head=90fea53
+=== S_core_strict_smp2_aarch64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-aarch64/yarm-aarch64.bin INITRAMFS_IMAGE=build-aarch64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/S_core_aarch64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/S_core_aarch64.smoke.log TIMEOUT_SECS=900 scripts/qemu-aarch64-core-smoke.sh (start 14:42:51)
+S_core_strict_smp2_aarch64 rc=0 secs=15 free=21G
