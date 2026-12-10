@@ -1,0 +1,26 @@
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=d8d97b7aa95b73638ea2ff72d002ec01d5a10689952da41eb25312faab571bb6 kernel_features=storage-transport-witness kernel_resolved_features=printk-witness-ring,storage-transport-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/s/237139476283/scratchpad/vr1r-q/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=1 initramfs=build-aarch64/initramfs-core.cpio initramfs_sha256=106f1cff7f07fcb494a161a66cabac359edb4440122655db3220926865541b8d initramfs_features=storage-transport-witness initramfs_compile_env=none source=clean:0c25cd2c5cc186d8847ab7df8e406d0d8ada0e4c required=kernel=storage-transport-witness,initramfs=storage-transport-witness result=ok
+[info] qemu command: qemu-system-aarch64 -machine virt -cpu cortex-a72 -m 1024M -smp 2 -nographic -monitor none -serial stdio -kernel build-aarch64/yarm-aarch64.bin -initrd build-aarch64/initramfs-core.cpio
+[info] aarch64 core: completion condition: idle
+[ok] aarch64 core: terminal idle (ST1_WITNESS_DONE) reached — QEMU stopped intentionally
+[info] U9-FT4: not armed (set TERMINAL_FAULT_ORACLE=1) — the terminal-fault witness runs in its own cell
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected)
+[ok] U9-RX4: REPLY won the terminal of record_index=0 record_generation=1 (queued route, cap 65538) — commit=1 resume=1 one-shot revoked, no timeout win
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=1071)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=1403)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=891)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: AArch64 queued-plain reply-cap + framing witness chain complete
+D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+[error] BAD / BOOT BLOCKERS found:
+102017:USER_LOG tid=10005 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+114821:USER_LOG tid=10005 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+127649:USER_LOG tid=10005 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+150111:USER_LOG tid=10004 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+153321:USER_LOG tid=10010 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)

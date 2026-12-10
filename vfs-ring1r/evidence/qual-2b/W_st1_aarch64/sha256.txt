@@ -1,0 +1,3 @@
+20fda28647d2f0e82d03e836ee82d84ac60cc5efa445c7e173a9f72f691abb66  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-2b/W_st1_aarch64/boot.log
+d8d97b7aa95b73638ea2ff72d002ec01d5a10689952da41eb25312faab571bb6  build-aarch64/yarm-aarch64.bin
+106f1cff7f07fcb494a161a66cabac359edb4440122655db3220926865541b8d  build-aarch64/initramfs-core.cpio

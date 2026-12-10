@@ -29,3 +29,11 @@ userspace only.
 Consequence: qual-2 cannot pass (the AArch64 witness is a required verdict). dev stays at
 ecdc4ed9. The run continues so every remaining step keeps its own result (the precedent set for
 qual-1), including the fresh W_1b_strict_smp2_riscv64. No step is rerun in place.
+
+Follow-on (same cause): D_settle_abandon_aarch64 rc=1 —
+  SETTLE_ABANDON_CHECK result=fail 2 failure(s) outside the abandon witness, first: [fail] SETTLE: no
+  caught hold of kind=claimed: the boot did not reach that interleaving
+The check accepts T_settle failures only when every one is attributed to the abandon witness; the
+two coverage failures above are not, so it fails by construction. FAIL as predeclared (it is part of
+the AArch64 witness group), no further cause. The control N_nc-sync-settle-refuse_strict_smp2_aarch64
+passed (rc=0, detected as declared); L_* readings rc=0.
