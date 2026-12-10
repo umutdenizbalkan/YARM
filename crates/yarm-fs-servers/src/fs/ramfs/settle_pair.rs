@@ -12,7 +12,13 @@
 //! * [`ROLE_SECOND`] — the client declares itself the `second`'s parent, then spawns one thread
 //!   (NR 11), which the witness kernel homes on CPU 1 at its first placement. That thread makes the
 //!   STATX calls, with the client's VFS SEND capability and the client's own endpoint as its
-//!   reply endpoint. Meanwhile the service thread receives nothing and only sleeps until the
+//!   reply endpoint. After each answered call the thread stays runnable on CPU 1 for a bounded
+//!   pause ([`SECOND_PAUSE_NS`]) before its next call, yielding throughout, so it is between
+//!   calls (not awaiting a reply) for most of its run. The kernel pairs the first only with a
+//!   second that is between calls: a second awaiting VFS's reply cannot call while the first
+//!   holds VFS's receive, and in pre-qual-3d the second was awaiting a reply at all 31 logged
+//!   `second_busy` checks. Yielding, never spinning, keeps CPU 1 free for VFS's own CPU-1 worker
+//!   (pre-qual-3c). Meanwhile the service thread receives nothing and only sleeps until the
 //!   thread is done, so every reply on that endpoint belongs to the thread.
 //!
 //! Both answer init `[role, requests, ok, bad, errs, thread_tid, spawned, 0]`. A call is `ok`
@@ -29,9 +35,12 @@ use yarm_user_rt::syscall::{ReceivedMessage, Timespec};
 pub const VR1_OP_SETTLE_PAIR: u16 = 0x7610;
 pub const ROLE_FIRST: u64 = 0;
 pub const ROLE_SECOND: u64 = 1;
-/// The second's calls. Each may arm the probe once, and the kernel bounds the attempts at 64.
-/// After 64 unpaired attempts the probe reports `result=exhausted`.
+/// The second's calls. The kernel bounds the probe's pairings at 16 (`MAX_ATTEMPTS`).
 pub const SECOND_CALLS: u64 = 64;
+/// How long the second's thread stays runnable after each answered call, before its next one.
+pub const SECOND_PAUSE_NS: u64 = 40_000_000;
+/// A bound on the pause's yields, in case the clock cannot be read.
+const PAUSE_MAX_YIELDS: u64 = 1_000_000;
 /// The first's calls: enough to keep calling while the second's attempts run.
 pub const FIRST_CALLS: u64 = 256;
 /// How long the service thread waits for its thread before answering without it.
@@ -79,8 +88,19 @@ fn sleep_until(at: u64) {
     }
 }
 
-/// `[requests, ok, bad, errs]` of `calls` STATX calls of fixture file `file` through VFS.
-fn statx_calls(vfs: u64, reply_ep: u64, file: usize, calls: u64) -> [u64; 4] {
+/// Stay runnable for `ns`: yield (so this CPU's other tasks run) until the time has passed.
+fn pause_runnable(ns: u64) {
+    let until = now_ns().saturating_add(ns);
+    let mut yields = 0;
+    while ns != 0 && yields < PAUSE_MAX_YIELDS && now_ns() < until {
+        let _ = yarm_user_rt::syscall::yield_now();
+        yields += 1;
+    }
+}
+
+/// `[requests, ok, bad, errs]` of `calls` STATX calls of fixture file `file` through VFS, with a
+/// runnable pause of `pause_ns` after each.
+fn statx_calls(vfs: u64, reply_ep: u64, file: usize, calls: u64, pause_ns: u64) -> [u64; 4] {
     let mut c = [0u64; 4];
     for _ in 0..calls {
         // SAFETY: the transferred VFS SEND capability and this process's own endpoint.
@@ -91,6 +111,7 @@ fn statx_calls(vfs: u64, reply_ep: u64, file: usize, calls: u64) -> [u64; 4] {
             Ok(_) => c[2] += 1,
             Err(_) => c[3] += 1,
         }
+        pause_runnable(pause_ns);
     }
     c
 }
@@ -116,6 +137,7 @@ extern "C" fn thread_body() -> ! {
         W_REPLY.load(SeqCst),
         1,
         W_CALLS.load(SeqCst),
+        SECOND_PAUSE_NS,
     );
     for (cell, v) in W_COUNTS.iter().zip(c) {
         cell.store(v, SeqCst);
@@ -193,7 +215,7 @@ pub fn serve(vfs: Option<u64>, reply_ep: u64, received: &ReceivedMessage) {
         (Some(vfs), ROLE_FIRST) => {
             yarm_user_rt::user_log!("NR6_SETTLE_ROLE role=first");
             sleep_until(start_at);
-            let c = statx_calls(vfs, reply_ep, 0, calls);
+            let c = statx_calls(vfs, reply_ep, 0, calls, 0);
             [ROLE_FIRST, c[0], c[1], c[2], c[3], 0, 0, 0]
         }
         (Some(vfs), ROLE_SECOND) => second(vfs, reply_ep, calls, start_at),

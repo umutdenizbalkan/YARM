@@ -40593,3 +40593,28 @@ and controls that never held or released the second.
 **Scope.** Witness only: the probe module, one renamed feature-gated hook call, and the perf
 grader. It changes every perf-smoke settle image's kernel, and the perf grader that every perf
 smoke uses.
+
+### VFS-RING1 recovery — the claimed-receiver witness's second pauses runnable between calls (witness only)
+
+**Why.** Commit thirteen's pairing rule held, and the boot never paired. In the strict SMP2
+AArch64 boot of 729a566 (pre-qual-3d), the first logged 32 checks (the log's bound). One found
+VFS busy (`phase=wait reason=receiver_busy`). The other 31 found VFS blocked in its receive and
+the second not ready (`reason=second_busy`). At each of those 31 checks, the second's thread
+(10015, CPU 1) was blocked in its receive on its reply endpoint (32), with no delivery since,
+awaiting VFS's answer to its own call. VFS takes a call, hands it to its worker, and returns to its receive, so a caller
+awaiting its reply and a receiver blocked in its receive are the common state, not a race. The
+second called back-to-back, so it was almost never between calls. The rule is right to refuse
+that state: a second awaiting VFS's reply cannot make its next call while the first holds VFS's
+receive, so the hold could only time out.
+
+**The repair.** The second's thread (witness image only, `settle_pair`) now stays runnable on
+CPU 1 for a bounded pause after each answered call (`SECOND_PAUSE_NS`, 40 ms), before its next
+call. It yields throughout, so VFS's CPU-1 worker still runs (pre-qual-3c showed that a spin on
+CPU 1 starves it). The pause is bounded by the clock and by a yield count. The second is now
+between calls for most of its run, so the first can pair at its next call, with VFS blocked
+and the second runnable. The second's next call then arrives while the hold is up, as the
+kernel probe requires. No kernel code, production placement, syscall ABI or grading rule
+changes.
+
+**Scope.** One witness-only user file (compiled only with `nr6-settle-witness`). It changes the
+witness images' initramfs, and no other image.
