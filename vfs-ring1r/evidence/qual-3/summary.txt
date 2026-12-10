@@ -116,3 +116,6 @@ H6_perf_report_self_test rc=0 secs=0 free=26G
 preserve after: H6_perf_report_self_test rc=0 pushed=1 head=f9d3a78
 === H6_helper_self_test [f13cc7d4f784 porcelain=0]: python3 -I scripts/riscv64-workload-obligations.py --self-test (start 11:15:45)
 H6_helper_self_test rc=0 secs=0 free=26G
+preserve after: H6_helper_self_test rc=0 pushed=1 head=a08700c
+=== H6_checker_self_test [f13cc7d4f784 porcelain=0]: bash -c python3 -I scripts/check-d2-publish-race.py --self-test scripts/fixtures/d2-publish-race/*.txt (start 11:15:47)
+H6_checker_self_test rc=0 secs=0 free=26G
