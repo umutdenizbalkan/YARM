@@ -1,0 +1,62 @@
+VFS-RING1 recovery pre-qual-3c — the claimed-receiver witness of commit twelve (9fd2b7c), strict SMP2 AArch64
+=============================================================================================================
+
+What ran (a development run before qual-3, not a qualification step), from a clean worktree
+detached at 9fd2b7c6a4729d0f5748afef636a69a84a721f5d:
+
+  sync-settle_strict_smp2_aarch64               rc=1  980 s   VFS_PERF_SMOKE result=fail grade_rc=1
+  nc-sync-settle-unrelated_strict_smp2_aarch64  STOPPED during its boot (09:17:54Z): no verdict
+
+Verdicts:
+
+1. sync-settle FAILED, with exactly one failure:
+     [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0 after 63
+            logged unpaired attempts
+   Every other rule held. Commit eleven's placement worked again:
+     NR6_SETTLE_ROLE_BOUND role=second_parent tid=10013 result=ok
+     NR6_SETTLE_PLACE role=second parent=10013 tid=10015 home=1 result=ok
+     NR6_SETTLE_ROLE_BOUND role=first tid=10012 result=ok
+   Both callers completed every call:
+     VR1_SETTLE_PAIR_FIRST tid=10012 role=0 requests=256 ok=256 bad=0 errs=0 answered=1
+     VR1_SETTLE_PAIR_SECOND parent=10013 thread=10015 spawned=1 role=1 requests=64 ok=64 ...
+   The probe logged 63 "phase=unpaired second=10015 attempt=N max=64 result=retry" lines (one per
+   queued call of the second, 63 IPCCALL_DELIVER_SPLIT_OK tid=10015) and no paired line.
+
+   Cause, from the log. Commit twelve still made the second wait to pair: on each queued call it
+   armed and spun in the kernel on CPU 1 for its bound. While it spun, the first (10012, CPU 0)
+   was blocked awaiting its own reply
+     IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10012 endpoint=29 ... result=blocked
+   and CPU 0 went idle. VFS answers a client only after its worker thread 10008, which receives on
+   endpoint 22 on CPU 1
+     IPC_RECV_BLOCK_SPLIT_DONE cpu=1 tid=10008 endpoint=22 ... result=blocked
+   has answered VFS. The spinning second starved that worker, so the first's reply, and with it
+   the first's next call (the only point at which it could pair), could not come until the
+   second's wait expired. The callers alternated strictly, and every attempt expired unpaired.
+   Commit twelve's direct-lane pairing was never reached with the second waiting.
+   Fix: commit thirteen (729a566). Nobody waits to pair. The first pairs at the direct lane's entry only
+   when the second's last observed call was to the same endpoint on CPU 1, the second is running
+   or runnable (not awaiting a reply), and the receiver is blocked; the hold is then on CPU 0, and
+   CPU 1 stays free for the second and for VFS's worker. Replayed through commit thirteen's
+   grader, this boot fails SETTLE the same way ("got 0/0/0 after 63 logged unpaired attempts").
+
+2. nc-sync-settle-unrelated has NO VERDICT. Its image built and its boot started; the run was
+   stopped at 09:17:54Z, after the boot's pairing phase and before grading, once its log showed
+   the same 63 unpaired attempts and no pairing (the sync boot's cause applies to it unchanged).
+   Under the control rule such a boot could only fail CONTROL, so it would have demonstrated
+   nothing. Its build log and its partial boot log (boot.partial.log.gz, 63 unpaired lines, no
+   paired line, the same roles and placement, both callers 256/256 and 64/64) are kept. No
+   verdict exists or is claimed.
+
+Erratum (kept from pre-qual-3): the old global settlement counter could not prove which call
+released a hold. No historical hold is attributed to an individual call except where its own
+log lines establish the link.
+
+Host note: this was a development run. While the boots ran (08:58:59Z to 09:17:54Z), only log
+reading and text edits ran on the host. Commit thirteen's builds started at 09:24Z, after the
+control was stopped.
+
+Images (sync-settle_aarch64/sha256.txt):
+  sync-settle: kernel af15dc59…  initramfs d2921f1a… (the same initramfs as pre-qual-3b: commit
+  twelve changed only the kernel)
+Boot logs are gzip -n compressed. boot.log sha256 is in sync-settle_aarch64/sha256.txt, and the
+partial control log's in nc-sync-settle-unrelated_aarch64/sha256.txt.
