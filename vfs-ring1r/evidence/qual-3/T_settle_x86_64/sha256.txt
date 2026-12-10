@@ -1,0 +1,3 @@
+2e20753b0227553c3e94b9969741c850f1fad7a5600be773a1000bdbc2d13599  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3/T_settle_x86_64/boot.log
+99113fc43a89c6d4946a84811dcd76fea17bad9eb18fc78820b5d2f2a80b9ff4  build-x86_64/kernel_boot.elf
+17c517d8f0d74af00ef90e37be32fb1c8708b57dc2a6815ffc90e9f86ed66ff1  build-x86_64/initramfs-core.cpio
