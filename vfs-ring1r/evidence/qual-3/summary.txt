@@ -161,3 +161,13 @@ G7_tid_allocation_policy rc=0 secs=1 free=26G
 preserve after: G7_tid_allocation_policy rc=0 pushed=1 head=9310ad8
 === G8_shell_syntax [f13cc7d4f784 porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh scripts/qemu-storage-transport-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 11:16:26)
 G8_shell_syntax rc=0 secs=0 free=26G
+preserve after: G8_shell_syntax rc=0 pushed=1 head=73e22cc
+vr1r qual qual-3 done 2026-12-10T11:16:27Z
+vr1r qual qual-3 mode=qual start 2026-12-10T11:35:36Z C=f13cc7d4f7845babdfe961bd59cfbc7e55850f0e BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=X ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=4259bb9ec7606ce9
+candidate tree 702cb4bbd5392de5ebe2ea061e23d291cb42643b parent c71f2d58ca071bdf51ca9076f9b44fe0a8f442a7
+vr1r qual qual-3 done 2026-12-10T11:35:36Z
+note: the 11:35:36Z start passed no FROM, so the runner's resume gate (FROM=X opens at X_scope, a hosted step SKIP_HOSTED=1 skips) never opened and no step ran; phase C restarts with FROM=B_core_x86_64 as qual-2's phase C did
+vr1r qual qual-3 mode=qual start 2026-12-10T11:35:50Z C=f13cc7d4f7845babdfe961bd59cfbc7e55850f0e BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=B_core_x86_64 ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=4259bb9ec7606ce9
+candidate tree 702cb4bbd5392de5ebe2ea061e23d291cb42643b parent c71f2d58ca071bdf51ca9076f9b44fe0a8f442a7
+=== B_core_x86_64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 11:35:50)
+B_core_x86_64 rc=0 secs=5 free=26G
