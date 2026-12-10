@@ -1,0 +1,2557 @@
+YARM_AARCH64_BREADCRUMB B0
+YARM_AARCH64_BOOT_MARKER stage=_start
+YARM_AARCH64_BREADCRUMB B1
+YARM_AARCH64_BREADCRUMB B2
+YARM_AARCH64_BREADCRUMB B3
+YARM_AARCH64_BREADCRUMB P0
+YARM_AARCH64_BOOT_MARKER stage=prepare_arch_boot
+YARM_AARCH64_BOOT_MARKER stage=vbar_el1_ready
+YARM_AARCH64_BREADCRUMB P1
+YARM_AARCH64_BREADCRUMB P2
+YARM_AARCH64_BREADCRUMB M0
+YARM_AARCH64_BREADCRUMB M1
+YARM_AARCH64_BREADCRUMB M1A
+YARM_AARCH64_BREADCRUMB M1B
+YARM_AARCH64_BREADCRUMB M1C
+YARM_AARCH64_BREADCRUMB M1D
+YARM_AARCH64_BREADCRUMB M1E
+YARM_AARCH64_BREADCRUMB M1F
+YARM_AARCH64_BREADCRUMB M1G
+YARM_AARCH64_BREADCRUMB M1H
+YARM_AARCH64_BREADCRUMB M1I
+YARM_AARCH64_BREADCRUMB M1J
+YARM_AARCH64_BREADCRUMB M1K
+YARM_AARCH64_BREADCRUMB M2
+YARM_AARCH64_BOOT_MARKER stage=mmu_enabled
+YARM_AARCH64_BREADCRUMB P3
+YARM_AARCH64_BOOT_MARKER stage=run_with_prepared_kernel
+YARM_AARCH64_BOOT_MARKER stage=bootstrap_init_begin
+YARM_AARCH64_BOOT_MARKER stage=bootstrap_init_done
+YARM_AARCH64_SMP_SECONDARY_ONLINE
+AARCH64_SMP2_SGI_READY cpu=0 interface_mask=0x1 itargetsr0=0x01010101 intid=1 priority=0x40 pmr=0xff result=ok
+YARM_AARCH64_USER_ENTRY U0
+AARCH64_SMP2_SGI_READY cpu=1 interface_mask=0x2 itargetsr0=0x02020202 intid=1 priority=0x40 pmr=0xff result=ok
+YARM_AARCH64_USER_ENTRY U_SP
+YARM_AARCH64_USER_ENTRY U_ELR
+YARM_AARCH64_USER_ENTRY U1
+AARCH64_AP_SCHED_ADMITTED cpu=1 mpidr=0x80000001 mode=production wake_only=0 balance_excluded=0 timer=own sgi_ready=1 interface_mask=0x2 root=kernel root_released=1 stack_bytes=0x200000 result
+YARM_AARCH64_USER_ENTRY U_ERET
+AARCH64_AP_STATE cpu=1 discovered=1 initialized=1 irq_ready=1 admitted=1 dispatching=1 reason=none
+KCONSOLE_MODE mode=quiet prb_slots=64
+USER_LOG tid=2 msg=STARTUP_INSTALL_FINAL task_id=2 pm_send=65536 pm_reply=65540 slots_len=18
+USER_LOG tid=2 msg=SUP_BIN_ENTRY_START
+USER_LOG tid=2 msg=SUP_BEFORE_RUN
+USER_LOG tid=2 msg=SUP_RUN_ENTER
+USER_LOG tid=2 msg=SUP_HANDOFF_FAULT_RECV cap=Some(65537)
+USER_LOG tid=2 msg=SUP_HANDOFF_CONTROL_SEND cap=Some(65538)
+USER_LOG tid=2 msg=SUP_HANDOFF_CONTROL_RECV cap=Some(65539)
+USER_LOG tid=2 msg=supervisor.srv runtime handoff ready: init_tid=1, supervisor_tid=2, control_recv_ep=65539, control_send_ep=65538, fault_recv_ep=65537, init_alert_send_ep=0, init_alert_recv_
+USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY tid=2
+USER_LOG tid=3 msg=STARTUP_INSTALL_FINAL task_id=3 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=3 msg=PM_BIN_ENTRY_START
+USER_LOG tid=3 msg=PM_BEFORE_RUN
+USER_LOG tid=3 msg=PM_RUN_ENTER
+USER_LOG tid=3 msg=PM_STARTUP_CAPS request_send=0 request_recv=65536 reply_recv=65537
+USER_LOG tid=3 msg=PM_RECV_LOOP_START recv_cap=65536
+USER_LOG tid=3 msg=PM_BLOCKING_RECV_LOOP
+USER_LOG tid=3 msg=PM_RESTART_TRUSTED_SUPERVISOR_INIT_BEGIN source=startup_context
+USER_LOG tid=3 msg=PM_RESTART_TRUSTED_SUPERVISOR_INIT_UNKNOWN source=startup_context
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP tid=3 image_id=2 recorded=1
+USER_LOG tid=3 msg=PM_STARTUP_SLOT_8_INIT_TID raw=0
+USER_LOG tid=3 msg=PM_STARTUP_SLOT_9_SUPERVISOR_TID raw=0
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP_SKIP image_id=1 reason=missing_slot
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP tid=2 image_id=1 recorded=1
+USER_LOG tid=3 msg=PM_RESTART_TRUSTED_SUPERVISOR_UPDATE_OK old=0 new=2 source=lifecycle_bootstrap_order
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP_SKIP image_id=3 reason=missing_slot
+USER_LOG tid=3 msg=PM_LIFECYCLE_BOOTSTRAP tid=1 image_id=3 recorded=1
+USER_LOG tid=3 msg=PM_NR8_SELF_PROBE_OK pid=3 slots=520
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=12 len=8 reply_cap=Some(65538) transferred_cap=None sender_tid=2
+USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_RECV tid=2
+USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_REPLY tid=2 found=1 image_id=1
+USER_LOG tid=1 msg=STARTUP_INSTALL_FINAL task_id=1 pm_send=65536 pm_reply=65537 slots_len=18
+KCONSOLE_QUIET suppressed=1070
+USER_LOG tid=1 msg=INIT_BIN_ENTRY_START
+KCONSOLE_QUIET suppressed=1083
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS_BEGIN
+KCONSOLE_QUIET suppressed=1096
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=len_zero_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1114
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=unaligned_addr_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1132
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=unknown_prot_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1150
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=overflow_len_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1168
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=single_page ret0=0x20000000 ret1=0x1000 err=0
+KCONSOLE_QUIET suppressed=1190
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=multi_page ret0=0x20010000 ret1=0x4000 err=0
+KCONSOLE_QUIET suppressed=1215
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=remap_displacing ret0=0x20010000 ret1=0x2000 err=0
+KCONSOLE_QUIET suppressed=1238
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=guard_page_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1256
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=writable_page ret0=0x20040000 ret1=0x1000 err=0
+KCONSOLE_QUIET suppressed=1278
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=3 case=invalid_capability_refused ret0=0x3 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1296
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=3 case=wrong_object_refused ret0=0x5 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1314
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=3 case=map_ok_no_live_issuer reason=no_aspace_cap_abi
+KCONSOLE_QUIET suppressed=1323
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=query ret0=0x476000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1342
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=below_base_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1360
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=growth ret0=0x47e000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1379
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=no_op ret0=0x47e000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1398
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=shrink_within_page ret0=0x47dff8 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1417
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=shrink_unmapping ret0=0x476000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1436
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=14 case=query_after ret0=0x476000 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1455
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=not_registered_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1474
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=zero_len_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1493
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=unaligned_base_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1512
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=range_not_mapped_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1531
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=partial_range_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1550
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=13 case=xfer_refusal_left_the_prefix_mapped ret0=0x20040000 ret1=0x1000 err=0
+KCONSOLE_QUIET suppressed=1572
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS nr=4 case=range_overflow_refused ret0=0x2 ret1=0x0 err=0
+KCONSOLE_QUIET suppressed=1591
+USER_LOG tid=1 msg=VM_ENTRY_WITNESS_END
+KCONSOLE_QUIET suppressed=1600
+USER_LOG tid=1 msg=INIT_BEFORE_RUN
+KCONSOLE_QUIET suppressed=1609
+USER_LOG tid=1 msg=INIT_RUN_ENTER
+KCONSOLE_QUIET suppressed=1618
+USER_LOG tid=1 msg=RISCV_DEBUGLOG_SPLIT_USER_RETURN_OK
+KCONSOLE_QUIET suppressed=1627
+USER_LOG tid=1 msg=INIT_PM_CAPS send=65536 reply=65537
+KCONSOLE_QUIET suppressed=1636
+USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=1645
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=1664
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=1067445694 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_FOUND tid=2 image_id=1 restart_supported=0
+USER_LOG tid=2 msg=restart unsupported: PM lifecycle record found but no restart token source wired
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=0
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(131074) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=4 parent_pid=0 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_SPAWN_IMAGE_SELECTED image_id=4 source=direct-initrd
+USER_LOG tid=3 msg=PM_SPAWN_CAP_BEGIN image_id=4 parent_pid=0 caps=[0,0,0,0]
+USER_LOG tid=3 msg=PM_SPAWN_CAP_RESULT ok=1
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=4 tid=10000 pm_service_send_cap=65540 parent_tid=0 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10000 caller_cap=65540 pm_send_cap=65540 len=16
+USER_LOG tid=10000 msg=STARTUP_INSTALL_FINAL task_id=10000 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10000 msg=INITRAMFS_BIN_ENTRY_START
+USER_LOG tid=10000 msg=INITRAMFS_BEFORE_RUN
+USER_LOG tid=10000 msg=INITRAMFS_SRV_ENTRY
+USER_LOG tid=10000 msg=INITRAMFS_STARTUP_ARGS initrd_ptr=201326592 initrd_len=1449792
+USER_LOG tid=10000 msg=INITRAMFS_STARTUP_INITRD source=ro-mem ptr=0xc000000 len=1449792
+USER_LOG tid=10000 msg=INITRAMFS_CPIO_ENTRY_COUNT count=27 cap=16 truncated=1
+USER_LOG tid=10000 msg=INITRAMFS_BACKEND_SOURCE source=cpio entries=27 driver_manager_size=43584
+USER_LOG tid=10000 msg=initramfs.srv request-loop ready: fd=10, read_len=0, statx=0, write_allowed=false, handled=3, opens=1, reads=0, statx_calls=2, errors=1
+USER_LOG tid=10000 msg=INITRAMFS_SRV_RESIDENT_WAIT_BEGIN
+USER_LOG tid=10000 msg=INITRAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10000 msg=INITRAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=2537
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2546
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2555
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=2564
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10000
+KCONSOLE_QUIET suppressed=2573
+USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_RETURN ok=1 child_tid=10000
+KCONSOLE_QUIET suppressed=2582
+USER_LOG tid=1 msg=INIT_INITRAMFS_SPAWN_CAPS recv_cap=65540
+KCONSOLE_QUIET suppressed=2591
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=2600
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=2619
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(196610) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=5 parent_pid=0 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_SPAWN_IMAGE_SELECTED image_id=5 source=direct-initrd
+USER_LOG tid=3 msg=PM_SPAWN_CAP_BEGIN image_id=5 parent_pid=0 caps=[0,0,0,0]
+USER_LOG tid=3 msg=PM_SPAWN_CAP_RESULT ok=1
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=5 tid=10001 pm_service_send_cap=65545 parent_tid=0 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10001 caller_cap=65545 pm_send_cap=65545 len=16
+USER_LOG tid=10001 msg=STARTUP_INSTALL_FINAL task_id=10001 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10001 msg=DEVFS_BIN_ENTRY_START
+USER_LOG tid=10001 msg=DEVFS_BEFORE_RUN
+USER_LOG tid=10001 msg=DEVFS_SRV_ENTRY
+USER_LOG tid=10001 msg=devfs.srv request-loop ready: console_fd=3, null_fd=4, handled=6, opens=2, writes=2, statx=2, errors=0
+USER_LOG tid=10001 msg=DEVFS_SRV_RESIDENT_WAIT_BEGIN
+USER_LOG tid=10001 msg=DEVFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10001 msg=DEVFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=3008
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3017
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3026
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3035
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10001
+KCONSOLE_QUIET suppressed=3044
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10001
+KCONSOLE_QUIET suppressed=3053
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_CAPS recv_cap=65545
+KCONSOLE_QUIET suppressed=3062
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=3071
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=3090
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(262146) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=6 parent_pid=1 cap0=65540 cap1=65545
+USER_LOG tid=3 msg=PM_SPAWN_IMAGE_SELECTED image_id=6 source=direct-initrd
+USER_LOG tid=10002 msg=STARTUP_INSTALL_FINAL task_id=10002 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10002 msg=VFS_BIN_ENTRY_START
+USER_LOG tid=10002 msg=VFS_BIN_BEFORE_RUN
+USER_LOG tid=10002 msg=VFS_SRV_ENTRY
+USER_LOG tid=10002 msg=VFS_REQUEST_TRACE mode=off
+USER_LOG tid=10002 msg=vfs request-loop ready: fd=3, dup_fd=4, epoll_fd=5, handled=15
+USER_LOG tid=10002 msg=VFS_SRV_RESIDENT_WAIT_BEGIN
+USER_LOG tid=10002 msg=VFS_ROUTE_INIT initramfs_send=65539 devfs_send=65540
+USER_LOG tid=10002 msg=VFS_MOUNT_TABLE_READY entries=2
+USER_LOG tid=10002 msg=VFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10002 msg=VFS_BACKEND_REPLY_CAP cap=65537 shared_with_main_recv=0
+USER_LOG tid=10002 msg=VFS_MOUNT_ADMIN_RECV_CAP present=1 cap=65538
+USER_LOG tid=10002 msg=VFS_FD_SPACE_READY max_descriptors=32 max_per_session=16 first_fd=3 fail_reply_injection=0
+USER_LOG tid=10002 msg=VFS_SRV_BLOCKING_RECV_LOOP dispatch=lanes_when_armed
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=6 ok=1 admin_send=65554
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=6 tid=10002 pm_service_send_cap=65550 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10002 caller_cap=65548 pm_send_cap=65550 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=6 pm_local_admin_send=65554
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=3876
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3885
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3894
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=3903
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10002
+KCONSOLE_QUIET suppressed=3912
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10002
+KCONSOLE_QUIET suppressed=3921
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_CAPS recv_cap=65548 initramfs_send=65540 devfs_send=65545
+KCONSOLE_QUIET suppressed=3930
+USER_LOG tid=1 msg=INIT_VFS_ADMIN_CAP present=1 init_local=65549
+KCONSOLE_QUIET suppressed=3939
+USER_LOG tid=1 msg=INIT_VFS_LANES_ARMED ok=1
+KCONSOLE_QUIET suppressed=3967
+USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=3976
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=3995
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(327682) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=7 parent_pid=0 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=7 path=/initramfs/sbin/driver_manager parent_pid=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=7 path=/initramfs/sbin/driver_manager
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=65538
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=7 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=131074
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/driver_manager len=43584 cap=65539
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=65539 handle=11 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=65556
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=7 len=43584 cap=65556
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=196610
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=65539 why=closed handle=11 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=7 cap=65556 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=7 tid=10003 caller_cap=65558 spawner_cap=65558
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=7 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=7 tid=10003 pm_service_send_cap=65558 parent_tid=0 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10003 caller_cap=65558 pm_send_cap=65558 len=16
+USER_LOG tid=10003 msg=STARTUP_INSTALL_FINAL task_id=10003 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10003 msg=DRIVER_MANAGER_BIN_ENTRY_START
+USER_LOG tid=10003 msg=DRIVER_MANAGER_BEFORE_RUN
+USER_LOG tid=10003 msg=DRIVER_MANAGER_ENTRY
+USER_LOG tid=10003 msg=DRIVER_MANAGER_RECV_CAP cap=65536
+USER_LOG tid=10003 msg=DRIVER_MANAGER_READY
+USER_LOG tid=10003 msg=DRIVER_MANAGER_HW_CONTROL_UNAVAILABLE
+USER_LOG tid=10003 msg=DRIVER_MANAGER_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=5226
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=5235
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=5244
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=5253
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10003
+KCONSOLE_QUIET suppressed=5262
+USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_RETURN ok=1 child_tid=10003
+KCONSOLE_QUIET suppressed=5271
+USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=5280
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=5299
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(393218) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=8 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=8 path=/initramfs/sbin/blkcache_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=8 path=/initramfs/sbin/blkcache_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=262146
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=8 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=327682
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/blkcache_srv len=73688 cap=131075
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=131075 handle=12 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=131092
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=8 len=73688 cap=131092
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=393218
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=131075 why=closed handle=12 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=8 ok=1 admin_send=65567
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=8 cap=131092 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=8 tid=10004 caller_cap=65550 spawner_cap=65563
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=8 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=8 tid=10004 pm_service_send_cap=65563 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10004 caller_cap=65550 pm_send_cap=65563 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=8 pm_local_admin_send=65567
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=10004 msg=STARTUP_INSTALL_FINAL task_id=10004 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10004 msg=BLKCACHE_BIN_ENTRY_START
+USER_LOG tid=10004 msg=BLKCACHE_BEFORE_RUN
+USER_LOG tid=10004 msg=BLKCACHE_SRV_ENTRY
+USER_LOG tid=10004 msg=BLKCACHE_SRV_READY epoch=0x4e89acb3c28681ce admin=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=6645
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=6654
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=6663
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=6672
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10004
+KCONSOLE_QUIET suppressed=6681
+USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_RETURN ok=1 child_tid=10004
+KCONSOLE_QUIET suppressed=6690
+USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_BEGIN
+KCONSOLE_QUIET suppressed=6699
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=6718
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(458754) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=9 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=9 path=/initramfs/sbin/virtio_blk_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=9 path=/initramfs/sbin/virtio_blk_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=458754
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=9 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=524290
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/virtio_blk_srv len=48720 cap=196611
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=196611 handle=13 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=196628
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=9 len=48720 cap=196628
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=589826
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=196611 why=closed handle=13 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=9 ok=1 admin_send=65574
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=9 cap=196628 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=9 tid=10005 caller_cap=65552 spawner_cap=65570
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=9 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=9 tid=10005 pm_service_send_cap=65570 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10005 caller_cap=65552 pm_send_cap=65570 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=9 pm_local_admin_send=65574
+USER_LOG tid=10005 msg=STARTUP_INSTALL_FINAL task_id=10005 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10005 msg=VIRTIO_BLK_BIN_ENTRY_START
+USER_LOG tid=10005 msg=VIRTIO_BLK_BEFORE_RUN
+USER_LOG tid=10005 msg=VIRTIO_BLK_SRV_ENTRY
+USER_LOG tid=10005 msg=VIRTIO_BLK_SRV_READY sectors=32 epoch=0x244970a3f1d4ee2f admin=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=7971
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=7980
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=7989
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=7998
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10005
+KCONSOLE_QUIET suppressed=8007
+USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_RETURN ok=1 child_tid=10005
+KCONSOLE_QUIET suppressed=8016
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SMOKE_BEGIN
+KCONSOLE_QUIET suppressed=8025
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_CAP_TRANSFER cap=65552
+KCONSOLE_QUIET suppressed=8034
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SEND_META opcode=1 flags=1 transferred_cap=65552 payload_len=32 backend_id=1 block_size=512
+KCONSOLE_QUIET suppressed=8043
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SEND_NO_REPLY
+KCONSOLE_QUIET suppressed=8052
+USER_LOG tid=1 msg=INIT_BLOCK_ADMIN_CAPS blkcache=1 virtio_blk=1
+KCONSOLE_QUIET suppressed=8101
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_BEGIN path=/initramfs/boot-marker
+KCONSOLE_QUIET suppressed=8127
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_BEGIN
+KCONSOLE_QUIET suppressed=8136
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_REGISTERED backend_id=1 opcode=1 status=0
+USER_LOG tid=10005 msg=VIRTIO_BLK_GET_INFO_REQUEST
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=22 reply_cap=655362
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_GEOMETRY backend_id=1 ok=1 blocks=32
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_RETURN ok=1 status=0
+KCONSOLE_QUIET suppressed=8604
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_BEGIN path=/dev/null
+KCONSOLE_QUIET suppressed=8613
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_BEGIN
+KCONSOLE_QUIET suppressed=8622
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_QUERY_STATE_RETURN backend_id=1 status=-11 backend_epoch=0x244970a3f1d4ee2f
+USER_LOG tid=10004 msg=BLKCACHE_BACKEND_ADMIN status=0
+USER_LOG tid=10001 msg=DEVFS_SRV_GOT_MSG opcode=22 reply_cap=65538
+USER_LOG tid=10001 msg=DEVFS_STATX_BEGIN len=34 path_len=9 payload_len=34
+USER_LOG tid=10001 msg=DEVFS_STATX_PATH path=/dev/null path_len=9
+USER_LOG tid=10001 msg=DEVFS_STATX_REPLY size=24
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_RETURN ok=1 status=2305843009213694336
+KCONSOLE_QUIET suppressed=8949
+USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_BEGIN path=/initramfs/boot-marker
+KCONSOLE_QUIET suppressed=8958
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=720898
+USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_CALL_RETURN ok=1 fd=3
+KCONSOLE_QUIET suppressed=9175
+USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_BEGIN fd=3
+KCONSOLE_QUIET suppressed=9184
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=12 reply_cap=786434
+USER_LOG tid=10000 msg=INITRAMFS_READ fd=14 requested=64
+USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_CALL_RETURN ok=1 len=0
+KCONSOLE_QUIET suppressed=9410
+USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_BEGIN fd=3
+KCONSOLE_QUIET suppressed=9419
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=851970
+USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_CALL_RETURN ok=1 status=0
+KCONSOLE_QUIET suppressed=9636
+USER_LOG tid=1 msg=INIT_BLKCACHE_SMOKE_BEGIN
+KCONSOLE_QUIET suppressed=9645
+USER_LOG tid=10005 msg=VIRTIO_BLK_GET_INFO_REQUEST
+USER_LOG tid=10004 msg=BLKCACHE_GET_INFO_CALL_RETURN ok=1 status=0
+USER_LOG tid=1 msg=INIT_BLKCACHE_GET_INFO_SMOKE_RETURN ok=1 status=0
+KCONSOLE_QUIET suppressed=9879
+USER_LOG tid=1 msg=INIT_PM_RECV_DRAIN_BEGIN
+KCONSOLE_QUIET suppressed=9888
+USER_LOG tid=1 msg=USER_RT_RECV_AFTER_SYSCALL x0=7 x1=0 x2=0 x3=0
+KCONSOLE_QUIET suppressed=9928
+USER_LOG tid=1 msg=INIT_PM_RECV_DRAIN_DONE count=0
+KCONSOLE_QUIET suppressed=9937
+USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_BEGIN
+KCONSOLE_QUIET suppressed=9946
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=9965
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(524290) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=917506
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=983042
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=238576 cap=262147
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=262147 handle=15 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=262164
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=238576 cap=262164
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1048578
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=262147 why=closed handle=15 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65581
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=262164 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10006 caller_cap=65554 spawner_cap=65577
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10006 pm_service_send_cap=65577 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10006 caller_cap=65554 pm_send_cap=65577 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65581
+USER_LOG tid=10006 msg=STARTUP_INSTALL_FINAL task_id=10006 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10006 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10006 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10006 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10006 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10006 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10006 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10006 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10006 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10006 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10006 msg=RAMFS_SRV_READY
+USER_LOG tid=10006 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10006 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10006 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10006 msg=RAMFS_SESSION_READY epoch=1523189425 admin_recv=65538 readonly=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=11714
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=11723
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=11732
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=11741
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10006
+KCONSOLE_QUIET suppressed=11750
+USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_OK child_tid=10006 send_cap=65554 prefix=/ram
+KCONSOLE_QUIET suppressed=11759
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_RAMFS_BEGIN prefix=/ram init_local_backend=65554
+KCONSOLE_QUIET suppressed=11768
+USER_LOG tid=10006 msg=RAMFS_LANE_EP_DONATED sender_tid=1 cap=65537 status=0 sent=1
+USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=65554 lane_ep=65556
+KCONSOLE_QUIET suppressed=11895
+USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram lane_ep=65556 ok=1
+KCONSOLE_QUIET suppressed=11921
+USER_LOG tid=1 msg=INIT_RAMFS_SESSIONS prefix=/ram admin_send=65555 staged=1 vfs_tgid=10002 trusted=1
+KCONSOLE_QUIET suppressed=12051
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=327686 x3=0
+USER_LOG tid=10002 msg=VFS_ADMIN_SELF_SEND sender_tid=1 cap=327686 accepted=1
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=4 x2=65543 x3=0
+USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_LANE sender_tid=1 prefix=/ram reply_ep=65543 staged=1
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=4 x2=65544 x3=0
+USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_ADMIN sender_tid=1 prefix=/ram admin_send=65544 staged=1
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=21 x2=65545 x3=0
+USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ram flags=0 vfs_local_cap=65545 sender_local_cap=65554
+USER_LOG tid=10002 msg=USER_RT_RECV_AFTER_SYSCALL x0=7 x1=0 x2=0 x3=0
+USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10007 reply_ep=65537 instance=0
+USER_LOG tid=10002 msg=VFS_DISPATCH_MODE mode=lanes lane0_reply_ep=65537 self_send=327686
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=7 x1=0 x2=0 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ram vfs_local_cap=65545 sender_local_cap=65554 entries=3 instance=3
+USER_LOG tid=10007 msg=VFS_MOUNT_BACKEND_ADMIN prefix=/ram instance=3 admin_send=65544 recorded=1
+USER_LOG tid=10007 msg=VFS_LANE_START lane=1 tid=10008 reply_ep=65543 instance=3
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_RAMFS_OK prefix=/ram
+KCONSOLE_QUIET suppressed=12985
+USER_LOG tid=1 msg=INIT_FAT_SPAWN_SKIPPED reason=server_disabled
+KCONSOLE_QUIET suppressed=12994
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_BEGIN
+KCONSOLE_QUIET suppressed=13003
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=13022
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(589826) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=12 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_12_EXT4_SRV path=/initramfs/sbin/ext4_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=12 path=/initramfs/sbin/ext4_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=12 path=/initramfs/sbin/ext4_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1114114
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=12 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1179650
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ext4_srv len=54576 cap=327683
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=327683 handle=16 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=327700
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=12 len=54576 cap=327700
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1245186
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=327683 why=closed handle=16 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=12 cap=327700 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=12 tid=10009 caller_cap=65557 spawner_cap=65584
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=12 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=12 tid=10009 pm_service_send_cap=65584 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10009 caller_cap=65557 pm_send_cap=65584 len=16
+USER_LOG tid=10009 msg=STARTUP_INSTALL_FINAL task_id=10009 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10009 msg=EXT4_BIN_ENTRY_START
+USER_LOG tid=10009 msg=EXT4_BEFORE_RUN
+USER_LOG tid=10009 msg=EXT4_SRV_ENTRY
+USER_LOG tid=10009 msg=ext4.srv demo: fd=200, file_len=0, handled=2
+USER_LOG tid=10009 msg=EXT4_SRV_READY
+USER_LOG tid=10009 msg=EXT4_SRV_RECV_CAP cap=65536
+USER_LOG tid=10009 msg=EXT4_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+KCONSOLE_QUIET suppressed=14950
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=14959
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=14968
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=14977
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10009
+KCONSOLE_QUIET suppressed=14986
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_OK child_tid=10009 send_cap=65557
+KCONSOLE_QUIET suppressed=14995
+USER_LOG tid=1 msg=EXT4_SRV_READY child_tid=10009
+KCONSOLE_QUIET suppressed=15004
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_BEGIN prefix=/ext4 init_local_backend=65557
+KCONSOLE_QUIET suppressed=15013
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=22 x2=131082 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ext4 flags=1 vfs_local_cap=131082 sender_local_cap=65557
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=7 x1=0 x2=0 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ext4 vfs_local_cap=131082 sender_local_cap=65557 entries=4 instance=4
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_OK prefix=/ext4
+KCONSOLE_QUIET suppressed=15527
+USER_LOG tid=1 msg=VP1_BEGIN a_tid=10006 kinds=statx,read,open,cal clients=3 rounds=3 warmup=16 samples=128 read_len=64 file_len=9216 block_reps=3 hold_ns=300000000 start_delay_ns=20000000
+KCONSOLE_QUIET suppressed=15536
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=15555
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(655362) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1310722
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1376258
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=238576 cap=393219
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=393219 handle=17 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=393236
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=238576 cap=393236
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1441794
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=393219 why=closed handle=17 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=10010 msg=STARTUP_INSTALL_FINAL task_id=10010 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10010 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10010 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10010 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10010 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10010 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10010 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10010 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10010 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10010 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10010 msg=RAMFS_SRV_READY
+USER_LOG tid=10010 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10010 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10010 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10010 msg=RAMFS_SESSION_READY epoch=2038511681 admin_recv=65538 readonly=0
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65593
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=393236 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10010 caller_cap=65558 spawner_cap=65589
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10010 pm_service_send_cap=65589 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10010 caller_cap=65558 pm_send_cap=65589 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65593
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=17986
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1a, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=17995
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1a, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=18004
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1a, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=18013
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10010
+KCONSOLE_QUIET suppressed=18022
+USER_LOG tid=10010 msg=RAMFS_LANE_EP_DONATED sender_tid=1 cap=65537 status=0 sent=1
+USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=65558 lane_ep=65560
+KCONSOLE_QUIET suppressed=18149
+USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram/b lane_ep=65560 ok=1
+KCONSOLE_QUIET suppressed=18175
+USER_LOG tid=1 msg=INIT_RAMFS_SESSIONS prefix=/ram/b admin_send=65559 staged=1 vfs_tgid=10002 trusted=1
+KCONSOLE_QUIET suppressed=18305
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=6 x2=131083 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_LANE sender_tid=1 prefix=/ram/b reply_ep=131083 staged=1
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=6 x2=65548 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_ADMIN sender_tid=1 prefix=/ram/b admin_send=65548 staged=1
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=23 x2=65549 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ram/b flags=0 vfs_local_cap=65549 sender_local_cap=65558
+USER_LOG tid=10007 msg=USER_RT_RECV_AFTER_SYSCALL x0=7 x1=0 x2=0 x3=0
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ram/b vfs_local_cap=65549 sender_local_cap=65558 entries=5 instance=5
+USER_LOG tid=10007 msg=VFS_MOUNT_BACKEND_ADMIN prefix=/ram/b instance=5 admin_send=65548 recorded=1
+USER_LOG tid=10007 msg=VFS_LANE_START lane=2 tid=10011 reply_ep=131083 instance=5
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram/b instance=5 lane=2
+USER_LOG tid=1 msg=VP1_MOUNT_B tid=10010 status=0 reason=reply
+KCONSOLE_QUIET suppressed=19041
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=19060
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(720898) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1507330
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1572866
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=238576 cap=458755
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=458755 handle=18 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=458772
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=238576 cap=458772
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1638402
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=458755 why=closed handle=18 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65600
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=458772 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10012 caller_cap=65561 spawner_cap=65596
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10012 pm_service_send_cap=65596 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10012 caller_cap=65561 pm_send_cap=65596 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65600
+USER_LOG tid=10012 msg=STARTUP_INSTALL_FINAL task_id=10012 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10012 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10012 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10012 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10012 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10012 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10012 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10012 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10012 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10012 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10012 msg=RAMFS_SRV_READY
+USER_LOG tid=10012 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10012 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10012 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10012 msg=RAMFS_SESSION_READY epoch=2621367761 admin_recv=65538 readonly=0
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=2
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=2
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=21486
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=21495
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=21504
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=21513
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10012
+KCONSOLE_QUIET suppressed=21522
+USER_LOG tid=1 msg=VP1_CLIENT idx=0 tid=10012 send_cap=65561 setup_sent=1
+KCONSOLE_QUIET suppressed=21569
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=21588
+USER_LOG tid=10012 msg=VP1_CLIENT_READY idx=0 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(786434) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1703938
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1769474
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=238576 cap=524291
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=524291 handle=19 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=524308
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=238576 cap=524308
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=1835010
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=524291 why=closed handle=19 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=10013 msg=STARTUP_INSTALL_FINAL task_id=10013 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10013 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10013 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10013 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10013 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10013 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10013 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10013 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10013 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10013 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10013 msg=RAMFS_SRV_READY
+USER_LOG tid=10013 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10013 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10013 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10013 msg=RAMFS_SESSION_READY epoch=3173880417 admin_recv=65538 readonly=0
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65607
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=524308 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10013 caller_cap=65563 spawner_cap=65603
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10013 pm_service_send_cap=65603 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10013 caller_cap=65563 pm_send_cap=65603 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65607
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=23993
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1d, 27, 0, 0, 0, 0, 0, 0, 1b, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=24002
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1d, 27, 0, 0, 0, 0, 0, 0, 1b, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=24011
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1d, 27, 0, 0, 0, 0, 0, 0, 1b, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=24020
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10013
+KCONSOLE_QUIET suppressed=24029
+USER_LOG tid=1 msg=VP1_CLIENT idx=1 tid=10013 send_cap=65563 setup_sent=1
+KCONSOLE_QUIET suppressed=24076
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=24095
+USER_LOG tid=10013 msg=VP1_CLIENT_READY idx=1 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(851970) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=1900546
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=1966082
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=238576 cap=589827
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=589827 handle=20 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=589844
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=238576 cap=589844
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=2031618
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=589827 why=closed handle=20 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65614
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=589844 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10014 caller_cap=65565 spawner_cap=65610
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10014 pm_service_send_cap=65610 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10014 caller_cap=65565 pm_send_cap=65610 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65614
+USER_LOG tid=10014 msg=STARTUP_INSTALL_FINAL task_id=10014 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10014 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10014 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10014 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10014 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10014 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10014 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10014 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10014 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10014 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10014 msg=RAMFS_SRV_READY
+USER_LOG tid=10014 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10014 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10014 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10014 msg=RAMFS_SESSION_READY epoch=3729862481 admin_recv=65538 readonly=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=26485
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1e, 27, 0, 0, 0, 0, 0, 0, 1d, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=26494
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1e, 27, 0, 0, 0, 0, 0, 0, 1d, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=26503
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[1e, 27, 0, 0, 0, 0, 0, 0, 1d, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=26512
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10014
+KCONSOLE_QUIET suppressed=26521
+USER_LOG tid=1 msg=VP1_CLIENT idx=2 tid=10014 send_cap=65565 setup_sent=1
+KCONSOLE_QUIET suppressed=26568
+USER_LOG tid=10014 msg=VP1_CLIENT_READY idx=2 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=1 msg=VR1_BEGIN entries_a=128 windows_a=8 entries_b=8 race_reps=3 bench_rounds=2 bench_ops=256 file_len=65536 quiet=1 time_scale=1 b_tid=10010 sessions_ready=1
+KCONSOLE_QUIET suppressed=26906
+USER_LOG tid=1 msg=VR1_SETUP c=0 st=0 ring_id=1 gen=1 epoch=2038511681 entries=128 windows=8 sid=1 sgen=2038511681
+KCONSOLE_QUIET suppressed=29992
+USER_LOG tid=1 msg=VR1_SETUP c=1 st=0 ring_id=2 gen=1 epoch=2038511681 entries=8 windows=1 sid=2 sgen=2038511681
+KCONSOLE_QUIET suppressed=31377
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=3
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=4
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=4
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=5
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=5
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=6
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=6
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=7
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=7
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=8
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=8
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=9
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=9
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=10
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=10
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=11
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=11
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=12
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=12
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=13
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=13
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=14
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=14
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=15
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=15
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=16
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=16
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_FILL st=0 sq_head=132 cq_tail=128 unaccepted=124 ready=128 in_flight=256 cq_space_wanted=1 filled=256
+KCONSOLE_QUIET suppressed=512408
+USER_LOG tid=1 msg=VP1_CHECK name=r_fill ok=0
+KCONSOLE_QUIET suppressed=512417
+USER_LOG tid=1 msg=VR1_STATUS tag=a_before_b sq_head=132 cq_tail=128 unaccepted=124 ready=128 in_flight=256 cq_space_wanted=1 bells=2 rbells=0
+KCONSOLE_QUIET suppressed=512538
+USER_LOG tid=1 msg=VR1_IO st=0 n=6 ok=6 bad=0 done=6 ns=8786816 bells=9 unknown=0 write_ok=1
+KCONSOLE_QUIET suppressed=514724
+USER_LOG tid=1 msg=VR1_STATUS tag=a_after_b sq_head=132 cq_tail=128 unaccepted=124 ready=128 in_flight=256 cq_space_wanted=1 bells=2 rbells=0
+KCONSOLE_QUIET suppressed=514845
+USER_LOG tid=1 msg=VR1_ACCEPT_B b_ok=1 a_unchanged=0 d_accepted=9 d_completed=9 d_cq_full_stops=19
+KCONSOLE_QUIET suppressed=515002
+USER_LOG tid=1 msg=VP1_CHECK name=r_b_progress ok=0
+KCONSOLE_QUIET suppressed=515011
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=17
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=17
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=18
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=18
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=19
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=19
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=20
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=20
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=21
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=21
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=22
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=22
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=23
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=23
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=24
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=24
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=25
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=25
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=26
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=26
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=27
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=27
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=28
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=28
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=29
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=29
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=30
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=30
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=31
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=31
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=32
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=32
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=33
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=33
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=34
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=34
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=35
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=35
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=36
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=36
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=37
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=37
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=38
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=38
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=39
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=39
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=40
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=40
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=41
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=41
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=42
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=42
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=43
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=43
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=44
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=44
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=45
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=45
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=46
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=46
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=47
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=47
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=48
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=48
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=49
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=49
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=50
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=50
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=51
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=51
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=52
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=52
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=53
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=53
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=54
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=54
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=55
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=55
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=56
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=56
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_DRAIN st=0 submitted=256 completed=248 once=248 dup=0 missing=8 bad=0 rbells=1 bells=3 waits=10 outstanding=8 d_accepted=265 d_completed=257
+KCONSOLE_QUIET suppressed=524364
+USER_LOG tid=1 msg=VP1_CHECK name=r_drain ok=0
+KCONSOLE_QUIET suppressed=524373
+USER_LOG tid=1 msg=VR1_RACE point=1 rep=0 st=0 stranded=0 signal=0 ok=1 done=1 wait_ns=908688 phase_seen=1 bells=1 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=525130
+USER_LOG tid=1 msg=VR1_RACE point=2 rep=0 st=0 stranded=0 signal=1 ok=1 done=1 wait_ns=1610208 phase_seen=1 bells=2 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=525911
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=57
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=57
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=58
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=58
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=59
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=59
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=60
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=60
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=61
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=61
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=62
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=62
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=63
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=63
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=64
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=64
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=65
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=65
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=66
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=66
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=67
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=67
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=68
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=68
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=69
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=69
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=70
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=70
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=71
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=71
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=72
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=72
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=73
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=73
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=74
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=74
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=75
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=75
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=76
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=76
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=77
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=77
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=78
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=78
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=79
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=79
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=80
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=80
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=81
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=81
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=82
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=82
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=83
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=83
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=84
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=84
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=85
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=85
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=86
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=86
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=87
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=87
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=88
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=88
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=89
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=89
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=90
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=90
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=91
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=91
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=92
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=92
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=93
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=93
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=94
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=94
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=95
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=95
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=96
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=96
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=97
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=97
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=98
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=98
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=99
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=99
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=100
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=100
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=101
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=101
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=102
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=102
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=103
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=103
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=104
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=104
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_RACE point=3 rep=0 st=0 stranded=1 signal=0 ok=0 done=0 wait_ns=1027914896 phase_seen=0 bells=3 rbells=0 d_race_pauses=0 d_arm_found_work=0
+KCONSOLE_QUIET suppressed=1619698
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=1619707
+USER_LOG tid=1 msg=VR1_RACE point=1 rep=1 st=0 stranded=0 signal=0 ok=1 done=1 wait_ns=1728592 phase_seen=1 bells=1 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=1620464
+USER_LOG tid=1 msg=VR1_RACE point=2 rep=1 st=0 stranded=0 signal=1 ok=1 done=1 wait_ns=1477408 phase_seen=1 bells=2 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=1621243
+USER_LOG tid=1 msg=VR1_RACE point=3 rep=1 st=2 stranded=0 signal=0 ok=0 done=0 wait_ns=0 phase_seen=0 bells=0 rbells=0 d_race_pauses=0 d_arm_found_work=0
+KCONSOLE_QUIET suppressed=1621660
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=1621669
+USER_LOG tid=1 msg=VR1_RACE point=1 rep=2 st=0 stranded=0 signal=0 ok=11 done=11 wait_ns=1302864 phase_seen=1 bells=1 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=1622435
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=1622444
+USER_LOG tid=1 msg=VR1_RACE point=2 rep=2 st=0 stranded=0 signal=1 ok=1 done=1 wait_ns=1818192 phase_seen=1 bells=2 rbells=0 d_race_pauses=1 d_arm_found_work=1
+KCONSOLE_QUIET suppressed=1623223
+USER_LOG tid=1 msg=VR1_RACE point=3 rep=2 st=2 stranded=0 signal=0 ok=0 done=0 wait_ns=0 phase_seen=0 bells=0 rbells=0 d_race_pauses=0 d_arm_found_work=0
+KCONSOLE_QUIET suppressed=1623640
+USER_LOG tid=1 msg=VP1_CHECK name=r_race ok=0
+KCONSOLE_QUIET suppressed=1623649
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=VR1_SETUP c=2 st=0 ring_id=3 gen=1 epoch=2038511681 entries=8 windows=2 sid=3 sgen=2038511681
+KCONSOLE_QUIET suppressed=1625570
+USER_LOG tid=1 msg=VR1_LIFE case=overlap st=0 relet_exclusive_refused=1 relet_shared_refused=1 unregister_refused=1 read_ok=1 raw1_status=0 raw2_status=17 relet_after=1
+KCONSOLE_QUIET suppressed=1625938
+USER_LOG tid=1 msg=VR1_LIFE case=stale_reg st=0 unregistered=1 status=15 value=4
+KCONSOLE_QUIET suppressed=1626845
+USER_LOG tid=1 msg=VR1_LIFE case=dropped st=0 submitted=1 outstanding=1 relet_refused=1 unregister_refused=1 d_destroyed=1 live=2
+KCONSOLE_QUIET suppressed=1627523
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=105
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=105
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_LIFE case=close st=0 unaccepted=4 close=0 accepted=4 canceled=4 bytes_ok=4 missing=0 unknown=0 state=2 reason=2 d_torn_down=1
+KCONSOLE_QUIET suppressed=1629412
+USER_LOG tid=10014 msg=VR1_FORK_PARENT child=10015 err=0 head0=0
+USER_LOG tid=10015 msg=VR1_FORK_CHILD wrote=1 tail=1 forked_refused=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=106
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=106
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=107
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=107
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=VR1_LIFE case=fork st=0 forked=1 parent_refused=1 destroyed=1 head0=0 close=0 d_accepted=0 d_refused_owner=0 d_destroyed=1
+KCONSOLE_QUIET suppressed=1632735
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
+KCONSOLE_QUIET suppressed=1632754
+USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=11 len=48 reply_cap=Some(917506) transferred_cap=None sender_tid=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_DECODE image_id=11 parent_pid=1 cap0=0 cap1=0
+USER_LOG tid=3 msg=PM_IMAGE_ID_11_RAMFS_SRV path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv parent_pid=1
+USER_LOG tid=3 msg=PM_VFS_SPAWN_REPLY_CAP_FALLBACK reason=no_service_recv_ep using_slot=2
+USER_LOG tid=3 msg=PM_VFS_CAPS send_cap=65550 reply_cap=65537
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=11 path=/initramfs/sbin/ramfs_srv
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=10 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=10 reply_cap=2097154
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=10 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=11 fd=3
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=25 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=25 reply_cap=2162690
+USER_LOG tid=10000 msg=INITRAMFS_FILE_GRANT_RO_REPLY path=sbin/ramfs_srv len=238576 cap=655363
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_HELD cap=655363 handle=21 held=1 inject=0
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=25 len=24 transferred_cap=655380
+USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=11 len=238576 cap=655380
+USER_LOG tid=3 msg=PM_VFS_CALL_SENT op=11 status=ok
+USER_LOG tid=10000 msg=INITRAMFS_SRV_GOT_MSG opcode=11 reply_cap=2228226
+USER_LOG tid=10000 msg=INITRAMFS_GRANT_RELEASE cap=655363 why=closed handle=21 step=Released { reclaimed: false, reparented: 1 }
+USER_LOG tid=3 msg=PM_VFS_REPLY_FULL op=11 len=24 transferred_cap=0
+USER_LOG tid=3 msg=PM_VFS_CLOSE fd=3 ok=1
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65621
+USER_LOG tid=3 msg=PM_GRANT_RELEASE image_id=11 cap=655380 why=spawned result=Ok((0, true))
+USER_LOG tid=3 msg=PM_SPAWN_FROM_MO_DONE image_id=11 tid=10016 caller_cap=65567 spawner_cap=65617
+USER_LOG tid=3 msg=PM_VFS_SPAWN_IMAGE_SELECTED image_id=11 source=phase3a_grant
+USER_LOG tid=3 msg=PM_LIFECYCLE_RECORD image_id=11 tid=10016 pm_service_send_cap=65617 parent_tid=1 state=spawned recorded=1
+USER_LOG tid=3 msg=PM_SPAWN_V5_CAP_REPLY tid=10016 caller_cap=65567 pm_send_cap=65617 len=16
+USER_LOG tid=3 msg=PM_SPAWN_V5_ADMIN_TRANSFER image_id=11 pm_local_admin_send=65621
+USER_LOG tid=10016 msg=STARTUP_INSTALL_FINAL task_id=10016 pm_send=0 pm_reply=65537 slots_len=18
+USER_LOG tid=10016 msg=RAMFS_BIN_ENTRY_START
+USER_LOG tid=10016 msg=RAMFS_BEFORE_RUN
+USER_LOG tid=10016 msg=RAMFS_SRV_ENTRY
+USER_LOG tid=10016 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+USER_LOG tid=10016 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10016 msg=RAMFS_WRITE_OK fd=100 len=64
+USER_LOG tid=10016 msg=RAMFS_OPEN_OK path=/ram/boot
+USER_LOG tid=10016 msg=RAMFS_READ_OK fd=101 len=32
+USER_LOG tid=10016 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+USER_LOG tid=10016 msg=RAMFS_SRV_READY
+USER_LOG tid=10016 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+USER_LOG tid=10016 msg=RAMFS_SRV_RECV_CAP cap=65536
+USER_LOG tid=10016 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+USER_LOG tid=10016 msg=RAMFS_SESSION_READY epoch=28402129249 admin_recv=65538 readonly=0
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=108
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=108
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+KCONSOLE_QUIET suppressed=1635234
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[20, 27, 0, 0, 0, 0, 0, 0, 1f, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=1635243
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[20, 27, 0, 0, 0, 0, 0, 0, 1f, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=1635252
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[20, 27, 0, 0, 0, 0, 0, 0, 1f, 0, 1, 0, 0, 0, 0, 0]
+KCONSOLE_QUIET suppressed=1635261
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10016
+KCONSOLE_QUIET suppressed=1635270
+USER_LOG tid=10016 msg=VP1_CLIENT_READY idx=21 vfs_cap=65539 reply_ep=65536
+USER_LOG tid=1 msg=VR1_SETUP c=21 st=0 ring_id=3 gen=4 epoch=2038511681 entries=4 windows=1 sid=3 sgen=2038511683
+KCONSOLE_QUIET suppressed=1636860
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=109
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=109
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=10011 msg=VFS_SESSION_RECLAIM tgid=10016 incarnation=21 descriptors=1 backend_closed=1
+USER_LOG tid=1 msg=VR1_EXIT x_tid=10016 setup=0 fill=0 unaccepted=4 exit=0 d_torn_down=1 d_closed=1 live_before=3 live_after=2
+KCONSOLE_QUIET suppressed=1639034
+USER_LOG tid=1 msg=VR1_BENCH_BEGIN rounds=2 ops=256 sizes=64,4096,16384 depths=1,8,32,128 quiet=1
+KCONSOLE_QUIET suppressed=1639043
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=110
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=110
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_BENCH cell=0 round=0 path=rpc z=64 d=1 st=0 ops=256 bytes=16384 ns=146759728 ipc=256 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1682401
+USER_LOG tid=1 msg=VR1_BENCH_X cell=0 out_max=1 out_sum=256 samples=256 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1682410
+USER_LOG tid=1 msg=VR1_BENCH_B cell=0 d_accepted=0 d_completed=0 d_batches=0 d_passes=514 d_bells=0 d_wakes=0 d_arms=514 d_cq_full=0
+KCONSOLE_QUIET suppressed=1682419
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=0 n=10 v=1253632,558912,478272,498032,456944,551632,463280,469104,510496,467328
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=10 n=10 v=491456,457968,543104,463776,469536,474032,463664,481952,461056,533024
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=20 n=10 v=467040,494096,445696,530944,520032,460672,531776,464480,520816,447632
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=30 n=10 v=481456,510016,502896,545728,461904,494352,446288,464928,473280,461104
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=40 n=10 v=516352,472368,493168,450336,495680,444272,460672,470016,481392,493136
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=50 n=10 v=452080,486800,447424,490368,443008,527952,491424,458576,486032,449152
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=60 n=10 v=487408,443072,537632,477008,463984,476224,455200,478336,453376,524304
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=70 n=10 v=455920,492528,443248,464672,470560,457968,511344,471168,487248,448128
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=80 n=10 v=490992,1196592,599104,473536,476768,473040,462336,478864,458560,529088
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=90 n=10 v=472096,495056,451984,463376,467664,460336,507312,471184,489008,449664
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=100 n=10 v=484080,444800,532928,477264,484608,488128,451568,485408,447904,489984
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=110 n=10 v=445008,509872,479008,459728,476912,450576,482736,446112,542352,456416
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=120 n=10 v=463648,468720,459920,476448,454368,526512,463488,492624,450816,465856
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=130 n=10 v=469600,482160,542608,495936,510720,487008,463456,471744,461840,511984
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=140 n=10 v=469088,486128,447904,486352,442688,462992,473120,510624,485616,453120
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=150 n=10 v=484480,447312,481840,443248,532528,476096,457408,475536,455888,478304
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=160 n=10 v=449472,570960,471504,464240,472000,460512,478880,454592,527936,466144
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=170 n=10 v=1436640,1036544,499024,524608,490400,456880,489952,450528,488400,446272
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=180 n=10 v=533984,485312,455232,521456,578576,538640,541712,481504,489968,450976
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=190 n=10 v=491152,443808,464528,469056,477360,482976,452000,482288,448944,487040
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=200 n=10 v=444800,509856,476000,458128,480496,452032,482720,485920,525232,453664
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=210 n=10 v=463104,475808,463280,477248,451728,528688,464528,491952,446192,460528
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=220 n=10 v=469776,459376,513056,473312,489040,446816,487504,444864,490032,469312
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=230 n=10 v=509936,485936,456064,486608,450128,483808,448784,533424,479008,459632
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=240 n=10 v=476736,456672,482000,451168,535840,462944,492640,466944,464272,473024
+USER_LOG tid=10012 msg=VR1_S cell=0 p=2 z=64 d=1 i=250 n=6 v=460336,517440,469872,488896,448928,492720,0,0,0,0
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=111
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=111
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=112
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=112
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=113
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=113
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=114
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=114
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=115
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=115
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=116
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=116
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=117
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=117
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=118
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=118
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=119
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=119
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=120
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=120
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=121
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=121
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=122
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=122
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=123
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=123
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=124
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=124
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=125
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=125
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=1 msg=VR1_BENCH cell=1 round=0 path=ring z=64 d=1 st=0 ops=5 bytes=320 ns=3074808048 ipc=8 bells=8 waits=9
+KCONSOLE_QUIET suppressed=1687984
+USER_LOG tid=1 msg=VR1_BENCH_X cell=1 out_max=18 out_sum=88 samples=5 bad=4 unknown=0 missing=0 pubs=6 rbells=0 stalls=3
+KCONSOLE_QUIET suppressed=1687993
+USER_LOG tid=1 msg=VR1_BENCH_B cell=1 d_accepted=10 d_completed=9 d_batches=6 d_passes=30 d_bells=8 d_wakes=6 d_arms=18 d_cq_full=0
+KCONSOLE_QUIET suppressed=1688002
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1688011
+USER_LOG tid=10012 msg=VR1_S cell=1 p=1 z=64 d=1 i=0 n=5 v=1301120,1688160,827760,768720,783984,0,0,0,0,0
+USER_LOG tid=1 msg=VR1_BENCH cell=2 round=0 path=rpc z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1688549
+USER_LOG tid=1 msg=VR1_BENCH_X cell=2 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1688558
+USER_LOG tid=1 msg=VR1_BENCH_B cell=2 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1688567
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1688576
+USER_LOG tid=1 msg=VR1_BENCH cell=3 round=0 path=ring z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1689105
+USER_LOG tid=1 msg=VR1_BENCH_X cell=3 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1689114
+USER_LOG tid=1 msg=VR1_BENCH_B cell=3 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1689123
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1689132
+USER_LOG tid=1 msg=VR1_BENCH cell=4 round=0 path=rpc z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1689661
+USER_LOG tid=1 msg=VR1_BENCH_X cell=4 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1689670
+USER_LOG tid=1 msg=VR1_BENCH_B cell=4 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1689679
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1689688
+USER_LOG tid=1 msg=VR1_BENCH cell=5 round=0 path=ring z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1690217
+USER_LOG tid=1 msg=VR1_BENCH_X cell=5 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1690226
+USER_LOG tid=1 msg=VR1_BENCH_B cell=5 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1690235
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1690244
+USER_LOG tid=1 msg=VR1_BENCH cell=6 round=0 path=rpc z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1690773
+USER_LOG tid=1 msg=VR1_BENCH_X cell=6 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1690782
+USER_LOG tid=1 msg=VR1_BENCH_B cell=6 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1690791
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1690800
+USER_LOG tid=1 msg=VR1_BENCH cell=7 round=0 path=ring z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1691329
+USER_LOG tid=1 msg=VR1_BENCH_X cell=7 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1691338
+USER_LOG tid=1 msg=VR1_BENCH_B cell=7 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1691347
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1691356
+USER_LOG tid=1 msg=VR1_BENCH cell=8 round=0 path=rpc z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1691885
+USER_LOG tid=1 msg=VR1_BENCH_X cell=8 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1691894
+USER_LOG tid=1 msg=VR1_BENCH_B cell=8 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1691903
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1691912
+USER_LOG tid=1 msg=VR1_BENCH cell=9 round=0 path=ring z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1692441
+USER_LOG tid=1 msg=VR1_BENCH_X cell=9 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1692450
+USER_LOG tid=1 msg=VR1_BENCH_B cell=9 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1692459
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1692468
+USER_LOG tid=1 msg=VR1_BENCH cell=10 round=0 path=rpc z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1692997
+USER_LOG tid=1 msg=VR1_BENCH_X cell=10 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1693006
+USER_LOG tid=1 msg=VR1_BENCH_B cell=10 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1693015
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1693024
+USER_LOG tid=1 msg=VR1_BENCH cell=11 round=0 path=ring z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1693553
+USER_LOG tid=1 msg=VR1_BENCH_X cell=11 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1693562
+USER_LOG tid=1 msg=VR1_BENCH_B cell=11 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1693571
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1693580
+USER_LOG tid=1 msg=VR1_BENCH cell=12 round=0 path=rpc z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1694109
+USER_LOG tid=1 msg=VR1_BENCH_X cell=12 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1694118
+USER_LOG tid=1 msg=VR1_BENCH_B cell=12 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1694127
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1694136
+USER_LOG tid=1 msg=VR1_BENCH cell=13 round=0 path=ring z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1694665
+USER_LOG tid=1 msg=VR1_BENCH_X cell=13 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1694674
+USER_LOG tid=1 msg=VR1_BENCH_B cell=13 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1694683
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1694692
+USER_LOG tid=1 msg=VR1_BENCH cell=14 round=0 path=rpc z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1695221
+USER_LOG tid=1 msg=VR1_BENCH_X cell=14 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1695230
+USER_LOG tid=1 msg=VR1_BENCH_B cell=14 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1695239
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1695248
+USER_LOG tid=1 msg=VR1_BENCH cell=15 round=0 path=ring z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1695777
+USER_LOG tid=1 msg=VR1_BENCH_X cell=15 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1695786
+USER_LOG tid=1 msg=VR1_BENCH_B cell=15 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1695795
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1695804
+USER_LOG tid=1 msg=VR1_BENCH cell=16 round=0 path=rpc z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1696333
+USER_LOG tid=1 msg=VR1_BENCH_X cell=16 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1696342
+USER_LOG tid=1 msg=VR1_BENCH_B cell=16 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1696351
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1696360
+USER_LOG tid=1 msg=VR1_BENCH cell=17 round=0 path=ring z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1696889
+USER_LOG tid=1 msg=VR1_BENCH_X cell=17 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1696898
+USER_LOG tid=1 msg=VR1_BENCH_B cell=17 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1696907
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1696916
+USER_LOG tid=1 msg=VR1_BENCH cell=18 round=1 path=ring z=64 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1697445
+USER_LOG tid=1 msg=VR1_BENCH_X cell=18 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1697454
+USER_LOG tid=1 msg=VR1_BENCH_B cell=18 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1697463
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1697472
+USER_LOG tid=1 msg=VR1_BENCH cell=19 round=1 path=rpc z=64 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1698001
+USER_LOG tid=1 msg=VR1_BENCH_X cell=19 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1698010
+USER_LOG tid=1 msg=VR1_BENCH_B cell=19 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1698019
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1698028
+USER_LOG tid=1 msg=VR1_BENCH cell=20 round=1 path=ring z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1698557
+USER_LOG tid=1 msg=VR1_BENCH_X cell=20 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1698566
+USER_LOG tid=1 msg=VR1_BENCH_B cell=20 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1698575
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1698584
+USER_LOG tid=1 msg=VR1_BENCH cell=21 round=1 path=rpc z=64 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1699113
+USER_LOG tid=1 msg=VR1_BENCH_X cell=21 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1699122
+USER_LOG tid=1 msg=VR1_BENCH_B cell=21 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1699131
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1699140
+USER_LOG tid=1 msg=VR1_BENCH cell=22 round=1 path=ring z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1699669
+USER_LOG tid=1 msg=VR1_BENCH_X cell=22 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1699678
+USER_LOG tid=1 msg=VR1_BENCH_B cell=22 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1699687
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1699696
+USER_LOG tid=1 msg=VR1_BENCH cell=23 round=1 path=rpc z=64 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1700225
+USER_LOG tid=1 msg=VR1_BENCH_X cell=23 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1700234
+USER_LOG tid=1 msg=VR1_BENCH_B cell=23 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1700243
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1700252
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=1 msg=VR1_BENCH cell=24 round=1 path=ring z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1700858
+USER_LOG tid=1 msg=VR1_BENCH_X cell=24 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1700867
+USER_LOG tid=1 msg=VR1_BENCH_B cell=24 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1700876
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1700885
+USER_LOG tid=1 msg=VR1_BENCH cell=25 round=1 path=rpc z=64 d=128 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1701414
+USER_LOG tid=1 msg=VR1_BENCH_X cell=25 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1701423
+USER_LOG tid=1 msg=VR1_BENCH_B cell=25 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1701432
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1701441
+USER_LOG tid=1 msg=VR1_BENCH cell=26 round=1 path=ring z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1701970
+USER_LOG tid=1 msg=VR1_BENCH_X cell=26 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1701979
+USER_LOG tid=1 msg=VR1_BENCH_B cell=26 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1701988
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1701997
+USER_LOG tid=1 msg=VR1_BENCH cell=27 round=1 path=rpc z=4096 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1702526
+USER_LOG tid=1 msg=VR1_BENCH_X cell=27 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1702535
+USER_LOG tid=1 msg=VR1_BENCH_B cell=27 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1702544
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1702553
+USER_LOG tid=1 msg=VR1_BENCH cell=28 round=1 path=ring z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1703082
+USER_LOG tid=1 msg=VR1_BENCH_X cell=28 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1703091
+USER_LOG tid=1 msg=VR1_BENCH_B cell=28 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1703100
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1703109
+USER_LOG tid=1 msg=VR1_BENCH cell=29 round=1 path=rpc z=4096 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1703638
+USER_LOG tid=1 msg=VR1_BENCH_X cell=29 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1703647
+USER_LOG tid=1 msg=VR1_BENCH_B cell=29 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1703656
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1703665
+USER_LOG tid=1 msg=VR1_BENCH cell=30 round=1 path=ring z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1704194
+USER_LOG tid=1 msg=VR1_BENCH_X cell=30 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1704203
+USER_LOG tid=1 msg=VR1_BENCH_B cell=30 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1704212
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1704221
+USER_LOG tid=1 msg=VR1_BENCH cell=31 round=1 path=rpc z=4096 d=32 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1704750
+USER_LOG tid=1 msg=VR1_BENCH_X cell=31 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1704759
+USER_LOG tid=1 msg=VR1_BENCH_B cell=31 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1704768
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1704777
+USER_LOG tid=1 msg=VR1_BENCH cell=32 round=1 path=ring z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1705306
+USER_LOG tid=1 msg=VR1_BENCH_X cell=32 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1705315
+USER_LOG tid=1 msg=VR1_BENCH_B cell=32 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1705324
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1705333
+USER_LOG tid=1 msg=VR1_BENCH cell=33 round=1 path=rpc z=16384 d=1 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1705862
+USER_LOG tid=1 msg=VR1_BENCH_X cell=33 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1705871
+USER_LOG tid=1 msg=VR1_BENCH_B cell=33 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1705880
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1705889
+USER_LOG tid=1 msg=VR1_BENCH cell=34 round=1 path=ring z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1706418
+USER_LOG tid=1 msg=VR1_BENCH_X cell=34 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1706427
+USER_LOG tid=1 msg=VR1_BENCH_B cell=34 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1706436
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1706445
+USER_LOG tid=1 msg=VR1_BENCH cell=35 round=1 path=rpc z=16384 d=8 st=2 ops=0 bytes=0 ns=0 ipc=0 bells=0 waits=0
+KCONSOLE_QUIET suppressed=1706974
+USER_LOG tid=1 msg=VR1_BENCH_X cell=35 out_max=0 out_sum=0 samples=0 bad=0 unknown=0 missing=0 pubs=0 rbells=0 stalls=0
+KCONSOLE_QUIET suppressed=1706983
+USER_LOG tid=1 msg=VR1_BENCH_B cell=35 d_accepted=0 d_completed=0 d_batches=0 d_passes=2 d_bells=0 d_wakes=0 d_arms=2 d_cq_full=0
+KCONSOLE_QUIET suppressed=1706992
+USER_LOG tid=1 msg=VP1_CHECK name=r_bench ok=0
+KCONSOLE_QUIET suppressed=1707001
+USER_LOG tid=1 msg=VR1_BENCH_END runs=36
+KCONSOLE_QUIET suppressed=1707122
+USER_LOG tid=1 msg=VR1_TEARDOWN c=0 st=0 ctrl_unreg=1 windows_unreg=6 returned=14 close=0 outstanding=14
+KCONSOLE_QUIET suppressed=1708847
+USER_LOG tid=1 msg=VP1_CHECK name=r_teardown ok=0
+KCONSOLE_QUIET suppressed=1708856
+USER_LOG tid=1 msg=VR1_TEARDOWN c=1 st=0 ctrl_unreg=1 windows_unreg=1 returned=0 close=0 outstanding=0
+KCONSOLE_QUIET suppressed=1709705
+USER_LOG tid=1 msg=VR1_END fails=43 created=6 destroyed=4 torn_down=6 accepted=434 completed=420 refused=2 conflicts=1 live=0
+KCONSOLE_QUIET suppressed=1709826
+USER_LOG tid=1 msg=VR1_END_X batches=40 passes=980 cq_full_stops=24 idle_arms=895 arm_found_work=6 futex_wakes=28 doorbells=41 race_pauses=6
+KCONSOLE_QUIET suppressed=1709835
+USER_LOG tid=1 msg=VP1_CHECK name=r_end ok=0
+KCONSOLE_QUIET suppressed=1709844
+USER_LOG tid=1 msg=VP1_SEAL result=fail fails=44 b_tid=10010 a_tid=10006
+KCONSOLE_QUIET suppressed=1709853
+USER_LOG tid=1 msg=INIT_NO_RECV_CAP_EXPECTED_ONE_SHOT_IDLE
+KCONSOLE_QUIET suppressed=1709862
+USER_LOG tid=1 msg=INIT_IDLE_PARK_BEGIN
+KCONSOLE_QUIET suppressed=1709871
+USER_LOG tid=1 msg=INIT_IDLE_PARK_FUTEX_BEGIN
+KCONSOLE_QUIET suppressed=1709896
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=126
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=126
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=127
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=127
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=128
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=128
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=129
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=129
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=130
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=130
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=131
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=131
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=132
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=132
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=133
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=133
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=134
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=134
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=135
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=135
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=0 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=136
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=136
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+qemu-system-aarch64: terminating on signal 15 from pid 30312 (bash)
