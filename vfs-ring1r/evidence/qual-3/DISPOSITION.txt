@@ -1,0 +1,134 @@
+qual-3 (candidate f13cc7d): FAILED. Dispositions as of 2026-12-13.
+=================================================================
+
+Failed required verdicts:
+  1. T_settle_strict_smp2_x86_64 (rc=1): the probe never paired; details below.
+     The same cause failed N_nc-sync-settle-unrelated_strict_smp2_x86_64 (rc=1, control not run)
+     and D_settle_abandon_x86_64 (rc=1).
+  2. P1_quiet_strict_smp2_riscv64 (rc=1): PM_LATE cannot be accepted from a quiet console; details below.
+Incomplete:
+  3. P2_verbose_strict_smp2_riscv64: interrupted, no verdict; details below.
+Not run in qual-3: the riscv64 steps after P2_verbose (T_settle, both controls, D_settle, L_*,
+  W_st1, W_life, W_fd, W_1b).
+Passed: every other phase C step, as listed in summary.txt. On aarch64, T_settle showed the matched
+  pair, and both of its controls were detected.
+
+Dev stays at ecdc4ed9. Nothing was rerun in place.
+
+qual-3 step T_settle_strict_smp2_x86_64: FAILED (rc=1, 1270 s), candidate f13cc7d
+==========================================================================
+
+Verdict (grade-perf.txt, unchanged grader):
+  [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0
+  after 0 logged unpaired attempts; first-role calls that could not pair:
+  {'receiver_busy': 5, 'second_busy': 27}
+  Every other rule in the boot passed (failures=1).
+
+What the boot did:
+  - VR1_SETTLE_PAIR_FIRST tid=10012 requests=256 ok=256 bad=0 errs=0
+  - VR1_SETTLE_PAIR_SECOND thread=10015 requests=64 ok=64 bad=0 errs=0
+  - 32 NR6_SETTLE_PROBE phase=wait lines, all first=10012 endpoint=10.
+    There were no paired, held or released lines, so the probe never armed.
+
+Why it never paired (from the boot log, decompressed from boot.log.gz):
+  I classified the second thread's last logged state before each wait line:
+    27 second_busy   : 10015 was blocked in recv on endpoint 32, awaiting its own reply
+     4 receiver_busy : 10015 was blocked in recv on endpoint 32, awaiting its own reply
+     1 receiver_busy : 10015 was inside its direct call (IPCCALL_DIRECT_SPLIT_OK)
+  So the first never found the second runnable.
+  On x86_64, VFS 10002 serves on CPU 0, on the same CPU as the first.
+  The two clients alternate through the one VFS endpoint. The first re-enters NR 6
+  right after its own reply, while the second's call is in flight. That puts the
+  first's direct-lane entries inside the second's await, not inside its 40 ms
+  runnable pause.
+  This is the pre-qual-3d failure mode. Commit 14's pause fixed it on AArch64
+  (pre-qual-3f PASS) but does not on x86_64. The pause only makes the overlap
+  possible; nothing coordinates the two callers so that it happens.
+
+Production path:
+  Not reached. No call was held, so the boot says nothing about
+  receiver_not_claimable settlement on x86_64, in either direction.
+  Exactly-once still held: both callers' counts were complete, with no bad or err
+  results.
+
+Disposition:
+  - This is a witness design defect, not a production failure.
+  - The qual-3 required verdict "T_settle requires the matched probe operation"
+    is not met, so qual-3 FAILS. Dev stays at ecdc4ed9.
+  - The runner continues so that every other predeclared step still gets its own
+    fresh verdict.
+  - Nothing is rerun in place. A repaired witness needs its own commit,
+    predeclaration and named run.
+
+Related x86_64 controls in the same qual-3 run:
+  - N_nc-sync-settle-refuse_strict_smp2_x86_64: rc=0, control_detected=1, rule=SETTLE.
+    The detection includes "no settlement found=receiver_blocked". That boot also
+    never paired (second_busy 30, receiver_busy 2), so the held path was not
+    exercised there either.
+  - N_nc-sync-settle-unrelated_strict_smp2_x86_64: rc=1, control_not_run=1.
+    It hit the same cause: never paired (second_busy 30, receiver_busy 2), so the
+    unrelated settlement never met an armed hold. The predeclared verdict
+    (rc=0 by detection) FAILS.
+  - D_settle_abandon_x86_64: rc=1 (2 s). This check reads the T_settle and refuse
+    logs, so it inherits the same probe failure:
+    "SETTLE_ABANDON_CHECK result=fail 1 failure(s) outside the abandon witness".
+    The abandon witness itself was not reported failing.
+
+
+qual-3 step P1_quiet_strict_smp2_riscv64: FAILED (rc=1, 117 s), candidate f13cc7d
+===========================================================================
+
+Verdict (grade-perf.txt, the shared PM_LATE accounting from commit 10):
+  [fail] PM_LATE: 0 pre-lock refusals by PM 3 of a record the kernel timed out for
+         supervisor 2 (timed out: []; want exactly one, same index and generation)
+  [fail] REFUSED: failed or refused replies other than VFS's WrongObject: [('3', 'Some(WrongObject)')]
+  [fail] REFUSED: 19 failed settled replies and 18 refused client replies for 18 abandoned callers
+  The two REFUSED lines are consequences of the first: once PM's refusal is not
+  accepted as the startup late reply, it counts as an extra refusal.
+
+What the boot did (boot.log lines 158-210):
+  USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY tid=2
+  USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=12 ... sender_tid=2
+  USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_REPLY tid=2 found=1 image_id=1
+  USER_LOG tid=3 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+  USER_LOG tid=3 msg=PM_REPLY_REFUSED opcode=12 err=WrongObject
+  USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY_TIMEOUT tid=2
+  These are the user-side links of the approved late-reply chain: the
+  supervisor's query, PM's matching runtime line and PM_REPLY_REFUSED opcode=12,
+  and the supervisor's timeout. This is the same startup race W_fd/W_life saw on
+  riscv64 in qual-2d.
+
+Why the chain cannot be accepted:
+  The profile runs with console=quiet. The kernel's lines are suppressed: there
+  are 374 KCONSOLE_QUIET lines in the boot, and no kernel reply-record line appears
+  at all. So the kernel's single Timeout commit and PM's pre-lock refusal, with
+  their record index and generation, are not in the evidence. The approved rule
+  accepts the late reply only when those kernel links tie it to the same record.
+  "A TID of 3 or a WrongObject line alone proves too little." The grader therefore
+  correctly refused it.
+  The same rule applies on every port, but on x86_64 and aarch64 the quiet boots
+  in this run had no PM refusal (0 each), so the case did not arise. qual-2 passed
+  this step on riscv64 with the older grader, which had no PM_LATE check; that boot
+  is not evidence here.
+
+Disposition:
+  - The grading is correct under the approved rule. The gap is in the evidence:
+    a quiet-console profile cannot show the kernel links the rule requires.
+  - The predeclared P1 three-client verdict for riscv64 FAILS in qual-3, and dev
+    stays at ecdc4ed9.
+  - Nothing is rerun in place. A repair (for example, emitting the reply-record
+    Timeout commit and the pre-lock refusal kernel lines even in quiet mode) needs
+    the user's approval, its own commit, a predeclaration and a named run.
+
+
+qual-3 step P2_verbose_strict_smp2_riscv64: INCOMPLETE (no verdict)
+===================================================================
+  The step started at 16:21:54Z on 2026-12-10. The session's container was reclaimed at about
+  17:32Z: the boot log ends mid-line at 17:32, with no VP1_SEAL and no grade. The cause was on the
+  operator's side. The session keepalive had lapsed and was not restarted, so the idle container
+  was reclaimed. Nothing in the boot was involved.
+  qual-2c's riscv64 P2_verbose took 6763 s, so this boot was about 70 minutes into a normal run.
+  The partial logs are kept as boot.log.gz and core-smoke.log.gz (gzip -1) with their build.log.
+  No other step was running, and the runner did not continue after the reclaim.
+  Disposition: no verdict. qual-3 has no riscv64 P2_verbose result. The remaining riscv64 steps run
+  fresh in a new named run, qual-3r, under its own predeclaration (predeclared-qual-3r-2026-12-13.txt).

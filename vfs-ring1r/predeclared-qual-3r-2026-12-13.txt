@@ -1,0 +1,39 @@
+VFS-RING1 RECOVERY qual-3r: the riscv64 steps qual-3 did not finish. Predeclared 2026-12-13,
+before any of its steps runs.
+========================================================================================
+
+Why
+  qual-3 (candidate C3 = f13cc7d4f7845babdfe961bd59cfbc7e55850f0e) has already FAILED. Its
+  failures are T_settle x86_64 (the probe never paired, with the x86_64 unrelated control and
+  D_settle) and P1_quiet riscv64 (PM_LATE cannot be accepted from a quiet console); see
+  evidence/qual-3/DISPOSITION.txt. Its P2_verbose_strict_smp2_riscv64 was interrupted when the
+  session's container was reclaimed, so it has no verdict. The riscv64 steps after it never ran.
+  qual-3r gives those steps fresh verdicts on the same candidate. It CANNOT qualify C3, and it
+  cannot move dev. Its results are readings for the next repair and the next qualification.
+  qual-3's own verdicts and its interrupted step stay recorded as they are.
+
+What runs
+  Runner: scripts/vr1r_qual3.sh, unchanged (sha256 4259bb9ec7606ce97c3cda5affdf90fb39ae76caa0a7a79e637cf4f5804e1307,
+  as in scripts.sha256). Invocation:
+    RUN=qual-3r C=f13cc7d4f7845babdfe961bd59cfbc7e55850f0e SKIP_HOSTED=1 FROM=B_core ARCHS=riscv64
+    SELECT="$(cat evidence/qual-3r/SELECT.txt)"
+  These are the 12 steps in SELECT.txt, in the runner's order, each built from C3 by the step that
+  boots it, strict SMP2:
+    P2_verbose_strict_smp2_riscv64 T_settle_strict_smp2_riscv64 N_nc-sync-settle-refuse_strict_smp2_riscv64 N_nc-sync-settle-unrelated_strict_smp2_riscv64 D_settle_abandon_riscv64 L_P2_verbose_riscv64 L_T_settle_riscv64 L_N_nc-sync-settle-refuse_riscv64 W_st1_strict_smp2_riscv64 W_life_strict_smp2_riscv64 W_fd_strict_smp2_riscv64 W_1b_strict_smp2_riscv64
+  Graders, inputs, boot arguments and timeouts are qual-3's (TW=TS=14400 on riscv64).
+
+Verdicts
+  These are qual-3's phase C verdicts for these steps, word for word (predeclared-qual-3-2026-12-10.txt,
+  "Phase C — fresh live steps"):
+  - T_settle requires the matched probe operation;
+  - both controls are rc=0 by detection, on their own signatures;
+  - W_st1, W_life and W_fd pass with the shared PM_LATE accounting;
+  - P2_verbose and W_fd on riscv64 pass;
+  - P2's three-client counts, offsets, bytes and closes are as its grader checks them.
+  Readings, not verdicts: D_settle_abandon, L_*, the probe's lines, and the REFUSED and PM_LATE counts.
+
+Conduct
+  One step at a time. While a step runs, nothing else runs on the host but log reading and text
+  edits. A session keepalive and a watcher stay armed for the whole run. Every finished step is
+  preserved to the evidence branch under evidence/qual-3r. Nothing is rerun in place. Failures get
+  dispositions. Dev stays at ecdc4ed9 whatever qual-3r shows.
