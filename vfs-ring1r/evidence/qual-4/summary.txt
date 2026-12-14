@@ -311,3 +311,6 @@ P1_quiet_strict_smp2_aarch64 rc=0 secs=111 free=21G
 preserve after: P1_quiet_strict_smp2_aarch64 rc=0 pushed=1 head=23ceee2
 === L_pm_late_P1_quiet_aarch64 [6f9cbf961047 porcelain=0]: bash -c f=$(ls /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_aarch64/boot.log* | head -1); zcat -f $f > /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_aarch64.pml.tmp; python3 -I scripts/lib/pm-late-reply.py --self-test /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_aarch64.pml.tmp; r=$?; rm -f /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_aarch64.pml.tmp; exit $r (start 14:19:14)
 L_pm_late_P1_quiet_aarch64 rc=0 secs=0 free=21G
+preserve after: L_pm_late_P1_quiet_aarch64 rc=0 pushed=1 head=296edf6
+=== P2_verbose_strict_smp2_aarch64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P2_verbose_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-verbose (start 14:19:16)
+P2_verbose_strict_smp2_aarch64 rc=0 secs=1080 free=21G
