@@ -1,0 +1,24 @@
+VFS-RING1 recovery qual-4 — phase A grade (C4 = 6f9cbf961047337efd83b2592ff2c86a398e0153)
+Run 2026-12-14T10:36:27Z to 10:51:42Z, vr1r_qual4.sh, SELECT = SELECT-phase-A.txt (56 steps).
+Every step preserved to the evidence branch as it finished (pushed=1 for each).
+
+Verdict: PHASE A HOLDS. Every one of the 56 steps ran and meets its predeclared verdict.
+- Every step qual-3 also ran has qual-3's rc (54 steps; PHASE-A-COMPARE.txt). X_scope rc=0.
+- Test counts equal qual-3's except where the predeclared commits add tests:
+    H2_hosted_lib 6860 passed / 0 failed (qual-3 6858: + startup_query_evidence's 2);
+    H3_integration 7304 / 0 (qual-3 7300: + those 2 and the census's 2);
+    H5_test_riscv_census 33 / 0 (qual-3 31: + commit eighteen's 2).
+- H5_startup_query_evidence: rc=0, 33 passed, 0 failed (as at the commit-seventeen check).
+- H5_settle_probe: rc=0, 11 passed. H5_test_console_quiet_scope: rc=0, 4 passed.
+- H6_perf_grader_self_test: "grade-vfs-perf self-test ok (171 cases)".
+- H6_helper_self_test: "RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases=138".
+- H6_pm_late_self_test: "pm-late-reply self-test ok"; every other H6 self-test rc=0.
+- H4_crate_control_plane: rc=101 with exactly the two inherited failures
+  (sup_l5b_crash_test_binary_and_staging_are_test_gated,
+  sup_l6b_runtime_handoff_markers_and_guardrails_are_wired), 289 passed.
+- Expected-fail controls, each detected with qual-3's counts and failing test names:
+    H4C_lost_wake 19/2, H4C_drop_cqe 20/1, H4C_dup_cqe 20/1, H2C_nc_waiter_refuse 3/6,
+    H2C_nc_f3_direct_unclaimed 2/4.
+- H4_check_control_plane_features: rc=0, 14 feature sets (including the three settle sets).
+- G1-G8 rc=0; G8 includes the storage witness smoke.
+Phase B: nothing carried (predeclared). Phase C follows: SELECT-phase-C.txt, 93 steps.

@@ -1,0 +1,56 @@
+X_scope q4=0 q3=none tests4=- tests3=- RC-DIFF
+H1_fmt q4=0 q3=0 tests4=- tests3=- 
+H2_hosted_lib q4=0 q3=0 tests4=6860p/0f tests3=6858p/0f  COUNT-DIFF
+H3_integration q4=0 q3=0 tests4=7304p/0f tests3=7300p/0f  COUNT-DIFF
+H4_crate_user_rt q4=0 q3=0 tests4=166p/0f tests3=166p/0f 
+H4_user_rt_unwind q4=0 q3=0 tests4=1p/0f tests3=1p/0f 
+H5_lock_census q4=0 q3=0 tests4=6p/0f tests3=6p/0f 
+H4_user_rt_reply_settlement q4=0 q3=0 tests4=6p/0f tests3=6p/0f 
+H5_reply_scope q4=0 q3=0 tests4=4p/0f tests3=4p/0f 
+H7_slot_stress_user_rt q4=0 q3=0 tests4=- tests3=- 
+H7_slot_stress_fs_servers q4=0 q3=0 tests4=- tests3=- 
+H4_crate_fs_servers q4=0 q3=0 tests4=656p/0f tests3=656p/0f 
+H4_crate_fs_servers_perf q4=0 q3=0 tests4=656p/0f tests3=656p/0f 
+H4_crate_fs_servers_nogen q4=0 q3=0 tests4=2p/0f tests3=2p/0f 
+H4_crate_fs_servers_ring q4=0 q3=0 tests4=656p/0f tests3=656p/0f 
+H4_crate_fs_servers_settle q4=0 q3=0 tests4=656p/0f tests3=656p/0f 
+H4C_lost_wake_expect_fail q4=101 q3=101 tests4=19p/2f tests3=19p/2f 
+H4C_drop_cqe_expect_fail q4=101 q3=101 tests4=20p/1f tests3=20p/1f 
+H4C_dup_cqe_expect_fail q4=101 q3=101 tests4=20p/1f tests3=20p/1f 
+H2C_nc_waiter_refuse_expect_fail q4=101 q3=101 tests4=3p/6f tests3=3p/6f 
+H2C_nc_f3_direct_unclaimed_expect_fail q4=101 q3=101 tests4=2p/4f tests3=2p/4f 
+H4_crate_ipc_abi q4=0 q3=0 tests4=229p/0f tests3=229p/0f 
+H4_crate_driver_servers q4=0 q3=0 tests4=103p/0f tests3=103p/0f 
+H4_crate_driver_servers_witness q4=0 q3=0 tests4=103p/0f tests3=103p/0f 
+H4_crate_control_plane q4=101 q3=101 tests4=289p/2f tests3=289p/2f 
+H4_check_control_plane_features q4=0 q3=0 tests4=- tests3=- 
+H5_test_vfs_perf_scope q4=0 q3=0 tests4=7p/0f tests3=7p/0f 
+H5_test_console_quiet_scope q4=0 q3=0 tests4=4p/0f tests3=4p/0f 
+H5_test_riscv_census q4=0 q3=0 tests4=33p/0f tests3=31p/0f  COUNT-DIFF
+H5_test_d2_checker q4=0 q3=0 tests4=3p/0f tests3=3p/0f 
+H5_test_aarch64_reply_grader q4=0 q3=0 tests4=4p/0f tests3=4p/0f 
+H5_focused_guards q4=0 q3=0 tests4=148p/0f tests3=148p/0f 
+H5_vs1_kernel_repairs q4=0 q3=0 tests4=35p/0f tests3=35p/0f 
+H5_vr1_f2_settlement q4=0 q3=0 tests4=66p/0f tests3=66p/0f 
+H5_f3_receive_claim q4=0 q3=0 tests4=91p/0f tests3=91p/0f 
+H5_settle_probe q4=0 q3=0 tests4=11p/0f tests3=11p/0f 
+H5_startup_query_evidence q4=0 q3=none tests4=33p/0f tests3=- RC-DIFF COUNT-DIFF
+H6_ring_grader_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_perf_grader_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_perf_report_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_helper_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_checker_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_storage_grader_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_lifetime_grader_self_test q4=0 q3=0 tests4=- tests3=- 
+H6_grader_self_test_fd q4=0 q3=0 tests4=- tests3=- 
+H6_grader_self_test_mount q4=0 q3=0 tests4=- tests3=- 
+H6_grader_self_test_correct q4=0 q3=0 tests4=- tests3=- 
+H6_pm_late_self_test q4=0 q3=0 tests4=- tests3=- 
+G1_contract_gate q4=0 q3=0 tests4=256p/0f tests3=256p/0f 
+G2_doc_enforcement_abi q4=0 q3=0 tests4=1p/0f tests3=1p/0f 
+G3_proc_vfs_codec_freeze q4=0 q3=0 tests4=2p/0f tests3=2p/0f 
+G4_service_arch_boundary q4=0 q3=0 tests4=- tests3=- 
+G5_service_domain_ownership q4=0 q3=0 tests4=- tests3=- 
+G6_kernel_arch_boundary q4=0 q3=0 tests4=- tests3=- 
+G7_tid_allocation_policy q4=0 q3=0 tests4=4p/0f tests3=4p/0f 
+G8_shell_syntax q4=0 q3=0 tests4=- tests3=- 
