@@ -1,0 +1,2 @@
+stopped qemu pid=19609 30s after ST1_WITNESS_DONE at 2026-12-14T21:20:08Z
+stopped qemu pid=19611 30s after ST1_WITNESS_DONE at 2026-12-14T21:20:08Z
