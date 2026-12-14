@@ -1,0 +1,44 @@
+qual-3 step P1_quiet_strict_smp2_riscv64: FAILED (rc=1, 117 s), candidate f13cc7d
+===========================================================================
+
+Verdict (grade-perf.txt, the shared PM_LATE accounting from commit 10):
+  [fail] PM_LATE: 0 pre-lock refusals by PM 3 of a record the kernel timed out for
+         supervisor 2 (timed out: []; want exactly one, same index and generation)
+  [fail] REFUSED: failed or refused replies other than VFS's WrongObject: [('3', 'Some(WrongObject)')]
+  [fail] REFUSED: 19 failed settled replies and 18 refused client replies for 18 abandoned callers
+  The two REFUSED lines are consequences of the first: once PM's refusal is not
+  accepted as the startup late reply, it counts as an extra refusal.
+
+What the boot did (boot.log lines 158-210):
+  USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY tid=2
+  USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=12 ... sender_tid=2
+  USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_REPLY tid=2 found=1 image_id=1
+  USER_LOG tid=3 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+  USER_LOG tid=3 msg=PM_REPLY_REFUSED opcode=12 err=WrongObject
+  USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY_TIMEOUT tid=2
+  These are the user-side links of the approved late-reply chain: the
+  supervisor's query, PM's matching runtime line and PM_REPLY_REFUSED opcode=12,
+  and the supervisor's timeout. This is the same startup race W_fd/W_life saw on
+  riscv64 in qual-2d.
+
+Why the chain cannot be accepted:
+  The profile runs with console=quiet. The kernel's lines are suppressed: there
+  are 374 KCONSOLE_QUIET lines in the boot, and no kernel reply-record line appears
+  at all. So the kernel's single Timeout commit and PM's pre-lock refusal, with
+  their record index and generation, are not in the evidence. The approved rule
+  accepts the late reply only when those kernel links tie it to the same record.
+  "A TID of 3 or a WrongObject line alone proves too little." The grader therefore
+  correctly refused it.
+  The same rule applies on every port, but on x86_64 and aarch64 the quiet boots
+  in this run had no PM refusal (0 each), so the case did not arise. qual-2 passed
+  this step on riscv64 with the older grader, which had no PM_LATE check; that boot
+  is not evidence here.
+
+Disposition:
+  - The grading is correct under the approved rule. The gap is in the evidence:
+    a quiet-console profile cannot show the kernel links the rule requires.
+  - The predeclared P1 three-client verdict for riscv64 FAILS in qual-3, and dev
+    stays at ecdc4ed9.
+  - Nothing is rerun in place. A repair (for example, emitting the reply-record
+    Timeout commit and the pre-lock refusal kernel lines even in quiet mode) needs
+    the user's approval, its own commit, a predeclaration and a named run.

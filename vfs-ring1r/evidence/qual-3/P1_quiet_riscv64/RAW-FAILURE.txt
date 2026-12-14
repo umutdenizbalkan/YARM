@@ -1,0 +1,31 @@
+# Raw failure excerpt: P1_quiet_strict_smp2_riscv64 (qual-3, f13cc7d). The full logs are beside this file.
+## grade-perf.txt, failing lines
+[fail] PM_LATE: 0 pre-lock refusals by PM 3 of a record the kernel timed out for supervisor 2 (timed out: []; want exactly one, same index and generation)
+[fail] REFUSED: failed or refused replies other than VFS's WrongObject: [('3', 'Some(WrongObject)')]
+[fail] REFUSED: 19 failed settled replies and 18 refused client replies for 18 abandoned callers
+VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=quiet result=fail failures=3
+## boot.log, the late-reply chain with line numbers
+158:USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY tid=2
+185:USER_LOG tid=3 msg=PM_RECV_GOT_MSG opcode=12 len=8 reply_cap=Some(65538) transferred_cap=None sender_tid=2
+186:USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_RECV tid=2
+187:USER_LOG tid=3 msg=PM_LIFECYCLE_QUERY_REPLY tid=2 found=1 image_id=1
+188:USER_LOG tid=3 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+189:USER_LOG tid=3 msg=PM_REPLY_REFUSED opcode=12 err=WrongObject
+210:USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_QUERY_TIMEOUT tid=2
+211:USER_LOG tid=2 msg=SUPERVISOR_LIFECYCLE_MISSING tid=2
+12639:USER_LOG tid=10006 msg=USER_RT_REPLY_SETTLED attempts=2 ok=1 err=None
+14444:USER_LOG tid=10006 msg=USER_RT_REPLY_SETTLED attempts=2 ok=1 err=None
+16239:USER_LOG tid=10006 msg=USER_RT_REPLY_SETTLED attempts=2 ok=1 err=None
+16436:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16443:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16446:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16454:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16457:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16670:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16673:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16676:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+16679:USER_LOG tid=10002 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+## kernel diagnostic lines suppressed in quiet mode (first and last KCONSOLE_QUIET)
+192:KCONSOLE_QUIET suppressed=762
+25925:KCONSOLE_QUIET suppressed=3218431
+KCONSOLE_QUIET lines: 374
