@@ -1,0 +1,1 @@
+stopped qemu pid=7925 30s after ST1_WITNESS_DONE at 2026-12-14T12:49:20Z
