@@ -206,3 +206,6 @@ N_nc-ring-dup-cqe_strict_smp2_x86_64 rc=0 secs=100 free=22G
 preserve after: N_nc-ring-dup-cqe_strict_smp2_x86_64 rc=0 pushed=1 head=09aa642
 === V_N_nc-ring-dup-cqe_x86_64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-dup-cqe_x86_64 control:EXACT (start 11:18:12)
 V_N_nc-ring-dup-cqe_x86_64 rc=0 secs=0 free=22G
+preserve after: V_N_nc-ring-dup-cqe_x86_64 rc=0 pushed=1 head=2c781e9
+=== N_nc-ring-bell-per-op_strict_smp2_x86_64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-bell-per-op_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-ring-bell-per-op (start 11:18:14)
+N_nc-ring-bell-per-op_strict_smp2_x86_64 rc=0 secs=89 free=22G

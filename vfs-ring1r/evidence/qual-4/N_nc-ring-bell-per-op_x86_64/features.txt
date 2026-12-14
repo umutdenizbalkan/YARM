@@ -1,0 +1,1 @@
+features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-bell-per-op,timer-contract-witness trace_expect=off console_expect=quiet progress_expect=lanes direct_expect=on ring=1
