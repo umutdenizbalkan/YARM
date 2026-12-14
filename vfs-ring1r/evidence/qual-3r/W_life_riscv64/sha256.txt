@@ -1,0 +1,4 @@
+93f25a4fb150fddca67d7376c92728968f705f20cd4a083eb23dc37f83920e22  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3r/W_life_riscv64/boot.log
+a5e920f043d7db3586735a763302f78e549d37d08c99ea2a0052d77642fc44a8  build-riscv64/yarm-riscv64.bin
+c85658e00a04d01795022d39771ad7cc3bdab7906e431607ec334c33b7601c78  build-riscv64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
