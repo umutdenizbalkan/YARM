@@ -29,3 +29,6 @@ H5_reply_scope rc=0 secs=0 free=22G
 preserve after: H5_reply_scope rc=0 pushed=1 head=2ae9244
 === H7_slot_stress_user_rt [6f9cbf961047 porcelain=0]: bash /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/vr1r_slot_stress.sh yarm-user-rt yarm_user_rt startup 3 500 (start 10:45:28)
 H7_slot_stress_user_rt rc=0 secs=29 free=22G
+preserve after: H7_slot_stress_user_rt rc=0 pushed=1 head=3bcc08c
+=== H7_slot_stress_fs_servers [6f9cbf961047 porcelain=0]: bash /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/vr1r_slot_stress.sh yarm-fs-servers yarm_fs_servers build_runtime_backend 4 500 (start 10:45:58)
+H7_slot_stress_fs_servers rc=0 secs=3 free=22G
