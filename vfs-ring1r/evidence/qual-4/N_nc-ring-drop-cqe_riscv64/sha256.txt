@@ -1,0 +1,3 @@
+cdf1c5365cd1c1546a07c345da69f4eb9d945ed9e8e21c44d1fc85c5a61a05e3  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-drop-cqe_riscv64/boot.log
+37be60dfd4e4af9577d7749012ad7e09f834b8cda292718bf05556879142ce23  build-riscv64/yarm-riscv64.bin
+2854229b5da833b0b60319f75289138050658cdd61f657249b692c48cb5c88d8  build-riscv64/initramfs-core.cpio
