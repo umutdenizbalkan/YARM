@@ -374,3 +374,6 @@ R2_verbose_strict_smp2_riscv64 rc=0 secs=181 free=20G
 preserve after: R2_verbose_strict_smp2_riscv64 rc=0 pushed=1 head=471b486
 === R3_quiet_strict_smp2_riscv64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/R3_quiet_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 ring-quiet (start 15:59:26)
 R3_quiet_strict_smp2_riscv64 rc=0 secs=54 free=20G
+preserve after: R3_quiet_strict_smp2_riscv64 rc=0 pushed=1 head=509aa60
+=== N_nc-ring-lost-wake_strict_smp2_riscv64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-lost-wake_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-ring-lost-wake (start 16:00:23)
+N_nc-ring-lost-wake_strict_smp2_riscv64 rc=0 secs=89 free=20G

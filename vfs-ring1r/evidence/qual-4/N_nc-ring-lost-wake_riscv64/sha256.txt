@@ -1,0 +1,3 @@
+5babe226eaeb88e621aa82cae99043da9a71e6d7bd48f1edda8dcb04756b953b  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-lost-wake_riscv64/boot.log
+262edd951d4c320b17ddd7f0bd89b7d562da08d510491e8a165d59d4ad9546aa  build-riscv64/yarm-riscv64.bin
+9d37b7a508ab66ff02bd3077a7eda196fb6b70b00f3fbbdd4ed228d6d51e705e  build-riscv64/initramfs-core.cpio
