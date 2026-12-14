@@ -440,3 +440,6 @@ L_N_nc-sync-settle-refuse_riscv64 rc=0 secs=4 free=20G
 preserve after: L_N_nc-sync-settle-refuse_riscv64 rc=0 pushed=1 head=5cabef8
 === W_st1_strict_smp2_riscv64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/W_st1_riscv64 scripts/qemu-storage-transport-witness-smoke.sh riscv64 2 witness (start 21:17:58)
 W_st1_strict_smp2_riscv64 rc=0 secs=134 free=20G
+preserve after: W_st1_strict_smp2_riscv64 rc=0 pushed=1 head=85dde36
+=== W_life_strict_smp2_riscv64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/W_life_riscv64 scripts/qemu-vfs-lifetime-witness-smoke.sh riscv64 2 witness (start 21:20:15)
+W_life_strict_smp2_riscv64 rc=0 secs=1272 free=19G
