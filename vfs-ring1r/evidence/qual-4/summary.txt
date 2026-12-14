@@ -86,3 +86,6 @@ H5_test_console_quiet_scope rc=0 secs=1 free=22G
 preserve after: H5_test_console_quiet_scope rc=0 pushed=1 head=58780e4
 === H5_test_riscv_census [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test riscv_split_census (start 10:49:44)
 H5_test_riscv_census rc=0 secs=8 free=22G
+preserve after: H5_test_riscv_census rc=0 pushed=1 head=bb96ace
+=== H5_test_d2_checker [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test d2_publish_race_checker (start 10:49:54)
+H5_test_d2_checker rc=0 secs=1 free=22G
