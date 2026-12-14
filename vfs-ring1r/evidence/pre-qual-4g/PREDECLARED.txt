@@ -1,0 +1,66 @@
+VFS-RING1 RECOVERY — pre-qual-4g PREDECLARATION: commit eighteen's checks (host-only; no boot)
+Written 2026-12-14, before any check below runs, at the user's direction ("Go ahead with commit
+18; predeclare its checks first"). qual-3r's T_settle_strict_smp2_riscv64 FAILED verdict stands;
+these are checks on a checker, not a rerun of that step.
+
+Commit eighteen (to be committed on wip/vfs-ring1r on top of e8b3499): the RISC-V `perf`
+workload obligations accept the claimed-receiver witness's one settle-thread NR 16, and only there.
+  - scripts/riscv64-workload-obligations.py: `perf LOG --binding LINE`; rule SETTLE_EXIT. Where
+    the verified ARTIFACT_BINDING carries `nr6-settle-witness` in BOTH the kernel and initramfs
+    features, exactly one more NR 16 is owed, by the thread T that init names in its unique
+    `VR1_SETTLE_PAIR_SECOND ... thread=T ... spawned=1` (T not one of init's other tasks), with
+    one `queue_advance_committed captured=0 committed=0` dispatch and T's own kernel exit records
+    (one EXIT_TASK_SYSCALL_DISPATCHED nr=16 ok, one lifecycle transition, one exit claim with
+    code=0, one exit switch deferred on the dispatch's CPU). Every existing exit obligation
+    (exited clients, fork child) stays checked independently. A binding that is missing, not a
+    verified riscv64 set, or whose two images disagree is a failure. Any other image owes no
+    such exit: the same extra NR 16 there still fails FORK/EXIT.
+  - scripts/qemu-riscv64-core-smoke.sh: passes the smoke's own verified binding line to `perf`.
+  - tests/riscv_split_census.rs: positive fixture and controls (below).
+  - scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt: new fixture, an extract of the
+    archived qual-3r boot (below).
+  - doc/KERNEL_UNLOCKING.md: a section describing the rule.
+
+Fixture source: qual-3r T_settle_strict_smp2_riscv64 boot.log (archived boot.log.gz),
+  decompressed sha256 b3bb245408d449a1f459f0458d0dd513b1b7db9e2bf34962bc23eb393b14476c,
+  binding kernel b580ef20… initramfs eb332b0d… features nr6-settle-witness,vfs-perf-witness,
+  source clean:702cb4bb. That boot's settle thread was 10015 (one boot's TID; no rule names it).
+  Extractor: vfs-ring1r/tools/extract_settle_fixture.py, committed on the evidence branch with
+  these results. The extract keeps every line the census, registration obligation and `perf`
+  read, verbatim, and omits only nr=2/nr=5 dispatch lines after the first 40 each, repeated
+  D2_RECV_WAITER_PUBLISH (tid, endpoint) pairs and VP1_S samples; its header records the counts.
+
+Checks, all of which must pass (run from a clean detached worktree at the commit's content):
+ C1 Equivalence (extract vs full source log), under commit eighteen's census, registration
+    obligation and `perf`:
+     a. graded as the settle witness image (binding = the source boot's own artifact-binding.txt):
+        both pass, both report settle_thread=10015 settle_witness=1, census failures 0;
+     b. graded as an ordinary benchmark image (binding with vfs-perf-witness only): both fail,
+        both on FORK/EXIT only, naming the same NR 16 set (qual-3r's original failure reproduced);
+     c. the census and registration verdicts (failure counts and per-NR summary lines) are
+        identical for extract and source.
+ C2 python3 scripts/riscv64-workload-obligations.py --self-test: result=ok; the new synthetic
+    cases (one settle exit passes; the same exit on an ordinary image fails; no settle thread
+    fails; missing, duplicate, wrong-TID-same-total, other-disposition, nonzero code, no claim,
+    no lifecycle transition, switch on another CPU, no record, two records, unspawned, a record
+    by another task, a settle thread that is one of init's clients each fail; binding parsing:
+    both / neither / disagreeing / unverified / absent) all as expected.
+ C3 cargo test --test riscv_split_census: every test passes, including
+     ring_settle_the_witness_image_owes_its_settle_thread_exit (the fixture passes census and
+       registration as the settle image, naming its thread from the fixture), and
+     ring_settle_each_wrong_settle_exit_fails: missing exit, duplicate, the right total with the
+       wrong TID, nonzero code, no exit claim, no settle record, unspawned thread — each fails
+       SETTLE_EXIT; the fixture graded as an ordinary image fails FORK/EXIT; the ordinary
+       benchmark fixture graded as a settle image fails SETTLE_EXIT.
+    Each control must otherwise be the passing fixture (one edit), so its failure is its rule's.
+ C4 cargo test --no-fail-fast --test '*': all integration targets pass (e8b3499: 45 targets,
+    442 passed).
+ C5 Every other grader self-test that shares this file's helpers still passes (pm-late-reply,
+    grade-vfs-perf, grade-vfs-fd-witness, grade-vfs-lifetime-witness,
+    grade-storage-transport-witness), cargo fmt --check clean, bash -n on the smoke.
+ C6 No other caller of `perf` exists (the RISC-V core smoke is its only caller).
+
+Any failure: the commit is not made as is; the failure is recorded here with its output and a
+repair is a new, separately predeclared check run. Results are recorded beside this file.
+These checks passing is the last precondition for predeclaring qual-4 on the combined candidate.
+Dev stays at ecdc4ed9.
