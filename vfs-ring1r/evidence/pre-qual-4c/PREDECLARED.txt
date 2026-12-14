@@ -1,0 +1,31 @@
+VFS-RING1 RECOVERY — pre-qual-4c PREDECLARATION (diagnostic run, not a qualification step)
+Written 2026-12-14, before the boot runs, at the user's direction ("Go ahead with the measuring
+boot; predeclare it first") after pre-qual-4b measured the heap budget spent.
+
+Commit: 55730889e004ee46c62f6802b3bfb3b7b2859434 = 1584498 + the witness-only large-allocation
+trace. Built and run from a clean worktree detached at that commit.
+
+One boot: sync-settle_strict_smp2_x86_64, the same command as pre-qual-4b
+  QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-settle
+  If the kernel logs a PANIC line, the runner stops QEMU 60 s later.
+
+What it reads (readings; no qualification verdict):
+  1. Every NR6_SETTLE_HEAP_LARGE line. Each op=alloc result=ok is paired with a later op=free of
+     the same phys and pages. Reported: the allocations still unpaired at the end of the boot (or
+     at the panic), with their size, the log line before each (which names the syscall or path),
+     and their sum against heap_held.
+  2. Whether any free returned nothing: any result other than ok on an op=free or op=slab_free
+     line. A non-zero count is LEAK BY FAILED FREE. Zero with unpaired allocations is HELD BY
+     LIVE ALLOCATIONS, named by step 1. If neither accounts for heap_held's growth, the residue
+     is reported as unexplained (allocations under 8 frames are not traced individually).
+  3. The NR6_SETTLE_HEAP_POOL readings at site=split_revoke_snapshot, remove_links_snapshot and
+     revoke_snapshot: how many ran, and whether the 81920-byte requests (22 frames) are these
+     copies. If the boot panics again, the refused request's preceding site line is reported.
+  4. As in pre-qual-4b: the refusal line if any, heap_held at each marker, and the witness's own
+     result (pairing, release, SETTLE), recorded as readings.
+  This boot's heap readings are compared with pre-qual-4b's at the same markers; tracing adds
+  console lines but must not change heap_held, and a difference is reported.
+
+The repair is chosen after these readings and reported to the user. Nothing is rerun in place.
+While the boot runs, nothing else runs on the host except log reading and text editing.
+Dev stays at ecdc4ed9.
