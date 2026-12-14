@@ -1,0 +1,29 @@
+VFS-RING1 RECOVERY — pre-qual-4i PREDECLARATION: commit eighteen's checks, amended control criterion
+Written 2026-12-14, before any check below runs, after the user chose "Amend criterion" on
+pre-qual-4h (cc93d9d). pre-qual-4g (FAILED) and pre-qual-4h (criterion not met as written) stand.
+
+Content checked = commit eighteen exactly, from a clean worktree at e8b3499 with:
+  doc/KERNEL_UNLOCKING.md                                     ab3f63de… (the section appended)
+  scripts/qemu-riscv64-core-smoke.sh                          051ab0e1… (= pre-qual-4h)
+  scripts/riscv64-workload-obligations.py                     fd03ac18… (= pre-qual-4h)
+  tests/riscv_split_census.rs                                 85eea8d2… (= pre-qual-4h)
+  scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt ad26b1bd… (= pre-qual-4g/4h)
+The checker is unchanged: FORK/EXIT stays an independent NR 16 total that includes the named
+settle thread. The only content change from pre-qual-4h is the doc section, which the integration
+tests that read KERNEL_UNLOCKING.md see, so every check below is run fresh.
+
+Checks (pass required on every one):
+ C1–C6 as in pre-qual-4g/PREDECLARED.txt, fresh; C1's four outputs must be byte-identical to
+   pre-qual-4h's; C2 cases=138; C3 33 passed / 0 failed; C4 every integration target passes.
+ C7 (amended control criterion, replacing pre-qual-4h's "intended rule only"), on the nine
+   controls of pre-qual-4h/outputs/controls.py regenerated fresh and graded with the settle
+   binding (8: ordinary binding), each must:
+   - clear registration (failures 0) and have exactly one census failure (the obligation);
+   - fail its intended rule: SETTLE_EXIT for controls 1–7 and 9, FORK/EXIT for control 8;
+   - fail no rule other than its intended rule, the census aggregate "workload is not reconciled"
+     line, and FORK/EXIT where (and only where) the control changes the NR 16 set or leaves an NR 16
+     with no owner: controls 1 (missing), 2 (duplicate), 3 (wrong TID), 6 (no record),
+     7 (spawned=0) MUST also fail FORK/EXIT; controls 4 (code=1), 5 (no claim) and 9 MUST NOT.
+   Evaluated mechanically by a script committed with the results.
+Then: commit eighteen on top of e8b3499 (the five files above), fast-forward wip/vfs-ring1r, push.
+Any failure: recorded; no commit. Dev stays at ecdc4ed9.
