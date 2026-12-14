@@ -194,3 +194,6 @@ N_nc-ring-lost-wake_strict_smp2_x86_64 rc=0 secs=91 free=22G
 preserve after: N_nc-ring-lost-wake_strict_smp2_x86_64 rc=0 pushed=1 head=04a217f
 === V_N_nc-ring-lost-wake_x86_64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-lost-wake_x86_64 control:WAKE (start 11:14:39)
 V_N_nc-ring-lost-wake_x86_64 rc=0 secs=0 free=22G
+preserve after: V_N_nc-ring-lost-wake_x86_64 rc=0 pushed=1 head=f01c83e
+=== N_nc-ring-drop-cqe_strict_smp2_x86_64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-drop-cqe_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-ring-drop-cqe (start 11:14:41)
+N_nc-ring-drop-cqe_strict_smp2_x86_64 rc=0 secs=105 free=22G
