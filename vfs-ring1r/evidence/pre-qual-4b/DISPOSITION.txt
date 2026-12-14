@@ -1,0 +1,51 @@
+VFS-RING1 RECOVERY — pre-qual-4b DISPOSITION (diagnostic run, not a qualification step)
+
+Commit 1584498814dad484f75fd93a020fc732094329f2 (commit sixteen fd4a8a8 + the witness-only heap-pool
+diagnostic). Clean worktree, porcelain=0. One boot: sync-settle_strict_smp2_x86_64, started
+07:06:26Z, PANIC seen 07:20:33Z, QEMU stopped by the runner 60 s later, rc=1 secs=925, done
+07:21:51Z. All 104 NR6_SETTLE_HEAP_POOL lines are in HEAP-READINGS.txt (boot.log line numbers).
+
+DECISION (as predeclared): BUDGET. Not fragmentation.
+  boot.log:835220  NR6_SETTLE_HEAP_POOL site=heap_frames_refused reason=budget pages=22 free=131
+                   largest_run=131 heap_held=239 heap_budget=256
+  239 + 22 = 261 > 256. The pool had 131 free frames in one run, so a contiguous 22-frame run was
+  available; the admission check refused it. The next line is the PANIC "memory allocation of
+  81920 bytes failed", the same request size as pre-qual-4a.
+
+heap_held at every reading where it changed (it never decreased during the boot):
+  line  16072  VR1_SETTLE_PAIR_BEGIN   held 165  free 231
+  line 125787  VR1_SETTLE_HANDSHAKE    held 176  free 217   (+11 across the witness's operation)
+  line 125835  VR1_SETTLE_PAIR_FIRST   held 198  free 195   (+22 within 48 lines)
+  line 824904  VS1_CHECKPOINT          held 218  free 161   (+20 across the benchmark)
+  line 832229  VS1_D_FAIL              held 229  free 148   (+11)
+  line 835220  heap_frames_refused     held 239  free 131   (+10, refused at +22)
+  The handshake's share and map moved only page-table frames (free 230/229/228, held 165).
+
+The window of the +22 (lines 125787-125835) holds three things: the first client's NR 4
+TransferRelease of the handshake page (YARM_TRANSFER_REVOKE owner_pid=10012 cap=65541, then
+XFER_RELEASE_OK route=split), its reply to init, and init's own NR 4 release of its copy
+(XFER_RELEASE_OK route=split at 125832). 22 frames is exactly one 81920-byte large allocation
+(21 payload pages + 1 header).
+
+Correction of pre-qual-4a's disposition (e9da1db): that disposition inferred, and labelled as an
+inference, that the failing 81920-byte request was the link-table snapshot in
+collect_delegated_descendants. That function carried a revoke_snapshot reading in this boot and
+logged ZERO readings, so it never ran. The inference was wrong for that function. Two other
+places clone the same 2048-entry DelegatedCapabilityLink table (81920 bytes) and carried no
+reading: plan_revoke_user_held_capability_split (capability_lifecycle_state.rs:1844, the split
+TransferRelease route used here) and remove_delegation_links_for (delegation_state.rs:99). That
+the failing request and the persistent +22 are one of these is again an inference, not a
+measurement: the readings are taken at user markers only, so they bound each change to a window
+but do not name the allocation.
+
+Not explained by these readings: why held does not come back after a release. The large-alloc
+free path returns frames through free_heap_frames and discards its result (`let _ =`), so a
+failed free would leave held raised silently; whether that happens is not measured.
+
+Witness readings (recorded, not a verdict): PAIRED attempt=1 first=10012 cpu 0, second=10015
+cpu 1, released found=receiver_not_claimable result=matched. Handshake tallies: second offers=63
+acks=63 timeouts=0; first offers=64 acks=63 timeouts=0. Grade: CORE, SEAL, DIRECT fail (the
+panic stopped the boot before the benchmark seal and the direct witness's end).
+
+Discipline: nothing else ran on the host while the boot ran except log reading and text editing.
+The unrelated-settlement control was not part of this run.
