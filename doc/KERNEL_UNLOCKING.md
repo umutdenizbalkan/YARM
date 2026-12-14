@@ -40718,3 +40718,28 @@ that boot). The log cannot tell whether the budget was spent or no run of 22 fre
 `need` is the frames one snapshot takes, so `largest_run < need` names fragmentation and
 `heap_held + need > heap_budget` names the spent budget. One diagnostic boot (pre-qual-4b)
 decides which, before a repair is chosen.
+
+### VFS-RING1 recovery — the witness kernel traces its large allocations (diagnostic, witness only)
+
+**Why.** pre-qual-4b measured the panic as the heap budget spent, not fragmentation: the 81920-byte
+request was refused with `heap_held=239` against a budget of 256 while a free run of 131 frames was
+available. `heap_held` only grew over the boot (165 → 239), and grew by exactly 22 frames — one
+81920-byte allocation — in the window of the first client's NR 4 release. It also showed that the
+earlier guess was wrong: `collect_delegated_descendants` never ran. The readings were taken only
+at user markers, so they bound each change to a window but do not name the allocation, nor say
+whether a large free returned its frames.
+
+**What it adds.** Witness images only (`nr6-settle-witness`); no decision changes.
+- `NR6_SETTLE_HEAP_LARGE op=alloc|free pages phys bytes result free largest_run heap_held
+  heap_budget`, after every large allocation or free of at least 8 frames and after every refused
+  allocation, logged once the allocator's lock is dropped.
+- Every free that returns nothing to the pool is logged whatever its size: `result=free_err` (the
+  pool refused the frames), `below_base`, `bad_magic` or `bad_pages` (the free stopped early), and
+  `op=slab_free result=free_err` for a slab page. Before this, each of these was silent.
+- `NR6_SETTLE_HEAP_POOL` readings before the two other copies of the delegation-link table:
+  `site=split_revoke_snapshot` (the split revoke's plan) and `site=remove_links_snapshot`.
+
+The large free's control flow moves into `dealloc_large`, which returns what it did. Its behaviour
+is the earlier inline code's in every build. Pairing each `alloc` with its `free` by `phys` names
+the allocations that stay held. One diagnostic boot (pre-qual-4c) reads them before a repair is
+chosen.

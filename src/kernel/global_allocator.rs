@@ -588,8 +588,13 @@ mod non_hosted {
             if let Some(class_idx) = Self::slab_class_for(layout) {
                 return unsafe { Self::alloc_small(class_idx) };
             }
-            let _large_guard = LARGE_ALLOC_LOCK.lock();
-            unsafe { Self::alloc_large(layout) }
+            let ptr = {
+                let _large_guard = LARGE_ALLOC_LOCK.lock();
+                unsafe { Self::alloc_large(layout) }
+            };
+            #[cfg(feature = "nr6-settle-witness")]
+            Self::trace_large_alloc(layout, ptr);
+            ptr
         }
 
         unsafe fn dealloc(&self, ptr: *mut u8, _layout: Layout) {
@@ -626,7 +631,11 @@ mod non_hosted {
                             }
                         };
                         if let Some(phys) = reclaim_phys {
-                            let _ = free_heap_frames(phys, 1);
+                            let _freed = free_heap_frames(phys, 1);
+                            #[cfg(feature = "nr6-settle-witness")]
+                            if _freed.is_err() {
+                                trace_large("slab_free", 1, phys, 0, "free_err");
+                            }
                         }
                         return;
                     }
@@ -646,11 +655,39 @@ mod non_hosted {
                 return;
             }
 
-            let _large_guard = LARGE_ALLOC_LOCK.lock();
+            let outcome = {
+                let _large_guard = LARGE_ALLOC_LOCK.lock();
+                unsafe { Self::dealloc_large(ptr) }
+            };
+            #[cfg(feature = "nr6-settle-witness")]
+            Self::trace_large_free(&outcome);
+            let _ = outcome;
+        }
+    }
+
+    /// What one large free did: the frames it named and whether they went back to the pool.
+    /// `result` is `ok` only when `free_heap_frames` accepted them; every other value is a free
+    /// that returned nothing.
+    #[cfg_attr(not(feature = "nr6-settle-witness"), allow(dead_code))]
+    struct LargeFree {
+        pages: usize,
+        phys: u64,
+        result: &'static str,
+    }
+
+    impl KernelGlobalAllocator {
+        /// The large-allocation half of `dealloc`, under `LARGE_ALLOC_LOCK`. Behaviour is the
+        /// earlier inline code's; the outcome is returned so the witness build can report it
+        /// after the lock is dropped.
+        unsafe fn dealloc_large(ptr: *mut u8) -> LargeFree {
             let header_ptr = unsafe { ptr.sub(PAGE_SIZE) as *const LargeAllocHeader };
             #[cfg(target_arch = "x86_64")]
             if (header_ptr as usize as u64) < platform_layout::KERNEL_BOOTSTRAP_VIRT_BASE {
-                return;
+                return LargeFree {
+                    pages: 0,
+                    phys: header_ptr as usize as u64,
+                    result: "below_base",
+                };
             }
 
             let header = unsafe { core::ptr::read(header_ptr) };
@@ -659,7 +696,11 @@ mod non_hosted {
                     false,
                     "invalid kernel allocator dealloc pointer: missing large magic"
                 );
-                return;
+                return LargeFree {
+                    pages: 0,
+                    phys: header_ptr as usize as u64,
+                    result: "bad_magic",
+                };
             }
             let pages = header.pages as usize;
             if pages < 2 {
@@ -667,11 +708,71 @@ mod non_hosted {
                     false,
                     "corrupt large allocation page count in kernel allocator dealloc"
                 );
-                return;
+                return LargeFree {
+                    pages,
+                    phys: header_ptr as usize as u64,
+                    result: "bad_pages",
+                };
             }
             let base_phys = Self::ptr_to_phys(header_ptr as *const u8);
-            let _ = free_heap_frames(base_phys, pages);
+            let result = match free_heap_frames(base_phys, pages) {
+                Ok(()) => "ok",
+                Err(_) => "free_err",
+            };
+            LargeFree {
+                pages,
+                phys: base_phys,
+                result,
+            }
         }
+
+        /// Witness-only diagnostic (pre-qual-4c): every large allocation of at least
+        /// `LARGE_TRACE_MIN_PAGES` frames, and every refused one.
+        #[cfg(feature = "nr6-settle-witness")]
+        fn trace_large_alloc(layout: Layout, ptr: *mut u8) {
+            let payload_plus_header = layout.size().saturating_add(size_of::<LargeAllocHeader>());
+            let pages = payload_plus_header
+                .div_ceil(PAGE_SIZE)
+                .max(1)
+                .saturating_add(1);
+            if ptr.is_null() {
+                trace_large("alloc", pages, 0, layout.size(), "refused");
+            } else if pages >= LARGE_TRACE_MIN_PAGES {
+                let phys = Self::ptr_to_phys(unsafe { ptr.sub(PAGE_SIZE) } as *const u8);
+                trace_large("alloc", pages, phys, layout.size(), "ok");
+            }
+        }
+
+        /// Witness-only diagnostic (pre-qual-4c): every large free of at least
+        /// `LARGE_TRACE_MIN_PAGES` frames, and every large free that returned nothing.
+        #[cfg(feature = "nr6-settle-witness")]
+        fn trace_large_free(outcome: &LargeFree) {
+            if outcome.result != "ok" || outcome.pages >= LARGE_TRACE_MIN_PAGES {
+                trace_large("free", outcome.pages, outcome.phys, 0, outcome.result);
+            }
+        }
+    }
+
+    #[cfg(feature = "nr6-settle-witness")]
+    const LARGE_TRACE_MIN_PAGES: usize = 8;
+
+    /// One `NR6_SETTLE_HEAP_LARGE` line, with the pool as it stands after the operation. Called
+    /// with no allocator lock held.
+    #[cfg(feature = "nr6-settle-witness")]
+    fn trace_large(op: &str, pages: usize, phys: u64, bytes: usize, result: &str) {
+        let (free, largest, held, budget) = crate::kernel::frame_allocator::pt_pool_heap_view();
+        crate::yarm_log!(
+            "NR6_SETTLE_HEAP_LARGE op={} pages={} phys=0x{:x} bytes={} result={} free={} largest_run={} heap_held={} heap_budget={}",
+            op,
+            pages,
+            phys,
+            bytes,
+            result,
+            free,
+            largest,
+            held,
+            budget
+        );
     }
 
     pub static KERNEL_GLOBAL_ALLOCATOR: KernelGlobalAllocator = KernelGlobalAllocator;

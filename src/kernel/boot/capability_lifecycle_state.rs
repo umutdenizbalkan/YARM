@@ -1840,6 +1840,10 @@ impl crate::runtime::SharedKernel {
         let root = SplitRevokeNode { pid, cap };
         // ONE rank-4 snapshot of the link table, shared by both collectors. The broad path clones
         // it once per collector; taking it once here is the same data with half the allocation.
+        //
+        // VFS-RING1 recovery diagnostic (witness images only): the pool before the snapshot.
+        #[cfg(feature = "nr6-settle-witness")]
+        crate::kernel::nr6_settle_witness::note_heap_pool("split_revoke_snapshot", pid);
         let links = self.with_capability_state_split_mut(|capability| {
             capability.delegated_capability_links.clone()
         });
