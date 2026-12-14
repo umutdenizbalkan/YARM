@@ -40668,8 +40668,8 @@ meeting possible. Nothing arranged it.
 - Init allocates one zeroed object-mode page (NR 13) and sends it to both clients after their
   requests (NR 1 large send). The kernel delegates the capability rather than moving it.
 - Each client takes the page off its own endpoint with a bounded, yielding map-intent receive
-  (NR 5), before it calls. It releases the page (NR 4) before it answers init. Init releases its
-  own page, revoking both copies, after both have answered.
+  (NR 5), before it calls. Nobody releases the page (see "the handshake page is never released"
+  below).
 - One state word drives the handshake. After each answered call except its last, the second
   announces the call's number. It stays runnable on CPU 1, yielding, until the first acknowledges
   that number, so the announcement stays valid until then. If the bound (`ACK_WAIT_NS`) passes
@@ -40763,3 +40763,22 @@ handshake's) and never came back, and that +33 is what took the boot over its 25
 
 Pairing the window's allocations with their frees, and counting the slab pages it takes, names
 the 11 frames each release keeps. One diagnostic boot (pre-qual-4d) reads them.
+
+### VFS-RING1 recovery — the handshake page is never released (commit sixteen's footprint)
+
+**Why.** pre-qual-4a through 4d booted commit sixteen on strict SMP2 x86_64. Each time the witness
+paired and released `result=matched`, and then the kernel panicked when an 81920-byte transient
+allocation exceeded the heap budget (`heap_held=239`, budget 256). pre-qual-4d named every frame.
+A capability space's first NR 4 revoke builds its `RevokeScratch` and keeps it (8192 + 8192 + 4096
+bytes plus a slab object, 11 frames). The handshake's three releases, by the second's process, the
+first's process and init, built three of them. All three processes live for the whole boot, so
+the caches stayed: +33 frames. This is the documented cache of live processes, not a leak.
+
+**The repair.** Witness code only; no kernel change. The clients keep the page mapped after their
+calls, and init keeps its own page: no NR 4 runs for the handshake. `Handshake::release` and
+init's `release_shared_region_range` call are gone, and with them the `VR1_SETTLE_HANDSHAKE_RELEASE`
+and `VR1_SETTLE_HANDSHAKE_SHARE_RELEASE` error lines. The page is one 4 KiB object in each address
+space, at ranges no other witness uses. Everything else in the handshake is unchanged.
+
+From pre-qual-4d's arithmetic, the boot's peak at the failing request falls from 239 + 22 to
+217 + 22 = 239 frames: 17 under the budget, the headroom commit fifteen ran with.

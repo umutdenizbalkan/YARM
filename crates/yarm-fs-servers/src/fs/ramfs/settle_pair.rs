@@ -47,7 +47,12 @@
 //! counts. The kernel proves the probe's own operation; the counts prove the callers' side.
 //! Neither role changes production placement or the syscall ABI: the declarations are ordinary
 //! NR 15 debug-log lines, only the witness kernel reads them, and the shared page uses the
-//! existing NR 13 object mode, NR 1 large send, NR 5 map-intent receive and NR 4 release.
+//! existing NR 13 object mode, NR 1 large send and NR 5 map-intent receive.
+//!
+//! Nobody releases the page: it stays mapped in init and both clients for the rest of their
+//! lives. Both clients and init live for the whole boot, and a capability space's first NR 4
+//! revoke builds and keeps its revoke scratch (11 heap frames). pre-qual-4d measured the three
+//! releases keeping 33 frames, which took the strict x86_64 boot over its heap budget.
 
 use super::{VP1_FILE_LEN, VP1_FILE_PATHS, statx_size};
 use core::sync::atomic::{AtomicU64, Ordering::SeqCst};
@@ -174,12 +179,12 @@ struct Tally {
 impl Handshake {
     fn word(&self, i: usize) -> &AtomicU64 {
         // SAFETY: `va` is the start of the mapped, page-sized, 8-aligned shared page, which stays
-        // mapped until `release`, after this process's last use; `i` is a word index in it.
+        // mapped for the life of this process (it is never released); `i` is a word index in it.
         unsafe { &*((self.va + i * 8) as *const AtomicU64) }
     }
 
     /// Take init's page off `reply_ep` (bounded) and map it writable at this client's address.
-    fn receive(reply_ep: u64) -> Option<(Handshake, u64)> {
+    fn receive(reply_ep: u64) -> Option<Handshake> {
         use yarm_user_rt::syscall::{ProbedMessage, recv_shared_region_probe};
         let mut got = None;
         let mut strays = 0u64;
@@ -188,8 +193,8 @@ impl Handshake {
             match unsafe {
                 recv_shared_region_probe(reply_ep, CLIENT_HANDSHAKE_VA, HANDSHAKE_BYTES, true)
             } {
-                Ok(Some(ProbedMessage::Region { cap, len })) if len >= HANDSHAKE_BYTES => {
-                    got = Some(cap);
+                Ok(Some(ProbedMessage::Region { len, .. })) if len >= HANDSHAKE_BYTES => {
+                    got = Some(());
                     true
                 }
                 Ok(Some(_)) => {
@@ -205,21 +210,9 @@ impl Handshake {
             CLIENT_HANDSHAKE_VA,
             strays
         );
-        got.map(|cap| {
-            (
-                Handshake {
-                    va: CLIENT_HANDSHAKE_VA,
-                },
-                cap,
-            )
+        got.map(|()| Handshake {
+            va: CLIENT_HANDSHAKE_VA,
         })
-    }
-
-    fn release(cap: u64) {
-        // SAFETY: the receiver-local capability `receive` minted; nothing uses the page after.
-        if let Err(err) = unsafe { yarm_user_rt::syscall::release_shared_region_mapping(cap) } {
-            yarm_user_rt::user_log!("VR1_SETTLE_HANDSHAKE_RELEASE err={:?}", err);
-        }
     }
 
     /// The second, after its answered call `n` (not its last): announce `n`, keep it valid until
@@ -438,11 +431,10 @@ fn second(vfs: u64, reply_ep: u64, calls: u64, start_at: u64, hs: Option<Handsha
 
 /// Serve init's [`VR1_OP_SETTLE_PAIR`] `[role, calls, start_at]` (`vfs`: the client's transferred
 /// VFS SEND capability; `reply_ep`: its own endpoint). Init sends the handshake page right after
-/// both requests; the client maps it before it calls, and releases it before it answers.
+/// both requests; the client maps it before it calls and keeps it mapped (module documentation).
 pub fn serve(vfs: Option<u64>, reply_ep: u64, received: &ReceivedMessage) {
     let [role, calls, start_at] = words(received.message.as_slice());
-    let page = Handshake::receive(reply_ep);
-    let hs = page.map(|(h, _)| h);
+    let hs = Handshake::receive(reply_ep);
     let out = match (vfs, role) {
         (Some(vfs), ROLE_FIRST) => {
             yarm_user_rt::user_log!("NR6_SETTLE_ROLE role=first");
@@ -453,11 +445,6 @@ pub fn serve(vfs: Option<u64>, reply_ep: u64, received: &ReceivedMessage) {
         (Some(vfs), ROLE_SECOND) => second(vfs, reply_ep, calls, start_at, hs),
         _ => [role, 0, 0, 0, 1, 0, 0, 0],
     };
-    // The second's thread may still hold the page if its parent stopped waiting for it.
-    let thread_clear = role != ROLE_SECOND || out[6] == 0 || W_DONE.load(SeqCst) != 0;
-    if let Some((_, cap)) = page.filter(|_| thread_clear) {
-        Handshake::release(cap);
-    }
     if let Some(r) = received.reply_cap {
         reply(r, &out);
     }
