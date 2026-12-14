@@ -7582,6 +7582,7 @@ impl SharedKernel {
         crate::kernel::boot::ReplyWaitArm,
     ) {
         let mut death_handoff = crate::kernel::boot::ParkedDeathHandoff::NothingParked;
+        let mut startup_query_tracked = false;
         let (outcome, armed) = self.with_ipc_split_mut(|ipc| {
             let outcome = crate::kernel::boot::publish_recv_waiter_locked(
                 ipc,
@@ -7619,11 +7620,26 @@ impl SharedKernel {
             if let crate::kernel::boot::ReplyWaitArm::Armed { identity, .. } = &armed {
                 death_handoff =
                     crate::kernel::boot::claim_parked_server_death_on_arm_locked(ipc, identity);
+                // VFS-RING1 recovery: name the supervisor's startup query before this scope ends,
+                // so no terminal claim on it can precede its tracking.
+                startup_query_tracked = crate::kernel::startup_query_evidence::track_on_arm(
+                    identity.caller_tid.0,
+                    has_finite_deadline,
+                    identity.reply_record_index,
+                    identity.reply_record_generation,
+                );
             }
             (outcome, armed)
         });
         if let crate::kernel::boot::ReplyWaitArm::Armed { identity, .. } = &armed {
             crate::kernel::boot::log_parked_death_handoff(identity, death_handoff);
+            if startup_query_tracked {
+                crate::kernel::startup_query_evidence::log_tracked(
+                    identity.caller_tid.0,
+                    identity.reply_record_index,
+                    identity.reply_record_generation,
+                );
+            }
         }
         if matches!(
             outcome,
@@ -18936,7 +18952,9 @@ impl SharedKernel {
                     // The terminal is COMMITTED off-lock — but the caller has not yet been
                     // delivered its result. Attest the commit here and ARM the class-retirement
                     // marker; it fires only from the delivery point.
-                    crate::yarm_log!(
+                    crate::startup_query_log!(
+                        tid_.reply_record_index,
+                        tid_.reply_record_generation,
                         "IPC_REPLY_TIMEOUT_COMPLETION_COMMITTED arch={} terminal=Timeout result=ok caller_tid={} record_index={} record_generation={}",
                         crate::kernel::boot::REPLY_TIMEOUT_ARCH,
                         tid_.caller_tid.0,

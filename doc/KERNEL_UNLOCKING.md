@@ -40782,3 +40782,90 @@ space, at ranges no other witness uses. Everything else in the handshake is unch
 
 From pre-qual-4d's arithmetic, the boot's peak at the failing request falls from 239 + 22 to
 217 + 22 = 239 frames: 17 under the budget, the headroom commit fifteen ran with.
+
+
+### VFS-RING1 recovery — the supervisor's startup query keeps its evidence on the quiet console
+
+**Why.** qual-3's P1_quiet failed on RISC-V (rule PM_LATE). At startup the bootstrap supervisor
+asks the process manager (PM) for its own lifecycle record, with a short bounded receive. On
+every RISC-V boot measured, the PM answers after that deadline. The kernel ends the record with
+Timeout and refuses the PM's late reply pre-lock. The graders accept that one late reply only
+with the kernel's own links (tenth commit, `scripts/lib/pm-late-reply.py`):
+- the record's single Timeout commit;
+- the PM's pre-lock refusal of the same record index and generation, with zero copies, wakes and
+  mutations;
+- no competing terminal claim.
+
+Those are ordinary diagnostics, which the quiet benchmark console suppresses. So a quiet boot
+showed the PM's half of the chain and none of the kernel's. qual-3r's verbose RISC-V boot
+(P2_verbose) accepted the same chain, which confirms this cause.
+
+**The repair.** The kernel tracks exactly one record, the supervisor's startup query, and only
+its evidence reaches the quiet console (`src/kernel/startup_query_evidence.rs`):
+- **Naming the record.** The first reply wait with a finite deadline armed for the bootstrap
+  supervisor (TID 2) becomes the tracked record. It is named inside the arming scope, before any
+  terminal claim on it is possible, and printed once after the scope, always:
+  `STARTUP_QUERY_RECORD_TRACKED caller_tid record_index record_generation`. No other record is
+  ever tracked, so ordinary timed operations, VFS's included, stay quiet.
+- **The chain's own lines.** The tracked record's Timeout-commit, pre-lock-refusal,
+  reply-terminal and lost-terminal lines (`startup_query_log!`) print on the quiet console too,
+  word for word as in a verbose boot. Every other record's copies of those lines stay
+  diagnostics.
+- **Every terminal event.** Every terminal claim aimed at the tracked record prints
+  `STARTUP_QUERY_TERMINAL record_index record_generation claimant phase=claim result=won|lost`,
+  always, whatever the claimant (reply, timeout, peer death, caller exit, endpoint destruction).
+  Every commit and retryable release prints the same line with `phase=commit` or
+  `phase=release`. The hooks sit in `TerminalCell` itself, so no claim path can bypass them. A
+  duplicate or competing event shows up whenever it happens, including long after the chain.
+
+Tracking takes two atomics, written once. The checks only load them. Nothing the kernel decides
+changes.
+
+**Grading (PM_LATE), changed.** A PM late reply is accepted only if the chain holds and the
+kernel's evidence matches it by exact index and generation:
+- exactly one well-formed tracked line, naming the chain's supervisor and record;
+- for that record, exactly two terminal events anywhere in the boot: a Timeout claim won, then
+  its commit.
+
+These are rejected explicitly, with or without a refusal:
+- a tracked or terminal line with a missing, empty or non-numeric identity field;
+- an unknown claimant, phase or result;
+- a second tracked line;
+- a terminal line for any other record.
+
+A boot without a PM refusal reports `unexercised (no PM refusal: late-reply path unexercised)`.
+Its tracked record must still be coherent: every won claim ends in exactly one commit or release,
+there is at most one commit, and none is refused. A claim lost there is reported, not failed,
+because a reply racing the deadline is legal when nothing was refused.
+
+**Tests.**
+- `scripts/lib/pm-late-reply.py --self-test` covers the verbose and quiet chains, and in turn:
+  - every identity field missing, empty or malformed;
+  - a tracked record of another caller, index or generation, and a second tracked line;
+  - every claimant × phase × result printed before or after the chain;
+  - a commit printed before its claim;
+  - the no-refusal cases.
+- The shared `variants()` that every PM_LATE grader runs on its own boot gain the quiet controls:
+  - a complete quiet chain (passes);
+  - a tracked line without its generation;
+  - a malformed index;
+  - a wrong generation;
+  - a competing claim printed late;
+  - a duplicate commit printed late;
+  - no tracked line.
+- `--self-test LOG` replays a saved boot and fails each quiet-mode mutation of its evidence.
+- The hosted tests check the tracking rule and that the tracked record never changes once
+  named.
+- The quiet-console census (`tests/vs1_console_quiet_scope.rs`) counts nine gate-bypassing sites
+  instead of six. It names the three new ones and checks each one's gate in the source: the
+  supervisor's first finite-deadline wait, named once; terminal lines only for the tracked record;
+  the routed chain lines bypass the gate only on a quiet console and only for that record.
+
+**Scope.**
+- Kernel: one new module; a hook at the arm site and in `TerminalCell`'s claim, commit and
+  release; five existing log calls routed through the macro. These change every image's kernel.
+- On a verbose console only the new tracked and terminal lines are added.
+- On a quiet console only the tracked record's lines are added. The query is made at startup, so
+  they are expected before the benchmark's phase brackets; a predeclared RISC-V P1_quiet check
+  measures where they fall and the console count inside the brackets.
+- No syscall ABI, terminal ownership or scheduling changes.

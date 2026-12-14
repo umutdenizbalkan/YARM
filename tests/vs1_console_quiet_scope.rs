@@ -133,10 +133,33 @@ fn only_user_lines_and_the_mode_accounting_bypass_the_gate() {
             always.push((f.clone(), args));
         }
     }
-    // Two USER_LOG sites (the broad and the split NR 15 handler), the two accounting lines, and
-    // the F16 measurement's two ledger lines, which exist only in `vfs-perf-witness` builds and
-    // print only at init's NR 22 checkpoint probe, outside every timed phase.
-    assert_eq!(always.len(), 6, "{always:#?}");
+    // Two USER_LOG sites (the broad and the split NR 15 handler), the two accounting lines, the
+    // F16 measurement's two ledger lines, which exist only in `vfs-perf-witness` builds and
+    // print only at init's NR 22 checkpoint probe, outside every timed phase, and the three
+    // startup-query evidence sites, which print only for the one tracked record.
+    assert_eq!(always.len(), 9, "{always:#?}");
+    let startup: Vec<_> = always
+        .iter()
+        .filter(|(f, _)| f.ends_with("src/kernel/startup_query_evidence.rs"))
+        .collect();
+    assert_eq!(startup.len(), 3, "{startup:#?}");
+    let sq = fs::read_to_string(Path::new(ROOT).join("src/kernel/startup_query_evidence.rs"))
+        .expect("startup_query_evidence.rs");
+    // The record is the bootstrap supervisor's first finite-deadline wait, named once.
+    assert!(sq.contains("caller_tid == BOOTSTRAP_SUPERVISOR_TID && finite_deadline"));
+    assert!(sq.contains("if CLAIMED.swap(1, Ordering::AcqRel) != 0 {"));
+    // The naming line prints once, from the one caller that named the record.
+    assert!(sq.contains(
+        "\"STARTUP_QUERY_RECORD_TRACKED caller_tid={} record_index={} record_generation={}\""
+    ));
+    // A terminal event prints only for the tracked record.
+    assert!(sq.contains("    if is_tracked(index, generation) {\n        crate::yarm_log_always!(\n            \"STARTUP_QUERY_TERMINAL "));
+    // The routed chain lines bypass the gate only on a quiet console and only for that record;
+    // everything else stays an ordinary diagnostic.
+    assert!(sq.contains("crate::kernel::printk::CONSOLE_QUIET && is_tracked(index, generation)"));
+    assert!(sq.contains(
+        "        ) {\n            $crate::yarm_log_always!($($arg)*);\n        } else {\n            $crate::yarm_log!($($arg)*);\n        }"
+    ));
     let ledger: Vec<_> = always
         .iter()
         .filter(|(f, _)| f.ends_with("src/kernel/boot/storage_ledger.rs"))

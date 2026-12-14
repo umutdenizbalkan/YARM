@@ -144,6 +144,8 @@ pub mod scheduler_timer;
 pub mod smp;
 /// Stage 199D-WA3A — production-enforced exact task status transitions.
 pub mod spawn_reservation;
+/// VFS-RING1 recovery — the supervisor startup query's evidence on the quiet console.
+pub mod startup_query_evidence;
 pub mod syscall;
 pub mod syscall_split;
 pub mod task;

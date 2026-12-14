@@ -105,6 +105,17 @@ impl TerminalClaimant {
         }
     }
 
+    /// The claimant's name as the evidence lines print it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Reply => "Reply",
+            Self::Timeout => "Timeout",
+            Self::PeerDeath => "PeerDeath",
+            Self::CallerExit => "CallerExit",
+            Self::EndpointGone => "EndpointGone",
+        }
+    }
+
     /// Recover the claimant from its numeric repr (e.g. a `kind as usize` tag).
     /// `None` for a tag that names no claimant (including `0`/open).
     pub const fn from_tag_usize(tag: usize) -> Option<Self> {
@@ -422,6 +433,23 @@ impl TerminalCell {
         claimant: TerminalClaimant,
         expect: &TerminalIdentity,
     ) -> Option<TerminalOwner> {
+        let owner = self.try_claim_inner(claimant, expect);
+        // VFS-RING1 recovery: every claim aimed at the supervisor's startup query record, won or
+        // lost, is evidence (a no-op for every other record).
+        crate::kernel::startup_query_evidence::note_claim(
+            expect.reply_record_index,
+            expect.reply_record_generation,
+            claimant.name(),
+            owner.is_some(),
+        );
+        owner
+    }
+
+    fn try_claim_inner(
+        &self,
+        claimant: TerminalClaimant,
+        expect: &TerminalIdentity,
+    ) -> Option<TerminalOwner> {
         // Acquire-gate on the published state first.
         let w = self.state.load(Ordering::Acquire);
         if phase_of(w) != PHASE_OPEN {
@@ -492,9 +520,18 @@ impl TerminalCell {
     pub fn commit_terminal(&self, owner: &TerminalOwner) -> bool {
         let reserved = encode(owner.epoch, owner.claimant.tag(), PHASE_RESERVED);
         let completed = encode(owner.epoch, owner.claimant.tag(), PHASE_COMPLETED);
-        self.state
+        let ok = self
+            .state
             .compare_exchange(reserved, completed, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
+            .is_ok();
+        crate::kernel::startup_query_evidence::note_terminal(
+            self.identity.reply_record_index,
+            self.identity.reply_record_generation,
+            owner.claimant.name(),
+            "commit",
+            if ok { "ok" } else { "refused" },
+        );
+        ok
     }
 
     /// Release the owner's claim back to `Open` for a RETRYABLE rollback (e.g. a
@@ -507,9 +544,18 @@ impl TerminalCell {
     pub fn release_terminal_if_retryable(&self, owner: &TerminalOwner) -> bool {
         let reserved = encode(owner.epoch, owner.claimant.tag(), PHASE_RESERVED);
         let open = encode(owner.epoch, 0, PHASE_OPEN);
-        self.state
+        let ok = self
+            .state
             .compare_exchange(reserved, open, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
+            .is_ok();
+        crate::kernel::startup_query_evidence::note_terminal(
+            self.identity.reply_record_index,
+            self.identity.reply_record_generation,
+            owner.claimant.name(),
+            "release",
+            if ok { "ok" } else { "refused" },
+        );
+        ok
     }
 }
 

@@ -8988,7 +8988,9 @@ fn try_split_ipcreply_direct_into_frame(
         if let Ok((rec_idx, rec_gen)) = reply_object
             && !shared.reply_record_externally_invokable_split_read(rec_idx, rec_gen)
         {
-            crate::yarm_log!(
+            crate::startup_query_log!(
+                rec_idx,
+                rec_gen,
                 "IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index={} record_generation={} replier_tid={} terminal={:?} reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject result=ok",
                 rec_idx,
                 rec_gen,
@@ -9292,7 +9294,9 @@ fn try_split_ipcreply_direct_into_frame(
             crate::kernel::boot::DirectReplyTerminalClaim::Lost(class) => {
                 let _ = shared.release_reply_record_split(rec_idx, rec_gen);
                 REPLY_COUNTERS.note_failed(crate::kernel::syscall::SyscallError::WrongObject);
-                crate::yarm_log!(
+                crate::startup_query_log!(
+                    rec_idx,
+                    rec_gen,
                     "IPCREPLY_DIRECT_TERMINAL_LOST record_index={} record_generation={} replier_tid={} reason={:?} reply_copies=0 caller_wakes=0 result=ok",
                     rec_idx,
                     rec_gen,
@@ -9459,7 +9463,9 @@ fn try_split_ipcreply_direct_into_frame(
             // This arm already answered userspace with a typed error — it was never a decline in
             // the sense that word had, which was "the broad path will now service this trap".
             REPLY_COUNTERS.note_failed(crate::kernel::syscall::SyscallError::WrongObject);
-            crate::yarm_log!(
+            crate::startup_query_log!(
+                rec_idx,
+                rec_gen,
                 "IPCREPLY_DIRECT_TERMINAL_LOST record_index={} record_generation={} replier_tid={} reason={:?} reply_copies=0 caller_wakes=0 result=ok",
                 rec_idx,
                 rec_gen,
@@ -9550,7 +9556,9 @@ fn try_split_ipcreply_direct_into_frame(
         } else {
             shared.release_direct_reply_terminal_split(rec_idx, owner)
         };
-        crate::yarm_log!(
+        crate::startup_query_log!(
+            rec_idx,
+            rec_gen,
             "IPCREPLY_DIRECT_TERMINAL_CLAIM record_index={} record_generation={} replier_tid={} terminal=Reply resolution={} settled={} result=ok",
             rec_idx,
             rec_gen,
