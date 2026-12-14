@@ -5,3 +5,6 @@ P2_verbose_strict_smp2_riscv64 rc=0 secs=6189 free=19G
 preserve after: P2_verbose_strict_smp2_riscv64 rc=0 pushed=1 head=6e6b2e9
 === T_settle_strict_smp2_riscv64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3r/T_settle_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-settle (start 00:49:52)
 T_settle_strict_smp2_riscv64 rc=1 secs=4222 free=19G
+preserve after: T_settle_strict_smp2_riscv64 rc=1 pushed=1 head=ed0db39
+=== N_nc-sync-settle-refuse_strict_smp2_riscv64 [f13cc7d4f784 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3r/N_nc-sync-settle-refuse_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-sync-settle-refuse (start 02:00:31)
+N_nc-sync-settle-refuse_strict_smp2_riscv64 rc=0 secs=4149 free=19G
