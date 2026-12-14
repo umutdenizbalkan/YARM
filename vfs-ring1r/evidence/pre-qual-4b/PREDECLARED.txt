@@ -1,0 +1,27 @@
+VFS-RING1 RECOVERY — pre-qual-4b PREDECLARATION (diagnostic run, not a qualification step)
+Written 2026-12-14, before the boot runs. At the user's direction ("measure first") after
+pre-qual-4a's kernel heap panic.
+
+Commit: 1584498814dad484f75fd93a020fc732094329f2 = commit sixteen (fd4a8a8) + the witness-only
+heap-pool diagnostic. Built and run from a clean worktree detached at that commit.
+
+One boot: sync-settle_strict_smp2_x86_64
+  QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-settle
+  If the kernel logs a PANIC line, the runner stops QEMU 60 s later. A panicked kernel makes no
+  further progress, as pre-qual-4a showed.
+
+What it decides (readings; no qualification verdict):
+  From the NR6_SETTLE_HEAP_POOL lines (free, largest_run, heap_held, heap_budget, need):
+  - BUDGET: a refusal with reason=budget, or heap_held + need > heap_budget at the failing revoke.
+  - FRAGMENTATION: a refusal with reason=pool while heap_held + need <= heap_budget, or
+    largest_run < need at the failing revoke.
+  - NO FAILURE: the boot completes. Then the readings show the margin (minimum of
+    heap_budget - heap_held - need and of largest_run - need over the boot) and where the
+    handshake moved it.
+  Recorded too: the pool at each witness and benchmark milestone, before and after the handshake's
+  share, map and release, and the trend of heap_held across the boot (whether it returns after
+  each phase or only grows).
+  The witness's own result (pairing, release, SETTLE) is recorded as a reading.
+
+The repair is chosen after these readings, and is reported to the user. Nothing is rerun in place.
+While the boot runs, nothing else runs on the host except log reading and text editing.
