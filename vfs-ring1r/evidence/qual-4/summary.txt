@@ -305,3 +305,6 @@ N_nc-ring-bell-per-op_strict_smp2_aarch64 rc=0 secs=65 free=21G
 preserve after: N_nc-ring-bell-per-op_strict_smp2_aarch64 rc=0 pushed=1 head=4f527dd
 === V_N_nc-ring-bell-per-op_aarch64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-bell-per-op_aarch64 control:COALESCE (start 14:17:18)
 V_N_nc-ring-bell-per-op_aarch64 rc=0 secs=0 free=21G
+preserve after: V_N_nc-ring-bell-per-op_aarch64 rc=0 pushed=1 head=cf89398
+=== P1_quiet_strict_smp2_aarch64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-quiet (start 14:17:20)
+P1_quiet_strict_smp2_aarch64 rc=0 secs=111 free=21G
