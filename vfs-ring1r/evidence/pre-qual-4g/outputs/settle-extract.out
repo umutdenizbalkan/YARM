@@ -1,0 +1,5 @@
+[info] RISC-V NR 0 (Yield) split dispatches: 145, each paired with its committed yield
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=369 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=12 nr12=0 nr16=4 nr6=369
+FAILURES[riscv64_split_census]=0
+FAILURES[riscv64_registration_obligation]=0

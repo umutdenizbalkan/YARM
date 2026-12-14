@@ -1,0 +1,41 @@
+VFS-RING1 RECOVERY — pre-qual-4g DISPOSITION: FAILED (C3 and C4: one defective test control)
+Recorded 2026-12-14. Predeclaration: PREDECLARED.txt (ba4a52c). Commit eighteen was NOT made.
+
+Candidate content: e8b3499 + the working changes to scripts/qemu-riscv64-core-smoke.sh,
+scripts/riscv64-workload-obligations.py, tests/riscv_split_census.rs, and the new fixture
+scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt (sha256 in outputs/fixture.sha256:
+ad26b1bd…), extracted by vfs-ring1r/tools/extract_settle_fixture.py from qual-3r's T_settle
+riscv64 boot.log (sha256 b3bb2454…). Fixture: 31456 kept lines + 5 header lines, 3.26 MB. It is
+this large because the qual-3r boot ran the whole benchmark (12368 nr=9, 5627 nr=1, 5443 nr=20
+dispatch lines, 6032 DISPATCH_POST_WORK_DONE); the predeclared selection omits only nr=2/nr=5
+dispatches after 40 each (43282 / 30569 omitted), 73905 repeated D2_RECV_WAITER_PUBLISH pairs and
+the VP1_S samples. It was kept as predeclared.
+
+C1 PASS. Census + registration obligation + `perf` (outputs/c1-grade.sh, the census test's own
+  setup) on the full source log and on the extract give byte-identical output under both bindings:
+  - settle binding (the boot's own artifact-binding.txt): census failures 0, registration 0,
+    RISCV_WORKLOAD_OBLIGATIONS result=ok settle_thread=10015 settle_witness=1;
+  - ordinary binding (vfs-perf-witness only): census failures 1, registration 0, the only failure
+    FORK/EXIT "NR 16 dispatches by ['10015', '10016', '10017', '10018'], expected exactly one by
+    each exited client ['10016', '10017', '10018'], fork child []", which is qual-3r's original
+    failure, reproduced.
+C2 PASS. obligations --self-test result=ok cases=138 (117 at e8b3499; the 21 new cases).
+C3 FAIL. cargo test --test riscv_split_census: 32 passed, 1 failed:
+  ring_settle_each_wrong_settle_exit_fails, "a missing settle exit passed" (outputs/c3-failure.txt).
+  The positive test ring_settle_the_witness_image_owes_its_settle_thread_exit passed.
+C4 FAIL. cargo test --no-fail-fast --test '*': 45 targets, 443 passed, 1 failed (the same test).
+C5 PASS. pm-late-reply, grade-vfs-perf (171 cases), grade-vfs-fd-witness,
+  grade-vfs-lifetime-witness and grade-storage-transport-witness self-tests ok; bash -n on the smoke
+  rc=0; cargo fmt --check rc=0.
+C6 PASS. The RISC-V core smoke (line 1172) is the only caller of `perf`.
+
+Cause (the control, not the rule): the test's locator for the settle thread's NR 16 was
+  at(v, "result=queue_advance_committed outgoing=T "), the FIRST such line. In the real boot that
+  is thread 10015's earlier nr=20 dispatch (fixture line 394; also nr=0 and nr=2 lines), not its
+  nr=16. So the "missing exit" control deleted a futex-wait dispatch line and the NR 16 stayed:
+  the checker was right to pass that boot. The duplicate and right-total-wrong-TID controls used
+  the same locator and so also edited the wrong line; their failures (if any) were not the
+  intended rule's. The synthetic self-test cases (C2) use exact lines and are unaffected.
+
+Repair: locate the thread's NR 16 exactly (a dispatch line with nr=16 and outgoing=T, asserted
+unique in the fixture), a new, separately predeclared run: pre-qual-4h.
