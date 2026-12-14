@@ -1,0 +1,47 @@
+VFS-RING1 RECOVERY — pre-qual-4e PREDECLARATION (development run, not a qualification step)
+Written 2026-12-14, before either boot runs, at the user's direction ("Stop releasing the
+handshake page; predeclare the witness rerun first"). A new run: pre-qual-4a's FAILED verdict and
+pre-qual-4b/4c/4d's readings stand.
+
+Commit: 586e4bb06addd0c87f99caa1c46d60c8d2ba1b04 (wip/vfs-ring1r). Commit sixteen (fd4a8a8), the
+three witness-only heap diagnostics (1584498, 5573088, 1d63d44), and the repair: the handshake
+page is never released (no NR 4 by the clients or init). Built and run from a clean worktree
+detached at that commit. Ports: x86_64 only.
+The diagnostics stay in this image: they add NR6_SETTLE_HEAP_POOL / NR6_SETTLE_HEAP_LARGE console
+lines and change no decision. They are readings here.
+
+Boots, in order, one at a time (the same commands as pre-qual-4a):
+  1. sync-settle_strict_smp2_x86_64
+     QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-settle
+  2. nc-sync-settle-unrelated_strict_smp2_x86_64
+     QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-sync-settle-unrelated
+  If a boot logs a PANIC line, the runner stops its QEMU 60 s later; that boot FAILS and the next
+  boot still runs.
+
+Verdicts (pre-qual-4a's, graders unchanged since f13cc7d):
+  1. VFS_PERF_SMOKE result=ok. SETTLE requires the probe's one matched operation:
+     - the pairing in the direct lane, with the first on CPU 0 and the second last seen on CPU 1 at
+       the same VFS endpoint;
+     - one hold at a genuine receive claim, released result=matched by the second's own production
+       IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable outcome=enqueued for the identified
+       call;
+     - both calls' records completed exactly once;
+     - both callers' counts complete (256 and 64);
+     - no refusal.
+     The handshake's lines are readings only. A boot that never pairs, times out, exhausts its
+     attempts, cuts a witness line or panics FAILS.
+  2. rc=0 by detection. The boot must clear CORE and fail SETTLE alone, on the control's signature:
+     - the same paired, held operation;
+     - exactly one unrelated settlement on the paired endpoint, logged hold=armed;
+     - the hold ending result=timeout found=none at its bound.
+     Any other failure is control_not_run, which FAILS.
+
+Readings recorded: the handshake lines (VR1_SETTLE_HANDSHAKE_SHARE, _MAP and the two tallies), the
+probe's waits and attempts, the spins, both records; and from the heap lines, heap_held at each
+marker, the peak heap_held + 22 at any 81920-byte request, its margin to the budget, and whether
+any split revoke window opens during the witness (expected: none, as no NR 4 runs for the
+handshake).
+Both boots passing is the precondition for predeclaring qual-4. They are not qualification
+verdicts. Nothing is rerun in place.
+While a boot runs, nothing else runs on the host except log reading, source reading and text
+editing. Dev stays at ecdc4ed9.
