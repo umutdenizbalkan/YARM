@@ -40869,3 +40869,64 @@ because a reply racing the deadline is legal when nothing was refused.
   they are expected before the benchmark's phase brackets; a predeclared RISC-V P1_quiet check
   measures where they fall and the console count inside the brackets.
 - No syscall ABI, terminal ownership or scheduling changes.
+
+### VFS-RING1 recovery — the RISC-V census owes the settle witness's thread exactly one exit
+
+**Why.** qual-3r's strict RISC-V T_settle boot failed CORE before the witness was graded. In that
+witness, the second caller runs on a thread its client spawns, and the thread exits once (NR 16).
+The RISC-V core smoke's `perf` obligations (`scripts/riscv64-workload-obligations.py`) owed NR 16
+exits only to the clients init names and to the ring witness's fork child. So the thread's exit
+was unaccounted for: `FORK/EXIT: NR 16 dispatches by [10015, ...]`, where 10015 was that boot's
+thread. Both settle controls failed CORE for the same reason, so neither could reach its own rule.
+
+**The repair.** The smoke already derives the workload from the verified artifact binding. It now
+also passes that binding to the `perf` obligations. Whether the image is the claimed-receiver
+witness is read from it, never chosen by a caller: both the kernel and the initramfs must carry
+`nr6-settle-witness`, and a binding whose two images disagree is refused.
+
+For such an image only, rule SETTLE_EXIT owes exactly ONE more NR 16:
+- by the thread T that init names in its unique `VR1_SETTLE_PAIR_SECOND ... thread=T ... spawned=1`;
+- T is a boot's TID, never a constant, and never one of init's other tasks;
+- the dispatch is `queue_advance_committed ... captured=0 committed=0`;
+- T has its own exit records: one `EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok`, one lifecycle
+  transition, one exit claim with `code=0`, and one exit switch deferred on the dispatch's CPU.
+
+Every existing exit obligation is unchanged and still checked on its own. The NR 16 list must
+equal the exited clients, the fork child and T, each exactly once. Any other image owes no such
+exit, so the same extra NR 16 still fails FORK/EXIT there.
+
+**Tests.**
+- The obligations' self-test covers the settle thread's exit, and fails each of these:
+  - the exit missing, duplicated, or by another TID at the right total;
+  - another exit disposition;
+  - a nonzero exit code;
+  - a missing exit claim or lifecycle transition;
+  - a switch deferred on another CPU;
+  - no settle record, two settle records, an unspawned thread, or a record by another task;
+  - a thread that is one of init's clients;
+  - the same extra exit on an ordinary benchmark image;
+  - a settle image with no thread;
+  - bindings that disagree or are unverified.
+- `tests/riscv_split_census.rs` runs the smoke's own census on a verbatim extract of qual-3r's
+  saved T_settle boot (`scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt`, provenance
+  in its header; 3.26 MB, because that boot ran the whole benchmark and the extract keeps every
+line the census counts). Graded as the settle image it passes.
+- Graded as the settle image, these controls each fail SETTLE_EXIT:
+  - a missing exit;
+  - a duplicate exit;
+  - the right total with the wrong TID;
+  - a nonzero exit code;
+  - no exit claim;
+  - no settle record;
+  - an unspawned thread.
+  The missing, duplicate and wrong-TID controls, and the two with no thread named, also fail
+  FORK/EXIT, because they change the NR 16 set or leave an exit with no owner. That total stays
+  an independent check; the settle thread's exit is not taken out of it.
+- The same boot graded as an ordinary benchmark image fails FORK/EXIT. The ordinary benchmark
+  fixture graded as a settle image fails SETTLE_EXIT.
+
+**Scope.** Grading only: the obligations script, one argument at its one call in the RISC-V core
+smoke, and the census test. No kernel, initramfs or witness change.
+
+qual-3r's failed T_settle verdict stands. The repair is qualified only by a fresh run on the
+combined candidate.

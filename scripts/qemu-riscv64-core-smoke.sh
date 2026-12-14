@@ -1167,7 +1167,10 @@ if [[ "${RISCV_WORKLOAD:-core}" == "vfs-perf-witness" ]]; then
   riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
   riscv_split_nr12=${riscv_split_nr12:-0}
   rv_perf_rc=0
-  rv_perf_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" perf "$LOGFILE")" || rv_perf_rc=$?
+  # VFS-RING1 recovery: the same verified binding also says whether this is the claimed-receiver
+  # witness image (`nr6-settle-witness`), whose second caller's thread owes one more NR 16.
+  rv_perf_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" perf "$LOGFILE" \
+    --binding "$(grep -m1 '^ARTIFACT_BINDING ' <<<"${rv_binding_out:-}" || true)")" || rv_perf_rc=$?
   printf '%s\n' "$rv_perf_out"
   if (( rv_perf_rc != 0 )); then
     echo "[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=${riscv_split_nr29} nr6=${riscv_split_nr6} nr16=${riscv_split_nr16})"

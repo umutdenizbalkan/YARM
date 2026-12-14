@@ -99,7 +99,7 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             (its one IPCCALL_PARK_SPLIT_PUBLISHED between ST1_QUEUE_BEGIN and
                             ST1_QUEUE); exactly one NR 31 dispatch, `result=ok`, finalized once,
                             and PM's one PM_ST1_REAP_EXITED_CHILD tid=C sender_tid=1 status=0.
-  perf LOG                  the VFS benchmark's extra obligations: exactly nine SPAWN_FROM_MO_OK and
+  perf LOG --binding LINE   the VFS benchmark's extra obligations: exactly nine SPAWN_FROM_MO_OK and
                             nine NR 29 `result=ok` (the core five, mount B named by init's VP1_MOUNT_B
                             tid status=0 and the three clients named by its VP1_CLIENT tid, each one
                             image-11 spawn), plus one per exited client init names (VS1_ABANDON
@@ -107,6 +107,12 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             the deliver route, one `finalized=1` per IPCCALL_DELIVER_SPLIT_OK, and
                             exactly one parked call (`finalized=0`) by a VFS thread per full-queue
                             repetition; no NR 12; exactly one NR 16 per exited client, by it.
+                            SETTLE_EXIT (VFS-RING1 recovery): where the binding verifies both
+                            images as `nr6-settle-witness` (the claimed-receiver witness), exactly
+                            ONE more NR 16, by the thread T init names in its unique
+                            VR1_SETTLE_PAIR_SECOND thread=T spawned=1 (never one of init's other
+                            tasks), with T's own exit records (as EXIT below) and code 0. Any other
+                            image owes no such exit, so the same extra NR 16 fails FORK/EXIT there.
   --self-test               the rules on synthetic boots.
 """
 import importlib.util
@@ -118,6 +124,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FD, MOUNT, LIFE = "vfs-fd-witness", "vfs-mount-witness", "vfs-lifetime-witness"
 ST1 = "storage-transport-witness"
 PERF = "vfs-perf-witness"
+SETTLE = "nr6-settle-witness"  # VFS-RING1 recovery: the claimed-receiver witness (a perf image)
 WORKLOADS = (FD, MOUNT, LIFE, ST1, PERF)
 PERF_SPAWNS = 4                # VFS-PERF1: mount B and three clients, all image 11
 CORE_IMAGE_SPAWNS = 5          # the ordinary census: images 7, 8, 9, 11, 12
@@ -356,23 +363,29 @@ def fork_exit(lines, init, c, fails):
         fails.append(f"EXIT: NR 16 dispatches for {[o for o, _ in outs]} ({len(d16)} lines), expected "
                      f"exactly the fork child {c}")
     for tid, cpu in outs:
-        if tid != c:
-            continue
-        sd = [x for x in kernel(lines, "EXIT_TASK_SYSCALL_DISPATCHED ") if x.get("tid") == tid]
-        lt = [x for x in kernel(lines, "EXIT_TASK_LIFECYCLE_TRANSITION ") if x.get("tid") == tid]
-        cr = [x for x in kernel(lines, "EXIT_TASK_CLAIM_RETIRED ") if x.get("tid") == tid]
-        df = [x for x in kernel(lines, "QUEUE_ADVANCING_DISPATCH_DEFERRED ")
-              if x.get("tid") == tid and x.get("reason") == "exit_current_task_switch_required"]
-        if len(sd) != 1 or (sd[0].get("nr"), sd[0].get("result")) != ("16", "ok"):
-            fails.append(f"EXIT: tid {tid}: {len(sd)} EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok")
-        if len(lt) != 1 or (lt[0].get("syscall_returns"), lt[0].get("result")) != ("0", "ok"):
-            fails.append(f"EXIT: tid {tid}: lifecycle transition {lt}")
-        if len(cr) != 1 or cr[0].get("code") != "0":
-            fails.append(f"EXIT: tid {tid}: exit claim {cr}, expected one with code=0")
-        if len(df) != 1 or df[0].get("cpu") != cpu:
-            fails.append(f"EXIT: tid {tid}: the exit switch was deferred on {[x.get('cpu') for x in df]}, "
-                         f"not once on the dispatch's CPU {cpu}")
+        if tid == c:
+            exit_records(lines, tid, cpu, fails)
     return len(d12), len(d16)
+
+
+def exit_records(lines, tid, cpu, fails, rule="EXIT"):
+    """The kernel's own records of task `tid`'s one NR 16, dispatched on `cpu`: exactly one
+    EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok, one lifecycle transition syscall_returns=0
+    result=ok, one exit claim with code=0, and one exit switch deferred on the dispatch's CPU."""
+    sd = [x for x in kernel(lines, "EXIT_TASK_SYSCALL_DISPATCHED ") if x.get("tid") == tid]
+    lt = [x for x in kernel(lines, "EXIT_TASK_LIFECYCLE_TRANSITION ") if x.get("tid") == tid]
+    cr = [x for x in kernel(lines, "EXIT_TASK_CLAIM_RETIRED ") if x.get("tid") == tid]
+    df = [x for x in kernel(lines, "QUEUE_ADVANCING_DISPATCH_DEFERRED ")
+          if x.get("tid") == tid and x.get("reason") == "exit_current_task_switch_required"]
+    if len(sd) != 1 or (sd[0].get("nr"), sd[0].get("result")) != ("16", "ok"):
+        fails.append(f"{rule}: tid {tid}: {len(sd)} EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok")
+    if len(lt) != 1 or (lt[0].get("syscall_returns"), lt[0].get("result")) != ("0", "ok"):
+        fails.append(f"{rule}: tid {tid}: lifecycle transition {lt}")
+    if len(cr) != 1 or cr[0].get("code") != "0":
+        fails.append(f"{rule}: tid {tid}: exit claim {cr}, expected one with code=0")
+    if len(df) != 1 or df[0].get("cpu") != cpu:
+        fails.append(f"{rule}: tid {tid}: the exit switch was deferred on {[x.get('cpu') for x in df]}, "
+                     f"not once on the dispatch's CPU {cpu}")
 
 
 LIFE_LAUNCHES = 4          # success_1..3 and after: image 11 each
@@ -495,7 +508,56 @@ def st1(lines):
     return fails, facts
 
 
-def perf(lines):
+def settle_witness(binding):
+    """(whether the verified binding is the claimed-receiver witness image, failures): both the
+    kernel and the initramfs must carry `nr6-settle-witness`, or neither."""
+    if not binding or not binding.startswith("ARTIFACT_BINDING "):
+        return None, ["no ARTIFACT_BINDING line to derive the settle witness from"]
+    f = kv(binding)
+    if f.get("arch") != "riscv64" or f.get("result") != "ok":
+        return None, [f"the binding is not a verified riscv64 boot set ({f.get('arch')}, {f.get('result')})"]
+    k, i = SETTLE in feats(f.get("kernel_features")), SETTLE in feats(f.get("initramfs_features"))
+    if k != i:
+        return None, [f"the bound kernel and initramfs disagree on {SETTLE} "
+                      f"(kernel={f.get('kernel_features')} initramfs={f.get('initramfs_features')})"]
+    return k, []
+
+
+def settle_exit(lines, init, taken, fails, facts):
+    """VFS-RING1 recovery (eighteenth commit): the claimed-receiver witness's second caller runs
+    on a thread its client spawns (crates/yarm-fs-servers/src/fs/ramfs/settle_pair.rs), and that
+    thread exits once. Its one NR 16 is owed only by an image verified as `nr6-settle-witness`, and
+    only by the thread init names in its unique `VR1_SETTLE_PAIR_SECOND ... thread=T ... spawned=1`
+    (a TID is a boot's, never a constant), with the kernel's own exit records for T and code 0.
+    Returns [T] (the extra exit), or [] when it cannot be tied."""
+    rec = [f for t, f in user(lines, "VR1_SETTLE_PAIR_SECOND") if t == init]
+    if len(rec) != 1:
+        fails.append(f"SETTLE_EXIT: {len(rec)} VR1_SETTLE_PAIR_SECOND records by init, expected exactly 1")
+        return []
+    t = rec[0].get("thread", "")
+    if rec[0].get("spawned") != "1" or not t.isdigit() or t == "0":
+        fails.append(f"SETTLE_EXIT: VR1_SETTLE_PAIR_SECOND thread={rec[0].get('thread')} "
+                     f"spawned={rec[0].get('spawned')}, expected a spawned thread's TID")
+        return []
+    if t in taken:
+        fails.append(f"SETTLE_EXIT: the settle thread {t} is also one of init's tasks {sorted(taken)}")
+        return []
+    facts["settle_thread"] = t
+    mine = []
+    for x in lines:
+        if x.startswith(DISPATCH + "nr=16 ") and kv(x).get("outgoing") == t:
+            m = re.fullmatch(DISPATCH + r"nr=16 cpu=(\d+) result=queue_advance_committed outgoing=(\d+) "
+                             r"captured=0 committed=0 a0=\d+", x.strip())
+            mine.append(m.group(1) if m else None)
+    if len(mine) != 1 or mine[0] is None:
+        fails.append(f"SETTLE_EXIT: the settle thread {t} has {len(mine)} NR 16 dispatches "
+                     f"(cpus {mine}), expected exactly one `queue_advance_committed ... captured=0 committed=0`")
+    else:
+        exit_records(lines, t, mine[0], fails, "SETTLE_EXIT")
+    return [t]
+
+
+def perf(lines, settle=False):
     fails, facts = [], {}
     begin = one(user(lines, "VP1_BEGIN"), "VP1_BEGIN", fails)
     seal = one(user(lines, "VP1_SEAL"), "VP1_SEAL", fails)
@@ -567,11 +629,15 @@ def perf(lines):
             fails.append(f"FORK: committed forks {[(x.get('parent_tid'), x.get('child_tid')) for x in txn]}, "
                          f"expected exactly {parent} forking {child}")
         fork_children = [child]
+    settle_t = (settle_exit(lines, init, set(tids) | set(exited) | set(fork_children), fails, facts)
+                if settle else [])
     out16 = sorted(kv(x).get("outgoing") for x in lines if x.startswith(DISPATCH + "nr=16 "))
-    if out16 != sorted(exited + fork_children):
+    if out16 != sorted(exited + fork_children + settle_t):
         fails.append(f"FORK/EXIT: NR 16 dispatches by {out16}, expected exactly one by each exited client "
-                     f"{sorted(exited)} and fork child {fork_children}")
-    facts.update(nr29_ok=len(oks), nr6=len(d6), exited=",".join(exited) or "-", parks=len(parks))
+                     f"{sorted(exited)}, fork child {fork_children}"
+                     + (f" and the settle thread {settle_t}" if settle else ""))
+    facts.update(nr29_ok=len(oks), nr6=len(d6), exited=",".join(exited) or "-", parks=len(parks),
+                 settle_witness=int(bool(settle)))
     return fails, facts
 
 
@@ -989,6 +1055,63 @@ def self_test():
         expect(False, perf(rmut(fn)), why)
     expect(False, perf(sg), "a storage boot graded as a benchmark boot")
     expect(False, st1(pg), "a benchmark boot graded as a storage boot")
+
+    # VFS-RING1 recovery: the claimed-receiver witness's settle thread T (a client's thread) and
+    # its one exit, owed only by the settle witness image, tied to init's VR1_SETTLE_PAIR_SECOND.
+    T = "10077"
+    settle_lines = [
+        f"USER_LOG tid=1 msg=VR1_SETTLE_PAIR_SECOND parent=10011 thread={T} spawned=1 role=1 requests=64 "
+        "ok=64 bad=0 errs=0 answered=1",
+        f"EXIT_TASK_CLAIM_RETIRED tid={T} asid=14 pid=10011 code=0 token=1 caller_records=0",
+        f"EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid={T} asid=14 target=self result=ok",
+        f"EXIT_TASK_LIFECYCLE_TRANSITION tid={T} asid=14 syscall_returns=0 result=ok",
+        f"QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid={T} cpu=1",
+        f"{D}nr=16 cpu=1 result=queue_advance_committed outgoing={T} captured=0 committed=0 a0=0",
+    ]
+    se = list(rg[:-1]) + settle_lines + [rg[-1]]
+    expect(True, perf(se, settle=True), "the settle thread's one exit on the settle witness image")
+    f, facts = perf(se, settle=True)
+    assert facts.get("settle_thread") == T, facts
+    expect(False, perf(se), "the same extra exit on an ordinary benchmark image")
+    expect(False, perf(rg, settle=True), "a settle witness image without its settle thread")
+
+    def smut(fn):
+        x = list(se)
+        fn(x)
+        return x
+    exit_line = settle_lines[-1]
+    for why, fn in (
+        ("a missing settle exit", lambda x: x.remove(exit_line)),
+        ("a duplicate settle exit", lambda x: x.insert(x.index(exit_line), exit_line)),
+        ("the right total with the wrong TID", lambda x: x.__setitem__(
+            x.index(exit_line), exit_line.replace(f"outgoing={T}", "outgoing=10099"))),
+        ("a settle exit with another disposition", lambda x: x.__setitem__(
+            x.index(exit_line), exit_line.replace("captured=0", "captured=1"))),
+        ("a nonzero exit code", lambda x: x.__setitem__(
+            x.index(settle_lines[1]), settle_lines[1].replace("code=0", "code=1"))),
+        ("no exit claim", lambda x: x.remove(settle_lines[1])),
+        ("no lifecycle transition", lambda x: x.remove(settle_lines[3])),
+        ("the exit switch deferred on another CPU", lambda x: x.__setitem__(
+            x.index(settle_lines[4]), settle_lines[4].replace("cpu=1", "cpu=0"))),
+        ("no settle record", lambda x: x.remove(settle_lines[0])),
+        ("two settle records", lambda x: x.insert(0, settle_lines[0])),
+        ("an unspawned settle thread", lambda x: x.__setitem__(
+            x.index(settle_lines[0]), settle_lines[0].replace("spawned=1", "spawned=0"))),
+        ("a settle record by another task", lambda x: x.__setitem__(
+            x.index(settle_lines[0]), settle_lines[0].replace("USER_LOG tid=1 ", "USER_LOG tid=10011 "))),
+        ("a settle thread that is one of init's clients", lambda x: x.__setitem__(
+            x.index(settle_lines[0]), settle_lines[0].replace(f"thread={T}", "thread=10011"))),
+    ):
+        expect(False, perf(smut(fn), settle=True), why)
+    # The binding decides, and only a verified one whose two images agree.
+    b = "ARTIFACT_BINDING arch=riscv64 kernel_features={k} initramfs_features={i} result=ok"
+    assert settle_witness(b.format(k="nr6-settle-witness,vfs-perf-witness",
+                                   i="nr6-settle-witness,vfs-perf-witness")) == (True, [])
+    assert settle_witness(b.format(k="vfs-perf-witness", i="vfs-perf-witness")) == (False, [])
+    assert settle_witness(b.format(k="nr6-settle-witness,vfs-perf-witness", i="vfs-perf-witness"))[0] is None
+    assert settle_witness(b.format(k="x", i="x").replace("result=ok", "result=fail"))[0] is None
+    assert settle_witness("")[0] is None
+    n += 5
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")
 
 
@@ -1012,8 +1135,11 @@ def main(argv):
         return report(LIFE, *life(load(argv[1])))
     if argv[:1] == ["st1"] and len(argv) == 2:
         return report(ST1, *st1(load(argv[1])))
-    if argv[:1] == ["perf"] and len(argv) == 2:
-        return report(PERF, *perf(load(argv[1])))
+    if argv[:1] == ["perf"] and len(argv) == 4 and argv[2] == "--binding":
+        settle, f = settle_witness(argv[3])
+        if settle is None:
+            return report(PERF, f, {})
+        return report(PERF, *perf(load(argv[1]), settle))
     print(__doc__)
     return 2
 
