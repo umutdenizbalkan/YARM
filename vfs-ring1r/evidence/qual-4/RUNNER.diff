@@ -1,0 +1,39 @@
+1a2,14
+> # VFS-RING1 RECOVERY qual-4 runner: vr1r_qual3.sh (qual-3's runner) with these changes, nothing else:
+> # (1) H5_startup_query_evidence, the hosted tests of commit seventeen's tracked startup query
+> #     (kernel::startup_query_evidence, kernel::terminal_ownership);
+> # (2) xtrace notes: after each step, a grading shell's xtrace (`smoke.log`, `*.smoke.log`) over
+> #     95 MB is replaced by a NOTE beside it (bytes, sha256, its last 40 lines) instead of being
+> #     split into parts (an x86_64 perf step's xtrace is about 4 GB); the boot, normalized boot,
+> #     core-smoke and grade logs are kept as before;
+> # (3) V_<step>_<arch>: reads only; each perf witness and control step's verdict by
+> #     qual4_step_verdict.py (CORE on verbose images, the intended rule, CONTROL, and on riscv64 the
+> #     settle thread's one exit), right after the step;
+> # (4) L_pm_late_P1_quiet_<arch>: reads only; the PM late-reply replay of P1_quiet's boot
+> #     (scripts/lib/pm-late-reply.py --self-test BOOT), labelling the path exercised or unexercised.
+> # Every other step command is byte-identical to qual-3's. qual-3's header follows.
+67a81,89
+> # qual-4: a grading shell's xtrace over 95 MB becomes a NOTE (bytes, sha256, last 40 lines).
+> xtrace_notes() {
+>   find "$O" -type f \( -name smoke.log -o -name '*.smoke.log' \) -size +95M | while read -r f; do
+>     { echo "xtrace not kept (qual-4 runner change 2): $f"; echo "bytes $(stat -c %s "$f")";
+>       echo "sha256 $(sha256sum "$f" | cut -c1-64)"; echo "--- last 40 lines ---"; tail -n 40 "$f"; } \
+>       > "${f%.log}-log-NOTE.txt" && rm -f "$f"
+>   done
+>   return 0
+> }
+77a100
+>   xtrace_notes
+136a160,161
+> # qual-4: the supervisor's tracked startup query (commit seventeen)
+> step H5_startup_query_evidence $CT --lib -- --test-threads=1 startup_query_evidence terminal_ownership
+181a207,208
+>     case $c in nc-ring-lost-wake) r=WAKE;; nc-ring-drop-cqe|nc-ring-dup-cqe) r=EXACT;; nc-ring-bell-per-op) r=COALESCE;; esac
+>     step V_N_${c}_$t python3 -I $T/qual4_step_verdict.py $O/N_${c}_$t control:$r
+185a213
+>   step L_pm_late_P1_quiet_$t bash -c "f=\$(ls $O/P1_quiet_$t/boot.log* | head -1); zcat -f \$f > $O/P1_quiet_$t.pml.tmp; python3 -I scripts/lib/pm-late-reply.py --self-test $O/P1_quiet_$t.pml.tmp; r=\$?; rm -f $O/P1_quiet_$t.pml.tmp; exit \$r"
+192a221,224
+>   # qual-4: each settle step's verdict, read from its directory (CORE cleared, intended rule only)
+>   step V_T_settle_$t python3 -I $T/qual4_step_verdict.py $O/T_settle_$t witness
+>   step V_N_nc-sync-settle-refuse_$t python3 -I $T/qual4_step_verdict.py $O/N_nc-sync-settle-refuse_$t control:SETTLE
+>   step V_N_nc-sync-settle-unrelated_$t python3 -I $T/qual4_step_verdict.py $O/N_nc-sync-settle-unrelated_$t control-alone:SETTLE

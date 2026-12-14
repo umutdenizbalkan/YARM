@@ -1,0 +1,142 @@
+VFS-RING1 RECOVERY — qual-4 PREDECLARATION
+Written 2026-12-14, before any qual-4 step runs, at the user's direction ("Go ahead with qual-4;
+predeclare it first").
+
+Context
+  qual-3 (C3 = f13cc7d) FAILED and qual-3r (riscv64 completion of C3) FAILED; their verdicts and
+  dispositions stand (evidence/qual-3/DISPOSITION.txt, evidence/qual-3r/DISPOSITION.txt), as do
+  every earlier run's and every pre-qual run's (pre-qual-4a/4b/4c/4d recorded the heap failure and
+  readings; pre-qual-4g and 4h recorded checker-check failures). dev stays at ecdc4ed9 until qual-4
+  passes.
+
+Candidate C4 = 6f9cbf961047337efd83b2592ff2c86a398e0153 (wip/vfs-ring1r).
+  Chain from C3: f13cc7d -> fd4a8a8 (16, the witness's callers' shared handshake page)
+  -> 1584498, 5573088, 1d63d44 (diagnostic: the witness kernel's heap readings; feature
+  nr6-settle-witness only) -> 586e4bb (the handshake page is never released; witness code only)
+  -> e8b3499 (17, the supervisor's startup query keeps its evidence on the quiet console)
+  -> 6f9cbf9 (18, the RISC-V census owes the settle witness's thread exactly one exit).
+  The three diagnostic commits stay in the candidate; their code compiles only with
+  nr6-settle-witness. `git diff --name-only f13cc7d 6f9cbf9` is these 19 files:
+    crates/yarm-control-plane-servers/src/control_plane/init/vfs_perf_witness.rs
+    crates/yarm-fs-servers/src/fs/ramfs/settle_pair.rs
+    doc/KERNEL_UNLOCKING.md
+    scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt
+    scripts/lib/pm-late-reply.py
+    scripts/qemu-riscv64-core-smoke.sh
+    scripts/riscv64-workload-obligations.py
+    src/kernel/boot/{capability_lifecycle_state,delegation_state}.rs
+    src/kernel/{frame_allocator,global_allocator,mod,nr6_settle_witness,startup_query_evidence,
+                syscall_split,terminal_ownership}.rs
+    src/runtime.rs
+    tests/{riscv_split_census,vs1_console_quiet_scope}.rs
+
+Development evidence already recorded (not graded again here)
+  pre-qual-4e (586e4bb): x86_64 sync-settle PASSED (matched, attempt 1; heap peak 239/256 pages)
+    and its unrelated control detected on its signature with CORE cleared.
+  pre-qual-4f (e8b3499): riscv64 P1_quiet PASSED, late-reply path EXERCISED (tracked record 0/1,
+    Timeout claim + commit, pre-lock refusal with zero copies, wakes and mutations; all evidence
+    before the benchmark brackets; 15071 console lines inside them).
+  pre-qual-4i (6f9cbf9): commit eighteen's checker checks PASSED (equivalence on qual-3r's saved
+    boot, self-test 138 cases, census tests 33/33, integration 444/444, the controls).
+  Replay (reading, recorded here): commit eighteen's census + registration obligation on qual-3r's
+    saved riscv64 T_settle, N_nc-sync-settle-refuse and N_nc-sync-settle-unrelated boots, each with
+    its own binding: census failures 0, registration 0, result=ok settle_thread=10015
+    settle_witness=1 on all three.
+
+Runner: scripts/vr1r_qual4.sh (sha256 ba2316c2923bf4d0cd8a12aeed07af0347a9d2b5d99634f29318377620d1cf2b),
+  vr1r_qual3.sh with four listed changes (evidence/qual-4/RUNNER.diff):
+  (1) H5_startup_query_evidence (hosted); (2) a grading shell's xtrace (smoke.log, *.smoke.log)
+  over 95 MB is replaced by a NOTE with its bytes, sha256 and last 40 lines (an x86_64 perf step's
+  xtrace is ~4 GB; the boot, normalized boot, core-smoke and grade logs are kept as before);
+  (3) V_<step>_<arch>, reads only: scripts/qual4_step_verdict.py (sha256 e11deff2…) on each perf
+  witness and control step's directory; (4) L_pm_late_P1_quiet_<arch>, reads only: the PM
+  late-reply replay of P1_quiet's boot. The verdict helper was checked on 20 archived steps with
+  known outcomes and a synthetic riscv64 SETTLE_EXIT positive and mismatch, all as expected
+  (evidence/qual-4/VERDICT-HELPER-CHECK.txt).
+
+Phase A — hosted steps and gates, fresh
+  RUN=qual-4 C=C4, SELECT = evidence/qual-4/SELECT-phase-A.txt (56 steps: qual-3's 54, X_scope,
+  H5_startup_query_evidence).
+  Verdicts: qual-3's for every step it names (predeclared-qual-3-2026-12-10.txt phase A and
+  qual-2's before it), with these values at C4:
+  - H5_startup_query_evidence: rc=0, 0 failed (count recorded; 33 at the commit-seventeen check
+    with the same filters).
+  - H6_perf_grader_self_test: rc=0, "self-test ok (171 cases)".
+  - H6_helper_self_test: rc=0, "RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases=138".
+  - H6_pm_late_self_test: rc=0.
+  - H5_test_riscv_census: rc=0, 33 passed. H5_test_console_quiet_scope: rc=0.
+  - H5_settle_probe: rc=0, 11 passed.
+  - H2_hosted_lib, H3_integration (single-threaded, as before): rc=0.
+  - H4_crate_control_plane: rc!=0 with exactly the two inherited failures, as in qual-2 and qual-3.
+  - Expected-fail controls H4C_* and H2C_*: detected with the same failing test names as qual-3.
+
+Phase B — carry-forward: none, decided from the diff without builds
+  Commit seventeen adds ungated kernel code (src/kernel/startup_query_evidence.rs is compiled into
+  every kernel; syscall_split.rs, terminal_ownership.rs and runtime.rs call it), so no rebuilt
+  kernel can be byte-identical to a reference step's; and the graders change for every riscv64
+  step (qemu-riscv64-core-smoke.sh, riscv64-workload-obligations.py) and for every step that uses
+  the shared PM late-reply accounting (scripts/lib/pm-late-reply.py: W_fd, W_life, W_st1 and the
+  perf grader's REFUSED and PM_LATE rules). CARRIED: none. FRESH: every live step on all three
+  ports, 93 steps (evidence/qual-4/SELECT-phase-C.txt), each image built from C4 by the step that
+  boots it, strict SMP2.
+
+Phase C — fresh live steps (vr1r_qual4.sh, RUN=qual-4, C=C4, SKIP_HOSTED=1,
+  SELECT = SELECT-phase-C.txt, one step at a time, ports x86_64, aarch64, riscv64 in that order)
+  Verdicts: qual-3's phase C verdicts word for word (predeclared-qual-3-2026-12-10.txt), with the
+  graders at C4, and in addition:
+  - T_settle_strict_smp2_<arch> on all three ports: VFS_PERF_SMOKE result=ok with SETTLE's one
+    matched operation exactly as qual-3 lists it (the second's production
+    receiver_not_claimable settlement releasing the hold, both records completed exactly once,
+    counts 256 and 64, no refusal). A boot that never paired fails; the disputed interleaving
+    must be exercised in the boot itself. V_T_settle_<arch> must pass: the grade passes with no
+    failure line; CORE cleared (verbose image: core-smoke.rc=0); on riscv64 additionally init's
+    one VR1_SETTLE_PAIR_SECOND thread=T spawned=1 and the core smoke's
+    RISCV_WORKLOAD_OBLIGATIONS result=ok settle_thread=T settle_witness=1 (T's one exit, code 0).
+  - Each settle control must clear CORE and fail its intended rule (the user's requirement):
+    * N_nc-sync-settle-refuse_strict_smp2_<arch>: rc=0 by detection, and V_N_nc-sync-settle-refuse
+      passes: core-smoke.rc=0, no CORE failure, SETTLE fails, no CONTROL failure (the refusal
+      legitimately breaks client requests, so other client-rule failures are recorded, not graded);
+      on riscv64 the settle thread's exit as above.
+    * N_nc-sync-settle-unrelated_strict_smp2_<arch>: rc=0 by detection on its signature (as qual-3
+      lists it), and V_N_nc-sync-settle-unrelated passes: core-smoke.rc=0, SETTLE is the ONLY
+      failing rule, no CONTROL; on riscv64 the settle thread's exit as above.
+  - Each ring control N_nc-ring-*: rc=0 by detection as in qual-3, and V_N_nc-ring-* passes: its
+    intended rule fails (lost-wake WAKE, drop-cqe EXACT, dup-cqe EXACT, bell-per-op COALESCE), no
+    CONTROL failure. These are quiet-console images: the perf smoke records the core smoke's rc
+    without grading it (its kernel-marker checks cannot pass on a quiet console), as for R1/R3/P1
+    in every earlier run; the rc is reported, not graded.
+  - P1_quiet_strict_smp2_<arch>: VFS_PERF_SMOKE result=ok (PM_LATE and REFUSED with the quiet
+    evidence). L_pm_late_P1_quiet_<arch> rc=0 and labels the boot: EXERCISED (the accepted chain
+    with the tracked record) or UNEXERCISED ("late-reply path unexercised", no PM refusal). Either
+    label passes the step; an UNEXERCISED boot is reported as not exercising the repair (pre-qual-4f
+    is the exercised development boot).
+  - P2_verbose_strict_smp2_riscv64 and W_fd_strict_smp2_riscv64: fresh strict RISC-V sync-verbose
+    and fd verdicts, required to pass. P1/P2 on every port: the three-client request counts,
+    offsets, bytes and closes as their grader checks them.
+  - W_st1, W_life, W_fd, W_1b on all three ports: their graders' result=ok with the shared PM_LATE
+    accounting.
+  Readings, not verdicts: D_settle_abandon, L_*, the probe's lines (pairing attempts, waits,
+  spins), both records and their reply commits, the REFUSED and PM_LATE counts, each witness
+  image's heap-pool readings (NR6_SETTLE_HEAP_*: peak held pages against the 256-page budget), the
+  P1_quiet evidence positions relative to the benchmark brackets and the in-window console count,
+  and the quiet images' recorded core smoke rc.
+
+Pass and delivery
+  qual-4 PASSES only if phase A holds and every one of the 93 phase C steps meets its verdict
+  (readings excepted), in particular: T_settle with both controls, and every V_ step, on all three
+  ports; W_st1, W_life and W_fd on all three ports; P2_verbose and W_fd on riscv64.
+  If it passes:
+  1. the record (docs only) on wip/vfs-ring1r, its diff from C4 verified to touch only doc/;
+  2. the evidence branch completed (tested commit, artifact bindings, dispositions);
+  3. a fresh remote-head and ancestry check (dev still ecdc4ed9 and an ancestor of the record);
+  4. dev fast-forwarded from ecdc4ed9; then stop (VFS-RING1 delivery).
+  Anything else: stop and report with dispositions; dev stays at ecdc4ed9.
+
+Conduct
+  One step at a time; nothing is rerun in place (a rerun is a new named run with its own
+  predeclaration); every finished step is preserved to the evidence branch as it finishes; while a
+  step runs nothing else runs on the host but log reading and text editing; the runner starts
+  detached and a keepalive watcher stays armed for the whole run. Disk: 22 GB free at
+  predeclaration, after deleting local run directories already held whole on the evidence branch
+  (qual-1, pre-qual-3, 3b, 3e, 3f) and pre-qual-4e's raw logs (each verified against its committed
+  .gz or NOTE sha256). The seven doc/YARM_*.md files stay untracked.

@@ -1,0 +1,42 @@
+OK qual-3r/T_settle_riscv64 witness want=fail got=fail
+    [fail] CORE: verbose image, core-smoke.rc=1, grade CORE failure=True
+    [fail] WITNESS: the grade did not pass cleanly (2 failure lines)
+    [fail] SETTLE_EXIT: the core smoke's obligations ['RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=369 parks=3 spawned=10010,10012,10013,10014'] do not owe and find thread 10015's exit
+OK qual-3r/N_nc-sync-settle-refuse_riscv64 control:SETTLE want=fail got=fail
+    [fail] CORE: verbose image, core-smoke.rc=1, grade CORE failure=True
+    [fail] SETTLE_EXIT: the core smoke's obligations ['RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=401 parks=3 spawned=10010,10012,10013,10014'] do not owe and find thread 10015's exit
+OK qual-3r/N_nc-sync-settle-unrelated_riscv64 control-alone:SETTLE want=fail got=fail
+    [fail] CORE: verbose image, core-smoke.rc=1, grade CORE failure=True
+    [fail] CONTROL: the intended rule SETTLE did not fail
+    [fail] CONTROL: the grade says the control's own mechanism did not run
+    [fail] CONTROL: rules other than SETTLE failed: ['CONTROL', 'CORE']
+    [fail] SETTLE_EXIT: the core smoke's obligations ['RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=374 parks=3 spawned=10010,10012,10013,10014'] do not owe and find thread 10015's exit
+OK qual-3r/P2_verbose_riscv64 witness want=pass got=pass
+OK qual-3/T_settle_aarch64 witness want=pass got=pass
+OK qual-3/T_settle_x86_64 witness want=fail got=fail
+    [fail] WITNESS: the grade did not pass cleanly (1 failure lines)
+OK qual-3/N_nc-sync-settle-refuse_aarch64 control:SETTLE want=pass got=pass
+OK qual-3/N_nc-sync-settle-refuse_x86_64 control:SETTLE want=pass got=pass
+OK qual-3/N_nc-sync-settle-unrelated_aarch64 control-alone:SETTLE want=pass got=pass
+OK qual-3/N_nc-sync-settle-unrelated_x86_64 control-alone:SETTLE want=fail got=fail
+    [fail] CONTROL: the intended rule SETTLE did not fail
+    [fail] CONTROL: the grade says the control's own mechanism did not run
+    [fail] CONTROL: rules other than SETTLE failed: ['CONTROL']
+OK qual-3/N_nc-ring-lost-wake_x86_64 control:WAKE want=pass got=pass
+OK qual-3/N_nc-ring-drop-cqe_riscv64 control:EXACT want=pass got=pass
+OK qual-3/N_nc-ring-dup-cqe_aarch64 control:EXACT want=pass got=pass
+OK qual-3/N_nc-ring-bell-per-op_x86_64 control:COALESCE want=pass got=pass
+OK qual-3/N_nc-ring-bell-per-op_x86_64 control:EXACT want=fail got=fail
+    [fail] CONTROL: the intended rule EXACT did not fail
+OK qual-3/P1_quiet_riscv64 witness want=fail got=fail
+    [fail] WITNESS: the grade did not pass cleanly (3 failure lines)
+OK qual-3/P1_quiet_x86_64 witness want=pass got=pass
+OK pre-qual-4e/sync-settle_x86_64 witness want=pass got=pass
+OK pre-qual-4e/nc-sync-settle-unrelated_x86_64 control-alone:SETTLE want=pass got=pass
+OK pre-qual-4f/P1_quiet_riscv64 witness want=pass got=pass
+
+Synthetic positive for the riscv64 SETTLE_EXIT path (no archived boot has one): qual-3r's
+N_nc-sync-settle-refuse_riscv64 directory with its core-smoke.log replaced by commit eighteen's
+census + registration replay of the same boot.log (core-smoke.rc=0, the grade's CORE line removed):
+  control:SETTLE -> pass ("SETTLE_EXIT: thread 10015's one exit owed and found");
+  the same with settle_thread=10099 in the obligations line -> fail (SETTLE_EXIT).
