@@ -1,0 +1,3 @@
+grade: VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=verbose result=ok failures=0; failing rules []
+CORE: verbose image, core smoke rc=0, cleared
+QUAL4_STEP_VERDICT dir=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/T_settle_x86_64 mode=witness result=pass

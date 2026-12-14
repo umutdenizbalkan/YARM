@@ -230,3 +230,6 @@ N_nc-sync-settle-refuse_strict_smp2_x86_64 rc=0 secs=1266 free=17G
 preserve after: N_nc-sync-settle-refuse_strict_smp2_x86_64 rc=0 pushed=1 head=03638c4
 === N_nc-sync-settle-unrelated_strict_smp2_x86_64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-unrelated_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-sync-settle-unrelated (start 12:18:46)
 N_nc-sync-settle-unrelated_strict_smp2_x86_64 rc=0 secs=1699 free=17G
+preserve after: N_nc-sync-settle-unrelated_strict_smp2_x86_64 rc=0 pushed=1 head=459fc33
+=== V_T_settle_x86_64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/T_settle_x86_64 witness (start 12:47:24)
+V_T_settle_x86_64 rc=0 secs=0 free=21G
