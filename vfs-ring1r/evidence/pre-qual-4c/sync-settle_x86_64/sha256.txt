@@ -1,0 +1,3 @@
+3459bf3ca06ad9bf45fb60a05e136305aa3cde5ce3dc494be90d650b314734c6  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/pre-qual-4c/sync-settle_x86_64/boot.log
+ece3993567a87aca137b1aa0cd6562ec1e69907b7e6a44a2a1544f4e5cb290d8  build-x86_64/kernel_boot.elf
+dc614be0fc854de2e5585ed0913420c39f00df289eaba5a45830bbc07d651ebe  build-x86_64/initramfs-core.cpio

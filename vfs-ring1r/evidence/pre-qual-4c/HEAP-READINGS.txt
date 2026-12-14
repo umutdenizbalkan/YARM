@@ -1,0 +1,207 @@
+38:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10000000 bytes=32768 result=ok free=502 largest_run=502 heap_held=10 heap_budget=256
+129:NR6_SETTLE_HEAP_LARGE op=alloc pages=69 phys=0x1000b000 bytes=274952 result=ok free=432 largest_run=432 heap_held=79 heap_budget=256
+420:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10053000 bytes=85944 result=ok free=407 largest_run=407 heap_held=101 heap_budget=256
+458:NR6_SETTLE_HEAP_LARGE op=alloc pages=24 phys=0x1006d000 bytes=90560 result=ok free=379 largest_run=379 heap_held=125 heap_budget=256
+498:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10089000 bytes=32768 result=ok free=365 largest_run=365 heap_held=135 heap_budget=256
+502:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10093000 bytes=32768 result=ok free=355 largest_run=355 heap_held=145 heap_budget=256
+506:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x1009d000 bytes=32768 result=ok free=345 largest_run=345 heap_held=155 heap_budget=256
+816:NR6_SETTLE_HEAP_LARGE op=free pages=24 phys=0x1006d000 bytes=0 result=ok free=351 largest_run=327 heap_held=131 heap_budget=256
+817:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10053000 bytes=0 result=ok free=373 largest_run=327 heap_held=109 heap_budget=256
+818:NR6_SETTLE_HEAP_LARGE op=free pages=69 phys=0x1000b000 bytes=0 result=ok free=442 largest_run=327 heap_held=40 heap_budget=256
+964:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x1000b000 bytes=33280 result=ok free=432 largest_run=327 heap_held=50 heap_budget=256
+965:NR6_SETTLE_HEAP_LARGE op=free pages=10 phys=0x10093000 bytes=0 result=ok free=442 largest_run=327 heap_held=40 heap_budget=256
+1219:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10019000 bytes=32768 result=ok free=428 largest_run=327 heap_held=53 heap_budget=256
+1961:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x1002b000 bytes=32768 result=ok free=410 largest_run=327 heap_held=63 heap_budget=256
+2316:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x1003c000 bytes=32768 result=ok free=393 largest_run=327 heap_held=73 heap_budget=256
+3451:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=364 largest_run=305 heap_held=95 heap_budget=256
+3452:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=385 largest_run=327 heap_held=74 heap_budget=256
+3486:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=363 largest_run=305 heap_held=96 heap_budget=256
+3487:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=385 largest_run=327 heap_held=74 heap_budget=256
+3532:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10053000 bytes=32768 result=ok free=375 largest_run=327 heap_held=84 heap_budget=256
+3652:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=346 largest_run=305 heap_held=106 heap_budget=256
+3653:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=368 largest_run=327 heap_held=84 heap_budget=256
+4205:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=346 largest_run=305 heap_held=106 heap_budget=256
+4206:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=368 largest_run=327 heap_held=84 heap_budget=256
+4240:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=346 largest_run=305 heap_held=106 heap_budget=256
+4241:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=368 largest_run=327 heap_held=84 heap_budget=256
+4286:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x1006d000 bytes=32768 result=ok free=358 largest_run=327 heap_held=94 heap_budget=256
+4431:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=329 largest_run=305 heap_held=116 heap_budget=256
+4432:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=350 largest_run=327 heap_held=95 heap_budget=256
+4995:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=328 largest_run=305 heap_held=117 heap_budget=256
+4996:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=350 largest_run=327 heap_held=95 heap_budget=256
+5030:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100b9000 bytes=81920 result=ok free=328 largest_run=305 heap_held=117 heap_budget=256
+5031:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100b9000 bytes=0 result=ok free=350 largest_run=327 heap_held=95 heap_budget=256
+5076:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x100b9000 bytes=32768 result=ok free=340 largest_run=317 heap_held=105 heap_budget=256
+5203:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100c3000 bytes=81920 result=ok free=311 largest_run=295 heap_held=127 heap_budget=256
+5204:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100c3000 bytes=0 result=ok free=333 largest_run=317 heap_held=105 heap_budget=256
+6907:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100c3000 bytes=81920 result=ok free=311 largest_run=295 heap_held=127 heap_budget=256
+6908:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100c3000 bytes=0 result=ok free=333 largest_run=317 heap_held=105 heap_budget=256
+6942:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100c3000 bytes=81920 result=ok free=311 largest_run=295 heap_held=127 heap_budget=256
+6943:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100c3000 bytes=0 result=ok free=333 largest_run=317 heap_held=105 heap_budget=256
+6988:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x100c3000 bytes=32768 result=ok free=323 largest_run=307 heap_held=115 heap_budget=256
+7489:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100cd000 bytes=81920 result=ok free=294 largest_run=285 heap_held=137 heap_budget=256
+7490:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100cd000 bytes=0 result=ok free=316 largest_run=307 heap_held=115 heap_budget=256
+8905:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100cd000 bytes=81920 result=ok free=294 largest_run=285 heap_held=137 heap_budget=256
+8906:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100cd000 bytes=0 result=ok free=316 largest_run=307 heap_held=115 heap_budget=256
+8940:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100cd000 bytes=81920 result=ok free=294 largest_run=285 heap_held=137 heap_budget=256
+8941:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100cd000 bytes=0 result=ok free=316 largest_run=307 heap_held=115 heap_budget=256
+9033:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x100cd000 bytes=32768 result=ok free=306 largest_run=297 heap_held=125 heap_budget=256
+9157:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100d7000 bytes=81920 result=ok free=277 largest_run=275 heap_held=147 heap_budget=256
+9158:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100d7000 bytes=0 result=ok free=299 largest_run=297 heap_held=125 heap_budget=256
+10234:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100d7000 bytes=81920 result=ok free=277 largest_run=275 heap_held=147 heap_budget=256
+10235:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100d7000 bytes=0 result=ok free=299 largest_run=297 heap_held=125 heap_budget=256
+10269:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100d7000 bytes=81920 result=ok free=277 largest_run=275 heap_held=147 heap_budget=256
+10270:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100d7000 bytes=0 result=ok free=299 largest_run=297 heap_held=125 heap_budget=256
+10362:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x100d7000 bytes=32768 result=ok free=289 largest_run=287 heap_held=135 heap_budget=256
+10881:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100e6000 bytes=81920 result=ok free=260 largest_run=260 heap_held=157 heap_budget=256
+10882:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100e6000 bytes=0 result=ok free=282 largest_run=282 heap_held=135 heap_budget=256
+12172:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100e6000 bytes=81920 result=ok free=260 largest_run=260 heap_held=157 heap_budget=256
+12173:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100e6000 bytes=0 result=ok free=282 largest_run=282 heap_held=135 heap_budget=256
+12207:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100e6000 bytes=81920 result=ok free=260 largest_run=260 heap_held=157 heap_budget=256
+12208:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100e6000 bytes=0 result=ok free=282 largest_run=282 heap_held=135 heap_budget=256
+12300:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x100e6000 bytes=32768 result=ok free=272 largest_run=272 heap_held=145 heap_budget=256
+12725:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100f7000 bytes=81920 result=ok free=243 largest_run=243 heap_held=167 heap_budget=256
+12726:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100f7000 bytes=0 result=ok free=265 largest_run=265 heap_held=145 heap_budget=256
+13671:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100f7000 bytes=81920 result=ok free=243 largest_run=243 heap_held=167 heap_budget=256
+13672:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100f7000 bytes=0 result=ok free=265 largest_run=265 heap_held=145 heap_budget=256
+13706:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x100f7000 bytes=81920 result=ok free=243 largest_run=243 heap_held=167 heap_budget=256
+13707:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x100f7000 bytes=0 result=ok free=265 largest_run=265 heap_held=145 heap_budget=256
+13799:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x100f7000 bytes=32768 result=ok free=255 largest_run=255 heap_held=155 heap_budget=256
+14224:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10108000 bytes=81920 result=ok free=226 largest_run=226 heap_held=177 heap_budget=256
+14225:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10108000 bytes=0 result=ok free=248 largest_run=248 heap_held=155 heap_budget=256
+15131:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10108000 bytes=81920 result=ok free=226 largest_run=226 heap_held=177 heap_budget=256
+15132:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10108000 bytes=0 result=ok free=248 largest_run=248 heap_held=155 heap_budget=256
+15206:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10108000 bytes=81920 result=ok free=226 largest_run=226 heap_held=177 heap_budget=256
+15207:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10108000 bytes=0 result=ok free=248 largest_run=248 heap_held=155 heap_budget=256
+15299:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10108000 bytes=32768 result=ok free=238 largest_run=238 heap_held=165 heap_budget=256
+15724:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10119000 bytes=81920 result=ok free=209 largest_run=209 heap_held=187 heap_budget=256
+15725:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10119000 bytes=0 result=ok free=231 largest_run=231 heap_held=165 heap_budget=256
+16158:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_PAIR_BEGIN tag=1 free=231 largest_run=231 heap_held=165 heap_budget=256 need=22
+16186:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_HANDSHAKE_SHARE tag=1 free=230 largest_run=230 heap_held=165 heap_budget=256 need=22
+16231:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_HANDSHAKE_MAP tag=10013 free=229 largest_run=229 heap_held=165 heap_budget=256 need=22
+16307:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_HANDSHAKE_MAP tag=10012 free=228 largest_run=228 heap_held=165 heap_budget=256 need=22
+64517:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_HANDSHAKE tag=10015 free=228 largest_run=228 heap_held=165 heap_budget=256 need=22
+64523:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_THREAD_DONE tag=10015 free=228 largest_run=228 heap_held=165 heap_budget=256 need=22
+64615:NR6_SETTLE_HEAP_POOL site=split_revoke_snapshot tag=10013 free=228 largest_run=228 heap_held=165 heap_budget=256 need=22
+126096:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_HANDSHAKE tag=10012 free=217 largest_run=214 heap_held=176 heap_budget=256 need=22
+126098:NR6_SETTLE_HEAP_POOL site=split_revoke_snapshot tag=10012 free=217 largest_run=214 heap_held=176 heap_budget=256 need=22
+126171:NR6_SETTLE_HEAP_POOL site=split_revoke_snapshot tag=1 free=206 largest_run=203 heap_held=187 heap_budget=256 need=22
+126175:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_PAIR_FIRST tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+126178:NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_PAIR_SECOND tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+126181:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+172400:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+172502:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+281994:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+282291:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+329732:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+329834:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+442091:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+442388:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+535362:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+535490:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+755295:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+755670:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+756177:NR6_SETTLE_HEAP_POOL site=VP1_PHASE_END tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+760019:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+761659:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+761662:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+761665:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+761668:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+762074:NR6_SETTLE_HEAP_POOL site=VS1_RECOVERY tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+763673:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+763676:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+763679:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+763682:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+764088:NR6_SETTLE_HEAP_POOL site=VS1_RECOVERY tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+765674:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+765677:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+765680:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+765683:NR6_SETTLE_HEAP_POOL site=VS1_PROGRESS_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+766085:NR6_SETTLE_HEAP_POOL site=VS1_RECOVERY tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+766735:NR6_SETTLE_HEAP_POOL site=VS1_FULL_STEPS tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+781464:NR6_SETTLE_HEAP_POOL site=VS1_FULL_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+781467:NR6_SETTLE_HEAP_POOL site=VS1_FULL_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+781470:NR6_SETTLE_HEAP_POOL site=VS1_FULL_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+781473:NR6_SETTLE_HEAP_POOL site=VS1_FULL_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+781879:NR6_SETTLE_HEAP_POOL site=VS1_RECOVERY tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+782524:NR6_SETTLE_HEAP_POOL site=VS1_FULL_STEPS tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+797248:NR6_SETTLE_HEAP_POOL site=VS1_FULL_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+797251:NR6_SETTLE_HEAP_POOL site=VS1_FULL_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+797254:NR6_SETTLE_HEAP_POOL site=VS1_FULL_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+797257:NR6_SETTLE_HEAP_POOL site=VS1_FULL_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+797646:NR6_SETTLE_HEAP_POOL site=VS1_RECOVERY tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+798234:NR6_SETTLE_HEAP_POOL site=VS1_FULL_STEPS tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+812965:NR6_SETTLE_HEAP_POOL site=VS1_FULL_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+812968:NR6_SETTLE_HEAP_POOL site=VS1_FULL_T tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+812971:NR6_SETTLE_HEAP_POOL site=VS1_FULL_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+812974:NR6_SETTLE_HEAP_POOL site=VS1_FULL_D tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+813393:NR6_SETTLE_HEAP_POOL site=VS1_RECOVERY tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+813396:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_BEGIN tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+813707:NR6_SETTLE_HEAP_POOL site=VS1_CHECKPOINT tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+814197:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10012 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+815005:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10013 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+815043:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10014 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+816622:NR6_SETTLE_HEAP_POOL site=VS1_CHECKPOINT tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+816625:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+817125:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10012 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+817885:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10013 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+817923:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10014 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+819537:NR6_SETTLE_HEAP_POOL site=VS1_CHECKPOINT tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+819540:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+820041:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10012 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+820849:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10013 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+820887:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10014 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+822464:NR6_SETTLE_HEAP_POOL site=VS1_CHECKPOINT tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+822467:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON tag=1 free=195 largest_run=192 heap_held=198 heap_budget=256 need=22
+823138:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10140000 bytes=81920 result=ok free=173 largest_run=170 heap_held=220 heap_budget=256
+823139:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10140000 bytes=0 result=ok free=195 largest_run=192 heap_held=198 heap_budget=256
+823173:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10140000 bytes=81920 result=ok free=173 largest_run=170 heap_held=220 heap_budget=256
+823174:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10140000 bytes=0 result=ok free=195 largest_run=192 heap_held=198 heap_budget=256
+823266:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10140000 bytes=32768 result=ok free=185 largest_run=182 heap_held=208 heap_budget=256
+823691:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x1014e000 bytes=81920 result=ok free=156 largest_run=156 heap_held=230 heap_budget=256
+823692:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x1014e000 bytes=0 result=ok free=178 largest_run=178 heap_held=208 heap_budget=256
+824595:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x1014e000 bytes=81920 result=ok free=156 largest_run=156 heap_held=230 heap_budget=256
+824596:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x1014e000 bytes=0 result=ok free=178 largest_run=178 heap_held=208 heap_budget=256
+824630:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x1014e000 bytes=81920 result=ok free=156 largest_run=156 heap_held=230 heap_budget=256
+824631:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x1014e000 bytes=0 result=ok free=178 largest_run=178 heap_held=208 heap_budget=256
+824723:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x1014e000 bytes=32768 result=ok free=168 largest_run=168 heap_held=218 heap_budget=256
+825243:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x1015f000 bytes=81920 result=ok free=139 largest_run=139 heap_held=240 heap_budget=256
+825244:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x1015f000 bytes=0 result=ok free=161 largest_run=161 heap_held=218 heap_budget=256
+825735:NR6_SETTLE_HEAP_POOL site=VS1_CHECKPOINT tag=1 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+826081:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10016 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+826188:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10017 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+827288:NR6_SETTLE_HEAP_POOL site=VS1_CHECKPOINT tag=1 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+827291:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON tag=1 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+827294:NR6_SETTLE_HEAP_POOL site=VS1_D_BEGIN tag=1 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+827616:NR6_SETTLE_HEAP_POOL site=VS1_D_OPEN tag=1 free=161 largest_run=161 heap_held=218 heap_budget=256 need=22
+828005:NR6_SETTLE_HEAP_POOL site=VS1_D_REG tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+828656:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+828800:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+828944:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+829104:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+829249:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+829394:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+829852:NR6_SETTLE_HEAP_POOL site=VS1_D_ACCEPT tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+829855:NR6_SETTLE_HEAP_POOL site=VS1_D_BACKEND tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+830302:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+830446:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+830590:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+830734:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+830878:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+831022:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+831166:NR6_SETTLE_HEAP_POOL site=VS1_D_OP tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+831308:NR6_SETTLE_HEAP_POOL site=VS1_D_FAIL tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+831751:NR6_SETTLE_HEAP_POOL site=VS1_D_FAIL tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+832213:NR6_SETTLE_HEAP_POOL site=VS1_D_FAIL tag=1 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+832585:NR6_SETTLE_HEAP_POOL site=split_revoke_snapshot tag=10010 free=159 largest_run=159 heap_held=218 heap_budget=256 need=22
+832625:NR6_SETTLE_HEAP_POOL site=split_revoke_snapshot tag=10013 free=148 largest_run=144 heap_held=229 heap_budget=256 need=22
+833049:NR6_SETTLE_HEAP_POOL site=VS1_D_FAIL tag=1 free=148 largest_run=144 heap_held=229 heap_budget=256 need=22
+833593:NR6_SETTLE_HEAP_POOL site=VS1_ABANDON_DONE tag=10014 free=148 largest_run=144 heap_held=229 heap_budget=256 need=22
+834706:NR6_SETTLE_HEAP_POOL site=VS1_D_HANDOFF tag=1 free=148 largest_run=144 heap_held=229 heap_budget=256 need=22
+835380:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10170000 bytes=81920 result=ok free=126 largest_run=122 heap_held=251 heap_budget=256
+835381:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10170000 bytes=0 result=ok free=148 largest_run=144 heap_held=229 heap_budget=256
+835415:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x10170000 bytes=81920 result=ok free=126 largest_run=122 heap_held=251 heap_budget=256
+835416:NR6_SETTLE_HEAP_LARGE op=free pages=22 phys=0x10170000 bytes=0 result=ok free=148 largest_run=144 heap_held=229 heap_budget=256
+835508:NR6_SETTLE_HEAP_LARGE op=alloc pages=10 phys=0x10170000 bytes=32768 result=ok free=138 largest_run=134 heap_held=239 heap_budget=256
+836027:NR6_SETTLE_HEAP_POOL site=heap_frames_refused reason=budget pages=22 free=131 largest_run=131 heap_held=239 heap_budget=256
+836028:NR6_SETTLE_HEAP_LARGE op=alloc pages=22 phys=0x0 bytes=81920 result=refused free=131 largest_run=131 heap_held=239 heap_budget=256

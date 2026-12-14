@@ -1,0 +1,5 @@
+pre-qual-4c start 2026-12-14T07:33:57Z C=55730889e004ee46c62f6802b3bfb3b7b2859434 porcelain=0
+=== sync-settle_strict_smp2_x86_64 (start 07:33:57)
+PANIC seen 07:47:59; stopping QEMU in 60 s
+sync-settle_strict_smp2_x86_64 rc=1 secs=922
+pre-qual-4c done 2026-12-14T07:49:19Z

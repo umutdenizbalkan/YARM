@@ -1,0 +1,51 @@
+VFS-RING1 RECOVERY — pre-qual-4c DISPOSITION (diagnostic run, not a qualification step)
+
+Commit 55730889e004ee46c62f6802b3bfb3b7b2859434 (1584498 + the witness-only large-allocation
+trace). Clean worktree, porcelain=0. One boot: sync-settle_strict_smp2_x86_64, started 07:33:57Z,
+PANIC seen 07:47:59Z, QEMU stopped 60 s later, rc=1 secs=922, done 07:49:19Z. All
+NR6_SETTLE_HEAP_POOL and NR6_SETTLE_HEAP_LARGE lines are in HEAP-READINGS.txt (boot.log lines).
+
+Same failure as pre-qual-4a/4b: `reason=budget pages=22 free=131 largest_run=131 heap_held=239
+heap_budget=256`, then `op=alloc pages=22 bytes=81920 result=refused`, then the PANIC. heap_held
+matches pre-qual-4b at every marker (165, 176, 198, 218, 229, 239); tracing changed nothing it
+measures.
+
+Readings, in the predeclared order:
+
+1. Pairing (allocations of 8+ frames): 58 allocations, 39 frees, every free result=ok.
+   Still held at the panic: 19 blocks of 32768 bytes (10 frames each, 190 frames). Each was
+   allocated during a process spawn (SPAWN_FROM_MO_* / KSPAWN_TASK_READY just before it, usually
+   inside PM's NR 15): 16 before the witness began, 2 during the benchmark (lines 823266, 824723)
+   and 1 for the direct witness's client just before the panic (835508). Only one 10-frame block
+   was freed in the whole boot (line 965, during startup). Whether the blocks of processes that
+   had exited by the panic should have been returned is not established by this boot.
+
+2. Failed frees: zero. No free_err, below_base, bad_magic, bad_pages or slab free_err line. It is
+   NOT a leak by failed free.
+
+3. The link-table copies: site=split_revoke_snapshot ran 5 times; site=revoke_snapshot and
+   site=remove_links_snapshot ran 0 times. None of the split-revoke copies allocated on the heap:
+   on bare metal KernelStorage<T> is T (defs.rs), so `delegated_capability_links.clone()` is a
+   stack value. The 81920-byte heap requests are different: 35 succeeded in the boot, each
+   freed on the next line, and every one of the 35 is followed directly by CAP_RELINQUISH_OK, so
+   they belong to the capability-relinquish path (NR 29 spawn bookkeeping and NR 7 replies). The refused one is the same
+   transient request, after PM's NR 15 for the direct witness's spawn. Which function makes it is
+   not named by this boot (no site reading precedes it).
+
+4. Untraced residue: 239 - 190 = 49 frames held in allocations under 8 frames (slab pages and
+   small large-allocations, not traced individually). It grew by exactly 11 frames across 4 of
+   the 5 split NR 4 releases and never came back:
+     line  64618  second client's release of the handshake page   165 -> 176
+     line 126101  first client's release of the handshake page    176 -> 187
+     line 126172  init's release of its handshake copy            187 -> 198
+     line 832588  benchmark client 10010's release (2 pages)      218 -> 229
+     line 832626  init's release of that region                   229 -> 229 (no growth)
+   The three handshake releases account for +33 frames. Without them the panic point would have
+   been 206 held + 22 requested = 228 <= 256.
+
+Witness readings (recorded, not a verdict): PAIRED attempt=1 first=10012 cpu 0, second=10015
+cpu 1; released found=receiver_not_claimable result=matched. Handshake: second offers=63 acks=63
+timeouts=0; first offers=64 acks=63 timeouts=0. Grade: CORE, SEAL, DIRECT fail (the panic).
+
+Discipline: nothing else ran on the host while the boot ran except log and source reading and
+text editing. Nothing is rerun in place.
