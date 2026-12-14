@@ -53,3 +53,6 @@ H4C_lost_wake_expect_fail rc=101 secs=5 free=22G
 preserve after: H4C_lost_wake_expect_fail rc=101 pushed=1 head=c934883
 === H4C_drop_cqe_expect_fail [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-ring-nc-drop-cqe -- --test-threads=1 ring_tests (start 10:46:35)
 H4C_drop_cqe_expect_fail rc=101 secs=7 free=22G
+preserve after: H4C_drop_cqe_expect_fail rc=101 pushed=1 head=e59e408
+=== H4C_dup_cqe_expect_fail [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-ring-nc-dup-cqe -- --test-threads=1 ring_tests (start 10:46:44)
+H4C_dup_cqe_expect_fail rc=101 secs=5 free=22G
