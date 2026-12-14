@@ -1056,8 +1056,18 @@ impl Bench {
             &[ROLE_SECOND, SECOND_CALLS, start_at],
         );
         let sent0 = self.call(s0, VR1_OP_SETTLE_PAIR, &[ROLE_FIRST, FIRST_CALLS, start_at]);
+        let page = share_handshake_page(s0, s1);
         let mut out = [NONE8; 2];
         self.collect_until(&[t0, t1], &mut out, now_ns() + SETTLE_PAIR_NS);
+        if let Some((va, len, cap)) = page {
+            // SAFETY: init's own object buffer; both clients answered (or stopped being waited
+            // for), and the release revokes the copies delegated to them.
+            if let Err(err) =
+                unsafe { yarm_user_rt::syscall::release_shared_region_range(cap, va, len) }
+            {
+                yarm_user_rt::user_log!("VR1_SETTLE_HANDSHAKE_SHARE_RELEASE err={:?}", err);
+            }
+        }
         let f = out[0].unwrap_or([u64::MAX; 8]);
         let s = out[1].unwrap_or([u64::MAX; 8]);
         yarm_user_rt::user_log!(
@@ -1097,4 +1107,44 @@ impl Bench {
 /// VR1-F2: the bound on the paired callers' whole run (both call loops, the second's pairing
 /// attempts and the probe's holds).
 #[cfg(feature = "nr6-settle-witness")]
-const SETTLE_PAIR_NS: u64 = 10_000_000_000 * TIME_SCALE;
+const SETTLE_PAIR_NS: u64 = 20_000_000_000 * TIME_SCALE;
+
+/// VR1-F2: the paired callers' handshake page (`settle_pair`'s module documentation): one zeroed
+/// object-mode page, sent to the second's parent and then to the first, after their requests, so
+/// each takes it off its endpoint before it calls. Init keeps the owner's capability and releases
+/// the page (revoking both delegated copies) once both have answered.
+#[cfg(feature = "nr6-settle-witness")]
+fn share_handshake_page(s0: u64, s1: u64) -> Option<(usize, usize, u64)> {
+    use yarm_fs_servers::ramfs::perf_witness::settle_pair::{HANDSHAKE_BYTES, INIT_HANDSHAKE_VA};
+    use yarm_user_rt::syscall as sys;
+    // SAFETY: a range init reserves for this page alone.
+    let page = unsafe { sys::vm_anon_map_object(INIT_HANDSHAKE_VA, HANDSHAKE_BYTES, 0x3) };
+    let (va, len, cap) = match page {
+        Ok(p) => p,
+        Err(err) => {
+            yarm_user_rt::user_log!(
+                "VR1_SETTLE_HANDSHAKE_SHARE result=alloc_failed err={:?}",
+                err
+            );
+            return None;
+        }
+    };
+    // SAFETY: init's SEND capabilities to the two clients and its own object; the kernel delegates
+    // the capability (init keeps it).
+    let to1 = unsafe { sys::send_shared_region_large(s1, cap, 0, len) };
+    // SAFETY: as above.
+    let to0 = unsafe { sys::send_shared_region_large(s0, cap, 0, len) };
+    yarm_user_rt::user_log!(
+        "VR1_SETTLE_HANDSHAKE_SHARE result={} va={:#x} len={} second_parent={} first={}",
+        if to0.is_ok() && to1.is_ok() {
+            "ok"
+        } else {
+            "send_failed"
+        },
+        va,
+        len,
+        to1.is_ok() as u8,
+        to0.is_ok() as u8
+    );
+    Some((va, len, cap))
+}

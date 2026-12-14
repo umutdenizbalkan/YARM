@@ -40652,3 +40652,47 @@ machine is unchanged).
 
 **Scope.** Witness only: one log call in the probe module, and the perf grader. It changes the
 witness images' kernels, and the perf grader that every perf smoke uses.
+
+### VFS-RING1 recovery — the claimed-receiver witness's callers coordinate through a shared page (witness only)
+
+**Why.** qual-3 ran the witness of f13cc7d (commit fifteen) on all three ports. On AArch64 it
+performed the probe's matched operation. On x86_64 (qual-3) and RISC-V (qual-3r) it never
+paired. x86_64 logged 32 checks (27 `second_busy`, 5 `receiver_busy`); RISC-V logged 32 checks
+(30 and 2). At every one of them, the second (10015) was blocked in receive on its own endpoint,
+awaiting VFS's reply. On those two ports, VFS's dispatcher served on CPU 0, the first's CPU. The
+two clients alternate through the one VFS endpoint, and the first re-entered NR 6 right after its
+own reply, while the second's call was in flight. Commit fourteen's 40 ms runnable pause made a
+meeting possible. Nothing arranged it.
+
+**The repair.** The two callers coordinate through one shared page (witness only):
+- Init allocates one zeroed object-mode page (NR 13) and sends it to both clients after their
+  requests (NR 1 large send). The kernel delegates the capability rather than moving it.
+- Each client takes the page off its own endpoint with a bounded, yielding map-intent receive
+  (NR 5), before it calls. It releases the page (NR 4) before it answers init. Init releases its
+  own page, revoking both copies, after both have answered.
+- One state word drives the handshake. After each answered call except its last, the second
+  announces the call's number. It stays runnable on CPU 1, yielding, until the first acknowledges
+  that number, so the announcement stays valid until then. If the bound (`ACK_WAIT_NS`) passes
+  first, the second withdraws the announcement.
+- Before each call, while the second is still calling, the first waits, yielding and for at most
+  `OFFER_WAIT_NS`, for an announcement newer than the last one it took. It acknowledges with a
+  compare-and-swap, so it cannot take a withdrawn announcement, and calls at once.
+- After the acknowledgment, the second stays runnable for `GRACE_NS` (20 ms). This lets the first
+  reach the direct lane while the second is still between calls. Then the second calls.
+
+The commit-fourteen pause is gone, and both waits yield, so VFS's worker keeps its CPU. Each
+client logs `VR1_SETTLE_HANDSHAKE_MAP` and a tally (`VR1_SETTLE_HANDSHAKE role=... offers acks
+timeouts withdrawn`), and init logs `VR1_SETTLE_HANDSHAKE_SHARE`.
+
+**What the handshake does not decide.** The kernel probe, its pairing conditions and the grading
+are unchanged. The kernel still decides whether the two pair, and the production path still
+settles the second's call. SETTLE still requires that call's
+`IPCCALL_QUEUED_SPLIT_SETTLED ... found=receiver_not_claimable`, the hold released
+`result=matched` by it, and both callers' calls completed exactly once. A missing page, a
+timed-out wait or a withdrawn announcement is logged and counted, and none of them is a pass.
+Init's bound on the pair's run doubles to 20 s × the image's time scale, to cover the bounded
+waits.
+
+**Scope.** Witness only: the witness module `settle_pair.rs` and init's `nr6-settle-witness`
+code, which sits at the end of its file, so no production line moves. It changes the witness
+images' initramfs. No kernel code, production placement, syscall ABI or grading rule changes.
