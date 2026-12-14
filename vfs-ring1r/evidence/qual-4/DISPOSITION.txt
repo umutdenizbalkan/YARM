@@ -1,0 +1,76 @@
+VFS-RING1 recovery — qual-4 disposition
+Tested commit: C4 = 6f9cbf961047337efd83b2592ff2c86a398e0153 (wip/vfs-ring1r)
+Predeclaration: vfs-ring1r/predeclared-qual-4-2026-12-14.txt (0ffdaa2)
+Phase A: 2026-12-14T10:36:27Z – 10:51:42Z, HOLDS (61d592e, PHASE-A-GRADE.txt)
+Phase C: 2026-12-14T10:53:09Z – 22:45:12Z, 93 steps, every step preserved and pushed by the runner
+         (last 090e395)
+
+RESULT: qual-4 FAILED. Two of the 93 phase C steps miss their predeclared verdicts, both on
+riscv64. Dev stays at ecdc4ed9. No record commit, no fast-forward.
+
+Failing steps
+1. V_N_nc-sync-settle-refuse_riscv64 rc=1 (raw: FAILURE-V_N_nc-sync-settle-refuse_riscv64.txt)
+   Predeclared: core-smoke.rc=0, no CORE failure, SETTLE fails, no CONTROL; the settle thread's
+   exit as for T_settle. Observed: SETTLE fails as intended and no CONTROL failure, but
+   core-smoke.rc=1. The core smoke's one failed obligation is
+     WITNESS: VP1_SEAL ('1', {'result': 'fail', 'fails': '3', ...}) is not init's result=ok
+   (RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 ...
+    settle_thread=10015 settle_witness=1). The settle thread's exit itself was owed and found.
+   Cause (reading): the RISC-V registration census requires init's VP1_SEAL result=ok for every
+   vfs-perf-witness image. The refuse control's injected refusals are delivered to clients
+   (3 ordinary NR 6 calls refused, waiter_ordering), so init's seal fails by design. The x86_64
+   and aarch64 refuse controls show the same client failures (VP1_SEAL fails=5) and clear CORE,
+   because their core smokes have no seal obligation. qual-3r's riscv64 refuse boot never paired,
+   so no refusal reached a client (VP1_SEAL result=ok). It failed CORE for the
+   unowned-exit reason commit 18 fixed. With commit 16's handshake the
+   refusal is now exercised, and it collides with the census's WITNESS rule. The control
+   cannot clear CORE on riscv64 under the census as written. This is a census/control
+   interaction, not a kernel finding.
+
+2. W_fd_strict_smp2_riscv64 rc=1 (raw: FAILURE-W_fd_riscv64.txt)
+   Predeclared: a fresh strict RISC-V fd verdict, required to pass. Observed: every fd and
+   correct-witness rule passes except CORE: core smoke rc=1 (qemu_status=124, as in every
+   passing riscv64 W_fd). The core smoke's failed obligation is the fd census's DELIVER rule:
+   the boot's one split-route delivery (IPCCALL_DELIVER_SPLIT_OK tid=10007 endpoint=24
+   waiter_tid=10009 record 2/154 result=ok; its nr=6 post_work_committed finalized=1; one
+   REPLY_CAP_RANK_SEAM_BEGIN for 2/154; DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap
+   result=ok) is VFS's lane thread 10007 (spawned by VFS's dispatcher 10002, VFS_LANE_START
+   lane=0) calling ramfs_b 10009 on its own endpoint while ramfs_b was blocked in receive on
+   the other CPU. The census's DELIVER rule owns only deliveries from the fd workload (init,
+   its thread, its fork child) to VFS's dispatcher, so it refuses this one on caller,
+   receiver and endpoint. The delivery itself is complete and exactly once by every record
+   the census reads. Earlier passing riscv64 W_fd boots (qual-3r, qual-2d) had no split
+   delivery at all (nr6=0), so this interleaving is new to the census, not a regression in C4.
+   Cause (reading): a census coverage gap for a legitimate VFS-to-backend split delivery.
+
+Every other step meets its verdict
+- 91 of 93 steps rc=0 (raw: summary.txt).
+- T_settle on all three ports: VFS_PERF_SMOKE result=ok; V_T_settle pass on all three. On
+  riscv64: VR1_SETTLE_PAIR_SECOND thread=10015 spawned=1, and RISCV_WORKLOAD_OBLIGATIONS
+  result=ok fails=0 settle_thread=10015 settle_witness=1. That is the step qual-3r failed.
+- Refuse controls x86_64, aarch64: detection rc=0, V_ pass. Unrelated controls on all three
+  ports: detection rc=0, V_ pass (SETTLE the only failing rule, core rc=0).
+- Ring controls on all three ports: detection rc=0 and V_ pass (lost-wake WAKE, drop-cqe EXACT,
+  dup-cqe EXACT, bell-per-op COALESCE, no CONTROL).
+- R1/R2/R3, P1_quiet, P2_verbose on all three ports: result=ok (P2_verbose riscv64 passes).
+- W_st1, W_life, W_1b on all three ports and W_fd on x86_64 and aarch64: result=ok.
+- B_core, S_core_strict_smp2, S_core_identity on all three ports: rc=0.
+
+Readings (not verdicts)
+- L_pm_late_P1_quiet: x86_64 UNEXERCISED (record 1/1, Reply claim+commit, no competing claim);
+  aarch64 UNEXERCISED (record 0/1, same); riscv64 EXERCISED. riscv64 is the
+  repair's live path: tracked 0/1, Timeout claim won and committed, then
+  IPCREPLY_DIRECT_REFUSED_PRE_LOCK replier 3 reply_copies=0 caller_wakes=0 mutations=0, PM logs
+  the refusal, no competing claim. Evidence positions: all before the first benchmark bracket on
+  every port. In-bracket evidence lines 0. In-bracket console lines x86_64 3552
+  (884–5223), aarch64 4303 (901–5991), riscv64 15445 (3013–20311).
+- D_settle_abandon on all three ports: SETTLE_ABANDON_CHECK result=clean.
+- Heap pool at VS1_D_END on witness/control images: held 217 of a 256-page budget on every port.
+  Free 152 (x86_64), 179 (aarch64), 212 (riscv64).
+- Quiet images' core smoke rc (recorded, not graded): 1 on R1, R3, P1 and all four ring controls,
+  on every port, as in every earlier run.
+- riscv64 core logs print IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=0 ... result=fail on
+  T_settle and P2_verbose, identically to qual-3r's T_settle. These core smokes still exit rc=0;
+  the line is not a gating check.
+
+Not done (by the predeclared rule): no record commit on wip/vfs-ring1r, no fast-forward of dev.

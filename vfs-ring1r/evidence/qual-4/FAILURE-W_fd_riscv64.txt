@@ -1,0 +1,53 @@
+# qual-4 failure 2: W_fd_strict_smp2_riscv64 (rc=1)
+## W_fd_strict_smp2_riscv64.log tail
+[vfs-fd-witness] building riscv64 artifacts with cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace
+[vfs-fd-witness] booting QEMU -smp 2
+fact init_tid=1
+fact ramfs_a=10006
+fact ramfs_b=10009
+fact backend_handle_a=105
+fact backend_handle_b=105
+fact client_fd_a=3
+fact client_fd_b=4
+fact instance_a=3
+fact instance_b=4
+fact pm_late_reply=record=0/1 supervisor=2 pm=3 mode=verbose evidence=tracked
+fact fork_child=10011
+fact vfs_state_end={'descriptors': '0', 'ofds': '0', 'sessions': '0'}
+fact publish_race_unwinds=3
+fact races_recovered=3
+FAIL CORE: core smoke rc=1
+VFS_FD_WITNESS_SEAL arch=riscv64 smp=2 wide=1 result=fail fails=1
+[vfs-correct-witness][fail] CORE: core smoke rc=1
+VFS_CORRECT_WITNESS_SEAL arch=riscv64 smp=2 result=fail bytes=300 grants=6 late_service_tid=10003 nr29_spawns=6
+VFS_FD_WITNESS_SMOKE arch=riscv64 smp=2 profile=wide result=fail fd_rc=1 correct_rc=1
+
+## core-smoke.log.gz (sha256 569ee4db45cb7cb1a9918bddc84ec233a34bcb1c9585f3b92b681a6a1f9797e4) failure lines
+1999270:[fail] RISC-V vfs-fd-witness obligation: DELIVER: delivery 0 (10007 -> 10009 on 24): the caller is not the fd workload's ['1', '10010', '10011']
+1999271:[fail] RISC-V vfs-fd-witness obligation: DELIVER: delivery 0 (10007 -> 10009 on 24): the receiver is not VFS's dispatcher 10002
+1999272:[fail] RISC-V vfs-fd-witness obligation: DELIVER: delivery 0 (10007 -> 10009 on 24): the endpoint is not one VFS's dispatcher receives on ['10', '11']
+1999273:RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=fail fails=3 fork_child=10011 init=1 nr12=1 nr16=2 nr29_ok=6 nr6=1 ramfs_a=10006 ramfs_b=10009 thread=10010
+1999274:[fail] RISC-V fd-witness workload is not reconciled: its extra spawn, fork, exits and deliveries are not each its own task's (nr29=6 nr12=1 nr16=2 nr6=1)
+1999277:[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled
+1999278:[ok] U9-TERMINAL-FINAL: NR 8 serviced with no terminal acquisition
+1999279:[fail] qemu-riscv64-core-smoke: 1 check(s) failed (qemu_status=124)
+
+## who 10007 is (VFS lane thread spawned by VFS's dispatcher 10002)
+2266:USER_LOG tid=10001 msg=DEVFS_SRV_ENTRY
+2952:USER_LOG tid=10002 msg=VFS_SRV_ENTRY
+16747:SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10007 entry=0x40ee08 stack=0x46a020 tls=0x49a030 result=ok
+16871:USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10007 reply_ep=4295032833 instance=0
+
+## the one split delivery in the boot, lines 85260-85303
+IPCCALL_DELIVER_SPLIT_OK tid=10007 endpoint=24 waiter_tid=10009 reply_cap=4295032843 record_index=2 record_generation=154 len=34 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_reply_cap waiter_tid=10009
+DISPATCH_POST_WORK_GLOBAL_DROPPED_OK kind=blocked_waiter_reply_cap
+REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10009 reply_index=2 reply_gen=154
+DISPATCH_POST_WORK_USER_COPY_OK kind=blocked_waiter_reply_cap
+DISPATCH_POST_WORK_WAKE_OK kind=blocked_waiter_reply_cap
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok
+
+## earlier passing riscv64 W_fd boots (no split delivery at all: nr6=0)
+qual-3r: RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 fork_child=10011 init=1 nr12=1 nr16=2 nr29_ok=6 nr6=0 ramfs_a=10006 ramfs_b=10009 thread=10010
+qual-2d: RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 fork_child=10011 init=1 nr12=1 nr16=2 nr29_ok=6 nr6=0 ramfs_a=10006 ramfs_b=10009 thread=10010

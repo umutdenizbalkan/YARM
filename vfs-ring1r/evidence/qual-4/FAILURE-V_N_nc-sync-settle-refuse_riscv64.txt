@@ -1,0 +1,49 @@
+# qual-4 failure 1: V_N_nc-sync-settle-refuse_riscv64 (rc=1)
+## verdict helper (V_N_nc-sync-settle-refuse_riscv64.log)
+grade: VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose result=fail failures=16; failing rules ['BYTES', 'CORE', 'COUNTS', 'SEAL', 'SETTLE', 'VFS']
+[fail] CORE: verbose image, core-smoke.rc=1, grade CORE failure=True
+[fail] SETTLE_EXIT: the core smoke's obligations ['RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=317 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014'] do not owe and find thread 10015's exit
+QUAL4_STEP_VERDICT dir=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-refuse_riscv64 mode=control:SETTLE result=fail
+
+## core-smoke.log.gz lines 4093186-4093193 (sha256 be73394b32b130b32a2aad080068e91b14ea9c243d399a40937239bde1de8453)
+[fail] RISC-V vfs-perf-witness obligation: WITNESS: VP1_SEAL ('1', {'result': 'fail', 'fails': '3', 'b_tid': '10010', 'a_tid': '10006'}) is not init's result=ok
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=317 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014
+[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=12 nr6=317 nr16=4)
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=12 nr12=0 nr16=4 nr6=317
+[info] U9-PF1-TERM: not armed (set TERMINAL_FAULT_ORACLE=1) -- the RISC-V terminal-fault witness runs in its own cell
+[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled
+[ok] U9-TERMINAL-FINAL: NR 8 serviced with no terminal acquisition
+[fail] qemu-riscv64-core-smoke: 1 check(s) failed (qemu_status=0)
+
+## grade-perf.txt failure lines
+[fail] CORE: core smoke rc=1
+[fail] SEAL: VP1_SEAL {'result': 'fail', 'fails': '3', 'b_tid': '10010', 'a_tid': '10006'} failed checks ['phase_client_ok', 'settle_pair']
+[fail] COUNTS: r=0 k=open n=3 c=0: ok=127 bad=0 errs=1
+[fail] COUNTS: r=0 k=open n=3 c=0: requests=287 bytes=0
+[fail] BYTES: r=0 k=open n=3 c=0: digest 8bbe20ed1228a746 is not the fixture's 9cb939d5db143da5
+[fail] COUNTS: r=0 k=open n=3 c=2: ok=127 bad=0 errs=1
+[fail] COUNTS: r=0 k=open n=3 c=2: requests=287 bytes=0
+[fail] BYTES: r=0 k=open n=3 c=2: digest 8bbe20ed1228a746 is not the fixture's 9cb939d5db143da5
+[fail] VFS: r=0 k=open n=3: VFS counted 860 requests, the clients made 862
+[fail] SETTLE: 3 ordinary NR 6 calls refused while a receiver changed state, first: IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering tid=10015 endpoint=10 endpoint_generation=1 err=WouldBlock result=ok
+[fail] SETTLE: no settlement found=receiver_blocked: the disputed state was not exercised
+[fail] SETTLE: probe: the second's production settlement is not found=receiver_not_claimable outcome=enqueued (None)
+[fail] SETTLE: probe: the second's publication does not carry the probe's record ('3', '30')
+[fail] SETTLE: probe: the second caller's request ('3', '30') published 0 times
+[fail] SETTLE: probe: the second caller's request ('3', '30') completed 0 times (0 terminals): not exactly once
+[fail] SETTLE: probe: the second caller's own calls are not 64 answered correctly by its thread: [{'parent': '10013', 'thread': '10015', 'spawned': '1', 'role': '1', 'requests': '64', 'ok': '63', 'bad': '0', 'errs': '1', 'answered': '1'}]
+VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose result=fail failures=16
+
+## init's seal in boot.log
+USER_LOG tid=1 msg=VR1_SETTLE_PAIR_SECOND parent=10013 thread=10015 spawned=1 role=1 requests=64 ok=63 bad=0 errs=1 answered=1
+NR6_SETTLE_HEAP_POOL site=VR1_SETTLE_PAIR_SECOND tag=1 free=279 largest_run=279 heap_held=165 heap_budget=256 need=22
+USER_LOG tid=1 msg=VP1_SEAL result=fail fails=3 b_tid=10010 a_tid=10006
+
+## same control, x86_64 and aarch64 (core smoke rc)
+x86_64 core-smoke.rc=0
+USER_LOG tid=1 msg=VP1_SEAL result=fail fails=5 b_tid=10010 a_tid=10006
+aarch64 core-smoke.rc=0
+USER_LOG tid=1 msg=VP1_SEAL result=fail fails=5 b_tid=10010 a_tid=10006
+
+## qual-3r's riscv64 refuse boot (never paired, so no refusal reached the clients)
+USER_LOG tid=1 msg=VP1_SEAL result=ok fails=0 b_tid=10010 a_tid=10006
