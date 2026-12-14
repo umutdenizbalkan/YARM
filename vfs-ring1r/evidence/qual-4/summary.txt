@@ -125,3 +125,6 @@ H6_helper_self_test rc=0 secs=0 free=22G
 preserve after: H6_helper_self_test rc=0 pushed=1 head=bbe37b3
 === H6_checker_self_test [6f9cbf961047 porcelain=0]: bash -c python3 -I scripts/check-d2-publish-race.py --self-test scripts/fixtures/d2-publish-race/*.txt (start 10:51:00)
 H6_checker_self_test rc=0 secs=0 free=22G
+preserve after: H6_checker_self_test rc=0 pushed=1 head=b90831c
+=== H6_storage_grader_self_test [6f9cbf961047 porcelain=0]: python3 -I scripts/grade-storage-transport-witness.py --self-test (start 10:51:02)
+H6_storage_grader_self_test rc=0 secs=1 free=22G
