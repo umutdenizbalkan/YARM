@@ -1,0 +1,1 @@
+SETTLE_ABANDON_CHECK result=fail 2 failure(s) outside the abandon witness, first: [fail] CORE: core smoke rc=1
