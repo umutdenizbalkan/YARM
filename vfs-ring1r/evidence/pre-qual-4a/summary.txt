@@ -1,0 +1,3 @@
+pre-qual-4a start 2026-12-14T05:50:04Z C=fd4a8a8308cedbe9c67a61859e47d894d756ae23 porcelain=0
+=== sync-settle_strict_smp2_x86_64 (start 05:50:04)
+sync-settle_strict_smp2_x86_64 STOPPED by request at 07:03:43 after kernel PANIC (heap); control not run

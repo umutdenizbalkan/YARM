@@ -1,0 +1,64 @@
+USER_LOG tid=10018 msg=RAMFS_BIN_ENTRY_START
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_BEFORE_RUN
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_SRV_ENTRY
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_CONFIG_DEFAULT prefix=/ram reason=missing-config
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_OPEN_OK path=/ram/boot
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_WRITE_OK fd=100 len=64
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_OPEN_OK path=/ram/boot
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_READ_OK fd=101 len=32
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_MOUNT_READY prefix=/ram fd=101 read_len=32 write_len=64 handled=6
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_SRV_READY
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_PERF_SEEDED ok=1 files=4 len=9216
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_SRV_RECV_CAP cap=65536
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_SRV_BLOCKING_RECV_LOOP
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=18 cpu=0 result=ok
+USER_LOG tid=10018 msg=RAMFS_SESSION_READY epoch=812336428953 admin_recv=65538 readonly=0
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+YARM_SPLIT_RECV_PROBE step=enter nr=2 cpu=0
+YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10018
+YARM_LOCK_SPLIT_IPC_RECV nr=2 phase=cap_plan result=ok endpoint_idx=44
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+YARM_SPLIT_RECV_PROBE step=outcome result=fallback
+IPC_RECV_ENTER tid=10018 cap=65536
+YARM_RECV_CORE_ADAPTER kind=legacy_full_path is_kernel_task=false
+IPC_RECV_AFTER_CAP_OK tid=10018 cap=65536 endpoint=Endpoint { index: 44, generation: 1 }
+SCHED_BLOCK tid=10018
+D2_RECV_WAITER_TASK_BLOCKED tid=10018 wait_gen=1
+IPC_RECV_BLOCKED_STATE_SAVE tid=10018 cap=65536 payload_ptr=0x7ffb1b9fe330 payload_len=130 meta_ptr=0x7ffb1b9fe4f8 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=44 tid=10018 asid=19 recv_cap=65536
+D2_RECV_WAITER_PUBLISHED tid=10018
+IPC_RECV_BLOCK_REGISTER endpoint=44 tid=10018
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10018 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10018 endpoint=44 wait_gen=1 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=2 cpu=0 result=queue_advance_committed outgoing=10018 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=10018
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(3)
+USER_CR3_PRE_IRET_CHECK tid=3 task_asid=3 task_cr3=0x0000000010085000 active_asid=3 active_cr3=0x0000000010085000 hw_cr3=0x0000000010085000
+USER_CR3_PRE_IRET_OK tid=3 hw_cr3=0x0000000010085000
+D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=3 count=9122
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65635
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+PANIC /root/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/alloc/src/alloc.rs:698:9: memory allocation of 81920 bytes (aligned to 8 bytes) failed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=996 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed

@@ -1,0 +1,51 @@
+VFS-RING1 recovery pre-qual-4a — commit sixteen (fd4a8a8), strict SMP2 x86_64 (development run)
+================================================================================================
+
+What ran, from a clean worktree detached at fd4a8a8308cedbe9c67a61859e47d894d756ae23 (as
+predeclared in PREDECLARED.txt):
+  sync-settle_strict_smp2_x86_64               FAILED: kernel panic (heap). Stopped at 07:03:43Z, at
+                                               the user's request, after the panic.
+  nc-sync-settle-unrelated_strict_smp2_x86_64  NOT RUN (the runner was stopped first).
+
+1. The witness itself worked: the handshake made the meeting, and the probe matched.
+   - VR1_SETTLE_HANDSHAKE_SHARE result=ok; both clients' VR1_SETTLE_HANDSHAKE_MAP result=ok strays=0.
+   - NR6_SETTLE_PROBE phase=paired lane=direct endpoint=10 first=10012 first_cpu=0 second=10015
+     second_cpu=1 second_endpoint=10 receiver=10002 attempt=1
+   - NR6_SETTLE_PROBE phase=released ... found=receiver_not_claimable result=matched
+   - Tallies: second offers=63 acks=63 timeouts=0 withdrawn=0; first offers=64 acks=63.
+   - VR1_SETTLE_PAIR_FIRST requests=256 ok=256; VR1_SETTLE_PAIR_SECOND thread=10015 spawned=1
+     requests=64 ok=64, both answered.
+   - The grader's SETTLE rule reported no failure on the (truncated) log.
+
+2. Afterwards the kernel panicked:
+     USER_LOG tid=3 msg=PM_SPAWN_ADMIN_RESULT image_id=11 ok=1 admin_send=65635
+     YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+     PANIC .../alloc/src/alloc.rs:698:9: memory allocation of 81920 bytes (aligned to 8 bytes) failed
+   This happened in the PM's next kernel entry, after the spawn of the VS1 direct witness's
+   client (10018), at the same point where qual-3's f13cc7d boot went on. CPU 1 idled from then on.
+   Context: PANIC-CONTEXT.txt.
+   Grade: CORE (core smoke rc=1), SEAL (VP1_SEAL missing), DIRECT (VS1_D_END missing).
+
+Cause, as far as the log and the source show (an inference, not a measurement):
+   - 81920 bytes is exactly the snapshot that collect_delegated_descendants()
+     (src/kernel/boot/delegation_state.rs) clones onto the kernel heap on every capability revoke:
+     the 2048-entry delegation link table.
+   - A heap allocation of that size takes 21 contiguous pages (22 with its header) from the frame
+     pool that page tables share (alloc_heap_frames, budget heap_budget_pages=256 on this boot).
+   - Commit sixteen's handshake adds to the kernel's footprint:
+     * a new mapping in three address spaces (new page-table frames);
+     * two delegations;
+     * three revoking releases (NR 4), each of which makes that transient allocation.
+   - Whether the pool's budget was exhausted or no contiguous run was left (fragmentation) is not
+     visible in the log.
+   - The kernel code is unchanged from f13cc7d (commit sixteen touches only the witness initramfs).
+     The panic needs a revoke to find no room, which shows that production code fails closed by
+     panicking at heap exhaustion.
+
+Disposition:
+   - pre-qual-4a FAILED. Commit sixteen does not proceed to qual-4 as it stands.
+   - At the user's direction, the next step measures first. Witness-only kernel logging of the heap
+     pool (held pages and the largest free contiguous run) will be added at the witness's points,
+     followed by one diagnostic x86_64 boot, to tell budget exhaustion from fragmentation before a
+     repair is chosen.
+   - Nothing is rerun in place. Dev stays at ecdc4ed9.
