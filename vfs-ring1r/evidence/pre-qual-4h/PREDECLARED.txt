@@ -1,0 +1,27 @@
+VFS-RING1 RECOVERY — pre-qual-4h PREDECLARATION: commit eighteen's checks, repaired test control
+Written 2026-12-14, before any check below runs. pre-qual-4g FAILED (3a0cd2c) and stands; this is
+a new run of the same predeclared checks (pre-qual-4g/PREDECLARED.txt C1–C6, unchanged) on
+content that differs from pre-qual-4g's in exactly one place:
+
+  tests/riscv_split_census.rs, ring_settle_each_wrong_settle_exit_fails: the locator for the
+  settle thread's NR 16 selects the dispatch line that starts with
+  "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " and carries " outgoing=T ", and asserts there is
+  exactly one such line in the fixture (instead of the first "queue_advance_committed outgoing=T"
+  line, which was the thread's nr=20 dispatch). Rules, scripts, fixture (sha256 ad26b1bd…),
+  extractor and every other test are byte-identical to pre-qual-4g's.
+
+Carried from pre-qual-4g only where the checked input is byte-identical (recorded by sha256 in
+the results): C1 (the scripts and the fixture), C2, C5 and C6 (the scripts) — rerun anyway, as
+they are cheap, and the reruns must match. C3 and C4 must be fresh and pass in full:
+  - cargo test --test riscv_split_census: every test passes; in ring_settle_each_wrong_settle_exit_fails
+    the missing exit, duplicate and right-total-wrong-TID controls now edit the NR 16 line, and
+    each of the seven controls fails SETTLE_EXIT (census failures > 0); the fixture as an ordinary
+    image fails FORK/EXIT; the ordinary benchmark fixture as a settle image fails SETTLE_EXIT.
+  - Additionally, to show each control fails ONLY its intended rule (as the user required of
+    controls): a one-off harness runs every control edit through the census and records its
+    [fail] lines; each must contain the intended rule's failure and no failure from any other
+    rule except the census's own aggregate "workload is not reconciled" line that every
+    obligation failure produces.
+  - cargo test --no-fail-fast --test '*': every integration target passes.
+Then commit eighteen is made (doc section appended), wip/vfs-ring1r fast-forwarded and pushed.
+Any failure: recorded; no commit. Dev stays at ecdc4ed9.
