@@ -40696,3 +40696,25 @@ waits.
 **Scope.** Witness only: the witness module `settle_pair.rs` and init's `nr6-settle-witness`
 code, which sits at the end of its file, so no production line moves. It changes the witness
 images' initramfs. No kernel code, production placement, syscall ABI or grading rule changes.
+
+### VFS-RING1 recovery — the witness kernel reports the heap pool (diagnostic, witness only)
+
+**Why.** pre-qual-4a booted commit sixteen on strict SMP2 x86_64. The witness paired and released
+`result=matched`. Then the kernel panicked: `memory allocation of 81920 bytes failed`, at the
+process manager's next kernel entry. 81920 bytes is exactly the snapshot of the 2048-entry
+delegation-link table that every capability revoke clones onto the kernel heap
+(`collect_delegated_descendants`). A heap allocation that size takes 22 contiguous frames from the
+pool it shares with every page table (`alloc_heap_frames`), within the heap's budget (256 pages on
+that boot). The log cannot tell whether the budget was spent or no run of 22 free frames was left.
+
+**What it adds.** Witness images only (`nr6-settle-witness`); no decision changes. The kernel logs
+`NR6_SETTLE_HEAP_POOL site tag free largest_run heap_held heap_budget need`:
+- before every revoke's snapshot (`site=revoke_snapshot`, `tag` = the root's PID);
+- at each of the witness's and the benchmark's own milestones (`VR1_*`, `VS1_*`, `VP1_PHASE_*`
+  markers; `tag` = the logging TID);
+- when a heap-frame allocation is refused, with the reason under the lock that refused it
+  (`site=heap_frames_refused reason=budget|pool`).
+
+`need` is the frames one snapshot takes, so `largest_run < need` names fragmentation and
+`heap_held + need > heap_budget` names the spent budget. One diagnostic boot (pre-qual-4b)
+decides which, before a repair is chosen.

@@ -739,9 +739,47 @@ impl Probe {
 
 pub(crate) static PROBE: Probe = Probe::new();
 
+/// VFS-RING1 recovery diagnostic (pre-qual-4a's heap panic): the PT pool as the kernel heap sees
+/// it, at `site`. `need` is the frames one revoke's delegation-link snapshot takes (header page
+/// included), so `largest_run < need` or `heap_held + need > heap_budget` names the failure.
+#[cfg(feature = "nr6-settle-witness")]
+pub(crate) fn note_heap_pool(site: &str, tag: u64) {
+    let (free, largest, held, budget) = crate::kernel::frame_allocator::pt_pool_heap_view();
+    crate::yarm_log!(
+        "NR6_SETTLE_HEAP_POOL site={} tag={} free={} largest_run={} heap_held={} heap_budget={} need={}",
+        site,
+        tag,
+        free,
+        largest,
+        held,
+        budget,
+        REVOKE_SNAPSHOT_FRAMES
+    );
+}
+
+/// Frames one revoke's snapshot of the delegation-link table takes from the pool: its payload
+/// pages and the large allocation's header page.
+#[cfg(feature = "nr6-settle-witness")]
+const REVOKE_SNAPSHOT_FRAMES: usize = {
+    let bytes = core::mem::size_of::<
+        [Option<crate::kernel::boot::DelegatedCapabilityLink>;
+            crate::kernel::boot::MAX_DELEGATED_CAPABILITY_LINKS],
+    >();
+    (bytes + 16).div_ceil(4096) + 1
+};
+
 /// Hook: `tid` logged `msg` (the debug-log call). A role declaration binds that role.
 #[cfg(feature = "nr6-settle-witness")]
 pub(crate) fn observe_user_marker(tid: u64, msg: &str) {
+    // VFS-RING1 recovery diagnostic: the pool at each of the witness's and the benchmark's own
+    // milestones.
+    if msg.starts_with("VR1_SETTLE_")
+        || msg.starts_with("VS1_")
+        || msg.starts_with("VP1_PHASE_")
+        || msg.starts_with("VR1_")
+    {
+        note_heap_pool(msg.split(' ').next().unwrap_or(""), tid);
+    }
     if let Some((role, bound)) = ROLES.declare(tid, msg) {
         crate::yarm_log!(
             "NR6_SETTLE_ROLE_BOUND role={} tid={} result={}",

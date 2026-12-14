@@ -53,6 +53,9 @@ impl KernelState {
         &self,
         root: DelegatedCapRef,
     ) -> Vec<DelegatedCapRef> {
+        // VFS-RING1 recovery diagnostic (witness images only): the pool before the snapshot.
+        #[cfg(feature = "nr6-settle-witness")]
+        crate::kernel::nr6_settle_witness::note_heap_pool("revoke_snapshot", root.pid);
         let links_snapshot = Box::new(
             self.with_capability_state(|capability| capability.delegated_capability_links.clone()),
         );

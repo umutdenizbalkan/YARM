@@ -1223,15 +1223,56 @@ pub fn alloc_heap_frames(pages: usize) -> Result<u64, FrameAllocError> {
     let mut guard = PT_FRAME_ALLOCATOR.lock();
     let held = PT_POOL_HEAP_HELD_PAGES.load(Relaxed);
     if !pt_pool_heap_admits(held, pages, PT_POOL_HEAP_BUDGET_PAGES.load(Relaxed)) {
+        #[cfg(feature = "nr6-settle-witness")]
+        heap_frames_refused(&guard, pages, held, "budget");
         return Err(FrameAllocError::CapacityExceeded);
     }
     let pa = if pages == 1 {
-        guard.alloc_frame()?
+        guard.alloc_frame()
     } else {
-        guard.alloc_contiguous(pages)?
+        guard.alloc_contiguous(pages)
     };
+    #[cfg(feature = "nr6-settle-witness")]
+    if pa.is_err() {
+        heap_frames_refused(&guard, pages, held, "pool");
+    }
+    let pa = pa?;
     PT_POOL_HEAP_HELD_PAGES.store(held + pages, Relaxed);
     Ok(pa)
+}
+
+/// The PT pool as the kernel heap sees it: (free frames, largest free contiguous run, heap pages
+/// held, heap budget). VFS-RING1 recovery diagnostic (pre-qual-4a's heap panic): witness images
+/// only.
+#[cfg(feature = "nr6-settle-witness")]
+pub fn pt_pool_heap_view() -> (usize, usize, usize, usize) {
+    use core::sync::atomic::Ordering::Relaxed;
+    if ensure_pt_allocator_initialized().is_err() {
+        return (0, 0, 0, 0);
+    }
+    let guard = PT_FRAME_ALLOCATOR.lock();
+    (
+        guard.free_frames(),
+        guard.largest_free_run_pages,
+        PT_POOL_HEAP_HELD_PAGES.load(Relaxed),
+        PT_POOL_HEAP_BUDGET_PAGES.load(Relaxed),
+    )
+}
+
+/// A refused heap-frame allocation, logged with the pool's state under the lock that refused it
+/// (`budget`: the heap's share is spent; `pool`: no run of `pages` free frames). Witness images
+/// only; printk takes no allocator lock.
+#[cfg(feature = "nr6-settle-witness")]
+fn heap_frames_refused(guard: &PhysicalFrameAllocator, pages: usize, held: usize, reason: &str) {
+    crate::yarm_log!(
+        "NR6_SETTLE_HEAP_POOL site=heap_frames_refused reason={} pages={} free={} largest_run={} heap_held={} heap_budget={}",
+        reason,
+        pages,
+        guard.free_frames(),
+        guard.largest_free_run_pages,
+        held,
+        PT_POOL_HEAP_BUDGET_PAGES.load(core::sync::atomic::Ordering::Relaxed)
+    );
 }
 
 /// Return `pages` heap frames starting at `base_phys` to the PT pool.
