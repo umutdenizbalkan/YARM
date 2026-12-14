@@ -143,3 +143,6 @@ H6_grader_self_test_correct rc=0 secs=0 free=22G
 preserve after: H6_grader_self_test_correct rc=0 pushed=1 head=b29edd6
 === H6_pm_late_self_test [6f9cbf961047 porcelain=0]: python3 -I scripts/lib/pm-late-reply.py --self-test (start 10:51:15)
 H6_pm_late_self_test rc=0 secs=0 free=22G
+preserve after: H6_pm_late_self_test rc=0 pushed=1 head=b8df90e
+=== G1_contract_gate [6f9cbf961047 porcelain=0]: bash scripts/check-current-contracts.sh (start 10:51:17)
+G1_contract_gate rc=0 secs=7 free=22G
