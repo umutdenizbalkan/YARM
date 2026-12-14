@@ -332,3 +332,6 @@ V_N_nc-sync-settle-refuse_aarch64 rc=0 secs=0 free=21G
 preserve after: V_N_nc-sync-settle-refuse_aarch64 rc=0 pushed=1 head=00f78f9
 === V_N_nc-sync-settle-unrelated_aarch64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-unrelated_aarch64 control-alone:SETTLE (start 15:34:42)
 V_N_nc-sync-settle-unrelated_aarch64 rc=0 secs=0 free=21G
+preserve after: V_N_nc-sync-settle-unrelated_aarch64 rc=0 pushed=1 head=fec54e5
+=== D_settle_abandon_aarch64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/settle_abandon_check.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/T_settle_aarch64 /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-refuse_aarch64 (start 15:34:44)
+D_settle_abandon_aarch64 rc=0 secs=5 free=21G
