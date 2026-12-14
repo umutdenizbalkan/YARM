@@ -539,6 +539,14 @@ mod non_hosted {
             if free_new_page {
                 let _ = free_heap_frames(new_phys, 1);
             }
+            #[cfg(feature = "nr6-settle-witness")]
+            trace_large(
+                "slab_take",
+                1,
+                new_phys,
+                SLAB_CLASS_SIZES[class_idx],
+                if free_new_page { "returned" } else { "ok" },
+            );
             allocated
         }
 
@@ -633,9 +641,13 @@ mod non_hosted {
                         if let Some(phys) = reclaim_phys {
                             let _freed = free_heap_frames(phys, 1);
                             #[cfg(feature = "nr6-settle-witness")]
-                            if _freed.is_err() {
-                                trace_large("slab_free", 1, phys, 0, "free_err");
-                            }
+                            trace_large(
+                                "slab_free",
+                                1,
+                                phys,
+                                SLAB_CLASS_SIZES[class_idx],
+                                if _freed.is_err() { "free_err" } else { "ok" },
+                            );
                         }
                         return;
                     }
@@ -727,7 +739,8 @@ mod non_hosted {
         }
 
         /// Witness-only diagnostic (pre-qual-4c): every large allocation of at least
-        /// `LARGE_TRACE_MIN_PAGES` frames, and every refused one.
+        /// `LARGE_TRACE_MIN_PAGES` frames, and every refused one. pre-qual-4d: every large
+        /// allocation while the fine-trace window is open (a split revoke until the next marker).
         #[cfg(feature = "nr6-settle-witness")]
         fn trace_large_alloc(layout: Layout, ptr: *mut u8) {
             let payload_plus_header = layout.size().saturating_add(size_of::<LargeAllocHeader>());
@@ -737,7 +750,9 @@ mod non_hosted {
                 .saturating_add(1);
             if ptr.is_null() {
                 trace_large("alloc", pages, 0, layout.size(), "refused");
-            } else if pages >= LARGE_TRACE_MIN_PAGES {
+            } else if pages >= LARGE_TRACE_MIN_PAGES
+                || crate::kernel::nr6_settle_witness::heap_fine_trace_open()
+            {
                 let phys = Self::ptr_to_phys(unsafe { ptr.sub(PAGE_SIZE) } as *const u8);
                 trace_large("alloc", pages, phys, layout.size(), "ok");
             }
@@ -747,7 +762,10 @@ mod non_hosted {
         /// `LARGE_TRACE_MIN_PAGES` frames, and every large free that returned nothing.
         #[cfg(feature = "nr6-settle-witness")]
         fn trace_large_free(outcome: &LargeFree) {
-            if outcome.result != "ok" || outcome.pages >= LARGE_TRACE_MIN_PAGES {
+            if outcome.result != "ok"
+                || outcome.pages >= LARGE_TRACE_MIN_PAGES
+                || crate::kernel::nr6_settle_witness::heap_fine_trace_open()
+            {
                 trace_large("free", outcome.pages, outcome.phys, 0, outcome.result);
             }
         }

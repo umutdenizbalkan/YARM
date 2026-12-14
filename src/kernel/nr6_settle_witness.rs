@@ -744,6 +744,12 @@ pub(crate) static PROBE: Probe = Probe::new();
 /// included), so `largest_run < need` or `heap_held + need > heap_budget` names the failure.
 #[cfg(feature = "nr6-settle-witness")]
 pub(crate) fn note_heap_pool(site: &str, tag: u64) {
+    // pre-qual-4d: a link-table snapshot site opens the fine-trace window (every large allocation
+    // and free, whatever its size); the next reading closes it, after logging its own line.
+    let opens = site.ends_with("_snapshot");
+    if !opens {
+        HEAP_FINE_TRACE.store(false, core::sync::atomic::Ordering::Relaxed);
+    }
     let (free, largest, held, budget) = crate::kernel::frame_allocator::pt_pool_heap_view();
     crate::yarm_log!(
         "NR6_SETTLE_HEAP_POOL site={} tag={} free={} largest_run={} heap_held={} heap_budget={} need={}",
@@ -755,6 +761,19 @@ pub(crate) fn note_heap_pool(site: &str, tag: u64) {
         budget,
         REVOKE_SNAPSHOT_FRAMES
     );
+    if opens {
+        HEAP_FINE_TRACE.store(true, core::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// pre-qual-4d: whether the fine-trace window is open (see [`note_heap_pool`]).
+#[cfg(feature = "nr6-settle-witness")]
+static HEAP_FINE_TRACE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// pre-qual-4d: the global allocator traces every large allocation and free while this is true.
+#[cfg(feature = "nr6-settle-witness")]
+pub(crate) fn heap_fine_trace_open() -> bool {
+    HEAP_FINE_TRACE.load(core::sync::atomic::Ordering::Relaxed)
 }
 
 /// Frames one revoke's snapshot of the delegation-link table takes from the pool: its payload

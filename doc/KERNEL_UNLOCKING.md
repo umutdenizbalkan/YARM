@@ -40743,3 +40743,23 @@ The large free's control flow moves into `dealloc_large`, which returns what it 
 is the earlier inline code's in every build. Pairing each `alloc` with its `free` by `phys` names
 the allocations that stay held. One diagnostic boot (pre-qual-4c) reads them before a repair is
 chosen.
+
+### VFS-RING1 recovery — the witness kernel traces every allocation inside a split revoke (diagnostic, witness only)
+
+**Why.** pre-qual-4c found no failed free. 190 of the 239 held frames are 19 per-spawn 32768-byte
+blocks; the other 49 sit in allocations under 8 frames, which it did not trace one by one. That
+residue grew by exactly 11 frames across four of the five split NR 4 releases (three of them the
+handshake's) and never came back, and that +33 is what took the boot over its 256-page budget.
+
+**What it adds.** Witness images only (`nr6-settle-witness`); no decision changes.
+- A fine-trace window. A link-table snapshot reading (`site=*_snapshot`, now the split revoke's)
+  opens it; the next `NR6_SETTLE_HEAP_POOL` reading (the next user marker) closes it, after its
+  own line. While it is open, every large allocation and free is logged as
+  `NR6_SETTLE_HEAP_LARGE`, whatever its size.
+- Every slab page the allocator takes from the pool and every one it returns, all boot long:
+  `NR6_SETTLE_HEAP_LARGE op=slab_take|slab_free pages=1 phys bytes=<class size> result`. A
+  `slab_take result=returned` is a page taken and given back at once because another CPU filled
+  the class first.
+
+Pairing the window's allocations with their frees, and counting the slab pages it takes, names
+the 11 frames each release keeps. One diagnostic boot (pre-qual-4d) reads them.
