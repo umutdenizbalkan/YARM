@@ -1,0 +1,1 @@
+VFS_RING_GRADE arch=x86_64 smp=2 features=vfs-perf-witness,vfs-ring-witness,timer-contract-witness result=ok failures=0 quiet=0 races=9 runs=18
