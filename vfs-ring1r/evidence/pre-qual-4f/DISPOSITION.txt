@@ -1,0 +1,41 @@
+VFS-RING1 RECOVERY — pre-qual-4f DISPOSITION (development pre-check, not a qualification step)
+
+Commit e8b3499faeeee6835fa0034bab5273001a61ce5f (586e4bb + commit seventeen). Clean worktree,
+porcelain=0. P1_quiet_strict_smp2_riscv64 started 09:32:09Z, rc=0, secs=194; replay rc=0; done
+09:35:28Z.
+
+VERDICT (as predeclared): PASS — EXERCISED.
+  VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-quiet result=ok
+  VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=quiet result=ok failures=0
+  (qual-3's PM_LATE and both REFUSED failures on this step are gone.)
+  The chain and the kernel's evidence, all printed on the quiet console (boot.log line numbers):
+    261  STARTUP_QUERY_RECORD_TRACKED caller_tid=2 record_index=0 record_generation=1
+    311  STARTUP_QUERY_TERMINAL record_index=0 record_generation=1 claimant=Timeout phase=claim result=won
+    313  STARTUP_QUERY_TERMINAL record_index=0 record_generation=1 claimant=Timeout phase=commit result=ok
+    327  IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=0 record_generation=1 replier_tid=3
+         terminal=Settled reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject
+    329  USER_LOG tid=3 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+    331  USER_LOG tid=3 msg=PM_REPLY_REFUSED opcode=12 err=WrongObject
+  Report: record=0/1 supervisor=2 pm=3 mode=quiet evidence=tracked. No other STARTUP_QUERY line
+  in the boot: no competing claim, no duplicate, no release.
+  Replay: `pm-late-reply.py --self-test boot.log` passed; each of the seven quiet-mode mutations
+  of this boot's evidence fails PM_LATE (replay.txt): missing generation, malformed index, wrong
+  generation, no tracked line, competing claim printed last, duplicate commit printed last, claim
+  without its generation. (The mutation messages give 0-based line numbers, one less than the
+  file's; cosmetic.)
+
+READINGS
+  Brackets: 21 VP1_PHASE_BEGIN/END pairs, the first BEGIN at line 3053, the last END at line
+  20023. All six evidence lines (261-331) fall before the first bracket; evidence lines inside the
+  brackets: 0.
+  Console lines inside the phase brackets: 15071 raw lines, of which 7546 are empty (the
+  console's line breaks) and 7525 carry text: 7484 USER_LOG lines (RAMFS_OPEN_OK 1740,
+  RAMFS_READ_OK 1728, USER_RT_RECV_AFTER_SYSCALL 857, the supervisor's idle loop ~430 each of
+  seven markers) and 41 RISCV_TIMER_TICK. None is a startup-query line.
+  Grade: lost_in_phases=0; console_lines/op statx 0.5 / read 1.6 etc., the same as qual-3's
+  P1_quiet (statx 0.5). KCONSOLE_MODE mode=quiet prb_slots=64; KCONSOLE_QUIET suppressed=760.
+
+Evidence: boot.log, boot.norm.log, build.log, core-smoke.log (gz), the grade, samples, binding,
+hashes, stop.txt, the smoke log and the replay output.
+Discipline: while the boot ran, the host did only log reading. Nothing is rerun in place.
+Dev stays at ecdc4ed9.

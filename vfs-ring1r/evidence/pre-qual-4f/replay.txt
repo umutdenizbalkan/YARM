@@ -1,0 +1,16 @@
+pm-late-reply self-test ok
+  evidence line 261: STARTUP_QUERY_RECORD_TRACKED caller_tid=2 record_index=0 record_generation=1
+  evidence line 311: STARTUP_QUERY_TERMINAL record_index=0 record_generation=1 claimant=Timeout phase=claim result=won
+  evidence line 313: STARTUP_QUERY_TERMINAL record_index=0 record_generation=1 claimant=Timeout phase=commit result=ok
+  evidence line 327: IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=0 record_generation=1 replier_tid=3 terminal=Settled reply_copies=0 caller_wakes=0 mutations=0 err=WrongObject res
+  evidence line 329: USER_LOG tid=3 msg=USER_RT_REPLY_SETTLED attempts=1 ok=0 err=Some(WrongObject)
+  evidence line 331: USER_LOG tid=3 msg=PM_REPLY_REFUSED opcode=12 err=WrongObject
+  brackets: first VP1_PHASE_BEGIN line 3053, last VP1_PHASE_END line 20023; evidence lines inside them: 0; console lines inside phase brackets: 15071
+/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/pre-qual-4f/P1_quiet_riscv64/boot.log: record=0/1 supervisor=2 pm=3 mode=quiet evidence=tracked
+  control `tracked line without its generation`: PM_LATE STARTUP_QUERY_RECORD_TRACKED (line 260) is missing identity field(s) ['record_generation']
+  control `tracked line with a malformed index`: PM_LATE STARTUP_QUERY_RECORD_TRACKED (line 260) has malformed identity field(s) ['record_index=0x']
+  control `tracked line naming a wrong generation`: PM_LATE STARTUP_QUERY_TERMINAL (line 310) for record 0/1, not the tracked 0/2
+  control `no tracked line`: PM_LATE STARTUP_QUERY_TERMINAL (line 309) for record 0/1, but no record is tracked
+  control `a competing claim, printed last`: PM_LATE record 0/1: terminal events [('Timeout', 'claim', 'won'), ('Timeout', 'commit', 'ok'), ('Reply', 'claim', 'lost')] (want exactly [('Timeout'
+  control `a duplicate commit, printed last`: PM_LATE record 0/1: terminal events [('Timeout', 'claim', 'won'), ('Timeout', 'commit', 'ok'), ('Timeout', 'commit', 'ok')] (want exactly [('Timeout
+  control `the claim without its generation`: PM_LATE STARTUP_QUERY_TERMINAL (line 310) is missing identity field(s) ['record_generation']
