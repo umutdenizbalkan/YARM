@@ -446,3 +446,6 @@ W_life_strict_smp2_riscv64 rc=0 secs=1272 free=19G
 preserve after: W_life_strict_smp2_riscv64 rc=0 pushed=1 head=4c21dae
 === W_fd_strict_smp2_riscv64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1800 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/W_fd_riscv64 scripts/qemu-vfs-fd-witness-smoke.sh riscv64 2 wide (start 21:41:33)
 W_fd_strict_smp2_riscv64 rc=1 secs=2074 free=19G
+preserve after: W_fd_strict_smp2_riscv64 rc=1 pushed=1 head=63d5e66
+=== W_1b_strict_smp2_riscv64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=1500 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/W_1b_riscv64 scripts/qemu-vfs-mount-witness-smoke.sh riscv64 2 wide (start 22:16:14)
+W_1b_strict_smp2_riscv64 rc=0 secs=1730 free=19G
