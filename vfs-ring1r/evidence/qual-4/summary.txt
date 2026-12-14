@@ -281,3 +281,6 @@ R2_verbose_strict_smp2_aarch64 rc=0 secs=107 free=21G
 preserve after: R2_verbose_strict_smp2_aarch64 rc=0 pushed=1 head=9eaa419
 === R3_quiet_strict_smp2_aarch64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/R3_quiet_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 ring-quiet (start 14:11:21)
 R3_quiet_strict_smp2_aarch64 rc=0 secs=44 free=21G
+preserve after: R3_quiet_strict_smp2_aarch64 rc=0 pushed=1 head=2271d1e
+=== N_nc-ring-lost-wake_strict_smp2_aarch64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-ring-lost-wake_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 nc-ring-lost-wake (start 14:12:08)
+N_nc-ring-lost-wake_strict_smp2_aarch64 rc=0 secs=74 free=21G
