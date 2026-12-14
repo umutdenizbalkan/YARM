@@ -1,0 +1,5 @@
+0ffa0997e18e37744e393021539536f4b44c8efb90e0808dbe08faf2474ff922  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/W_fd_x86_64/boot.log
+f33c8adb60e66bf6d11cd36acb83ad70c1c3d58b69f45af9cf63fbcfb4c997e2  build-x86_64/kernel_boot.elf
+b7e223fd4fe322210c022d5d6abc363cf407354c3844acc2c31de85d5154a506  build-x86_64/initramfs-core.cpio
+cb2687c074db1a1db1f2ad0384fa2026f322d83af119bd910349fcfce6734b4e  build-x86_64/rootfs/init
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
