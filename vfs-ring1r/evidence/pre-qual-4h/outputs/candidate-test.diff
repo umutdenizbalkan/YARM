@@ -1,0 +1,154 @@
+diff --git a/tests/riscv_split_census.rs b/tests/riscv_split_census.rs
+index 4e48883..163273a 100644
+--- a/tests/riscv_split_census.rs
++++ b/tests/riscv_split_census.rs
+@@ -252,8 +252,19 @@ fn graded(log: &str, workload: &str, body: &str, call: &str, chain_owed: bool) -
+     std::fs::create_dir_all(&dir).expect("temp dir");
+     let path = dir.join("boot.log");
+     std::fs::write(&path, log).expect("fixture");
++    // The smoke derives the workload AND whether the image is the claimed-receiver witness from
++    // the verified binding; here both come from `workload` (`vfs-perf-witness+settle` names the
++    // settle witness image), and the binding the `perf` obligations read is the one such an image
++    // carries.
++    let (workload, features) = match workload {
++        SETTLE => (PERF, "nr6-settle-witness,vfs-perf-witness"),
++        "core" => ("core", "none"),
++        w => (w, w),
++    };
+     let script = format!(
+         "set -euo pipefail\n{body}\nfailures=0\nTERMINAL_FAULT_ORACLE=0\nRISCV_WORKLOAD={workload}\n\
++         rv_binding_out='ARTIFACT_BINDING arch=riscv64 kernel_features={features} \
++         initramfs_features={features} result=ok'\n\
+          RV_SCRIPT_DIR={dir}\nriscv_service_chain_owed={owed}\n{call} \"$1\"\necho \"FAILURES=$failures\"\n",
+         dir = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts"),
+         owed = u8::from(chain_owed),
+@@ -952,6 +963,129 @@ fn vp1_each_spawn_and_delivery_is_owed_exactly() {
+     assert!(census_of(&failed, PERF).0 > 0);
+ }
+ 
++// ── VFS-RING1 recovery: the claimed-receiver witness's settle thread ─────────────────────────
++//
++// The witness's second caller runs on a thread its client spawns, and that thread exits once.
++// qual-3r's strict RISC-V T_settle boot failed CORE only because the `perf` obligations owed no
++// such NR 16. The fixture is an extract of that archived boot (provenance in its header); its
++// thread's TID is that boot's, never a constant of the rule.
++
++const SETTLE: &str = "vfs-perf-witness+settle";
++const FIX_SETTLE: &str =
++    include_str!("../scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt");
++
++/// The settle thread init names in the fixture (`VR1_SETTLE_PAIR_SECOND ... thread=T`).
++fn settle_thread(log: &str) -> String {
++    let rec: Vec<&str> = log
++        .lines()
++        .filter(|l| l.contains("msg=VR1_SETTLE_PAIR_SECOND "))
++        .collect();
++    assert_eq!(rec.len(), 1, "the fixture names one settle thread");
++    rec[0]
++        .split("thread=")
++        .nth(1)
++        .and_then(|x| x.split_whitespace().next())
++        .expect("thread=T")
++        .to_owned()
++}
++
++#[test]
++fn ring_settle_the_witness_image_owes_its_settle_thread_exit() {
++    let (n, out) = smoke_of(FIX_SETTLE, SETTLE);
++    assert_eq!(n, 0, "{out}");
++    let t = settle_thread(FIX_SETTLE);
++    assert!(out.contains(&format!("settle_thread={t}")), "{out}");
++    assert!(out.contains("settle_witness=1"), "{out}");
++    assert!(
++        out.contains("RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok"),
++        "{out}"
++    );
++}
++
++#[test]
++fn ring_settle_each_wrong_settle_exit_fails() {
++    let t = settle_thread(FIX_SETTLE);
++    // The thread's one NR 16 dispatch, exactly: the thread dispatches other syscalls first (its
++    // futex wait, yields, receives), each also `queue_advance_committed outgoing=T`.
++    let exit16 = |v: &Vec<String>| {
++        let hits: Vec<usize> = v
++            .iter()
++            .enumerate()
++            .filter(|(_, l)| {
++                l.starts_with("YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 ")
++                    && l.contains(&format!(" outgoing={t} "))
++            })
++            .map(|(i, _)| i)
++            .collect();
++        assert_eq!(
++            hits.len(),
++            1,
++            "the fixture has one NR 16 by the settle thread {t}"
++        );
++        hits[0]
++    };
++    let fails = |log: &str, rule: &str, why: &str| {
++        let (n, out) = census_of(log, SETTLE);
++        assert!(n > 0, "{why} passed:\n{out}");
++        assert!(out.contains(rule), "{why} did not fail {rule}:\n{out}");
++    };
++    // The thread's NR 16 missing.
++    let missing = edit(FIX_SETTLE, |v| {
++        let i = exit16(v);
++        v.remove(i);
++    });
++    fails(&missing, "SETTLE_EXIT", "a missing settle exit");
++    // A second NR 16 by the thread.
++    let duplicate = edit(FIX_SETTLE, |v| {
++        let i = exit16(v);
++        let line = v[i].clone();
++        v.insert(i + 1, line);
++    });
++    fails(&duplicate, "SETTLE_EXIT", "a duplicate settle exit");
++    // The right total, but the extra NR 16 by another TID (the thread's exit records stay).
++    let wrong_tid = edit(FIX_SETTLE, |v| {
++        let i = exit16(v);
++        v[i] = v[i].replace(&format!("outgoing={t} "), "outgoing=10099 ");
++    });
++    fails(
++        &wrong_tid,
++        "SETTLE_EXIT",
++        "the right total with the wrong TID",
++    );
++    // Its exit records: a nonzero exit code, and no exit claim at all.
++    let code = edit(FIX_SETTLE, |v| {
++        let i = at(v, &format!("EXIT_TASK_CLAIM_RETIRED tid={t} "));
++        v[i] = v[i].replace("code=0", "code=1");
++    });
++    fails(&code, "SETTLE_EXIT", "a nonzero exit code");
++    let unclaimed = edit(FIX_SETTLE, |v| {
++        let i = at(v, &format!("EXIT_TASK_CLAIM_RETIRED tid={t} "));
++        v.remove(i);
++    });
++    fails(&unclaimed, "SETTLE_EXIT", "no exit claim");
++    // No VR1_SETTLE_PAIR_SECOND, or one that did not spawn its thread: the exit is owed by no one.
++    let unnamed = edit(FIX_SETTLE, |v| {
++        let i = at(v, "msg=VR1_SETTLE_PAIR_SECOND ");
++        v.remove(i);
++    });
++    fails(&unnamed, "SETTLE_EXIT", "no settle record");
++    let unspawned = edit(FIX_SETTLE, |v| {
++        let i = at(v, "msg=VR1_SETTLE_PAIR_SECOND ");
++        v[i] = v[i].replace("spawned=1", "spawned=0");
++    });
++    fails(&unspawned, "SETTLE_EXIT", "an unspawned settle thread");
++    // The same boot graded as an ordinary benchmark image: the extra exit is owed by no one, and
++    // the existing exit obligation fails it.
++    let (n, out) = census_of(FIX_SETTLE, PERF);
++    assert!(
++        n > 0 && out.contains("FORK/EXIT"),
++        "the settle exit passed on an ordinary image:\n{out}"
++    );
++    // And the ordinary benchmark boot graded as a settle image owes a settle thread it never had.
++    let (n, out) = census_of(FIX_PERF, SETTLE);
++    assert!(n > 0 && out.contains("SETTLE_EXIT"), "{out}");
++}
++
+ // ── VFS-SESSION1: the witnesses' exited clients and VFS's parked full-queue sends ────────────
+ 
+ fn vs1_shape(v: &mut Vec<String>) {

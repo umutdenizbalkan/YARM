@@ -1,0 +1,4 @@
+051ab0e18f53b832da486eea8f39a6f7a9087901ab865a4a4b15888af68fbc93  scripts/qemu-riscv64-core-smoke.sh
+fd03ac18dd0607d02d852b5fbe654b9ed41158472558e3bb33e21e108472388e  scripts/riscv64-workload-obligations.py
+85eea8d21a35ea8853de82d988e55f8af6784d3ae132bd4eadee44bf9455d41c  tests/riscv_split_census.rs
+ad26b1bdacfb617212ae2e791553392d856d3c746f1253b94f3ecb17fb75298e  scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt

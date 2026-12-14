@@ -1,0 +1,90 @@
+     Running tests/aarch64_pl011_irq_witness_scope.rs (target/debug/build/yarm/76caa6fa8582c024/out/aarch64_pl011_irq_witness_scope-76caa6fa8582c024)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/aarch64_reply_grader.rs (target/debug/build/yarm/0cdfc9d99242fadc/out/aarch64_reply_grader-0cdfc9d99242fadc)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 25.48s
+     Running tests/artifact_binding_scope.rs (target/debug/build/yarm/32a259fe6de812e5/out/artifact_binding_scope-32a259fe6de812e5)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.75s
+     Running tests/broad_lock_census_guard.rs (target/debug/build/yarm/2a2944d157ad568a/out/broad_lock_census_guard-2a2944d157ad568a)
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.23s
+     Running tests/d2_publish_race_checker.rs (target/debug/build/yarm/4de6ef555b741a87/out/d2_publish_race_checker-4de6ef555b741a87)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+     Running tests/doc_fragmentation_guard.rs (target/debug/build/yarm/b393ec197a54e7be/out/doc_fragmentation_guard-b393ec197a54e7be)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/extraction_bridge_tests.rs (target/debug/build/yarm/e99c7571d788f94f/out/extraction_bridge_tests-e99c7571d788f94f)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/kernel_nofp_cli.rs (target/debug/build/yarm/644b153a504f0522/out/kernel_nofp_cli-644b153a504f0522)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.27s
+     Running tests/kernel_nofp_scope.rs (target/debug/build/yarm/30583387b128c8de/out/kernel_nofp_scope-30583387b128c8de)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+     Running tests/kernel_scenarios.rs (target/debug/build/yarm/ef2815a6849a8ba4/out/kernel_scenarios-ef2815a6849a8ba4)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/kstack_adjust_cli.rs (target/debug/build/yarm/827112304ec2dea6/out/kstack_adjust_cli-827112304ec2dea6)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+     Running tests/kthread1_witness_grader.rs (target/debug/build/yarm/752418baf9c06ba6/out/kthread1_witness_grader-752418baf9c06ba6)
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+     Running tests/kthread_plain_lock_scope.rs (target/debug/build/yarm/24349d77bc54d8a6/out/kthread_plain_lock_scope-24349d77bc54d8a6)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+     Running tests/phase1_payload_bench.rs (target/debug/build/yarm/565d287015cebca5/out/phase1_payload_bench-565d287015cebca5)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/printk_loss_scope.rs (target/debug/build/yarm/b7c80bef05e829ba/out/printk_loss_scope-b7c80bef05e829ba)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/qemu_context1_scope.rs (target/debug/build/yarm/fe6a0fa38bb6142d/out/qemu_context1_scope-fe6a0fa38bb6142d)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/qemu_lock1_owner_closure.rs (target/debug/build/yarm/b64eaaedfd49b8c9/out/qemu_lock1_owner_closure-b64eaaedfd49b8c9)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+     Running tests/qemu_lock1_scope.rs (target/debug/build/yarm/aa85539401c352a6/out/qemu_lock1_scope-aa85539401c352a6)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/qemu_lock2_scope.rs (target/debug/build/yarm/b03f7027835d9dac/out/qemu_lock2_scope-b03f7027835d9dac)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/qemu_lock3_scope.rs (target/debug/build/yarm/d483d4979f6cbd63/out/qemu_lock3_scope-d483d4979f6cbd63)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/qemu_smp1_acceptance_scope.rs (target/debug/build/yarm/ba55e94506193eb0/out/qemu_smp1_acceptance_scope-ba55e94506193eb0)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/qemu_smp1_scope.rs (target/debug/build/yarm/782b85e16d18e91c/out/qemu_smp1_scope-782b85e16d18e91c)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/qemu_smp2_scope.rs (target/debug/build/yarm/39eaff5575864a42/out/qemu_smp2_scope-39eaff5575864a42)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/qemu_smp3_acceptance_scope.rs (target/debug/build/yarm/e10b4dd4943bf261/out/qemu_smp3_acceptance_scope-e10b4dd4943bf261)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/qemu_smp3_scope.rs (target/debug/build/yarm/7b5947ca4bc879b9/out/qemu_smp3_scope-7b5947ca4bc879b9)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running tests/riscv64_live_irq_scope.rs (target/debug/build/yarm/660093745afeec26/out/riscv64_live_irq_scope-660093745afeec26)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/riscv64_regular_smoke_scope.rs (target/debug/build/yarm/6980b0efb089e097/out/riscv64_regular_smoke_scope-6980b0efb089e097)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/riscv64_smp_topology_scope.rs (target/debug/build/yarm/2742a9528da5dc55/out/riscv64_smp_topology_scope-2742a9528da5dc55)
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/riscv64_timer_admission_scope.rs (target/debug/build/yarm/25e4218a03f541ea/out/riscv64_timer_admission_scope-25e4218a03f541ea)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/riscv64_timer_plic_scope.rs (target/debug/build/yarm/4780d2a4684e8c2a/out/riscv64_timer_plic_scope-4780d2a4684e8c2a)
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/riscv64_uart_irq_witness_scope.rs (target/debug/build/yarm/ea09b228f89c8a01/out/riscv64_uart_irq_witness_scope-ea09b228f89c8a01)
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/riscv_core_smoke_capacity_rejection.rs (target/debug/build/yarm/516724574bd3adf8/out/riscv_core_smoke_capacity_rejection-516724574bd3adf8)
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+     Running tests/riscv_split_census.rs (target/debug/build/yarm/efa27065e8781464/out/riscv_split_census-efa27065e8781464)
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.76s
+     Running tests/rpi5_stage1_scope.rs (target/debug/build/yarm/c2c44138a121669a/out/rpi5_stage1_scope-c2c44138a121669a)
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/sched_lock1_grader_cli.rs (target/debug/build/yarm/fd6be003723999a1/out/sched_lock1_grader_cli-fd6be003723999a1)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.32s
+     Running tests/scheduling_contract.rs (target/debug/build/yarm/d41c08e561276946/out/scheduling_contract-d41c08e561276946)
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/server_dies_runner_scope.rs (target/debug/build/yarm/82385c14daba6b8c/out/server_dies_runner_scope-82385c14daba6b8c)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/server_reply_settlement_scope.rs (target/debug/build/yarm/e8e7b36621e04a3d/out/server_reply_settlement_scope-e8e7b36621e04a3d)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests/service_fault_injection.rs (target/debug/build/yarm/4dd8a738b17457b6/out/service_fault_injection-4dd8a738b17457b6)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/smp3_evidence_differential.rs (target/debug/build/yarm/da1bd6a7eb75c7fc/out/smp3_evidence_differential-da1bd6a7eb75c7fc)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.16s
+     Running tests/vfs_perf_scope.rs (target/debug/build/yarm/098256f354fbbc6f/out/vfs_perf_scope-098256f354fbbc6f)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.19s
+     Running tests/vs1_console_quiet_scope.rs (target/debug/build/yarm/1a3b49eda808a85c/out/vs1_console_quiet_scope-1a3b49eda808a85c)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+     Running tests/x86_64_ap_env_scope.rs (target/debug/build/yarm/1f0fa0cd905202ea/out/x86_64_ap_env_scope-1f0fa0cd905202ea)
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/x86_64_ap_percpu_scope.rs (target/debug/build/yarm/a9c1d5c0f6757c3f/out/x86_64_ap_percpu_scope-a9c1d5c0f6757c3f)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/x86_64_uart_irq_witness_scope.rs (target/debug/build/yarm/fb74431226969187/out/x86_64_uart_irq_witness_scope-fb74431226969187)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

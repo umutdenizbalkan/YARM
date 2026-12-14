@@ -1,0 +1,39 @@
+VFS-RING1 RECOVERY — pre-qual-4h DISPOSITION: C1–C6 PASS; the added "intended rule only" control
+criterion is NOT MET AS WRITTEN for 5 of 7 controls (each also fails FORK/EXIT). Commit eighteen
+NOT made; held for the user's decision.
+Recorded 2026-12-14. Predeclaration: PREDECLARED.txt (a2b34c6). pre-qual-4g's FAILED verdict stands.
+
+Inputs (outputs/inputs.sha256): smoke 051ab0e1…, obligations fd03ac18…, census test 85eea8d2…,
+fixture ad26b1bd… (the same fixture as pre-qual-4g). The only change from pre-qual-4g is the
+census test's NR 16 locator (exact nr=16 dispatch by T, asserted unique).
+
+C1 PASS, fresh: the four outputs are byte-identical to pre-qual-4g's (settle: 0 / 0, result=ok
+   settle_thread=10015 settle_witness=1; ordinary: FORK/EXIT only, qual-3r's failure reproduced).
+C2 PASS, fresh: cases=138. C5 PASS, fresh (all five grader self-tests, bash -n, fmt).
+C6 PASS, fresh: one caller of `perf`.
+C3 PASS, fresh: cargo test --test riscv_split_census: 33 passed, 0 failed, including
+   ring_settle_the_witness_image_owes_its_settle_thread_exit and ring_settle_each_wrong_settle_exit_fails.
+C4 PASS, fresh: cargo test --no-fail-fast --test '*': 45 targets, 444 passed, 0 failed.
+
+Added criterion (each control fails ONLY its intended rule, besides the census aggregate line),
+graded with the settle binding by outputs/controls.py + pre-qual-4g's c1-grade.sh
+(outputs/controls/, outputs/controls-summary.txt). Every control clears registration
+(failures 0) and fails the census with exactly one census failure (the obligation):
+  control                         SETTLE_EXIT  FORK/EXIT  (NR 16 set seen by FORK/EXIT)
+  1 missing settle NR 16          fail         fail       10016,10017,10018 (T's exit gone)
+  2 duplicate settle NR 16        fail         fail       10015 twice
+  3 right total, wrong TID        fail         fail       10099 owed by no one
+  4 exit claim code=1             fail         pass
+  5 no exit claim                 fail         pass
+  6 no VR1_SETTLE_PAIR_SECOND     fail         fail       10015 owed by no one (no thread named)
+  7 spawned=0                     fail         fail       10015 owed by no one (no thread named)
+  8 settle fixture, ordinary bind  —           fail       (the intended rule: FORK/EXIT)
+  9 ordinary fixture, settle bind fail         pass
+Controls 4, 5, 8 and 9 meet the criterion as written. Controls 1, 2, 3, 6 and 7 also fail
+FORK/EXIT. That is the existing NR 16 total (exited clients + fork child + the named settle
+thread), which the user required to stay independently checked; each of those five controls
+changes the NR 16 set or leaves an exit with no owner, so the total cannot match. Meeting the
+criterion as written would mean taking the settle thread's dispatches out of FORK/EXIT's total,
+which would weaken that independent check. The criterion was the predeclaration's own addition
+(the user's requirement is "clear CORE and fail its intended rule"), but it was declared, so it
+is reported as not met rather than reinterpreted after the fact.

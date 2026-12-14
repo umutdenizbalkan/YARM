@@ -1,0 +1,14 @@
+RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases=138
+pm-late-reply self-test ok
+scripts/lib/pm-late-reply.py rc=0
+grade-vfs-perf self-test ok (171 cases)
+scripts/grade-vfs-perf.py rc=0
+VFS_FD_WITNESS_GRADER_SELF_TEST result=ok
+scripts/grade-vfs-fd-witness.py rc=0
+[self-test] ok
+scripts/grade-vfs-lifetime-witness.py rc=0
+[self-test] ok
+scripts/grade-storage-transport-witness.py rc=0
+bash -n rc=0
+fmt rc=0
+./scripts/qemu-riscv64-core-smoke.sh:1172:  rv_perf_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" perf "$LOGFILE" \
