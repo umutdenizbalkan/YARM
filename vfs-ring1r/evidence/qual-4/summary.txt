@@ -83,3 +83,6 @@ H5_test_vfs_perf_scope rc=0 secs=7 free=22G
 preserve after: H5_test_vfs_perf_scope rc=0 pushed=1 head=53f264e
 === H5_test_console_quiet_scope [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vs1_console_quiet_scope (start 10:49:41)
 H5_test_console_quiet_scope rc=0 secs=1 free=22G
+preserve after: H5_test_console_quiet_scope rc=0 pushed=1 head=58780e4
+=== H5_test_riscv_census [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test riscv_split_census (start 10:49:44)
+H5_test_riscv_census rc=0 secs=8 free=22G
