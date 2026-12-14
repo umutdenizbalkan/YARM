@@ -1,0 +1,10 @@
+PASS 1-missing: census=1 registration=0 rules=['AGGREGATE', 'FORK/EXIT', 'SETTLE_EXIT']
+PASS 2-duplicate: census=1 registration=0 rules=['AGGREGATE', 'FORK/EXIT', 'SETTLE_EXIT']
+PASS 3-wrong-tid: census=1 registration=0 rules=['AGGREGATE', 'FORK/EXIT', 'SETTLE_EXIT']
+PASS 4-code: census=1 registration=0 rules=['AGGREGATE', 'SETTLE_EXIT']
+PASS 5-unclaimed: census=1 registration=0 rules=['AGGREGATE', 'SETTLE_EXIT']
+PASS 6-unnamed: census=1 registration=0 rules=['AGGREGATE', 'FORK/EXIT', 'SETTLE_EXIT']
+PASS 7-unspawned: census=1 registration=0 rules=['AGGREGATE', 'FORK/EXIT', 'SETTLE_EXIT']
+PASS 8-settle-as-ordinary: census=1 registration=0 rules=['AGGREGATE', 'FORK/EXIT']
+PASS 9-ordinary-as-settle: census=1 registration=0 rules=['AGGREGATE', 'SETTLE_EXIT']
+C7 result=ok failing=0

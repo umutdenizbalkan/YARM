@@ -1,0 +1,27 @@
+VFS-RING1 RECOVERY — pre-qual-4i DISPOSITION: PASSED (every predeclared check). Commit eighteen made.
+Recorded 2026-12-14. Predeclaration: PREDECLARED.txt (c7045e3). pre-qual-4g (FAILED) and
+pre-qual-4h (criterion not met as written) stand.
+
+Commit eighteen: 6f9cbf961047337efd83b2592ff2c86a398e0153 on wip/vfs-ring1r (parent e8b3499),
+fast-forwarded and pushed. Its five files carry exactly the checked hashes (outputs/inputs.sha256):
+doc ab3f63de…, smoke 051ab0e1…, obligations fd03ac18…, census test 85eea8d2…, fixture ad26b1bd….
+
+C1 PASS: four outputs byte-identical to pre-qual-4h's (settle binding: census 0, registration 0,
+   result=ok settle_thread=10015 settle_witness=1, full log and extract alike; ordinary binding:
+   FORK/EXIT only, qual-3r's failure reproduced on both).
+C2 PASS: obligations self-test cases=138.
+C3 PASS: cargo test --test riscv_split_census: 33 passed, 0 failed.
+C4 PASS: cargo test --no-fail-fast --test '*': 45 targets, 444 passed, 0 failed.
+C5 PASS: pm-late-reply, grade-vfs-perf (171), grade-vfs-fd-witness, grade-vfs-lifetime-witness,
+   grade-storage-transport-witness self-tests; bash -n; cargo fmt --check.
+C6 PASS: the RISC-V core smoke is the only caller of `perf`.
+C7 PASS (outputs/c7_eval.py, outputs/c7.txt): every control clears registration and has exactly
+   one census failure;
+   - 1 missing, 2 duplicate, 3 wrong TID, 6 no record, 7 spawned=0: fail SETTLE_EXIT and FORK/EXIT;
+   - 4 code=1, 5 no claim, 9 ordinary fixture as settle: fail SETTLE_EXIT, not FORK/EXIT;
+   - 8 settle fixture as ordinary: fails FORK/EXIT.
+   Nothing else fails except the census aggregate line.
+
+This completes the host-side preconditions for predeclaring qual-4 on the combined candidate
+(6f9cbf9). qual-3r's failed T_settle verdict stands; the repair is qualified only by that fresh run.
+Dev stays at ecdc4ed9 (verified on the remote at this push).
