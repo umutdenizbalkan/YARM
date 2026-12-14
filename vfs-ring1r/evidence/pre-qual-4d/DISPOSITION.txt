@@ -1,0 +1,54 @@
+VFS-RING1 RECOVERY — pre-qual-4d DISPOSITION (diagnostic run, not a qualification step)
+
+Commit 1d63d44bd1126e81fa0ff57543dc7437943d9328 (5573088 + the witness-only fine-trace window and
+slab page trace). Clean worktree, porcelain=0. One boot: sync-settle_strict_smp2_x86_64, started
+07:56:14Z, PANIC seen 08:11:48Z, QEMU stopped 60 s later, rc=1 secs=1015, done 08:13:09Z. All
+NR6_SETTLE_HEAP_POOL and NR6_SETTLE_HEAP_LARGE lines are in HEAP-READINGS.txt (boot.log lines).
+
+Same failure as pre-qual-4a/4b/4c: `reason=budget pages=22 heap_held=239 heap_budget=256`, the
+81920-byte request refused, PANIC. heap_held matches pre-qual-4c at every marker.
+
+Readings, in the predeclared order:
+
+1-2. Each split revoke window, paired by phys (open -> close):
+   pid 10013 (second's process), line 64411:  165 -> 176. Kept: 4096 + 8192 + 8192 bytes
+     (3 + 4 + 4 = 11 frames). Freed in the window: the 3120-byte vector (2 frames). Slab: one
+     2048-class page taken, one returned (net 0). Sum 11 = the change. Named.
+   pid 10012 (first's process), line 125667: 176 -> 187. Same three sizes kept, net slab 0.
+     Named.
+   pid 1 (init), line 125718:                187 -> 198. Same three sizes kept, net slab 0.
+     Named.
+   pid 10010 (benchmark client), line 833501: 218 -> 229. Same three sizes kept (2208- and
+     3680-byte vectors freed). Named.
+   pid 10013 again, line 833548:             229 -> 229. Nothing kept (its cache already
+     existed).
+   The kept allocations are each capability space's cached revoke scratch
+   (capabilities.rs RevokeScratch, built by revoke_reporting on a space's first revoke and kept
+   in revoke_scratch_cache): child_heads and next_sibling (512 x Option<usize> = 8192 bytes
+   each), stack (512 x usize = 4096 bytes), and marked (512 bytes, slab). The cache is designed
+   to stay resident; capabilities.rs and orchestrator_state.rs already document it as heap
+   headroom a later spawn needs (Stage 181C, drop_revoke_scratch_cache).
+
+3. Later frees of the kept allocations: none in the boot. The three processes whose caches the
+   handshake built (10013, 10012, init) were still alive at the panic: only the settle thread
+   10015 exited (EXIT_TASK_CLAIM_RETIRED pid=10013 code=0); 10012 and 10013 are the benchmark's
+   clients and ran on (VS1_ABANDON_DONE lines). So this is not a leak: it is per-space cached
+   state of live processes.
+
+4. All boot: 8 slab pages taken (2048: 4, 1024: 1, 512: 1, 256: 1, 128: 1), 3 returned (2048).
+   Slab share of heap_held at the end: net +5 pages over the boot's traced takes. The panic
+   arithmetic adds up: 165 at PAIR_BEGIN + 33 (three revoke caches built by the handshake's
+   releases) + 30 (three spawns' 32768-byte blocks, at 824279, 825749, 836431) + 11 (10010's
+   cache) = 239. The failing request is the transient 81920-byte relinquish allocation; the
+   same request succeeded at 836303 and 836338 with heap_held reaching 251, then failed at
+   836964 after the direct witness client's spawn took 10 more frames.
+   Without the handshake's releases, 10013's cache would instead be built at its later revoke
+   (833548): 239 - 33 + 11 = 217 held at that point, 239 at the transient peak, 17 frames under
+   the budget.
+
+Witness readings (recorded, not a verdict): PAIRED attempt=1 first=10012 cpu 0, second=10015
+cpu 1; released found=receiver_not_claimable result=matched. Handshake: second offers=63 acks=63
+timeouts=0; first offers=64 acks=63 timeouts=0. Grade: CORE, SEAL, DIRECT fail (the panic).
+
+Discipline: while the boot ran, the host did only log and source reading and text editing.
+Nothing is rerun in place.
