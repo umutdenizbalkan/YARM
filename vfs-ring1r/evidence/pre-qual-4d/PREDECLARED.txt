@@ -1,0 +1,30 @@
+VFS-RING1 RECOVERY — pre-qual-4d PREDECLARATION (diagnostic run, not a qualification step)
+Written 2026-12-14, before the boot runs, at the user's direction ("Go ahead with the measuring
+boot; predeclare it first") after pre-qual-4c found each split NR 4 release keeping 11 heap
+frames in allocations under 8 frames.
+
+Commit: 1d63d44bd1126e81fa0ff57543dc7437943d9328 = 5573088 + the witness-only fine-trace window
+and slab page trace. Built and run from a clean worktree detached at that commit.
+
+One boot: sync-settle_strict_smp2_x86_64, the same command as pre-qual-4b/4c
+  QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-settle
+  If the kernel logs a PANIC line, the runner stops QEMU 60 s later.
+
+What it reads (readings; no qualification verdict):
+  1. For each split revoke (site=split_revoke_snapshot opens a window; the next marker reading
+     closes it): heap_held at open and close; every NR6_SETTLE_HEAP_LARGE line inside, paired by
+     phys; the allocations left unpaired at close, with size and bytes; and the slab pages taken
+     (slab_take result=ok) and returned (slab_free) inside, by class.
+  2. Whether unpaired window allocations plus slab pages taken minus returned equal the window's
+     heap_held change. Equal: the frames are named. Not equal: the difference is reported as
+     unexplained.
+  3. For each allocation left unpaired at close: whether a later free of the same phys appears
+     anywhere in the boot (frees outside a window are logged only for 8+ frames, so a small one
+     freed later is reported as not observed, not as leaked).
+  4. All boot: slab pages taken and returned per class, and the slab share of heap_held at the
+     end. As before: the refusal line if any, heap_held at each marker compared with
+     pre-qual-4c, and the witness's own result (pairing, release, SETTLE), recorded as readings.
+
+The repair is chosen after these readings and reported to the user. A production change needs the
+user's approval. Nothing is rerun in place. While the boot runs, nothing else runs on the host
+except log reading, source reading and text editing. Dev stays at ecdc4ed9.
