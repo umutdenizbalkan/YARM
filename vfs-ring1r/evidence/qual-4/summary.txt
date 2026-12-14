@@ -425,3 +425,6 @@ V_N_nc-sync-settle-refuse_riscv64 rc=1 secs=3 free=20G
 preserve after: V_N_nc-sync-settle-refuse_riscv64 rc=1 pushed=1 head=fd63b46
 === V_N_nc-sync-settle-unrelated_riscv64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-unrelated_riscv64 control-alone:SETTLE (start 21:17:25)
 V_N_nc-sync-settle-unrelated_riscv64 rc=0 secs=4 free=20G
+preserve after: V_N_nc-sync-settle-unrelated_riscv64 rc=0 pushed=1 head=e35ccaa
+=== D_settle_abandon_riscv64 [6f9cbf961047 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/settle_abandon_check.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/T_settle_riscv64 /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-refuse_riscv64 (start 21:17:31)
+D_settle_abandon_riscv64 rc=0 secs=5 free=20G
