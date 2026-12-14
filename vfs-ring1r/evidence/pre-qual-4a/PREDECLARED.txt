@@ -1,0 +1,36 @@
+VFS-RING1 RECOVERY — pre-qual-4a PREDECLARATION (development run, not a qualification step)
+Written 2026-12-14, before either boot runs.
+
+Commit: fd4a8a8308cedbe9c67a61859e47d894d756ae23 (wip/vfs-ring1r, commit sixteen: the witness's
+two callers coordinate through a shared page). Built and run from a clean worktree detached
+at that commit ($SP/vr1r-q). Ports: x86_64 only, where qual-3 never paired.
+
+Boots, in order, one at a time:
+  1. sync-settle_strict_smp2_x86_64
+     QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-settle
+  2. nc-sync-settle-unrelated_strict_smp2_x86_64
+     QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=7200 scripts/qemu-vfs-perf-smoke.sh x86_64 2 nc-sync-settle-unrelated
+
+Verdicts (the qual-3 verdicts for these steps, graders unchanged since f13cc7d):
+  1. VFS_PERF_SMOKE result=ok. SETTLE requires the probe's one matched operation:
+     - the pairing in the direct lane, with the first on CPU 0 and the second last seen on CPU 1 at
+       the same VFS endpoint;
+     - one hold at a genuine receive claim, released result=matched by the second's own production
+       IPCCALL_QUEUED_SPLIT_SETTLED found=receiver_not_claimable outcome=enqueued for the identified
+       call;
+     - both calls' records completed exactly once;
+     - both callers' counts complete (256 and 64);
+     - no refusal.
+     The handshake's lines are readings only: they coordinate the attempt and decide nothing. A boot
+     that never pairs, times out, exhausts its attempts or cuts a witness line FAILS.
+  2. rc=0 by detection. The boot must clear CORE and fail SETTLE alone, on the control's signature:
+     - the same paired, held operation;
+     - exactly one unrelated settlement on the paired endpoint, logged hold=armed;
+     - the hold ending result=timeout found=none at its bound.
+     Any other failure is control_not_run, which FAILS.
+
+Readings recorded: the handshake lines (VR1_SETTLE_HANDSHAKE_SHARE, _MAP and the two tallies), the
+probe's waits and attempts, the spins, and both records.
+Both boots passing is the precondition for predeclaring qual-4. They are not qualification
+verdicts. Nothing is rerun in place.
+While a boot runs, nothing else runs on the host except log reading and text editing.
