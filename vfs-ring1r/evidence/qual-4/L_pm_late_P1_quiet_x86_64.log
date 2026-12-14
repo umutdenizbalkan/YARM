@@ -1,0 +1,6 @@
+pm-late-reply self-test ok
+  evidence line 190: STARTUP_QUERY_RECORD_TRACKED caller_tid=2 record_index=1 record_generation=1
+  evidence line 215: STARTUP_QUERY_TERMINAL record_index=1 record_generation=1 claimant=Reply phase=claim result=won
+  evidence line 216: STARTUP_QUERY_TERMINAL record_index=1 record_generation=1 claimant=Reply phase=commit result=ok
+  brackets: first VP1_PHASE_BEGIN line 884, last VP1_PHASE_END line 5223; evidence lines inside them: 0; console lines inside phase brackets: 3552
+/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_x86_64.pml.tmp: unexercised (no PM refusal: late-reply path unexercised) tracked=1/1 caller=2 terminal=Reply lost_claims=0 mode=quiet

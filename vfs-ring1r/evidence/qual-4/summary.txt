@@ -215,3 +215,6 @@ V_N_nc-ring-bell-per-op_x86_64 rc=0 secs=0 free=22G
 preserve after: V_N_nc-ring-bell-per-op_x86_64 rc=0 pushed=1 head=60e1bd3
 === P1_quiet_strict_smp2_x86_64 [6f9cbf961047 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-quiet (start 11:19:47)
 P1_quiet_strict_smp2_x86_64 rc=0 secs=152 free=22G
+preserve after: P1_quiet_strict_smp2_x86_64 rc=0 pushed=1 head=26ecd06
+=== L_pm_late_P1_quiet_x86_64 [6f9cbf961047 porcelain=0]: bash -c f=$(ls /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_x86_64/boot.log* | head -1); zcat -f $f > /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_x86_64.pml.tmp; python3 -I scripts/lib/pm-late-reply.py --self-test /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_x86_64.pml.tmp; r=$?; rm -f /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/P1_quiet_x86_64.pml.tmp; exit $r (start 11:22:21)
+L_pm_late_P1_quiet_x86_64 rc=0 secs=0 free=22G
