@@ -1,0 +1,5 @@
+200e29a844658cb792de751a5888331795fe8f46364159eace2314851f4e636a  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/W_fd_riscv64/boot.log
+fe381167fa60031bd30571ec10e8dda90a46df3b4e4268468abec2aeda6a4b2a  build-riscv64/yarm-riscv64.bin
+ea4b380e8657fc017dd4fedcbe71ce305f5da35eb7f8dfc03e7c0f20341f96fb  build-riscv64/initramfs-core.cpio
+b8e0c8362160efc898ca24f9416e52aa6916af615c59493f6efbc1a55daa3bdd  build-riscv64/rootfs/init
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
