@@ -1,0 +1,8 @@
+lane1_tid=10008 home_cpu=1 first_dispatch_line=8083 recv_cpu0=0 recv_cpu1=2632
+0
+      3 ENDPOINT_WAKE_LEFT_TO_CLAIMANT
+      9 IPCCALL_DIRECT_RECEIVE_CLAIM_LOST
+      7 IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering
+      2 IPC_SEND_SPLIT_CLAIM_LOST
+     60 NR6_SETTLE_WITNESS_HOLD kind=blocked receiver=10002 result=caught
+      4 NR6_SETTLE_WITNESS_HOLD kind=blocked receiver=10006 result=caught
