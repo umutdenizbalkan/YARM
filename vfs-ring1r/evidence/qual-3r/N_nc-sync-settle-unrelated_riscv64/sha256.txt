@@ -1,0 +1,3 @@
+27d9113d93dcf11598ea9b6ca69dee2c448c3c35f02d083abc34f816f1404b8c  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-3r/N_nc-sync-settle-unrelated_riscv64/boot.log
+ff123c7bb71fa4061195656ef81e453041ab03df731399ffea659b005819e074  build-riscv64/yarm-riscv64.bin
+6181931c1a9353baed92f8e55c76729c222ecf8071176c612017cf74f8fc7bcf  build-riscv64/initramfs-core.cpio
