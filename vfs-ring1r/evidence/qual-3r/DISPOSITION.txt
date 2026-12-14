@@ -1,0 +1,53 @@
+VFS-RING1 RECOVERY — qual-3r DISPOSITION (candidate C3 = f13cc7d, riscv64 only)
+Run: scripts/vr1r_qual3.sh RUN=qual-3r ARCHS=riscv64 FROM=B_core with SELECT.txt (12 steps), as
+predeclared in predeclared-qual-3r-2026-12-13.txt. Started 2026-12-13T23:06:17Z, done
+2026-12-14T05:47:20Z. It gives fresh verdicts for the riscv64 steps that qual-3 had left INCOMPLETE
+when the container was reclaimed.
+
+VERDICT: qual-3r FAILED. qual-3 stays FAILED. Dev stays at ecdc4ed9.
+
+Step verdicts (each preserved by the runner as it finished)
+  P2_verbose_strict_smp2_riscv64                 rc=0  PASS  (6189 s) VFS_PERF_SMOKE profile=sync-verbose
+                                                       result=ok; three-client counts as graded;
+                                                       pm_late_reply record=0/1 supervisor=2 pm=3 (the verbose
+                                                       PM_LATE chain, accepted)
+  T_settle_strict_smp2_riscv64                   rc=1  FAIL  (4222 s) CORE (riscv64 NR 16 obligation gap) +
+                                                       SETTLE (never paired); see T_settle-DISPOSITION.txt
+  N_nc-sync-settle-refuse_strict_smp2_riscv64    rc=0  PASS by detection (control_detected=1 rule=SETTLE,
+                                                       failures=3); the boot never paired (second_busy 28,
+                                                       receiver_busy 4), so the held path was not exercised
+  N_nc-sync-settle-unrelated_strict_smp2_riscv64 rc=1  FAIL  control_not_run=1: CORE (the same NR 16 gap) and
+                                                       never paired (second_busy 29, receiver_busy 3)
+  D_settle_abandon_riscv64                       rc=1  FAIL  inherited: "2 failure(s) outside the abandon witness,
+                                                       first: [fail] CORE: core smoke rc=1"
+  L_P2_verbose_riscv64                           rc=0  reading (lane1 home_cpu=0, recv_cpu0=6956 recv_cpu1=0)
+  L_T_settle_riscv64                             rc=0  reading: 64 settled found=receiver_blocked, ONE settled
+                                                       found=receiver_not_claimable outcome=enqueued (natural,
+                                                       outside any probe hold: the probe never paired)
+  L_N_nc-sync-settle-refuse_riscv64              rc=0  reading
+  W_st1_strict_smp2_riscv64                      rc=0  PASS  STORAGE_TRANSPORT_GRADE result=ok failures=0
+  W_life_strict_smp2_riscv64                     rc=0  PASS  VFS_LIFETIME_WITNESS_SEAL result=ok; pm_late_reply
+                                                       record=0/1 supervisor=2 pm=3 (accepted)
+  W_fd_strict_smp2_riscv64                       rc=0  PASS  VFS_FD_WITNESS_SEAL wide=1 result=ok fails=0;
+                                                       pm_late_reply record=0/1 supervisor=2 pm=3 (accepted)
+  W_1b_strict_smp2_riscv64                       rc=0  PASS  VFS_MOUNT_WITNESS_SEAL profile=wide result=ok
+
+The predeclared fresh strict riscv64 sync-verbose (P2_verbose) and fd (W_fd) verdicts PASS. The
+required riscv64 settle witness (T_settle) and its unrelated-settlement control FAIL. qual-3's
+riscv64 P1_quiet failure (PM_LATE, the quiet console suppresses the kernel's chain links) is not
+re-run here and stands.
+
+Repairs that follow (separate commits on wip/vfs-ring1r, qualified only by a fresh run)
+  16  the witness's two callers coordinate through a shared page (x86_64 / riscv64 never paired);
+  17  the supervisor's startup query keeps its kernel evidence on the quiet console (P1_quiet);
+  18  the riscv64 perf obligations owe the settle thread exactly one NR 16 (this run's CORE).
+
+Host discipline during the run (recorded, not a verdict change)
+  While W_fd_strict_smp2_riscv64 ran (04:43-05:18Z), two things other than log reading and text
+  editing ran on the host:
+  - the PM late-reply library's self-test (pure Python, about one second of CPU);
+  - a recursive `find` over the scratchpad (about 2 minutes of file-system I/O). I stopped it when I
+    noticed it.
+  W_fd is a functional witness: its verdict depends on the witness's own counts, not on timing, and
+  it passed. Nothing else ran beside any other step. No benchmark step (P2_verbose, T_settle and its
+  controls) overlapped either event.

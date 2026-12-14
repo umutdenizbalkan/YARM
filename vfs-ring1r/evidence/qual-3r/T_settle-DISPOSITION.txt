@@ -1,0 +1,48 @@
+qual-3r step T_settle_strict_smp2_riscv64: FAILED (rc=1, 4222 s), candidate f13cc7d
+=================================================================================
+
+Verdict (grade-perf.txt): two failures.
+  [fail] CORE: core smoke rc=1
+  [fail] SETTLE: probe: expected one paired/held/released operation, got 0/0/0 after 0 logged
+         unpaired attempts; first-role calls that could not pair: {'receiver_busy': 2, 'second_busy': 30}
+
+1. SETTLE: the probe never paired. This is the cause of the x86_64 failure in qual-3.
+   - VR1_SETTLE_PAIR_FIRST tid=10012 requests=256 ok=256 bad=0 errs=0
+   - VR1_SETTLE_PAIR_SECOND thread=10015 requests=64 ok=64 bad=0 errs=0
+   - 32 waits. At every one, the second (10015) was blocked in recv on endpoint 32, awaiting its own
+     reply. This comes from classifying its last logged state before each wait line.
+   - VFS 10002 was dispatched only on CPU 0 (8917 dispatches), the first's CPU. The two clients
+     alternate through the one VFS endpoint, and the first re-enters NR 6 while the second's call is
+     in flight. The 40 ms runnable pause (commit 14) does not line up with the first's calls here.
+     It did on AArch64.
+   - Exactly once held: both callers' counts were complete, with no errors. The production
+     receiver_not_claimable path was not reached.
+
+2. CORE: a new checker gap that is specific to riscv64.
+   The riscv64 workload-obligation checker (scripts/riscv64-workload-obligations.py, vfs-perf-witness)
+   failed:
+     [fail] FORK/EXIT: NR 16 dispatches by ['10015', '10016', '10017', '10018'], expected exactly one
+            by each exited client ['10016', '10017', '10018'] and fork child []
+   10015 is the settle witness's second thread (VR1_SETTLE_PAIR_SECOND thread=10015 spawned=1). It
+   exits once, by design, after its 64 calls:
+     EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10015 asid=14 target=self result=ok
+   The checker predates the CPU-1 role thread (commits 11-14), so it does not know about that exit.
+   This boot is the first riscv64 boot of the thread witness: the pre-qual boots ran on AArch64 only.
+   The same gap will fail CORE in every riscv64 boot of the nr6-settle-witness image, including both
+   controls.
+
+Disposition:
+  - Both failures are witness or checker defects, not production failures. Nothing reached the
+    production settlement path, and nothing contradicts exactly-once completion.
+  - The required riscv64 T_settle verdict fails. qual-3 had already failed; this adds a third repair
+    item: the riscv64 obligation checker must account for one NR 16 by the witness's named second
+    thread.
+  - Nothing is rerun in place. Dev stays at ecdc4ed9.
+
+Related riscv64 controls in qual-3r:
+  - N_nc-sync-settle-refuse_strict_smp2_riscv64: rc=0, control_detected=1, rule=SETTLE, failures=3.
+    The detection includes "no settlement found=receiver_blocked". The boot also never paired
+    (second_busy 28, receiver_busy 4), so the held path was not exercised.
+  - N_nc-sync-settle-unrelated_strict_smp2_riscv64: rc=1, control_not_run=1. It failed CORE (the same
+    NR 16 checker gap) and never paired (second_busy 29, receiver_busy 3). The predeclared verdict
+    (rc=0 by detection) FAILS.
