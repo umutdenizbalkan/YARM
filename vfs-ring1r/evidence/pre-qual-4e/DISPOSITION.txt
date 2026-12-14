@@ -1,0 +1,40 @@
+VFS-RING1 RECOVERY — pre-qual-4e DISPOSITION (development run, not a qualification step)
+
+Commit 586e4bb06addd0c87f99caa1c46d60c8d2ba1b04 (commit sixteen + the three witness-only heap
+diagnostics + the repair: the handshake page is never released). Clean worktree, porcelain=0.
+Started 08:17:57Z, done 09:09:06Z. Both boots ran to their end; no PANIC.
+
+VERDICTS (as predeclared)
+  1. sync-settle_strict_smp2_x86_64: PASS. rc=0, secs=1297. VFS_PERF_SMOKE result=ok,
+     VFS_PERF_GRADE result=ok failures=0, core-smoke rc=0.
+     - paired lane=direct endpoint=10 first=10012 first_cpu=0 second=10015 second_cpu=1
+       second_endpoint=10 receiver=10002 attempt=1
+     - held at the genuine claim; released found=receiver_not_claimable result=matched;
+       release_detail record_index=2 record_generation=30 spins=20867 unrelated_seen=0
+     - VR1_SETTLE_PAIR_FIRST requests=256 ok=256 bad=0 errs=0 answered=1
+     - VR1_SETTLE_PAIR_SECOND thread=10015 spawned=1 requests=64 ok=64 bad=0 errs=0 answered=1
+  2. nc-sync-settle-unrelated_strict_smp2_x86_64: PASS (detected). rc=0, secs=1767. Core-smoke
+     rc=0 (CORE cleared); VFS_PERF_GRADE failures=1, SETTLE alone; VFS_PERF_SMOKE result=ok
+     control_detected=1 rule=SETTLE. Signature:
+     - the same pairing (attempt=1) and hold;
+     - phase=unrelated endpoint=10 tid=10012 found=receiver_not_claimable n=1 hold=armed;
+     - released found=none result=timeout; release_detail spins=400000000 unrelated_seen=1
+       unrelated_tid=10012 unrelated_endpoint=10.
+
+READINGS
+  Handshake (both boots): SHARE result=ok va=0x32000000 len=4096; MAP result=ok va=0x39000000
+  strays=0 for 10013 and 10012; second offers=63 acks=63 timeouts=0 withdrawn=0; first offers=64
+  acks=63 timeouts=0 withdrawn=0.
+  Heap (both boots): heap_held 165 from VR1_SETTLE_PAIR_BEGIN through VR1_SETTLE_PAIR_SECOND,
+  unchanged by the witness; no split revoke window opened during the witness (the first, pid
+  10010, opens after it at heap_held=185). Peak heap_held + 22 at any 81920-byte request: 239,
+  margin 17 frames under the 256 budget, as pre-qual-4d's arithmetic predicted.
+
+Evidence: each boot's boot.log, boot.norm.log, build.log and core-smoke.log (gz), grade, samples,
+binding and hashes. smoke.log, the bash xtrace of the smoke scripts (3.98 GB on the witness
+boot), is not committed; smoke-log-NOTE.txt records its size, sha256 and last 40 lines (as
+pre-qual-3f also omitted it).
+
+Both boots passing meets the precondition for predeclaring qual-4. Not qualification verdicts.
+Discipline: while the boots ran, the host did only log and source reading and text editing.
+Dev stays at ecdc4ed9.

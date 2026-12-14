@@ -1,0 +1,6 @@
+pre-qual-4e start 2026-12-14T08:17:57Z C=586e4bb06addd0c87f99caa1c46d60c8d2ba1b04 porcelain=0
+=== sync-settle_strict_smp2_x86_64 (start 08:17:57)
+sync-settle_strict_smp2_x86_64 rc=0 secs=1297
+=== nc-sync-settle-unrelated_strict_smp2_x86_64 (start 08:39:36)
+nc-sync-settle-unrelated_strict_smp2_x86_64 rc=0 secs=1767
+pre-qual-4e done 2026-12-14T09:09:06Z
