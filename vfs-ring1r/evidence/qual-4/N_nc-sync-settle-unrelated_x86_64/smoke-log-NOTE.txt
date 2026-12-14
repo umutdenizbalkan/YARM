@@ -1,0 +1,44 @@
+xtrace not kept (qual-4 runner change 2): /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-unrelated_x86_64/smoke.log
+bytes 3978730330
+sha256 ca6636bc2fd220ed3ae0b87264569ab572564d49cc5126fe208bca18fa2d7745
+--- last 40 lines ---
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+
+SCHED_ENTER_IDLE_HLT cpu=1
+
+qemu-system-x86_64: terminating on signal 15 from pid 4591 (timeout)'
++++ scripts/qemu-x86_64-core-smoke.sh:2515: true
+++ scripts/qemu-x86_64-core-smoke.sh:2515: n=
+++ scripts/qemu-x86_64-core-smoke.sh:2516: printf %s 0
++ scripts/qemu-x86_64-core-smoke.sh:2557: n=0
++ scripts/qemu-x86_64-core-smoke.sh:2558: [[ 0 != \0 ]]
++ scripts/qemu-x86_64-core-smoke.sh:2562: echo '[ok] U9-RX4: no fail-closed settlement on the blocking route'
++ scripts/qemu-x86_64-core-smoke.sh:2740: [[ 0 -eq 1 ]]
++ scripts/qemu-x86_64-core-smoke.sh:2744: echo '[ok] U9-RX4: x86_64 queued-plain reply-cap + framing witness chain complete'
++ scripts/qemu-x86_64-core-smoke.sh:2754: [[ 0 != \1 ]]
++ scripts/qemu-x86_64-core-smoke.sh:2755: echo '[info] U9-PF1-TERM: not armed (set TERMINAL_FAULT_ORACLE=1) -- the x86_64 terminal-fault witness runs in its own cell'
++ scripts/qemu-x86_64-core-smoke.sh:2933: [[ 0 == \1 ]]
++ scripts/qemu-x86_64-core-smoke.sh:3016: [[ 0 == \1 ]]
+++ scripts/qemu-x86_64-core-smoke.sh:3066: rg -a -c -F TRAP_UNOWNED /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-unrelated_x86_64/boot.log
+++ scripts/qemu-x86_64-core-smoke.sh:3066: echo 0
++ scripts/qemu-x86_64-core-smoke.sh:3066: terminal_entries=0
++ scripts/qemu-x86_64-core-smoke.sh:3067: terminal_entries=0
++ scripts/qemu-x86_64-core-smoke.sh:3068: ((  terminal_entries > 0  ))
++ scripts/qemu-x86_64-core-smoke.sh:3074: echo '[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled'
++ scripts/qemu-x86_64-core-smoke.sh:3075: TERMINAL_ACQUISITION_FAIL=0
++ scripts/qemu-x86_64-core-smoke.sh:3078: [[ 0 == \1 ]]
++ scripts/qemu-x86_64-core-smoke.sh:3083: log_has_pattern YARM_BOOT_OK
++ scripts/qemu-x86_64-core-smoke.sh:438: local pattern=YARM_BOOT_OK
++ scripts/qemu-x86_64-core-smoke.sh:439: [[ -f /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-unrelated_x86_64/boot.log ]]
++ scripts/qemu-x86_64-core-smoke.sh:440: tr '\r' '\n'
++ scripts/qemu-x86_64-core-smoke.sh:440: rg -a -n YARM_BOOT_OK
++ scripts/qemu-x86_64-core-smoke.sh:3084: echo '[ok] x86_64 boot markers detected'
++ scripts/qemu-x86_64-core-smoke.sh:3085: exit 0
