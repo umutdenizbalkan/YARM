@@ -1,0 +1,4 @@
+grade: VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose result=fail failures=16; failing rules ['BYTES', 'CORE', 'COUNTS', 'SEAL', 'SETTLE', 'VFS']
+[fail] CORE: verbose image, core-smoke.rc=1, grade CORE failure=True
+[fail] SETTLE_EXIT: the core smoke's obligations ['RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=317 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014'] do not owe and find thread 10015's exit
+QUAL4_STEP_VERDICT dir=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-4/N_nc-sync-settle-refuse_riscv64 mode=control:SETTLE result=fail
