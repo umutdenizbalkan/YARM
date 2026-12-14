@@ -146,3 +146,6 @@ H6_pm_late_self_test rc=0 secs=0 free=22G
 preserve after: H6_pm_late_self_test rc=0 pushed=1 head=b8df90e
 === G1_contract_gate [6f9cbf961047 porcelain=0]: bash scripts/check-current-contracts.sh (start 10:51:17)
 G1_contract_gate rc=0 secs=7 free=22G
+preserve after: G1_contract_gate rc=0 pushed=1 head=51dc91e
+=== G2_doc_enforcement_abi [6f9cbf961047 porcelain=0]: bash scripts/check-contract-doc-enforcement.sh (start 10:51:26)
+G2_doc_enforcement_abi rc=0 secs=1 free=22G
