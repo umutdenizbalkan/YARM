@@ -1,0 +1,44 @@
+VFS-RING1 RECOVERY — pre-qual-4f PREDECLARATION (development pre-check, not a qualification step)
+Written 2026-12-14, before the boot runs, at the user's direction ("Go ahead with commit 17;
+predeclare the P1_quiet check first"). qual-3's P1_quiet_strict_smp2_riscv64 FAILED verdict
+(PM_LATE, REFUSED) stands; this is a new run.
+
+Commit: e8b3499faeeee6835fa0034bab5273001a61ce5f (wip/vfs-ring1r) = 586e4bb + commit seventeen
+(the supervisor's startup query keeps its evidence on the quiet console). Built and run from a
+clean worktree detached at that commit. Before the boot: cargo fmt clean; hosted lib suite
+6860 passed / 0 failed run single-threaded (the default parallel run shows 44-46 failing tests
+on this commit and on 586e4bb without it, with different names each run: shared-state flakes,
+recorded, not this change's); integration tests 45 targets, 442 passed / 0 failed; every PM_LATE
+grader's self-test passes (pm-late-reply, vfs-fd-witness, vfs-lifetime-witness, vfs-perf 171
+cases, storage-transport-witness); kernel builds check on x86_64, aarch64 and riscv64.
+
+One boot (qual-3's command for this step):
+  P1_quiet_strict_smp2_riscv64
+  QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-quiet
+Then, on the saved boot.log (after the boot, nothing else running):
+  python3 scripts/lib/pm-late-reply.py --self-test <boot.log>
+
+Verdict:
+  PASS requires VFS_PERF_SMOKE result=ok (VFS_PERF_GRADE failures=0: PM_LATE and REFUSED pass with
+  every other rule), and the replay exiting 0. Then one of two labels:
+  - EXERCISED: the PM's late reply was refused pre-lock and PM_LATE accepted it with the kernel's
+    evidence: one well-formed STARTUP_QUERY_RECORD_TRACKED caller_tid=2 naming the chain's record
+    index and generation, and for that record exactly a Timeout claim won then its commit
+    (STARTUP_QUERY_TERMINAL), with zero copies, wakes and mutations on the refusal. The replay
+    must also fail each of its seven quiet-mode mutations (missing generation, malformed index,
+    wrong generation, no tracked line, a competing claim printed last, a duplicate commit
+    printed last, the claim without its generation).
+  - UNEXERCISED: no PM refusal in the boot. Reported as "late-reply path unexercised"; the
+    tracked record must still be coherent (each won claim ends in exactly one commit or release,
+    at most one commit, none refused). A PASS-UNEXERCISED boot does not show the repair working.
+  Anything else FAILS.
+
+Readings recorded: the tracked and terminal lines and the chain's lines with their line numbers;
+where they fall relative to the benchmark brackets (first VP1_PHASE_BEGIN, last VP1_PHASE_END),
+how many evidence lines fall inside, and the actual console line count inside the phase brackets
+(the replay's count), with the grade's lost_in_phases and console_lines/op; KCONSOLE_QUIET
+suppressed count.
+
+This pre-check passing is part of the precondition for predeclaring qual-4 (with commit
+eighteen's checks). Nothing is rerun in place. While the boot runs, nothing else runs on the
+host except log reading, source reading and text editing. Dev stays at ecdc4ed9.
