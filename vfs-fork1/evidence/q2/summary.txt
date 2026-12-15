@@ -83,3 +83,6 @@ H5_test_console_quiet_scope rc=0 secs=1 free=27G
 preserve after: H5_test_console_quiet_scope rc=0 pushed=1 head=e1c27cb
 === H6_ring_grader_self_test [0605e0cce514 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 13:03:10)
 H6_ring_grader_self_test rc=0 secs=1 free=27G
+preserve after: H6_ring_grader_self_test rc=0 pushed=1 head=2e02e56
+=== H6_perf_grader_self_test [0605e0cce514 porcelain=0]: python3 -I scripts/grade-vfs-perf.py --self-test (start 13:03:13)
+H6_perf_grader_self_test rc=0 secs=4 free=27G
