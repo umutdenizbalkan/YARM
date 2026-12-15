@@ -518,7 +518,8 @@ owner's exit (a new incarnation never matches; VFS's reclaim then ends the sessi
 reuse (a new generation) and the backend's replacement (another endpoint; slot generations start
 from the instance's epoch, `first_generation`). Threads of the owner share the session and its
 one cursor (one OFD); a fork child is another thread group and is refused (`NOT_OWNER`) — it opens
-its own session.
+its own session. Registered windows do not survive a fork in either process (§3.8, "Registered
+memory across fork"): the runtime refuses them, and memory mapped after the fork registers anew.
 
 **Inline I/O.** One frame: 128 payload bytes. `DIRECT_OP_READ`: a 24-byte `DirectIo` request, a
 completion of 24 bytes plus at most 104 data bytes. `DIRECT_OP_WRITE`: the 24-byte header plus at
@@ -647,7 +648,7 @@ earlier one where either writes the window is refused (`CONFLICT`).
 
 | event | the owner's later writes | another process's writes | the backend |
 |---|---|---|---|
-| fork | land in a private copy (copy-on-write in the parent too): never seen | the child's writes land in its own copy: never seen | keeps serving its mapping until destroy or session end; accepts nothing new |
+| fork | refused by the runtime (`Forked`); had they been made they would land in a private copy (copy-on-write in the parent too) and never be seen | the child's writes land in its own copy: never seen; its runtime refuses them too | keeps serving its mapping until destroy or session end; accepts nothing new |
 | close / reclaim / sweep | ignored: the ring is `DEAD`, never read again | — | wrote `DEAD` + finals, then released the control area |
 | destroy | ignored likewise | — | same, on the owner's authenticated RPC |
 | backend replacement | ignored: the old instance's mapping died with it | — | the new instance knows no ring of its predecessor (`STALE_RING`) |
@@ -656,10 +657,75 @@ Fork is the subtle one: every writable page is copy-on-write after fork in BOTH 
 (`cow_clone`), so the parent's first write to its ring after a fork lands in a private copy the
 backend never sees. `RingQueue` therefore refuses every operation once the process forked through
 this runtime (`syscall::fork_epoch`, bumped by `fork` and `fork_raw` in parent and child) with
-`Forked`; the parent destroys the ring by RPC and builds a new one. The same holds for §3.7's
-registered windows (finding VR1-F1: a window the parent writes after a fork diverges from the
-backend's mapping; re-register after fork). The child cannot use the parent's session anyway
-(`NOT_OWNER`).
+`Forked`; the parent destroys the ring by RPC and builds a new one, on memory mapped after the
+fork. The same holds for §3.7's registered windows (VR1-F1, repaired by VFS-FORK1 below). The child
+cannot use the parent's session anyway (`NOT_OWNER`).
+
+**Registered memory across fork (VFS-FORK1).** *The defect (VR1-F1).* NR 12 write-protects every
+writable page of the parent and maps it copy-on-write into the child, MemoryObject-backed window
+pages included (`cow_clone` has no shared-mapping exception), and a COW fault always copies into
+a new frame and a new object (`private_copy`). So the first write either process makes to a window
+page after a fork moves that process off the frame the backend maps. On the baseline a registered
+WRITE then reported success while the backend stored the window's pre-fork bytes, a registered
+READ reported success while the caller's view kept its old bytes, a new ring could be built on a
+pre-fork control window, and a pre-fork lease was accepted on a ring made after the fork
+(reproduced live: x86_64 SMP2, witness case `forkwin`, VFS-FORK1 evidence `repro-baseline-x86_64`).
+Re-registering a pre-fork buffer already failed (the ticket write COW-breaks page 0, the backend
+reads the original frame: `Auth`), but the existing registration kept working on stale data.
+
+*The contract.* Memory meant for registration is a `RegBuf`, stamped with the runtime fork epoch
+(`syscall::fork_epoch`) read *before* it was mapped (`RegBuf::map`; `RegBuf::adopt` for memory the
+caller mapped itself, with the epoch it read first). A window keeps its buffer's stamp; a queue
+keeps its control window's. Once the epoch differs, every use is refused before anything is sent,
+any request id consumed or any SQ entry written: `DirectFile::register` (`SessionError::Forked`,
+the buffer returned), `read_window` / `write_window` (`Forked`: no file change, no cursor move, no
+backend call), `BufPool::add` and `lease` (`LeaseError::Forked`, the window returned),
+`RingQueue::create` on a pre-fork control window (`RingError::Forked`, before the RPC, the window
+returned) and `RingQueue::submit` of a lease of a pre-fork data window (`Forked`, the lease
+returned), on any queue, including one built after the fork. A stamp is never refreshed: no call
+turns pre-fork memory into current memory; only memory mapped after the fork registers and works,
+with exact bytes both ways.
+
+*Parent and child.* Both processes see the epoch move (the child inherits the advance made before
+the syscall and makes its own after it), so in both every pre-fork buffer, window, lease and queue
+is refused. The parent keeps its sessions and its registrations; the child's runtime refuses
+before the backend would (`NOT_OWNER`), so a child's attempt costs no IPC.
+
+*Cleanup.* Authenticated RPCs that read no shared memory stay allowed after a fork:
+`DirectFile::unregister` (returns the buffer, still stale; on failure the window comes back),
+`RingQueue::destroy`, session close. `BufPool::take_window` hands a pre-fork window back even
+with leases outstanding — they can never be submitted again, and a forked queue cannot settle its
+in-flight ones — and retires their records (those leases turn foreign), so no registration is
+stranded. Owner exit and VFS's reclaim release everything as before.
+
+*Failed and concurrent fork.* `syscall::fork` and `fork_raw` advance the epoch once before entering
+NR 12 and once after it returns, whatever the result (AArch64 and RISC-V have no error lane; a
+failed fork is treated as a fork everywhere — conservative: registrations made before it must be
+re-made). Fork is allowed in a multithreaded process (`handle_fork` clones only the caller); a
+sibling thread that checks after the first advance is refused at once, and memory mapped while
+the fork is in progress is stale after the second. Check-to-use: an operation already past its
+check when the fork begins proceeds; it holds the window exclusively (`&mut Window`), so no write
+of this process COW-breaks its pages meanwhile and its bytes are the backend's; the next
+operation is refused. A queue's SQ write racing a fork that began after its check lands, at
+worst, in a private copy the backend never reads, and the following `publish` is refused: the
+entry is never accepted and never completed, and its lease is retired with the window.
+
+*Runtime, not kernel.* All of this is enforced by `yarm-user-rt`, not by the kernel: an NR 12
+issued without the runtime's wrappers does not move the epoch, a process that maps its own memory
+and passes a later epoch to `RegBuf::adopt` defeats the check, and the backend cannot tell a
+stale window from a fresh one. The steady-state cost is one atomic load and compare per transfer,
+registration, adoption, lease and submission; no IPC, mapping, lock or allocation was added.
+
+*Limits; a VM pass.* A READ already in flight when the fork happens completes into the shared
+original frame, which the child also maps until it writes that page (VF1-F3: child visibility).
+Storage transport's regio clients (blkcache, the block service, the STORAGE-TRANSPORT1 witness's
+own helper) have the same exposure for a client that forks with live registrations; none does
+today, and the runtime check does not cover them (VF1-F2). Closing either needs a kernel VM
+attribute — shared inheritance, or non-inheritance, of an object explicitly marked registered,
+without making every NR 13 object shared across fork — which is warranted as a separate proposal
+if fork with live registrations becomes a requirement. Witness: the ring-quiet lifetime case
+`forkwin`, graded by FORKWIN; controls `nc-fork-window`, `nc-fork-data-window`,
+`nc-fork-ctrl-window`; hosted tests `ring_e2e::fork_*` and `yarm-user-rt` `tests/fork_epoch.rs`.
 
 **Live witness** (`scripts/qemu-vfs-perf-smoke.sh` profiles `ring-quiet`, `ring-verbose`, graded
 by `scripts/grade-vfs-ring.py`; init `vr1_ring.rs`, client `ramfs/ring_witness.rs`). Acceptance: A

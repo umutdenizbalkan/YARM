@@ -41187,3 +41187,57 @@ and each failed run is kept with its disposition:
 - On the verbose perf images `IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL` reads `nr6_ok=0`, as in
   qual-4 (a reading).
 - The x86_64 and AArch64 P1_quiet late-reply paths are unexercised (carried from qual-4).
+
+### VFS-FORK1 — registered I/O windows across fork (from `65c0d18`)
+
+**The defect (VR1-F1).** NR 12's `cow_clone` write-protects every writable parent run and maps it
+copy-on-write into the child, MemoryObject-backed (NR 13 object-mode) window pages included, and
+the COW fault always takes `private_copy` (a new frame and a new object). The first write either
+process makes to a registered window after a fork therefore moves it off the frame the backend
+maps. Reproduced on the baseline runtime (`769f931`, x86_64 strict SMP2 ring-quiet, evidence
+`wip/vfs-fork1-evidence` `vfs-fork1/repro-baseline-x86_64`): the parent's registered WRITE
+reported success and stored the window's pre-fork bytes (`w=0 file=1`), its registered READ
+reported success while its view kept the sentinel (`r=0 dest=1`), a cursor WRITE advanced the
+cursor, a new ring was created on a pre-fork control window, a new pool adopted a pre-fork window
+and a pre-fork lease was accepted on a ring built after the fork; the child's attempts cost a
+backend round trip each before `NOT_OWNER`. The memory-semantics audit (private, object-mode, data
+window, control window, storage transport, futex) is `vfs-fork1/AUDIT.md` on the evidence branch.
+
+**The chosen contract: runtime invalidation.** Shared inheritance and non-inheritance are kernel
+VM changes (and non-inheritance alone does not stop the parent's own COW break); both are left to
+a separate proposal. The runtime instead stamps registration memory with its fork epoch
+(`file_session::RegBuf`, the epoch read before mapping) and carries the stamp into windows and
+queues; every use of pre-fork memory is refused before any IPC, request id, SQ write or file
+change (`SessionError::Forked`, `LeaseError::Forked`, `RingError::Forked`), with buffers, windows
+and leases returned to the caller. Unregister, ring destroy and session close stay allowed after
+a fork; `BufPool::take_window` releases a pre-fork window even with leases stranded in a forked
+queue. Memory mapped after the fork registers and works with exact bytes. Stamps are never
+refreshed. Parent and child both refuse. Full contract: `doc/VFS.md` §3.8, "Registered memory
+across fork".
+
+**Failed and concurrent fork.** The wrappers advance the epoch before entering NR 12 and after it
+returns, even on failure (no error lane on AArch64/RISC-V; conservative). Fork is allowed in a
+multithreaded process; a sibling's check after the first advance fails at once; memory mapped
+during the fork is stale after the second; an operation already past its check proceeds on the
+original frame it holds exclusively, and the next is refused. Hosted: `ring_e2e::fork_a`..`fork_i`
+(production client calls through the new `DirectCall` seam against the ramfs backend) and
+`yarm-user-rt` `tests/fork_epoch.rs` (J: failed and repeated forks; K: check-to-use, a sibling
+during a fork, and a threaded fork/I-O race).
+
+**Runtime, not kernel.** A raw NR 12 outside `syscall::fork`/`fork_raw` does not move the epoch, a
+caller passing a later epoch to `RegBuf::adopt` defeats the check, and the backend cannot tell a
+stale window. No kernel behaviour changed; COW semantics are untouched. Fast path: one atomic load
+and compare per operation; no IPC, mapping, lock or allocation added.
+
+**Additional findings.** VF1-F2: storage transport's regio clients (blkcache, the block service,
+the STORAGE-TRANSPORT1 witness's own helper) share the exposure for a client that forks with live
+registrations; none does (the witness retires every registration before its fork), and the
+runtime check does not cover them. VF1-F3: a READ in flight at the fork completes into the
+original frame, which the child maps until it writes that page. Both need the VM pass above if
+fork with live registrations becomes a requirement.
+
+**Controls.** `yarm-user-rt` features `nc-fork-window`, `nc-fork-data-window`,
+`nc-fork-ctrl-window` (each removes one refusal), forwarded as `vfs-fork-nc-*` in every server
+package; perf-smoke profiles `nc-fork-window`, `nc-fork-data-window`, `nc-fork-ctrl-window`
+(FORKWIN must fail). Hosted: nc-fork-window fails B, C, D, J, K; nc-fork-data-window fails F, H,
+J; nc-fork-ctrl-window fails G.
