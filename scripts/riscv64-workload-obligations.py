@@ -46,10 +46,29 @@ The workload is never chosen by a caller. It is derived from the boot's verified
 line (scripts/artifact-provenance.py `verify`): the features the bound kernel and initramfs were
 built with. Any other image, the terminal-fault cell included, is graded exactly as before.
 
+RISCV-CENSUS2 layers (doc/KERNEL_UNLOCKING.md, RISCV-CENSUS2):
+  1. evidence: scripts/riscv64_census.py `Evidence`, one bounded pass over the log;
+  2. generic lifecycle verifiers, in the same library: spawns, forks, exits, deliveries along
+     declared routes, parks, reaps and VFS lane proofs;
+  3. the workload declarations below. Each one names its tasks from the boot's own markers,
+     declares their routes and the dispatch classes it owns (`owned`), and calls (2).
+  The smoke makes ONE call, `census`, for every image. It counts each class the declaration owns
+  independently with `rg -c` and keeps the generic retired-set sum. To add a workload, add a
+  declaration returning (fails, facts, owned), its feature to WORKLOADS, and its branch in
+  `census`. The shell does not change.
+
 Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherwise):
   profile  --binding LINE   print `RISCV_WORKLOAD profile=<core|vfs-fd-witness|vfs-mount-witness|...>`
                             (refuses a failed binding, or a kernel and initramfs that disagree, or
                             both witness workloads in one image).
+  census LOG --workload W --binding LINE
+                            the census's one call (RISCV-CENSUS2). W must be the workload the
+                            binding derives; a binding that derives another one, or none, fails.
+                            It grades W's obligations below. Its last line is
+                            `RISCV_WORKLOAD_CENSUS workload=W nr29_extra=N nr29_refusals=R nrs=…`,
+                            the NR 29 dispatches W adds to the core chain's five and the dispatch
+                            classes beyond the generic retired set that the shell may count for W.
+                            Exits 2 for a workload with no declaration.
   fd LOG                    the fd witness's extra obligations, each tied to its own task:
       SPAWN  exactly six SPAWN_FROM_MO_OK, two of them image 11: one is the ordinary ramfs
              (INIT_RAMFS_SPAWN_OK child_tid, VC1C_BEGIN tid_a), the other is the witness's second
@@ -99,6 +118,10 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             (its one IPCCALL_PARK_SPLIT_PUBLISHED between ST1_QUEUE_BEGIN and
                             ST1_QUEUE); exactly one NR 31 dispatch, `result=ok`, finalized once,
                             and PM's one PM_ST1_REAP_EXITED_CHILD tid=C sender_tid=1 status=0.
+                            RISCV-CENSUS2: blkcache's park is on an endpoint only a block service
+                            (the core chain's or the replacement) receives on; each delivery is a
+                            client (init, the owner child) -> blkcache or blkcache -> block service
+                            call on the receiver's own endpoint, its reply record executed once.
   perf LOG --binding LINE   the VFS benchmark's extra obligations: exactly nine SPAWN_FROM_MO_OK and
                             nine NR 29 `result=ok` (the core five, mount B named by init's VP1_MOUNT_B
                             tid status=0 and the three clients named by its VP1_CLIENT tid, each one
@@ -107,6 +130,13 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             the deliver route, one `finalized=1` per IPCCALL_DELIVER_SPLIT_OK, and
                             exactly one parked call (`finalized=0`) by a VFS thread per full-queue
                             repetition; no NR 12; exactly one NR 16 per exited client, by it.
+                            RISCV-CENSUS2: each delivery is on a declared route (client->VFS on an
+                            endpoint VFS's dispatcher receives on; the dispatcher or one of its
+                            proven lanes -> ramfs A or mount B on that backend's own endpoint;
+                            init or a VS1_D_EXIT client -> mount B), with its own reply record
+                            executed once; each park is by a proven lane or the dispatcher, on
+                            ramfs A's or mount B's own endpoint; each exit has the task's own
+                            kernel exit records; a VR1 fork is finalized once.
                             SETTLE_EXIT (VFS-RING1 recovery): where the binding verifies both
                             images as `nr6-settle-witness` (the claimed-receiver witness), exactly
                             ONE more NR 16, by the thread T init names in its unique
@@ -554,10 +584,20 @@ def perf(src, settle=False, refuse=False):
     seal = one(ev.users("VP1_SEAL"), "VP1_SEAL", fails)
     mb = one(ev.users("VP1_MOUNT_B"), "VP1_MOUNT_B", fails)
     clients = ev.users("VP1_CLIENT")
+    # VFS-SESSION1: the clients init's witnesses start and let exit; VFS-RING1: the queue-pair
+    # witness's owner-exit client and its one fork (a client forks; the child exits). Named before
+    # any WITNESS return, so a boot whose witness failed still declares the spawns init made and a
+    # census failure stays attributed to the witness (RISCV-CENSUS2).
+    init = begin[0] if begin is not None else None
+    d_exit = [f.get("x_tid") for t, f in ev.users("VS1_D_EXIT") if t == init]
+    exited = [f.get(k) for t, f in ev.users("VS1_ABANDON") if t == init and f.get("mode") == "exit"
+              for k in ("x_tid", "y_tid")]
+    exited += d_exit
+    exited += [f.get("x_tid") for t, f in ev.users("VR1_EXIT") if t == init]
+    owned = {"nrs": (6, 12, 16), "nr29_extra": PERF_SPAWNS + len(exited), "nr29_refusals": 0}
     if None in (begin, seal, mb):
-        return [f"WITNESS: {x}" for x in fails], facts, {"nrs": (6, 12, 16), "nr29_extra": PERF_SPAWNS,
-                                                          "nr29_refusals": 0}
-    init, a_tid, b_tid = begin[0], begin[1].get("a_tid"), mb[1].get("tid")
+        return [f"WITNESS: {x}" for x in fails], facts, owned
+    a_tid, b_tid = begin[1].get("a_tid"), mb[1].get("tid")
     seal_rule(ev, init, b_tid, refuse, fails)
     if mb[0] != init or mb[1].get("status") != "0":
         fails.append(f"WITNESS: VP1_MOUNT_B {mb} is not init's status=0")
@@ -565,16 +605,8 @@ def perf(src, settle=False, refuse=False):
     facts.update(init=init, spawned=",".join(str(x) for x in tids))
     if len(tids) != PERF_SPAWNS or len(set(tids)) != PERF_SPAWNS:
         fails.append(f"SPAWN: init named {tids}, expected mount B and three distinct clients")
-    # VFS-SESSION1: the clients init's witnesses start and let exit; VFS-RING1: the queue-pair
-    # witness's owner-exit client and its one fork (a client forks; the child exits).
-    d_exit = [f.get("x_tid") for t, f in ev.users("VS1_D_EXIT") if t == init]
-    exited = [f.get(k) for t, f in ev.users("VS1_ABANDON") if t == init and f.get("mode") == "exit"
-              for k in ("x_tid", "y_tid")]
-    exited += d_exit
-    exited += [f.get("x_tid") for t, f in ev.users("VR1_EXIT") if t == init]
     if None in exited or len(set(exited)) != len(exited) or set(exited) & set(tids):
         fails.append(f"SPAWN: init named exited clients {exited}, expected distinct new clients")
-    owned = {"nrs": (6, 12, 16), "nr29_extra": PERF_SPAWNS + len(exited), "nr29_refusals": 0}
     named = [(b_tid, "11", "mount B")] + [(t, "11", "client") for t in tids[1:]] + \
             [(t, "11", "exited client") for t in exited]
     n29 = C.spawns(ev, named, fails)
@@ -653,7 +685,25 @@ def census(path, workload, binding):
     the NR 29 dispatches the workload adds to the core chain's five (refusals included), and the
     dispatch classes beyond the generic retired set that the shell may count for this image, each
     already tied to its own task here. Exit 0, 1 when an obligation failed, 2 for a workload that
-    does not exist."""
+    does not exist.
+    The workload is the one the verified binding derives (`profile`); a caller never overrides it.
+    A binding that derives another workload, or none, fails here too (the smoke has already failed
+    the boot on it). Only the core census may run without a binding line: it owes nothing beyond
+    the generic retired set."""
+    if workload not in STATIC and workload not in (FD, LIFE, ST1, PERF):
+        print(f"[fail] RISCV-STRICT1: no obligations are declared for workload '{workload}'")
+        return 2
+    if binding or workload != "core":
+        derived, f = profile(binding)
+        if derived != workload:
+            for x in f:
+                print(f"[fail] RISC-V {workload} obligation: BINDING: {x}")
+            print(f"[fail] RISC-V {workload} obligation: BINDING: the verified binding derives workload "
+                  f"{derived or 'none'}, not {workload}")
+            own = STATIC.get(workload, {"nrs": (), "nr29_extra": 0, "nr29_refusals": 0})
+            print(f"RISCV_WORKLOAD_CENSUS workload={workload} nr29_extra={own['nr29_extra']} "
+                  f"nr29_refusals={own['nr29_refusals']} nrs=none")
+            return 1
     if workload in STATIC:
         own, rc = STATIC[workload], 0
     elif workload in (FD, LIFE, ST1):
@@ -668,9 +718,6 @@ def census(path, workload, binding):
         else:
             fails, facts, own = perf(path, settle, refuse)
             rc = report(PERF, fails, facts)
-    else:
-        print(f"[fail] RISCV-STRICT1: no obligations are declared for workload '{workload}'")
-        return 2
     print(f"RISCV_WORKLOAD_CENSUS workload={workload} nr29_extra={own['nr29_extra']} "
           f"nr29_refusals={own['nr29_refusals']} nrs={','.join(str(n) for n in own['nrs']) or 'none'}")
     return rc
@@ -819,6 +866,174 @@ def _perf_synthetic():
           "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok",
           u(1, "VP1_SEAL result=ok fails=0 b_tid=10008 a_tid=10006")]
     return L
+
+
+def _adversarial(pg, vs, sg, rf, se, T):
+    """RISCV-CENSUS2 §8: each defect is rejected for its intended reason, each legitimate shape is
+    accepted. Returns the number of cases."""
+    import contextlib
+    import io
+    import tempfile
+    n = 0
+    D = DISPATCH
+
+    def why(got, reason, case):
+        nonlocal n
+        fails = got[0]
+        if reason is None:
+            assert not fails, (case, fails)
+        else:
+            assert any(reason in f for f in fails), (case, reason, fails)
+        n += 1
+
+    def at(base, pat, old, new):
+        """`base` with its one line containing `pat` changed by replacing `old` with `new`."""
+        x = list(base)
+        j = [i for i, y in enumerate(x) if pat in y]
+        assert len(j) == 1 and old in x[j[0]], (pat, old, j)
+        x[j[0]] = x[j[0]].replace(old, new)
+        return x
+    dl = next(y for y in pg if y.startswith("IPCCALL_DELIVER_SPLIT_OK "))
+    seam = next(y for y in pg if y.startswith("REPLY_CAP_RANK_SEAM_BEGIN "))
+    done = "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok"
+    fin1 = f"{D}nr=6 cpu=0 result=post_work_committed finalized=1"
+    body, seal = pg[:-1], pg[-1]
+
+    # Right totals, wrong identity: the class counts the shell sums are unchanged by each mutation.
+    why(perf(at(pg, "IPCCALL_DELIVER_SPLIT_OK tid=10009", "tid=10009", "tid=10007")),
+        "DELIVER: delivery 0 (10007 -> 10002 on 4) is on no declared route (client->VFS: caller not in", "wrong caller")
+    why(perf(at(pg, "waiter_tid=10002 reply_cap", "waiter_tid=10002", "waiter_tid=10003")),
+        "client->VFS: receiver not in", "wrong receiver")
+    why(perf(at(pg, "IPCCALL_DELIVER_SPLIT_OK tid=10009", "endpoint=4 ", "endpoint=21 ")),
+        "client->VFS: endpoint 21 is not one 10002 receives on", "wrong endpoint (mount B's)")
+    why(perf(at(pg, "IPCCALL_DELIVER_SPLIT_OK tid=10009", "record_generation=9", "record_generation=8")),
+        "DELIVER: delivery 0 (10009 -> 10002 on 4): 0 reply-cap executions for its record 1/8", "wrong generation")
+    why(perf(at(pg, "IPCCALL_DELIVER_SPLIT_OK tid=10009", "record_index=1", "record_index=2")),
+        "0 reply-cap executions for its record 2/9", "wrong record index")
+    why(perf(body + [dl, fin1, seam, done, seal]),
+        "DELIVER: delivery records [('10002', '1', '9')] are not distinct", "duplicate delivery of one record")
+    why(perf(body + [seam, done, seal]), "2 reply-cap executions",
+        "duplicate reply")
+    why(perf([y for y in pg if y not in (seam, done)]), "0 reply-cap executions", "missing reply")
+    why(perf(body + [fin1, seal]), "DELIVER: 2 NR 6 `finalized=1` dispatches for 1 IPCCALL_DELIVER_SPLIT_OK",
+        "a dispatch with no delivery of its own")
+    why(perf([y for y in pg if y != done]), "DELIVER: 1 reply-cap executions, 0 finished ok", "a reply that did not finish")
+    why(perf(at(pg, "IPCCALL_DELIVER_SPLIT_OK", "result=ok", "result=fail")), "is not result=ok", "a failed delivery")
+    nr16 = f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10031 captured=0 committed=0 a0=0"
+    why(perf([y for y in vs if y != nr16]), "FORK/EXIT: NR 16 dispatches by", "missing exit")
+    why(perf(vs[:-1] + [nr16, vs[-1]]), "FORK/EXIT: tid 10031 has 2 NR 16 dispatches", "duplicate exit")
+    why(perf(at(vs, nr16, "outgoing=10031", "outgoing=10009")),
+        "FORK/EXIT: tid 10031 has 0 NR 16 dispatches", "an exit by an unrelated task at the right total")
+    why(perf(at(vs, nr16, "nr=16", "nr=3")), "FORK/EXIT: tid 10031 has 0 NR 16 dispatches",
+        "the right total with the wrong syscall")
+    why(perf([y for y in vs if y != "EXIT_TASK_CLAIM_RETIRED tid=10031 asid=14 pid=10031 code=0 token=1 caller_records=0"]),
+        "FORK/EXIT: tid 10031: exit claim []", "an exit dispatch without the task's own exit claim")
+    # Lanes: fabricated, wrongly created, and the legitimate dispatcher->lane->backend shapes.
+    spawn = "SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10020"
+    why(perf([y for y in vs if not y.startswith(spawn)]),
+        "DELIVER: park 0 (10020 on 21): the parked sender is not one of ['10002']", "a fabricated lane start")
+    why(perf(at(vs, spawn, "parent_tid=10002", "parent_tid=1")), "the parked sender is not one of",
+        "a lane created by another task")
+    why(perf(at(vs, "msg=VFS_LANE_START", "USER_LOG tid=10002", "USER_LOG tid=1")), "the parked sender is not one of",
+        "a lane start logged by another task")
+    why(perf(vs), None, "a lane started by the dispatcher parking on mount B's own endpoint")
+    rams = "D2_RECV_WAITER_PUBLISH endpoint=22 tid=10006 asid=7 recv_cap=4295032838"
+    lane_b = ["IPCCALL_DELIVER_SPLIT_OK tid=10020 endpoint=21 waiter_tid=10008 reply_cap=7 record_index=3 "
+              "record_generation=40 len=20 result=ok", fin1,
+              "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10008 reply_index=3 reply_gen=40", done]
+    disp_a = ["IPCCALL_DELIVER_SPLIT_OK tid=10002 endpoint=22 waiter_tid=10006 reply_cap=8 record_index=4 "
+              "record_generation=41 len=20 result=ok", fin1,
+              "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10006 reply_index=4 reply_gen=41", done]
+    why(perf(vs[:-1] + [rams] + lane_b + disp_a + [vs[-1]]), None,
+        "a lane's call to mount B and the dispatcher's own call to ramfs A, each on the backend's endpoint")
+    why(perf(vs[:-1] + [rams] + [x.replace("endpoint=21", "endpoint=22") for x in lane_b] + [vs[-1]]),
+        "endpoint 22 is not one 10008 receives on",
+        "a lane reaching mount B on ramfs A's endpoint")
+    why(perf(vs[:-1] + [x.replace("tid=10020 endpoint", "tid=10021 endpoint") for x in lane_b] + [vs[-1]]),
+        "caller not in", "a call by a thread that is no lane")
+    # Interleaved clients on one endpoint, and independent records printed in another order.
+    c2 = dl.replace("tid=10009", "tid=10010").replace("record_index=1 record_generation=9",
+                                                      "record_index=2 record_generation=12")
+    s2 = "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10002 reply_index=2 reply_gen=12"
+    why(perf(body[:body.index(dl)] + [dl, c2, fin1, fin1, s2, seam, done, done, seal]), None,
+        "two clients interleaved on VFS's endpoint, their replies executed in the other order")
+    exits_reordered = list(vs)
+    k = exits_reordered.index(nr16)
+    exits_reordered[k - 4:k + 1] = [nr16] + list(reversed(exits_reordered[k - 4:k]))
+    why(perf(exits_reordered), None, "a task's exit records printed in another order around its dispatch")
+    why(perf(body[:body.index(dl)] + [dl, fin1, c2, fin1, s2, seam, done, done, seal]), None,
+        "dispatch lines interleaved with the other client's delivery")
+    why(perf(body[:body.index(dl)] + [fin1, dl, seam, done, seal]),
+        "DELIVER: 1 NR 6 `finalized=1` dispatches for 1 IPCCALL_DELIVER_SPLIT_OK, expected exactly one per delivery, "
+        "each after its own", "a dispatch printed before any delivery (no causal route record yet)")
+    # A truncated final line is not a record: neither as evidence for nor against the boot.
+    ev = Evidence(tags=TAGS, substrings=SUBSTRINGS)
+    ev.feed([x + "\n" for x in pg] + [f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10099 captured"])
+    assert ev.truncated == 1
+    why(perf(ev), None, "a cut final dispatch line")
+    ev = Evidence(tags=TAGS, substrings=SUBSTRINGS)
+    ev.feed([x + "\n" for x in body] + [seal])
+    why(perf(ev), "WITNESS: VP1_SEAL: 0 records", "a seal on the cut final line")
+    # Storage routes: blkcache's calls to the block service, a client's to blkcache.
+    stdl = ["IPCCALL_DELIVER_SPLIT_OK tid=10004 endpoint=18 waiter_tid=10005 reply_cap=9 record_index=7 "
+            "record_generation=3 len=50 result=ok", f"{D}nr=6 cpu=1 result=post_work_committed finalized=1",
+            "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10005 reply_index=7 reply_gen=3", done]
+    why(st1(sg + stdl), None, "blkcache's call delivered to the block service on its endpoint")
+    why(st1(sg + [x.replace("tid=10004 endpoint", "tid=10010 endpoint") for x in stdl]),
+        "blkcache->block: caller not in", "the owner child calling the block service directly")
+    why(st1(sg + [x.replace("waiter_tid=10005", "waiter_tid=10006") for x in stdl]),
+        "receiver not in", "blkcache's call delivered to another server")
+    # Bindings: the workload is the verified binding's, never the caller's.
+    bind = ("ARTIFACT_BINDING arch=riscv64 kernel_features={k} initramfs_features={i} result={r}")
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "boot.log")
+        with open(path, "w") as fh:
+            fh.write("\n".join(pg) + "\n")
+        for case, w, b, rc, reason in (
+            ("the benchmark on its own binding", PERF, bind.format(k=PERF, i=PERF, r="ok"), 0, None),
+            ("a kernel and initramfs that disagree", PERF, bind.format(k=PERF, i="none", r="ok"), 1, "disagree on"),
+            ("a failed binding", PERF, bind.format(k=PERF, i=PERF, r="fail"), 1, "not a verified riscv64"),
+            ("a malformed binding", PERF, "ARTIFACT_BINDING garbage", 1, "not a verified riscv64"),
+            ("no binding for a witness workload", PERF, "", 1, "no ARTIFACT_BINDING line"),
+            ("a caller naming core on a benchmark binding", "core", bind.format(k=PERF, i=PERF, r="ok"), 1,
+             "derives workload vfs-perf-witness, not core"),
+            ("a caller naming the benchmark on a core binding", PERF, bind.format(k="none", i="none", r="ok"), 1,
+             "derives workload core, not vfs-perf-witness"),
+            ("two witness workloads in one image", PERF, bind.format(k=PERF + "," + FD, i=PERF + "," + FD, r="ok"),
+             1, "no one workload's obligations apply"),
+            ("an undeclared workload", "vfs-other-witness", bind.format(k=PERF, i=PERF, r="ok"), 2,
+             "no obligations are declared"),
+            ("a settle feature on the kernel only", PERF,
+             bind.format(k=PERF + "," + SETTLE, i=PERF, r="ok"), 1, "disagree on nr6-settle-witness"),
+        ):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = census(path, w, b)
+            text = out.getvalue()
+            assert got == rc and (reason is None or reason in text), (case, got, text)
+            assert rc == 2 or "RISCV_WORKLOAD_CENSUS workload=" in text, (case, text)
+            assert rc != 1 or "nrs=none" in text or "[fail]" in text, (case, text)
+            n += 1
+    # A failed witness still declares the spawns init named: the census's NR 29 count is not a
+    # second, derived failure (the k2dev3 nc-f16-leak control, RISCV-CENSUS2 replay).
+    f, _, own = perf([y for y in vs if "VP1_SEAL" not in y])
+    assert own["nr29_extra"] == PERF_SPAWNS + 3 and f and all(x.startswith("WITNESS: ") for x in f), (own, f)
+    n += 1
+    # Refusal evidence: unauthorized on an ordinary image; owed, and only with its proof, on the
+    # control; and never an excuse for an unrelated lifecycle defect on the control.
+    refs = [y for y in rf if y.startswith(("IPCCALL_QUEUED_SPLIT_ORDERING ", "IPCCALL_QUEUED_SPLIT_REFUSED "))]
+    why(perf(rf, settle=True), "REFUSE: 2 waiter_appeared ordering and 2 waiter_ordering refusal records on an image "
+        "that is not the refusal control", "refusal evidence on the ordinary settle witness image")
+    why(perf([y for y in rf if y not in refs], settle=True, refuse=True),
+        "REFUSE: no injected waiter_ordering refusal", "the refusal control without its injected refusal")
+    extra = f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10009 captured=0 committed=0 a0=0"
+    why(perf(rf[:-1] + [extra, rf[-1]], settle=True, refuse=True), "FORK/EXIT: NR 16 dispatches by",
+        "the refusal control with an unrelated extra exit")
+    why(perf(rf[:-1] + [dl.replace("tid=10009", "tid=10007"), fin1, seam, done, rf[-1]], settle=True, refuse=True),
+        "caller not in", "the refusal control with a delivery on no route")
+    why(perf([y for y in rf if not y.startswith("EXIT_TASK_LIFECYCLE_TRANSITION tid=" + T)], settle=True, refuse=True),
+        f"SETTLE_EXIT: tid {T}: lifecycle transition []", "the refusal control whose settle thread did not exit cleanly")
+    return n
 
 
 def self_test():
@@ -1321,6 +1536,7 @@ def self_test():
     assert refuse_control(rb.format(k=ctl, i=ctl).replace("result=ok", "result=fail"))[0] is None
     assert refuse_control("")[0] is None
     n += 8
+    n += _adversarial(pg, vs, sg, rf, se, T)
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")
 
 

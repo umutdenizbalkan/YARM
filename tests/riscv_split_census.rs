@@ -243,15 +243,6 @@ fn extract(start: &str, end: &str) -> &'static str {
 /// Run `body` (the census or the registration obligation) over `log` as the smoke would for an
 /// image of `workload`; returns (failures, output).
 fn graded(log: &str, workload: &str, body: &str, call: &str, chain_owed: bool) -> (u32, String) {
-    let dir = std::env::temp_dir().join(format!(
-        "yarm-riscv-workload-{}-{}-{}",
-        std::process::id(),
-        workload,
-        fnv(log) ^ fnv(call) << 1
-    ));
-    std::fs::create_dir_all(&dir).expect("temp dir");
-    let path = dir.join("boot.log");
-    std::fs::write(&path, log).expect("fixture");
     // The smoke derives the workload AND whether the image is the claimed-receiver witness from
     // the verified binding; here both come from `workload` (`vfs-perf-witness+settle` names the
     // settle witness image), and the binding the `perf` obligations read is the one such an image
@@ -265,6 +256,28 @@ fn graded(log: &str, workload: &str, body: &str, call: &str, chain_owed: bool) -
         "core" => ("core", "none"),
         w => (w, w),
     };
+    graded_bound(log, workload, features, body, call, chain_owed)
+}
+
+/// As `graded`, with the binding's features given separately from the workload (RISCV-CENSUS2:
+/// a binding that does not derive `workload` must fail).
+fn graded_bound(
+    log: &str,
+    workload: &str,
+    features: &str,
+    body: &str,
+    call: &str,
+    chain_owed: bool,
+) -> (u32, String) {
+    let dir = std::env::temp_dir().join(format!(
+        "yarm-riscv-workload-{}-{}-{}",
+        std::process::id(),
+        workload,
+        fnv(log) ^ fnv(call) << 1 ^ fnv(features) << 2
+    ));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join("boot.log");
+    std::fs::write(&path, log).expect("fixture");
     let script = format!(
         "set -euo pipefail\n{body}\nfailures=0\nTERMINAL_FAULT_ORACLE=0\nRISCV_WORKLOAD={workload}\n\
          rv_binding_out='ARTIFACT_BINDING arch=riscv64 kernel_features={features} \
@@ -715,6 +728,33 @@ fn the_terminal_fault_cell_still_owes_no_spawn_chain() {
         n, 2,
         "a chain in the terminal-fault cell still fails:\n{out}"
     );
+}
+
+#[test]
+fn a_workload_its_binding_does_not_derive_fails() {
+    // RISCV-CENSUS2: the verified binding is the authority; the census refuses a workload the
+    // binding does not derive, even on the image's own evidence.
+    for (log, w, features) in [
+        (FIX_PERF, PERF, "none"),
+        (FIX_PERF, PERF, "vfs-perf-witness,vfs-fd-witness"),
+        (FIX_FD, "vfs-fd-witness", "vfs-perf-witness"),
+        (FIX_PERF, "core", "vfs-perf-witness"),
+    ] {
+        let (n, out) = graded_bound(log, w, features, census_fn(), "riscv64_split_census", true);
+        assert!(
+            n >= 1 && out.contains("BINDING:"),
+            "{w} on {features}:\n{out}"
+        );
+    }
+    let (n, out) = graded_bound(
+        FIX_PERF,
+        PERF,
+        PERF,
+        census_fn(),
+        "riscv64_split_census",
+        true,
+    );
+    assert_eq!(n, 0, "{out}");
 }
 
 #[test]
@@ -1275,7 +1315,9 @@ fn exit_records(t: u32) -> Vec<String> {
         format!("EXIT_TASK_CLAIM_RETIRED tid={t} asid=14 pid={t} code=0 token=1 caller_records=0"),
         format!("EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid={t} asid=14 target=self result=ok"),
         format!("EXIT_TASK_LIFECYCLE_TRANSITION tid={t} asid=14 syscall_returns=0 result=ok"),
-        format!("QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid={t} cpu=0"),
+        format!(
+            "QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid={t} cpu=0"
+        ),
     ]
 }
 
@@ -1354,20 +1396,32 @@ fn vs1_the_benchmark_image_owes_its_exited_clients_and_parked_sends() {
         v.remove(i);
     });
     let (n, out) = census_of(&bare_exit, PERF);
-    assert!(n > 0 && out.contains("FORK/EXIT: tid 10031: exit claim"), "{out}");
+    assert!(
+        n > 0 && out.contains("FORK/EXIT: tid 10031: exit claim"),
+        "{out}"
+    );
     let claimed_lane = edit(&vs1, |v| {
         let i = at(v, "SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10020 ");
         v.remove(i);
     });
     let (n, out) = census_of(&claimed_lane, PERF);
-    assert!(n > 0 && out.contains("the parked sender is not one of"), "{out}");
+    assert!(
+        n > 0 && out.contains("the parked sender is not one of"),
+        "{out}"
+    );
     let unowned = edit(&vs1, |v| {
-        for l in v.iter_mut().filter(|l| l.starts_with("IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 ")) {
+        for l in v
+            .iter_mut()
+            .filter(|l| l.starts_with("IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 "))
+        {
             *l = l.replace("endpoint=21 ", "endpoint=99 ");
         }
     });
     let (n, out) = census_of(&unowned, PERF);
-    assert!(n > 0 && out.contains("endpoint 99 is received on by []"), "{out}");
+    assert!(
+        n > 0 && out.contains("endpoint 99 is received on by []"),
+        "{out}"
+    );
 }
 
 // ------------------------------------------------------------------------------------------------
