@@ -5,3 +5,6 @@ X_scope rc=0 secs=0 free=31G
 preserve after: X_scope rc=0 pushed=1 head=4ebae35
 === H1_fmt [0605e0cce514 porcelain=0]: cargo fmt --all -- --check (start 12:53:51)
 H1_fmt rc=0 secs=5 free=31G
+preserve after: H1_fmt rc=0 pushed=1 head=bc72364
+=== G1_contract_gate [0605e0cce514 porcelain=0]: bash scripts/check-current-contracts.sh (start 12:53:58)
+G1_contract_gate rc=0 secs=8 free=31G
