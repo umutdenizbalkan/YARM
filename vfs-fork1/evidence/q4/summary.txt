@@ -41,3 +41,6 @@ H3_integration rc=0 secs=235 free=26G
 preserve after: H3_integration rc=0 pushed=1 head=edfbdbe
 === H4_user_rt_lib [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib (start 13:41:49)
 H4_user_rt_lib rc=0 secs=0 free=26G
+preserve after: H4_user_rt_lib rc=0 pushed=1 head=2292c5e
+=== H4_user_rt_fork_epoch [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -p yarm-user-rt --test fork_epoch (start 13:41:51)
+H4_user_rt_fork_epoch rc=0 secs=1 free=26G

@@ -1,0 +1,24 @@
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:1999:5
+     |
+1999 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:1998:5
+     |
+1998 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.01s
+     Running tests/fork_epoch.rs (target/debug/build/yarm-user-rt/49e3482a9666e605/out/fork_epoch-49e3482a9666e605)
+
+running 2 tests
+test fork_j_a_failed_fork_and_repeated_forks_each_stale_everything_older ... ok
+test fork_k_a_fork_racing_a_sibling_threads_io ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
