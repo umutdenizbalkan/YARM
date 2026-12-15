@@ -41122,3 +41122,68 @@ record, exactly one reply execution.
   on the full boot.
 
 **Scope.** Grading only: the obligations script, the fd fixture and the census test.
+
+### VFS-RING1 recovery — qualification record (tested candidate `48b8a57`)
+
+This documentation-only commit records the recovery's qualification; every scheduled result is
+kept, failed runs included. Branch `wip/vfs-ring1r`, from `1a8aceb6` (the record of tested candidate
+`f97d5c88`, itself from `ecdc4ed9`). `wip/vfs-ring1` (`1a8aceb6`) and its evidence (`39f027f4`) are
+unchanged, with every original verdict.
+
+**What the recovery repairs** (each a separate commit, each with its own section above):
+- VR1-F2: NR 6's queued lane is settled after `WaiterAppeared` instead of refused (`f89709b`),
+  exercised by a directed live interleaving (`c960698`, made deterministic by the witness-only
+  commits that follow it).
+- F3: one receive, one delivery (`79951f5`).
+- The hosted startup-slot failure: every install/read/restore interval exclusive (`5074912`),
+  audited into the lock census (`bbd7fb0`).
+- Every server reply settled, none discarded: the W_1b RISC-V hang (`058bcbc`).
+- PM's late lifecycle reply, one accounting rule (`638165e`); the supervisor's startup query keeps
+  its evidence on the quiet console (`e8b3499`).
+- The independent RISC-V census:
+  - fd deliveries (`d46c334`; VFS lanes `17702a4` and `48b8a57`);
+  - the settle thread's one exit (`6f9cbf9`);
+  - the refusal control's failed seal, accepted only with its injected refusal (`5721eb0`).
+
+**Runs** (`wip/vfs-ring1r-evidence`, `vfs-ring1r/`). Each run was predeclared before it started,
+and each failed run is kept with its disposition:
+
+| run | candidate | verdict |
+|---|---|---|
+| qual-1 | `79951f5` | FAILED (hosted H3; W_1b riscv64) |
+| qual-2 (2b, 2c, 2d) | `058bcbc` | FAILED (T_settle and D_settle aarch64, W_st1 aarch64) |
+| qual-3 | `f13cc7d` | FAILED (T_settle x86_64 never paired; P1_quiet riscv64 PM_LATE) |
+| qual-3r | `f13cc7d` | FAILED (riscv64 T_settle and the unrelated control) |
+| qual-4 | `6f9cbf9` | FAILED (riscv64 refusal control read as WITNESS; W_fd riscv64 lane delivery read as DELIVER) |
+| qual-5 | `48b8a57` | **PASSED** |
+
+**qual-5.**
+- Phase A: 56 hosted steps and gates, fresh:
+  - integration 7310/0;
+  - RISC-V census tests 39/39, obligations self-test 209 cases;
+  - the two inherited control-plane failures and every expected-fail control, all unchanged.
+- Phase B: qual-4's 62 x86_64 and AArch64 steps are carried. The candidate's diff from `6f9cbf9`
+  is grading only (the RISC-V obligations script, two fixtures, its tests, docs). All 34 rebuilt
+  images are byte-identical to the ones those steps booted. Runner, verdict helper, toolchain and
+  QEMU are unchanged.
+- Phase C: all 31 RISC-V steps fresh, all passing:
+  - **Settle witness:** T_settle settled the disputed `receiver_not_claimable` interleaving 7
+    times in its own boot, with 0 refusals and the settle thread's one exit.
+  - **Refusal control:** clears CORE with 4 injected `waiter_ordering` refusals (1 the disputed
+    one) and fails SETTLE.
+  - **Unrelated control:** fails SETTLE alone.
+  - **Ring controls:** each fails its intended rule.
+  - **Other steps:** P2_verbose, P1_quiet (late-reply path exercised), W_st1, W_life, W_fd and
+    W_1b pass.
+
+  Before qual-5, 117 archived RISC-V boots were replayed through the corrected census. Both qual-4
+  failures clear, every existing negative control grades unchanged, and boots that refused
+  without being the refusal control now fail.
+
+**Open.**
+- VR1-F1 (fork and registered windows) stays as documented.
+- qual-5's fresh W_fd boot made no split delivery, so its lane-to-RAMFS census path is shown by
+  the replay of qual-4's boot and by the census tests.
+- On the verbose perf images `IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL` reads `nr6_ok=0`, as in
+  qual-4 (a reading).
+- The x86_64 and AArch64 P1_quiet late-reply paths are unexercised (carried from qual-4).
