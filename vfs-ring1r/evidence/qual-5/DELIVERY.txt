@@ -1,0 +1,10 @@
+VFS-RING1 recovery — delivery (qual-5 PASSED)
+Tested commit: 48b8a57cca742d1d9267d6972a11829d690c3ec6 (tree 3d4c3d5486e75c1c248251558757c18bb7e9771d), wip/vfs-ring1r.
+Record (docs only): 65c0d18416e9d82badd65f3fc17accc272fc3828, child of 48b8a57; `git diff --name-only 48b8a57 65c0d18`
+  = doc/KERNEL_UNLOCKING.md only; check-current-contracts and check-contract-doc-enforcement rc=0 on it.
+Artifact bindings: BINDINGS.tsv (every booted image: 16 riscv64 steps + S_core fresh in qual-5; 32
+  x86_64/aarch64 steps + 2 S_core carried from qual-4, each re-verified byte-identical at C5 in compare/).
+Dispositions: DISPOSITION.txt (qual-5), PHASE-A-GRADE.txt, CARRY.txt, REPLAY.txt, FIXTURE-EQUIVALENCE.txt;
+  every earlier run's disposition stays in its own directory (qual-1 .. qual-4 FAILED, unchanged).
+Preserved: wip/vfs-ring1 = 1a8aceb6, wip/vfs-ring1-evidence = 39f027f4 (unchanged).
+Dev fast-forward: done only after a fresh remote-head and ancestry check; result appended below.
