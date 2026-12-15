@@ -1,0 +1,11 @@
+[vfs-perf] building x86_64 artifacts with vfs-perf-witness,vfs-ring-witness,console-quiet,timer-contract-witness
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=2831 30s after VP1_SEAL at 2026-12-15T12:30:56Z
+stopped qemu pid=2833 30s after VP1_SEAL at 2026-12-15T12:30:56Z
+[fail] SEAL: VP1_SEAL result=fail fails=1
+[fail] SEAL: VR1_END fails=1
+[fail] FORKWIN: forkwin: {'w': '0', 'file': '1', 'r': '0', 'cw': '0', 'cursor': '2'}
+[fail] FORKWIN: VF1_FORKWIN: {'ring': '0', 'pool': '0', 'lease': '0', 'd_created': '2', 'd_accepted': '2', 'd_refused_owner': '2'}
+[fail] FORKWIN: child: {'write': '13', 'read': '13'}
+VFS_RING_GRADE arch=x86_64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,timer-contract-witness result=fail failures=5 forkwin=0 quiet=1 races=9 runs=36
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=ring-quiet result=fail grade_rc=1
