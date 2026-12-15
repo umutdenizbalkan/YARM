@@ -8,3 +8,9 @@ Dispositions: DISPOSITION.txt (qual-5), PHASE-A-GRADE.txt, CARRY.txt, REPLAY.txt
   every earlier run's disposition stays in its own directory (qual-1 .. qual-4 FAILED, unchanged).
 Preserved: wip/vfs-ring1 = 1a8aceb6, wip/vfs-ring1-evidence = 39f027f4 (unchanged).
 Dev fast-forward: done only after a fresh remote-head and ancestry check; result appended below.
+
+Fresh check (2026-12-15, immediately before the push): remote claude/yarm-kernel-unlock-u0-f2zh8p =
+  ecdc4ed99294f7af695b833b7b4929e1b74b06bb; remote wip/vfs-ring1r = 65c0d18; ecdc4ed9 and 48b8a57 are
+  both ancestors of 65c0d18.
+Fast-forward: claude/yarm-kernel-unlock-u0-f2zh8p ecdc4ed..65c0d18 (non-force push), remote verified
+  at 65c0d18416e9d82badd65f3fc17accc272fc3828. VFS-RING1 delivered; work stops here.
