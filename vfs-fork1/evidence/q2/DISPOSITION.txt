@@ -1,0 +1,33 @@
+VFS-FORK1 Q2 (candidate 0605e0c) — FAILED. Disposition, written 2026-12-15 after the run, before any
+repair. The verdict stands; nothing is rerun in place.
+
+Verdict (VERDICT.txt): 37 of 41 steps PASS; FAIL: R_quiet_strict_smp2_{x86_64,aarch64,riscv64},
+N_nc-fork-window_strict_smp2_aarch64.
+
+What passed: every phase A step (gates, root lib and integration suites, kernel fork/COW tests,
+crate suites, A-I and J-K, the inherited control-plane failures exactly, cross-target builds, all
+six hosted NC verdicts); S_sync_quiet x86_64; and on all three ports the FORKWIN case itself was
+exactly as predeclared:
+  VR1_LIFE case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1
+  VF1_FORKWIN ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1
+              d_accepted=1 d_refused_owner=0;  VF1_FORKWIN_CHILD write=393216 read=393216
+The live NC showed exactly the predeclared window signature (w=0 file=1 r=0 dest=1 cw=0 cursor=2,
+d_refused_owner=2, child 13/13) and was detected (rule=FORKWIN).
+
+Why they failed (one cause, deterministic on every port): VFS-RING1's existing ring fork case
+(LIFE_FORK, ring_witness.rs) takes a NEW lease on its pre-fork pool window AFTER the fork, to show
+that the queue refuses its submission. Under VFS-FORK1's contract that lease is itself refused
+(LeaseError::Forked: a pre-fork data window), so the case returned st=2 before its submission,
+destroy and close (VR1_LIFE case=fork st=2 ..., VP1_CHECK r_fork ok=0), leaving its ring live
+(VR1_END live=1 -> r_end ok=0); hence FORK and SEAL. The NC boot fails FORK and SEAL for the same
+reason in addition to its intended FORKWIN, so its "subset of {FORKWIN, SEAL}" criterion failed.
+This is the repair doing what it should; the witness case predates the contract. The hosted twin
+(e2e_after_fork_the_queue_refuses_everything) simulated the fork on the queue only, not on the
+window, so phase A did not see it.
+
+Repair (next candidate): LIFE_FORK takes its lease BEFORE the fork (a pre-fork lease the parent
+holds) and submits it after the fork; the queue must still refuse it with RingError::Forked, as
+graded (parent_refused=1), and the case then destroys the ring and closes as before. Its grading
+is unchanged. The hosted twin additionally simulates the fork on the pool's window and asserts a
+post-fork lease of it is refused (LeaseError::Forked). Requalification: a fresh run (q3) of the
+same runner and verdict with the new candidate, all steps, unchanged criteria.
