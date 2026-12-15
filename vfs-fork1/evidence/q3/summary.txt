@@ -89,3 +89,6 @@ H6_perf_grader_self_test rc=0 secs=5 free=26G
 preserve after: H6_perf_grader_self_test rc=0 pushed=1 head=f0febd7
 === X3_cross_target [1349a3d54f98 porcelain=0]: bash -c export CARGO_TARGET_DIR=$PWD/target-cross; for t in x86_64 aarch64 riscv64; do for fs in vfs-perf-witness,vfs-ring-witness,console-quiet vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window,vfs-fork-nc-data-window,vfs-fork-nc-ctrl-window vfs-perf-witness,console-quiet; do out=$(cargo check --target targets/$t-yarm-user-none.json -Z build-std=core,alloc,compiler_builtins,panic_abort -Z json-target-spec -p yarm-fs-servers -p yarm-control-plane-servers -p yarm-driver-servers --no-default-features --features $fs --bins 2>&1); echo "$out" | grep -E "^error" -A6; echo "$t [$fs] errors=$(echo "$out" | grep -c "^error")"; done; done (start 13:25:17)
 X3_cross_target rc=0 secs=62 free=25G
+preserve after: X3_cross_target rc=0 pushed=1 head=9e791e5
+=== HC1_fs_nc_fork_window [1349a3d54f98 porcelain=1]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --no-fail-fast --features vfs-perf-witness,vfs-ring-witness,vfs-fork-nc-window -- --test-threads=1 ring_e2e (start 13:26:21)
+HC1_fs_nc_fork_window rc=101 secs=2 free=25G
