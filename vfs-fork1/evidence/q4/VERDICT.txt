@@ -1,0 +1,42 @@
+X_scope PASS rc=0
+H1_fmt PASS rc=0
+G1_contract_gate PASS rc=0
+G2_doc_enforcement_abi PASS rc=0
+G3_proc_vfs_codec_freeze PASS rc=0
+G4_service_arch_boundary PASS rc=0
+G5_service_domain_ownership PASS rc=0
+G6_kernel_arch_boundary PASS rc=0
+G7_tid_allocation_policy PASS rc=0
+G8_shell_syntax PASS rc=0
+H2_hosted_lib PASS rc=0
+H2_kernel_fork_cow PASS rc=0
+H3_integration PASS rc=0
+H4_user_rt_lib PASS rc=0
+H4_user_rt_fork_epoch PASS rc=0
+H4_user_rt_reply_settlement PASS rc=0
+H4_user_rt_unwind PASS rc=0
+H4_fs_servers_lib PASS rc=0
+H4_fs_servers_perf PASS rc=0
+H4_fs_servers_ring PASS rc=0
+H4_fs_servers_fork_e2e PASS rc=0
+H4_driver_servers_lib PASS rc=0
+H4_driver_servers_witness PASS rc=0
+H4_crate_control_plane PASS rc=101 failed=['sup_l5b_crash_test_binary_and_staging_are_test_gated', 'sup_l6b_runtime_handoff_markers_and_guardrails_are_wired']
+H4_check_control_plane_features PASS rc=0
+H5_test_vfs_perf_scope PASS rc=0
+H5_test_console_quiet_scope PASS rc=0
+H6_ring_grader_self_test PASS rc=0
+H6_perf_grader_self_test PASS rc=0
+X3_cross_target PASS rc=0
+HC1_fs_nc_fork_window PASS rc=101 failed=['fork_b_parent_write_after_fork_is_refused_before_the_backend', 'fork_c_parent_read_after_fork_is_refused_and_keeps_the_sentinel', 'fork_d_a_child_using_inherited_registrations_never_reaches_the_backend'] want=['fork_b_parent_write_after_fork_is_refused_before_the_backend', 'fork_c_parent_read_after_fork_is_refused_and_keeps_the_sentinel', 'fork_d_a_child_using_inherited_registrations_never_reaches_the_backend']
+HC1_rt_nc_fork_window PASS rc=101 failed=['fork_j_a_failed_fork_and_repeated_forks_each_stale_everything_older', 'fork_k_a_fork_racing_a_sibling_threads_io'] want=['fork_j_a_failed_fork_and_repeated_forks_each_stale_everything_older', 'fork_k_a_fork_racing_a_sibling_threads_io']
+HC2_fs_nc_fork_data_window PASS rc=101 failed=['e2e_after_fork_the_queue_refuses_everything', 'fork_f_an_existing_ring_refuses_and_its_registrations_still_clean_up', 'fork_h_pre_fork_data_windows_and_leases_are_refused_on_a_fresh_ring'] want=['e2e_after_fork_the_queue_refuses_everything', 'fork_f_an_existing_ring_refuses_and_its_registrations_still_clean_up', 'fork_h_pre_fork_data_windows_and_leases_are_refused_on_a_fresh_ring']
+HC2_rt_nc_fork_data_window PASS rc=101 failed=['fork_j_a_failed_fork_and_repeated_forks_each_stale_everything_older'] want=['fork_j_a_failed_fork_and_repeated_forks_each_stale_everything_older']
+HC3_fs_nc_fork_ctrl_window PASS rc=101 failed=['fork_g_a_new_ring_on_a_pre_fork_control_window_is_refused'] want=['fork_g_a_new_ring_on_a_pre_fork_control_window_is_refused']
+HC3_rt_nc_fork_ctrl_window PASS rc=0 failed=[] want=[]
+R_quiet_strict_smp2_x86_64 PASS rc=0 life=['case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1'] fw=['ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=0'] child=['write=393216 read=393216']
+R_quiet_strict_smp2_aarch64 PASS rc=0 life=['case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1'] fw=['ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=0'] child=['write=393216 read=393216']
+R_quiet_strict_smp2_riscv64 PASS rc=0 life=['case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1'] fw=['ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=0'] child=['write=393216 read=393216']
+N_nc-fork-window_strict_smp2_aarch64 PASS rc=0 rules=['FORKWIN', 'SEAL'] life=['case=forkwin st=0 forked=1 pre=1 w=0 file=1 r=0 dest=1 cw=0 cursor=2'] fw=['ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=2'] child=['write=13 read=13']
+S_sync_quiet_strict_smp2_x86_64 PASS rc=0
+VF1_Q2 result=pass steps=41 not_pass=0
