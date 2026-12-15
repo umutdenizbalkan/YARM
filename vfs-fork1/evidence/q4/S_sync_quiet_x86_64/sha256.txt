@@ -1,0 +1,3 @@
+d7cb590ad41196a7e7d485d70335a46649ce0e4065df11ba6682ce06b554438a  /tmp/claude-0/s/237139476283/scratchpad/vf1-evidence/q4/S_sync_quiet_x86_64/boot.log
+12c4c02b1809bb2fd69416013b648d6abdf4f2640b8cde159a4d65a2040da411  build-x86_64/kernel_boot.elf
+b92a8eade1a87d2443bbfa82b12a30984eeede451526c20d4be393db2795e227  build-x86_64/initramfs-core.cpio
