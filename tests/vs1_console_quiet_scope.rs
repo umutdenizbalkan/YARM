@@ -268,6 +268,19 @@ fn the_quiet_console_is_off_by_default_and_only_the_quiet_profile_builds_it() {
             );
             continue;
         }
+        // VFS-FORK1: each fork control is exactly ring-quiet plus its one `vfs-fork-nc-` feature.
+        if profile.starts_with("nc-fork-") {
+            let extra = features(&profile)
+                .strip_prefix(&format!("{},", features("ring-quiet")))
+                .map(str::to_owned);
+            assert!(
+                extra
+                    .as_deref()
+                    .is_some_and(|f| !f.contains(',') && f.starts_with("vfs-fork-nc-")),
+                "{profile} is not ring-quiet plus one fork control: {line}"
+            );
+            continue;
+        }
         // Besides sync-quiet, only a control may build the quiet console, and then it is exactly
         // the sync-quiet image plus that control's one feature (VFS-SESSION1's controls).
         if profile != "sync-quiet" && line.contains("console-quiet") {
