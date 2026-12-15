@@ -1,0 +1,49 @@
+{
+ "id": "q5_P1_quiet_riscv64",
+ "commit": "5c4350e",
+ "path": "vfs-ring1r/evidence/qual-5/P1_quiet_riscv64/boot.log",
+ "blob": "32196c5d6f1e6af93e95a9755b0899a8ef3f99e8",
+ "rc": 0,
+ "seal": {
+  "lines": 42068,
+  "final_line_prefix": "RISCV_",
+  "init_idle_park_line": 24139,
+  "seal": "MISSING",
+  "directions": {
+   "nr6": {
+    "status": "MISSING"
+   },
+   "nr7": {
+    "status": "MISSING"
+   }
+  },
+  "census": {
+   "nr6": {},
+   "nr7": {}
+  },
+  "bijection": {
+   "nr6": {},
+   "nr7": {}
+  },
+  "routes": {
+   "KCONSOLE_MODE mode=quiet": 1,
+   "IPCREPLY_DIRECT_REFUSED_PRE_LOCK": 1,
+   "IPCREPLY_DIRECT_REFUSED_PRE_LOCK:edge": 1
+  },
+  "to_buffered_reasons": {},
+  "truncated_records": [],
+  "records_seen_more_than_once": {}
+ },
+ "binding": {
+  "arch": "riscv64",
+  "kernel_features": "console-quiet,vfs-perf-witness",
+  "initramfs_features": "console-quiet,vfs-perf-witness",
+  "source": "clean:3d4c3d5486e75c1c248251558757c18bb7e9771d",
+  "kernel_sha256": "06fcf7d5fc5b37a939f2332d3ca27997ce806879e18d361281d7d4708536efc6",
+  "result": "ok"
+ },
+ "core_smoke_rc": "1",
+ "grades": {
+  "grade-perf.txt": "VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=quiet result=ok failures=0"
+ }
+}

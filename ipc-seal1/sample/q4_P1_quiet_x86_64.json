@@ -1,0 +1,48 @@
+{
+ "id": "q4_P1_quiet_x86_64",
+ "commit": "5c4350e",
+ "path": "vfs-ring1r/evidence/qual-4/P1_quiet_x86_64/boot.log",
+ "blob": "1a9d8f702e5baf3d84631b3d7cf1b42c0348925c",
+ "rc": 0,
+ "seal": {
+  "lines": 10471,
+  "final_line_prefix": "qemu-system-x86_64: terminating on signal 15 from pid 27951 ",
+  "init_idle_park_line": 10377,
+  "seal": "MISSING",
+  "directions": {
+   "nr6": {
+    "status": "MISSING"
+   },
+   "nr7": {
+    "status": "MISSING"
+   }
+  },
+  "census": {
+   "nr6": {},
+   "nr7": {}
+  },
+  "bijection": {
+   "nr6": {},
+   "nr7": {}
+  },
+  "routes": {
+   "KCONSOLE_MODE mode=quiet": 1,
+   "TERMINAL_CLAIM resolution=commit settled=1 result=ok": 1
+  },
+  "to_buffered_reasons": {},
+  "truncated_records": [],
+  "records_seen_more_than_once": {}
+ },
+ "binding": {
+  "arch": "x86_64",
+  "kernel_features": "console-quiet,timer-contract-witness,vfs-perf-witness",
+  "initramfs_features": "console-quiet,timer-contract-witness,vfs-perf-witness",
+  "source": "clean:cb91330b9a73b477d13c4925c080a86a2304f36a",
+  "kernel_sha256": "12c4c02b1809bb2fd69416013b648d6abdf4f2640b8cde159a4d65a2040da411",
+  "result": "ok"
+ },
+ "core_smoke_rc": "1",
+ "grades": {
+  "grade-perf.txt": "VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=quiet result=ok failures=0"
+ }
+}
