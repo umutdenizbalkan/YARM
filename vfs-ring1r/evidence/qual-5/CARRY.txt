@@ -1,0 +1,90 @@
+VFS-RING1 recovery qual-5 — CARRY.txt (addendum to predeclared-qual-5-2026-12-15.txt, pushed before phase C)
+Candidate C5 = 48b8a57cca742d1d9267d6972a11829d690c3ec6; reference = evidence/qual-4 (C4 = 6f9cbf9).
+
+Phase B result (compare/compare.tsv, compare/compare.log, compare/builds/*.log; built
+2026-12-15T05:49:03Z..05:51:48Z, all 32 builds rc=0, the host otherwise idle):
+  34 of 34 (step, port) pairs on x86_64 and aarch64 IDENTICAL: the kernel and initramfs SHA-256
+  rebuilt at C5 equal the hashes each qual-4 step recorded in its artifact binding and sha256.txt
+  (S_core: S_core_identity_<arch>.log), and every bound feature set equals the one the step's script
+  passes. No CHANGED, NO_REFERENCE, FEATURE_MISMATCH or BUILD_FAILED. That is what the diff
+  predicts: C4..C5 changes only grading files and docs.
+
+Carry rules applied:
+  (a) holds: in qual-4 every x86_64 and aarch64 step completed and passed its predeclared verdict
+      (all 62 rc=0; controls detected; every V_ passed; evidence/qual-4/DISPOSITION.txt).
+  (b) holds for all 34 live (step, port) pairs (above).
+  (c) holds: `git diff --name-only 6f9cbf9 48b8a57` = doc/KERNEL_UNLOCKING.md, the two riscv-workload
+      fixtures, scripts/riscv64-workload-obligations.py (invoked only by
+      scripts/qemu-riscv64-core-smoke.sh) and tests/riscv_split_census.rs — no x86_64/aarch64
+      grader, build script, Cargo manifest or build configuration; the runner vr1r_qual4.sh
+      (ba2316c2…) and the verdict helper qual4_step_verdict.py (e11deff2…) are byte-identical to the
+      ones qual-4 ran, so every step command line and boot argument is qual-4's; toolchain
+      rustc 1.102.0-nightly (3839a756d 2026-12-08) and QEMU 8.2.2 as recorded.
+  Groups: each group of the predeclaration is carried whole on both ports.
+
+CARRIED FORWARD (qual-4's logs and verdicts; 62 steps):
+  B_core_x86_64
+  S_core_strict_smp2_x86_64
+  S_core_identity_x86_64
+  R1_quiet_strict_smp2_x86_64
+  R2_verbose_strict_smp2_x86_64
+  R3_quiet_strict_smp2_x86_64
+  N_nc-ring-lost-wake_strict_smp2_x86_64
+  V_N_nc-ring-lost-wake_x86_64
+  N_nc-ring-drop-cqe_strict_smp2_x86_64
+  V_N_nc-ring-drop-cqe_x86_64
+  N_nc-ring-dup-cqe_strict_smp2_x86_64
+  V_N_nc-ring-dup-cqe_x86_64
+  N_nc-ring-bell-per-op_strict_smp2_x86_64
+  V_N_nc-ring-bell-per-op_x86_64
+  P1_quiet_strict_smp2_x86_64
+  L_pm_late_P1_quiet_x86_64
+  P2_verbose_strict_smp2_x86_64
+  T_settle_strict_smp2_x86_64
+  N_nc-sync-settle-refuse_strict_smp2_x86_64
+  N_nc-sync-settle-unrelated_strict_smp2_x86_64
+  V_T_settle_x86_64
+  V_N_nc-sync-settle-refuse_x86_64
+  V_N_nc-sync-settle-unrelated_x86_64
+  D_settle_abandon_x86_64
+  L_P2_verbose_x86_64
+  L_T_settle_x86_64
+  L_N_nc-sync-settle-refuse_x86_64
+  W_st1_strict_smp2_x86_64
+  W_life_strict_smp2_x86_64
+  W_fd_strict_smp2_x86_64
+  W_1b_strict_smp2_x86_64
+  B_core_aarch64
+  S_core_strict_smp2_aarch64
+  S_core_identity_aarch64
+  R1_quiet_strict_smp2_aarch64
+  R2_verbose_strict_smp2_aarch64
+  R3_quiet_strict_smp2_aarch64
+  N_nc-ring-lost-wake_strict_smp2_aarch64
+  V_N_nc-ring-lost-wake_aarch64
+  N_nc-ring-drop-cqe_strict_smp2_aarch64
+  V_N_nc-ring-drop-cqe_aarch64
+  N_nc-ring-dup-cqe_strict_smp2_aarch64
+  V_N_nc-ring-dup-cqe_aarch64
+  N_nc-ring-bell-per-op_strict_smp2_aarch64
+  V_N_nc-ring-bell-per-op_aarch64
+  P1_quiet_strict_smp2_aarch64
+  L_pm_late_P1_quiet_aarch64
+  P2_verbose_strict_smp2_aarch64
+  T_settle_strict_smp2_aarch64
+  N_nc-sync-settle-refuse_strict_smp2_aarch64
+  N_nc-sync-settle-unrelated_strict_smp2_aarch64
+  V_T_settle_aarch64
+  V_N_nc-sync-settle-refuse_aarch64
+  V_N_nc-sync-settle-unrelated_aarch64
+  D_settle_abandon_aarch64
+  L_P2_verbose_aarch64
+  L_T_settle_aarch64
+  L_N_nc-sync-settle-refuse_aarch64
+  W_st1_strict_smp2_aarch64
+  W_life_strict_smp2_aarch64
+  W_fd_strict_smp2_aarch64
+  W_1b_strict_smp2_aarch64
+
+FRESH (phase C): the 31 riscv64 steps of SELECT-phase-C.txt, in the runner's order; no x86_64 or
+aarch64 step.
