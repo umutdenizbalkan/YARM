@@ -1,0 +1,217 @@
+{
+ "lines": 5338021,
+ "sched_config": [],
+ "dispatch_records_present": true,
+ "spawn_classes": {
+  "SystemServer": 18
+ },
+ "admitted": [
+  "RISCV_AP_SCHED_ADMITTED hart=1 cpu=1 mode=production wake_only=0 balance_excluded=0 timer=own ipi_ready=1 root=kernel root_released=1 trap_stack_top=0x85e2a190 \r\r"
+ ],
+ "admission_refused": [],
+ "selections_by_cpu": {
+  "0": 159802,
+  "1": 170
+ },
+ "tasks_dispatched_off_cpu0": {
+  "10007": "vfs_lane0"
+ },
+ "tasks_on_more_than_one_cpu": [],
+ "tasks": {
+  "1": {
+   "role": "init",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 517
+   }
+  },
+  "2": {
+   "role": "supervisor",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 54615
+   }
+  },
+  "3": {
+   "role": "pm",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 71
+   }
+  },
+  "10000": {
+   "role": "initramfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 70
+   }
+  },
+  "10001": {
+   "role": "devfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 4
+   }
+  },
+  "10002": {
+   "role": "vfs_dispatcher",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 30774
+   }
+  },
+  "10003": {
+   "role": "driver_manager",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 1
+   }
+  },
+  "10004": {
+   "role": "blkcache_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 9
+   }
+  },
+  "10005": {
+   "role": "virtio_blk_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 5
+   }
+  },
+  "10006": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 11013
+   }
+  },
+  "10007": {
+   "role": "vfs_lane0",
+   "creator": "nr11",
+   "class": "?",
+   "first_user_msg": "USER_RT_RECV_AFTER_SYSCALL",
+   "dispatch_cpus": {
+    "1": 170
+   }
+  },
+  "10008": {
+   "role": "vfs_lane1",
+   "creator": "nr11",
+   "class": "?",
+   "first_user_msg": "VFS_CLIENT_REPLY_FAIL",
+   "dispatch_cpus": {
+    "0": 19609
+   }
+  },
+  "10009": {
+   "role": "ext4_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 4
+   }
+  },
+  "10010": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 11298
+   }
+  },
+  "10011": {
+   "role": "vfs_lane2",
+   "creator": "nr11",
+   "class": "?",
+   "first_user_msg": "VFS_SESSION_OPEN_ROLLBACK",
+   "dispatch_cpus": {
+    "0": 13632
+   }
+  },
+  "10012": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 3586
+   }
+  },
+  "10013": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 12758
+   }
+  },
+  "10014": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 1817
+   }
+  },
+  "10015": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 8
+   }
+  },
+  "10016": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  },
+  "10017": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 8
+   }
+  }
+ },
+ "ref": "5c4350e",
+ "path": "vfs-ring1r/evidence/qual-5/P2_verbose_riscv64/boot.log.gz",
+ "stage": "vfs-ring1r qual-5",
+ "binding": "vfs-ring1r/evidence/qual-5/P2_verbose_riscv64/artifact-binding.txt",
+ "kernel_features": "vfs-perf-witness",
+ "DIRECTED_PLACEMENT": false
+}

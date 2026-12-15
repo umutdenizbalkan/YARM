@@ -1,0 +1,312 @@
+witness	src/arch/aarch64/overtaken_witness.rs:133	    kernel.enqueue_task(W_TID)?;
+witness	src/arch/aarch64/overtaken_witness.rs:147	    if let Err(e) = shared.enqueue_on_cpu_split(cpu, K_TID) {
+witness	src/arch/aarch64/smp2_witness.rs:373	    kernel.enqueue_task(H0_TID)?;
+witness	src/arch/aarch64/smp2_witness.rs:374	    kernel.enqueue_task(C_TID)?;
+witness	src/arch/aarch64/smp2_witness.rs:406	        if let Err(e) = shared.enqueue_on_cpu_split(cpu, tid) {
+witness	src/arch/riscv64/smp3_witness.rs:360	    kernel.enqueue_task(H0_TID)?;
+witness	src/arch/riscv64/smp3_witness.rs:361	    kernel.enqueue_task(C_TID)?;
+witness	src/arch/riscv64/smp3_witness.rs:419	        if let Err(e) = shared.enqueue_on_cpu_split(cpu, tid) {
+witness	src/arch/riscv64/sr_replace_witness.rs:267	    kernel.enqueue_task(R_TID)?;
+witness	src/arch/riscv64/sr_replace_witness.rs:291	    if let Err(e) = shared.enqueue_on_cpu_split(cpu, O_TID) {
+prod?	src/arch/riscv64/trap.rs:1983	            let published = captured && shared.enqueue_task_split(cpu, entering.tid).is_ok();
+witness	src/arch/riscv64/vmi_witness.rs:236	    kernel.enqueue_task(R_TID)?;
+witness	src/arch/riscv64/vmi_witness.rs:259	    if let Err(e) = shared.enqueue_on_cpu_split(cpu, O_TID) {
+prod?	src/arch/trap_entry.rs:1512	                        .enqueue_task_split(cpu, entering_incarnation.tid)
+prod?	src/arch/x86_64/smp.rs:3086	    // instead of the broad `with_cpu(cpu, |k| { let _ = k.enqueue_on_cpu(..); ..dispatch.. })`
+prod?	src/arch/x86_64/smp.rs:3234	        // `with_cpu(cpu, |k| match k.enqueue_on_cpu(cpu, next_tid) { Ok(()) =>
+prod?	src/arch/x86_64/smp.rs:3396	    if let Err(e) = kernel.enqueue_on_cpu(cpu, first_tid) {
+prod?	src/arch/x86_64/trap.rs:1388	                    .enqueue_on_cpu(CpuId(1), tid_a)
+witness	src/arch/x86_64/vmi2_witness.rs:200	    kernel.enqueue_task(MUTATOR_TID)?;
+witness	src/kernel/apsched_witness.rs:261	    kernel.enqueue_task(P_TID)?;
+prod?	src/kernel/boot/capability_lifecycle_state.rs:1285	        let committed = self.commit_enqueue_split(&plan);
+test	src/kernel/boot/d2_settle_tests/tests.rs:58	        s.enqueue_task(W).expect("enqueue w");
+test	src/kernel/boot/d2_settle_tests/tests.rs:162	    k.with(|s| s.enqueue_task(Q).expect("q"));
+test	src/kernel/boot/d2_settle_tests/tests.rs:188	    k.with(|s| s.enqueue_task(Q).expect("q"));
+prod?	src/kernel/boot/exec_state.rs:2558	                self.enqueue_task(client_tid)?;
+prod?	src/kernel/boot/ipc_state.rs:2184	            let (cpu, reason) = self.enqueue_woken_task(tid.0)?;
+prod?	src/kernel/boot/ipc_state.rs:6062	                let _ = self.enqueue_task(entry.0.0)?;
+prod?	src/kernel/boot/ipc_state.rs:8046	                self.enqueue_task(record.receiver.tid.0)?;
+prod?	src/kernel/boot/ipc_state.rs:8075	            self.enqueue_task(record.receiver.tid.0)?;
+test	src/kernel/boot/overtaken_tests/tests.rs:82	        s.enqueue_task(W).expect("enqueue w");
+test	src/kernel/boot/overtaken_tests/tests.rs:258	        s.enqueue_task(W).expect("wake");
+test	src/kernel/boot/overtaken_tests/tests.rs:330	        s.enqueue_task(W).expect("requeue");
+test	src/kernel/boot/overtaken_tests/tests.rs:407	        s.enqueue_task(Q).expect("q");
+test	src/kernel/boot/overtaken_tests/tests.rs:438	        s.enqueue_task(Q).expect("requeue");
+test	src/kernel/boot/overtaken_tests/tests.rs:528	    fx.k.with(|s| s.enqueue_task(Q).expect("q first"));
+test	src/kernel/boot/overtaken_tests/tests.rs:580	    fx.k.with(|s| s.enqueue_task(R).expect("r queued"));
+test	src/kernel/boot/overtaken_tests/tests.rs:623	        s.enqueue_task(Q).expect("q");
+test	src/kernel/boot/overtaken_tests/tests.rs:718	        s.enqueue_task(W).expect("wake");
+test	src/kernel/boot/overtaken_tests/tests.rs:788	        s.enqueue_task(W).expect("wake");
+test	src/kernel/boot/overtaken_tests/tests.rs:847	        s.enqueue_task(Q).expect("q");
+test	src/kernel/boot/overtaken_tests/tests.rs:877	        s.enqueue_task(Q).expect("q");
+test	src/kernel/boot/overtaken_tests/tests.rs:937	        s.enqueue_task(Q).expect("q");
+prod?	src/kernel/boot/restart_state.rs:368	        let result = match self.enqueue_task(tid) {
+prod?	src/kernel/boot/scheduler_state.rs:465	        self.enqueue_on_cpu(self.current_cpu(), tid)
+prod?	src/kernel/boot/scheduler_state.rs:478	        self.enqueue_on_cpu(CpuId(0), 0)
+prod?	src/kernel/boot/scheduler_state.rs:760	            self.enqueue_on_cpu(cpu, tid)?;
+prod?	src/kernel/boot/scheduler_state.rs:764	        self.enqueue_on_cpu(cpu, tid)?;
+prod?	src/kernel/boot/scheduler_state.rs:900	            self.enqueue_on_cpu(cpu, tid.0)?;
+prod?	src/kernel/boot/spawn_thread_core.rs:28	//! exactly that case  `spawn_user_thread` ends `let _ = self.enqueue_task(tid)?;`, so a failed
+test	src/kernel/boot/storage_transport_tests/tests.rs:459	        state.enqueue_on_cpu(CpuId(0), OWNER).expect("enqueue");
+test	src/kernel/boot/storage_transport_tests/tests.rs:474	        state.enqueue_on_cpu(CpuId(0), NEXT).expect("enqueue next");
+test	src/kernel/boot/tests.rs:902	    state.enqueue_on_cpu(CpuId(1), 42).expect("enqueue cpu1");
+test	src/kernel/boot/tests.rs:4433	    state.enqueue_on_cpu(CpuId(1), 1).expect("enqueue cpu1");
+test	src/kernel/boot/tests.rs:6082	            .enqueue_on_cpu(CpuId((i % 2) as u8), i)
+test	src/kernel/boot/tests.rs:6196	    assert_eq!(state.enqueue_task(71).expect("enqueue first"), CpuId(0));
+test	src/kernel/boot/tests.rs:6209	    assert_eq!(state.enqueue_task(71).expect("enqueue second"), CpuId(0));
+test	src/kernel/boot/tests.rs:6533	            .enqueue_on_cpu(CpuId((i % 2) as u8), i)
+test	src/kernel/boot/tests.rs:47459	                && fork_body.contains("owners.enqueue_on_cpu(parent_cpu, child_tid)"),
+test	src/kernel/boot/tests.rs:47468	            "if crate  arch  hal  REMOTE_ENQUEUE_NOTIFIED {\n        owners.enqueue_balanced(child_tid)"
+test	src/kernel/boot/tests.rs:55944	        k.with(|s| s.enqueue_task(U3_INCOMING).expect("enqueue"));
+test	src/kernel/boot/tests.rs:62454	                && SMP_SRC.contains("kernel.enqueue_on_cpu(cpu, first_tid)")
+test	src/kernel/boot/tests.rs:62808	                && SMP_SRC.contains("kernel.enqueue_on_cpu(cpu, first_tid)"),
+test	src/kernel/boot/tests.rs:62848	            !SMP_SRC.contains(".with_cpu(cpu, |k| match k.enqueue_on_cpu(cpu, next_tid)"),
+test	src/kernel/boot/tests.rs:63080	                && RUNTIME_SRC.contains("self.commit_enqueue_split(&plan)")
+test	src/kernel/boot/tests.rs:63805	        state.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:64020	            s.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:64418	            s.enqueue_on_cpu(cpu, other).expect("enqueue");
+test	src/kernel/boot/tests.rs:64663	                s.enqueue_on_cpu(cpu, 30011).expect("enqueue unresumable");
+test	src/kernel/boot/tests.rs:65110	        state.enqueue_on_cpu(CpuId(0), 30001).expect("enq1");
+test	src/kernel/boot/tests.rs:65111	        state.enqueue_on_cpu(CpuId(0), 30002).expect("enq2");
+test	src/kernel/boot/tests.rs:65254	        state.enqueue_on_cpu(cpu, tid).expect("enq");
+test	src/kernel/boot/tests.rs:65273	        state.enqueue_on_cpu(CpuId(0), next).expect("enq-next");
+test	src/kernel/boot/tests.rs:65639	        state.enqueue_on_cpu(cpu, tid).expect("enq");
+test	src/kernel/boot/tests.rs:65658	        state.enqueue_on_cpu(CpuId(0), other).expect("enq-other");
+test	src/kernel/boot/tests.rs:72841	                if s.enqueue_task(t).is_err() {
+test	src/kernel/boot/tests.rs:73185	                s.enqueue_task(2).expect("placed by another owner");
+test	src/kernel/boot/tests.rs:91793	                .enqueue_on_cpu(CPU1, 2)
+test	src/kernel/boot/tests.rs:92827	            s.enqueue_task(7).expect("enqueue");
+test	src/kernel/boot/tests.rs:106758	            s.enqueue_on_cpu(CpuId(1), EXITING)
+test	src/kernel/boot/tests.rs:106777	            s.enqueue_on_cpu(CpuId(0), EXITING).expect("enqueue");
+test	src/kernel/boot/tests.rs:110443	        k.enqueue_on_cpu(cpu, 40101).expect("wake 1");
+test	src/kernel/boot/tests.rs:110444	        k.enqueue_on_cpu(cpu, 40102).expect("wake 2");
+test	src/kernel/boot/tests.rs:110491	        k.enqueue_on_cpu(CpuId(1), 40103).expect("wake on cpu1");
+test	src/kernel/boot/tests.rs:110595	        k.enqueue_on_cpu(cpu, tid).expect("wake");
+test	src/kernel/boot/tests.rs:114644	            s.enqueue_task(OUTGOING)
+test	src/kernel/boot/tests.rs:114709	        k.with(|s| s.enqueue_task(INCOMING).expect("enqueue"));
+test	src/kernel/boot/tests.rs:114889	        k.with(|s| s.enqueue_task(INCOMING).expect("enqueue"));
+test	src/kernel/boot/tests.rs:126130	        state.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126156	        state.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126157	        state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126189	            state.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126190	            state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126206	        state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126210	        state.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126264	            s.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126331	        state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126361	            s.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126466	            s.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126520	            s.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126551	            s.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:126585	            s.enqueue_task(tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:126698	            s.enqueue_task(resumable).expect("enqueue");
+test	src/kernel/boot/tests.rs:126783	            s.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126843	            s.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126903	        state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:126997	            s.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:127056	            s.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:127391	        state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:127399	        state.enqueue_task(BLOCKED).expect("enqueue");
+test	src/kernel/boot/tests.rs:127417	        idle.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:127440	        state.enqueue_task(OTHER).expect("enqueue");
+test	src/kernel/boot/tests.rs:127516	            state.enqueue_task(T).is_err(),
+test	src/kernel/boot/tests.rs:127520	            state.enqueue_on_cpu(CpuId(0), T).is_err(),
+test	src/kernel/boot/tests.rs:127564	        assert!(state.enqueue_task(T).is_err());
+test	src/kernel/boot/tests.rs:127931	            .find("owners.enqueue_on_cpu(chosen_cpu")
+test	src/kernel/boot/tests.rs:128588	            s.enqueue_on_cpu(CPU, TID).expect("enqueue");
+test	src/kernel/boot/tests.rs:129139	            let enqueued = s.enqueue_on_cpu(cpu, tid);
+test	src/kernel/boot/tests.rs:129251	        // selection. This is exactly the `let _ = k.enqueue_on_cpu(..)` shape.
+test	src/kernel/boot/tests.rs:129527	            !code.contains("k.enqueue_on_cpu(cpu, next_tid)")
+test	src/kernel/boot/tests.rs:129583	            s.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:129639	            s.enqueue_on_cpu(CpuId(AP), 0)
+test	src/kernel/boot/tests.rs:129686	            s.enqueue_on_cpu(CpuId(AP), 302)
+test	src/kernel/boot/tests.rs:129726	            s.enqueue_on_cpu(CpuId(AP), 305).expect("q305");
+test	src/kernel/boot/tests.rs:129727	            s.enqueue_on_cpu(CpuId(AP), 306).expect("q306");
+test	src/kernel/boot/tests.rs:129785	                        s.enqueue_on_cpu(CpuId(AP), 0).expect("q0");
+test	src/kernel/boot/tests.rs:129976	            !code.contains("k.enqueue_on_cpu(cpu, next_tid)")
+test	src/kernel/boot/tests.rs:130024	            s.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:130167	            s.enqueue_on_cpu(CpuId(AP), 402).expect("q402");
+test	src/kernel/boot/tests.rs:131149	            s.enqueue_on_cpu(CpuId(0), A).expect("queue A");
+test	src/kernel/boot/tests.rs:131222	            let _ = s.enqueue_on_cpu(CpuId(0), 0);
+test	src/kernel/boot/tests.rs:131351	            s.enqueue_on_cpu(CpuId(1), B).expect("queue B on cpu1");
+test	src/kernel/boot/tests.rs:131382	            s.enqueue_on_cpu(CpuId(1), B).expect("queue B on cpu1");
+test	src/kernel/boot/tests.rs:131503	            let requeued = !restorable || kernel.enqueue_on_cpu(cpu, next).is_ok();
+test	src/kernel/boot/tests.rs:132091	        k.with(|s| s.enqueue_on_cpu(CpuId(1), RECEIVER).expect("queue"));
+test	src/kernel/boot/tests.rs:132498	                        s.enqueue_on_cpu(CpuId(0), A).expect("queue A");
+test	src/kernel/boot/tests.rs:132512	                        s.enqueue_on_cpu(CpuId(0), A).expect("queue A");
+test	src/kernel/boot/tests.rs:132523	                    k.with(|s| s.enqueue_on_cpu(CpuId(0), A).expect("queue A"));
+test	src/kernel/boot/tests.rs:132534	                        s.enqueue_on_cpu(CpuId(0), A).expect("queue A");
+test	src/kernel/boot/tests.rs:132536	                        s.enqueue_on_cpu(CpuId(0), B).expect("queue B");
+test	src/kernel/boot/tests.rs:132646	        k.with(|s| s.enqueue_on_cpu(CpuId(1), B).expect("queue B on cpu1"));
+test	src/kernel/boot/tests.rs:132668	        k.with(|s| s.enqueue_on_cpu(CpuId(1), B).expect("queue B on cpu1"));
+test	src/kernel/boot/tests.rs:133178	            s.enqueue_on_cpu(CpuId(0), SENDER).expect("queue");
+test	src/kernel/boot/tests.rs:134142	            s.enqueue_on_cpu(CpuId(0), SENDER).expect("queue sender");
+test	src/kernel/boot/tests.rs:134143	            s.enqueue_on_cpu(CpuId(0), INCOMING)
+test	src/kernel/boot/tests.rs:135456	                    let _ = s.enqueue_on_cpu(CpuId(0), SENDER);
+test	src/kernel/boot/tests.rs:135464	                                let _ = s.enqueue_on_cpu(CpuId(0), other);
+test	src/kernel/boot/tests.rs:136499	                let enqueue = scan.find("self.enqueue_task(").expect("phase 3 enqueue");
+test	src/kernel/boot/tests.rs:142725	            s.enqueue_on_cpu(CpuId(0), NEXT).expect("queue next");
+test	src/kernel/boot/tests.rs:143463	        k.with(|s| s.enqueue_on_cpu(CpuId(0), A).expect("queue A on cpu0"));
+test	src/kernel/boot/tests.rs:143484	            s.enqueue_on_cpu(CpuId(0), B).expect("queue B");
+test	src/kernel/boot/tests.rs:143485	            s.enqueue_on_cpu(CpuId(0), A).expect("queue A");
+test	src/kernel/boot/tests.rs:143507	        k.with(|s| s.enqueue_on_cpu(CpuId(0), A).expect("queue A on cpu0"));
+test	src/kernel/boot/tests.rs:143531	        k.with(|s| s.enqueue_on_cpu(CpuId(0), B).expect("queue B on cpu0"));
+test	src/kernel/boot/tests.rs:143567	        k.with(|s| s.enqueue_on_cpu(CpuId(1), A).expect("queue A on cpu1"));
+test	src/kernel/boot/tests.rs:147222	        state.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:151047	        state.enqueue_on_cpu(CpuId(0), 90100).expect("enq outgoing");
+test	src/kernel/boot/tests.rs:151060	        shared.with(|k| k.enqueue_on_cpu(CpuId(0), 90101).expect("wake enqueue"));
+test	src/kernel/boot/tests.rs:151106	        state.enqueue_on_cpu(CpuId(0), 90200).expect("enq outgoing");
+test	src/kernel/boot/tests.rs:151109	        state.enqueue_on_cpu(CpuId(0), 90201).expect("enq incoming");
+test	src/kernel/boot/tests.rs:151150	        state.enqueue_on_cpu(CpuId(0), 90001).expect("enq");
+test	src/kernel/boot/tests.rs:154809	            s.enqueue_on_cpu(CPU, 1).expect("enqueue task 1");
+test	src/kernel/boot/tests.rs:154985	                s.enqueue_on_cpu(CPU, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:155210	            s.enqueue_on_cpu(CPU, 1).expect("enqueue 1");
+test	src/kernel/boot/tests.rs:155212	            s.enqueue_on_cpu(CPU, 0).expect("re-enqueue 0");
+test	src/kernel/boot/tests.rs:162295	            .find("self.commit_enqueue_split(&plan)")
+test	src/kernel/boot/tests.rs:162571	            !broad.contains("let _ = self.enqueue_task(tid)?;"),
+test	src/kernel/boot/tests.rs:162591	        let rank1 = txn.find("self.enqueue_task_split(").expect("rank 1");
+test	src/kernel/boot/tests.rs:170354	            .find("self.enqueue_task(")
+test	src/kernel/boot/tests.rs:175160	            state.enqueue_on_cpu(AP, 9101).expect("queued on the AP");
+test	src/kernel/boot/tests.rs:175163	            state.enqueue_on_cpu(BSP, 9100).expect("queued on the BSP");
+test	src/kernel/boot/tests.rs:175207	            state.enqueue_on_cpu(BSP, 9200).expect("queued");
+test	src/kernel/boot/tests.rs:176058	        state.enqueue_on_cpu(cpu, 30000).expect("publisher queued");
+test	src/kernel/boot/tests.rs:176147	        state.enqueue_on_cpu(CPU, 30100).expect("queued");
+test	src/kernel/boot/tests.rs:176359	            .find("owners.enqueue_on_cpu(chosen_cpu, spec.tid)?")
+test	src/kernel/boot/tests.rs:176362	            .find("owners.enqueue_balanced(spec.tid)?")
+test	src/kernel/boot/tests.rs:176604	        state.enqueue_on_cpu(CPU, 30301).expect("queued");
+test	src/kernel/boot/tests.rs:176637	            state.enqueue_on_cpu(CPU, tid).expect("queued");
+test	src/kernel/boot/tests.rs:176726	            s.enqueue_on_cpu(CPU, PUBLISHER).expect("queued");
+test	src/kernel/boot/tests.rs:176752	        k.with(|s| s.enqueue_on_cpu(CPU, ELIGIBLE).expect("queued"));
+test	src/kernel/boot/tests.rs:177042	        k.with(|s| s.enqueue_on_cpu(CPU, ELIGIBLE).expect("queued"));
+test	src/kernel/boot/tests.rs:177110	            s.enqueue_on_cpu(CPU, 32900).expect("queued invalid");
+test	src/kernel/boot/tests.rs:177115	        k.with(|s| s.enqueue_on_cpu(CPU, ELIGIBLE).expect("queued eligible"));
+test	src/kernel/boot/tests.rs:177166	        k.with(|s| s.enqueue_on_cpu(CPU, ELIGIBLE).expect("queued"));
+test	src/kernel/boot/tests.rs:177700	            s.enqueue_on_cpu(CPU, 41000).expect("queued a");
+test	src/kernel/boot/tests.rs:177701	            s.enqueue_on_cpu(CPU, 41001).expect("queued b");
+test	src/kernel/boot/tests.rs:177757	            s.enqueue_on_cpu(CPU, 41100).expect("queued");
+test	src/kernel/boot/tests.rs:177782	            s.enqueue_on_cpu(CPU, 41101).expect("queued");
+test	src/kernel/boot/tests.rs:178339	        state.enqueue_on_cpu(CPU, 94001).expect("enqueue");
+test	src/kernel/boot/tests.rs:178381	        kernel.with(|s| s.enqueue_on_cpu(CPU, 94011).expect("wake enqueue"));
+test	src/kernel/boot/tests.rs:178414	        state.enqueue_on_cpu(CPU, 94021).expect("enqueue head");
+test	src/kernel/boot/tests.rs:178415	        state.enqueue_on_cpu(CPU, 94022).expect("enqueue behind");
+test	src/kernel/boot/tests.rs:178450	            state.enqueue_on_cpu(CPU, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:178493	        state.enqueue_on_cpu(CPU, 94041).expect("enqueue");
+test	src/kernel/boot/tests.rs:178546	        state.enqueue_on_cpu(CPU, 94051).expect("enqueue");
+test	src/kernel/boot/tests.rs:194967	            s.enqueue_on_cpu(CPU, E).expect("enqueue E");
+test	src/kernel/boot/tests.rs:194969	            s.enqueue_on_cpu(CPU, 0).expect("task 0 waits");
+test	src/kernel/boot/tests.rs:195016	                let published = captured && k.enqueue_task_split(CPU, u.entering.tid).is_ok();
+test	src/kernel/boot/tests.rs:195300	            s.enqueue_on_cpu(CPU, E).expect("E queued");
+test	src/kernel/boot/tests.rs:195484	            ".enqueue_task_split(cpu, entering_incarnation.tid)",
+test	src/kernel/boot/tests.rs:195492	            "let published = captured && shared.enqueue_task_split(cpu, entering.tid).is_ok();",
+test	src/kernel/boot/tests.rs:195558	            s.enqueue_on_cpu(CPU, E).expect("enqueue E");
+test	src/kernel/boot/tests.rs:195560	            s.enqueue_on_cpu(CPU, 0).expect("task 0 waits");
+test	src/kernel/boot/tests.rs:196488	        s.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:196744	            s.enqueue_on_cpu(cpu, incoming).expect("enqueue");
+test	src/kernel/boot/tests.rs:200848	            s.enqueue_on_cpu(cpu, OBSERVER).expect("enqueue");
+test	src/kernel/boot/tests.rs:201756	            s.enqueue_on_cpu(cpu, OBSERVER).expect("enqueue");
+test	src/kernel/boot/tests.rs:202097	            s.enqueue_on_cpu(cpu, DOOMED).expect("enqueue");
+test	src/kernel/boot/tests.rs:202151	            s.enqueue_on_cpu(CPU1, OBSERVER).expect("enqueue");
+test	src/kernel/boot/tests.rs:202416	            s.enqueue_on_cpu(CPU1, PARENT).expect("enqueue");
+test	src/kernel/boot/tests.rs:202530	            s.enqueue_on_cpu(CPU1, OBSERVER).expect("enqueue");
+test	src/kernel/boot/tests.rs:202550	            s.enqueue_on_cpu(CPU1, WOKEN).expect("wake");
+test	src/kernel/boot/tests.rs:203022	            s.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:203265	            s.enqueue_on_cpu(CPU0, 61).expect("load CPU 0");
+test	src/kernel/boot/tests.rs:203273	            k.enqueue_on_cpu_split(CPU1, 60).is_err(),
+test	src/kernel/boot/tests.rs:203303	            s.enqueue_on_cpu(CPU0, 71).expect("load CPU 0");
+test	src/kernel/boot/tests.rs:203308	            k.enqueue_task_split(CPU0, 70),
+test	src/kernel/boot/tests.rs:203393	                ".commit_enqueue_split(&plan)",
+test	src/kernel/boot/tests.rs:203872	            let landed = k.enqueue_task_split(CPU0, tid).expect("placed");
+test	src/kernel/boot/tests.rs:203877	            k.enqueue_on_cpu_split(CpuId(2), 86).is_err(),
+test	src/kernel/boot/tests.rs:203885	            k.enqueue_task_split(CPU0, 86).is_err(),
+test	src/kernel/boot/tests.rs:203928	            s.enqueue_on_cpu(CPU0, 95).expect("load CPU 0");
+test	src/kernel/boot/tests.rs:203932	            landed.insert(k.enqueue_task_split(CPU0, tid).expect("placed").0);
+test	src/kernel/boot/tests.rs:203944	        assert_eq!(k.enqueue_task_split(CPU0, 93), Ok(CpuId(2)));
+test	src/kernel/boot/tests.rs:203986	            assert_eq!(k.enqueue_task_split(CPU0, 100 + i as u64), Ok(cpu));
+test	src/kernel/boot/tests.rs:204071	                        assert_eq!(k.enqueue_task_split(CPU0, tid_of(i, r)), Ok(cpu));
+test	src/kernel/boot/tests.rs:204192	                    s.enqueue_on_cpu(target, 110).expect("enqueue");
+test	src/kernel/boot/tests.rs:204685	                    let cpu = k.enqueue_task_split(CPU0, tid).expect("placed");
+test	src/kernel/boot/tests.rs:204755	                                assert_eq!(k.enqueue_task_split(CPU0, tid_of(i, r)), Ok(cpu));
+test	src/kernel/boot/tests.rs:204776	                    s.enqueue_on_cpu(target, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:206070	            state.enqueue_on_cpu(CPU1, 2).expect("enq2 on cpu1");
+test	src/kernel/boot/tests.rs:212588	            self.inner.enqueue_on_cpu(cpu, tid)
+test	src/kernel/boot/tests.rs:212591	            self.inner.enqueue_balanced(tid)
+test	src/kernel/boot/tests.rs:212899	        s.enqueue_task(tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:212966	            s.enqueue_on_cpu(cpu, tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:213282	        s.enqueue_task(41081).expect("requeue");
+test	src/kernel/boot/tests.rs:213605	        s.enqueue_task(tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:213742	        s.enqueue_task(tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:213958	            s.enqueue_on_cpu(CpuId(0), BASE + 600).expect("enqueue");
+test	src/kernel/boot/tests.rs:214186	        s.enqueue_task(tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:214661	        w.s.enqueue_task(bd).expect("enqueue");
+test	src/kernel/boot/tests.rs:215029	            s.enqueue_on_cpu(CpuId(0), tid).expect("enqueue");
+test	src/kernel/boot/tests.rs:215128	        w.s.enqueue_task(ws[0]).expect("enqueue");
+test	src/kernel/boot/tests.rs:215215	        w.s.enqueue_task(t).expect("enqueue");
+test	src/kernel/boot/tests.rs:215280	            if s.enqueue_task(t).is_err() {
+test	src/kernel/boot/tests.rs:215767	                    w.s.enqueue_task(t).expect("enqueue");
+test	src/kernel/boot/tests.rs:216101	                if s.enqueue_task(t).is_err() {
+test	src/kernel/boot/tests.rs:216840	                if s.enqueue_task(t).is_err() {
+test	src/kernel/boot/tests.rs:217942	                s.enqueue_task(t).expect("queue");
+test	src/kernel/boot/tests.rs:218196	                if s.enqueue_task(t).is_err() {
+test	src/kernel/boot/tests.rs:218793	            assert_eq!(k.enqueue_on_cpu_split(CpuId(0), t), Ok(CpuId(0)));
+test	src/kernel/boot/tests.rs:219411	            assert_eq!(k.enqueue_on_cpu_split(CpuId(0), t1), Ok(CpuId(0)));
+test	src/kernel/boot/tests.rs:222808	            w.s.enqueue_task(t).expect("enqueue");
+test	src/kernel/boot/tests.rs:223217	                if w.s.enqueue_task(f).is_err() {
+test	src/kernel/boot/tests.rs:223346	            if s.enqueue_task(t).is_err() {
+test	src/kernel/boot/tests.rs:223732	                s.enqueue_task(fillers[0]).is_ok(),
+test	src/kernel/boot/tests.rs:223735	            assert_eq!(s.enqueue_task(9999).is_err(), true);
+prod?	src/kernel/boot/thread_state.rs:2610	            self.enqueue_task(*wake_tid)?;
+prod?	src/kernel/boot/thread_state.rs:2735	        match self.enqueue_task(tid) {
+test	src/kernel/rt_sched1a_tests/tests.rs:65	    assert_eq!(k.enqueue_on_cpu_split(CPU, tid), Ok(CPU));
+test	src/kernel/rt_sched1a_tests/tests.rs:405	        k.enqueue_on_cpu_split(CPU, 47_500).is_err(),
+test	src/kernel/rt_sched1a_tests/tests.rs:423	    assert!(k.enqueue_on_cpu_split(CPU, 47_500).is_err());
+test	src/kernel/rt_sched1b_tests/tests.rs:81	    assert_eq!(k.enqueue_on_cpu_split(CPU, tid), Ok(CPU));
+test	src/kernel/rt_sched1b_tests/tests.rs:452	        k.enqueue_on_cpu_split(CPU, 58_999),
+test	src/kernel/rt_sched1b_tests/tests.rs:491	        k.enqueue_on_cpu_split(CPU, 59_999),
+witness	src/kernel/rt_witness.rs:604	        let placed = shared.enqueue_on_cpu_split(CpuId(cpu), tid);
+witness	src/kernel/rt_witness.rs:661	    let placed = shared.enqueue_on_cpu_split(CpuId(1), tid);
+prod?	src/kernel/scheduler.rs:3406	            .enqueue_balanced(ThreadId(10), TaskPriority  Normal)
+prod?	src/kernel/scheduler.rs:3409	            .enqueue_balanced(ThreadId(11), TaskPriority  Normal)
+prod?	src/kernel/scheduler.rs:3430	            .enqueue_balanced(ThreadId(10), TaskPriority  Normal)
+prod?	src/kernel/scheduler.rs:3433	            .enqueue_balanced(ThreadId(11), TaskPriority  Normal)
+prod?	src/kernel/scheduler.rs:3573	                sched.enqueue_balanced(ThreadId(t), TaskPriority  Normal),
+test	src/kernel/sched_lock1_tests/tests.rs:639	        match k.enqueue_on_cpu_split(cpu, tid) {
+test	src/kernel/sched_lock1_tests/tests.rs:698	                assert_eq!(k.enqueue_on_cpu_split(CpuId(1), tid), Ok(CpuId(1)));
+test	src/kernel/sched_lock1_tests/tests.rs:863	        k.enqueue_on_cpu_split(CpuId(1), 80_999).is_err(),
+test	src/kernel/sched_lock1_tests/tests.rs:867	    assert_eq!(k.enqueue_on_cpu_split(CpuId(1), 80_001), Ok(CpuId(1)));
+test	src/kernel/sched_lock1_tests/tests.rs:869	    assert!(k.enqueue_on_cpu_split(CpuId(1), 80_001).is_err());
+test	src/kernel/sched_lock1_tests/tests.rs:893	    assert_eq!(k.enqueue_on_cpu_split(CpuId(1), 90_001), Ok(CpuId(1)));
+test	src/kernel/sched_lock2a_tests/tests.rs:90	    assert_eq!(k.enqueue_on_cpu_split(CpuId(1), 91_001), Ok(CpuId(1)));
+test	src/kernel/sched_lock2a_tests/tests.rs:95	        k.enqueue_on_cpu_split(CpuId(0), 91_001).is_err(),
+test	src/kernel/sched_lock2a_tests/tests.rs:123	                k.enqueue_on_cpu_split(CpuId(0), tid)
+test	src/kernel/sched_lock2a_tests/tests.rs:127	                k.enqueue_on_cpu_split(CpuId(1), tid)
+test	src/kernel/sched_lock2a_tests/tests.rs:155	                k.enqueue_task_split(CpuId(0), tid)
+test	src/kernel/sched_lock2a_tests/tests.rs:159	                k.enqueue_task_split(CpuId(1), tid)
+test	src/kernel/sched_lock2a_tests/tests.rs:347	    assert_eq!(k.enqueue_on_cpu_split(CpuId(1), 94_001), Ok(CpuId(1)));
+prod?	src/kernel/syscall/exit_txn.rs:720	        let _ = self.shared.enqueue_task_split(cpu, tid);
+prod?	src/kernel/syscall/fork_txn.rs:407	        owners.enqueue_balanced(child_tid)
+prod?	src/kernel/syscall/fork_txn.rs:409	        owners.enqueue_on_cpu(parent_cpu, child_tid)
+prod?	src/kernel/syscall/spawn_txn.rs:1100	        owners.enqueue_on_cpu(chosen_cpu, spec.tid)?;
+prod?	src/kernel/syscall/spawn_txn.rs:1103	        owners.enqueue_balanced(spec.tid)?
+prod?	src/kernel/syscall/spawn_txn.rs:1295	        self.kernel.enqueue_on_cpu(cpu, tid).map(|()| cpu)
+prod?	src/kernel/syscall/spawn_txn.rs:1298	        self.kernel.enqueue_task(tid)
+prod?	src/kernel/syscall/spawn_txn.rs:1732	        self.shared.enqueue_on_cpu_split(cpu, tid)
+prod?	src/kernel/syscall/spawn_txn.rs:1735	        self.shared.enqueue_task_split(self.cpu, tid)
+prod?	src/kernel/task_enqueue.rs:659	            .enqueue_balanced(ThreadId(plan.tid), plan.priority)
+prod?	src/runtime.rs:1375	    /// `let _ = k.enqueue_on_cpu(...)` shape.
+prod?	src/runtime.rs:4376	        match self.enqueue_task_split(cpu, tid) {
+prod?	src/runtime.rs:4420	        let target = self.commit_enqueue_split(&plan)?;
+prod?	src/runtime.rs:4570	        let target = self.commit_enqueue_split(&plan)?;
+prod?	src/runtime.rs:9764	                match self.enqueue_task_split(cpu, record.receiver.tid.0) {
+prod?	src/runtime.rs:22089	            .enqueue_task_split(cpu, 0)
+prod?	src/runtime.rs:22478	            s.enqueue_task(tid).expect("queue it");
+prod?	src/runtime.rs:22533	            s.enqueue_task(tid).expect("queue it");
+prod?	src/runtime.rs:22597	            s.enqueue_task(running).expect("queue running");
+prod?	src/runtime.rs:22599	            s.enqueue_task(waiting).expect("queue waiting");
+prod?	src/runtime.rs:22667	            s.enqueue_task(victim).expect("queue victim");
+prod?	src/runtime.rs:22677	            s.enqueue_task(other).expect("queue other");
+prod?	src/runtime.rs:22729	            s.enqueue_task(tid).expect("queue it");
+prod?	src/runtime.rs:22759	        assert!(kernel.enqueue_task_split(cpu, tid).is_ok());
+prod?	src/runtime.rs:22820	            s.enqueue_task(tid).expect("queue it");
+prod?	src/runtime.rs:22831	            s.enqueue_task(tid).expect("the scan enqueues it");
+prod?	src/runtime.rs:23492	            state.enqueue_on_cpu(CpuId(0), 91).expect("enqueue 91");
+prod?	src/runtime.rs:23523	            state.enqueue_on_cpu(CpuId(0), 93).expect("queue on cpu 0");

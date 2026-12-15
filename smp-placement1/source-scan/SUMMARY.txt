@@ -1,0 +1,12 @@
+# SMP-PLACEMENT1 source scan of 4a5a5ccd
+class_producers            total=73   prod?=23   witness=0    test=50
+class_matches              total=387  prod?=111  witness=8    test=268
+enqueue_sites              total=312  prod?=54   witness=16   test=242
+ap_admission               total=42   prod?=12   witness=0    test=30
+home_writers               total=22   prod?=9    witness=0    test=13
+balanced_choice            total=23   prod?=15   witness=1    test=7
+bootstrap_pin              total=118  prod?=99   witness=0    test=19
+cpu_ceiling                total=60   prod?=57   witness=0    test=3
+boot_params                total=19   prod?=9    witness=0    test=10
+migration_words            total=1    prod?=1    witness=0    test=0
+kthread_create             total=0    prod?=0    witness=0    test=0

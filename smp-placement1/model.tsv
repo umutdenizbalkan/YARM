@@ -1,0 +1,33 @@
+# PROJECTION from an analytic model of least_loaded + home rule; NOT a YARM measurement.
+# MAX_CPUS=64 scan per balanced placement regardless of online count; production admits <= 8.
+cpus	scenario	policy	makespan/ideal	idle_while_loaded	homes_per_cpu(min..max)	scan_steps
+2	S1_independent_processes_2N	production	2.0	0.499	0..4	0
+2	S1_independent_processes_2N	balanced_all	1.0	0.0	2..2	64.0
+2	S2_one_process_2N_threads	balanced_all	1.0	0.0	2..2	64.0
+2	S3_threads_blocked_at_spawn	balanced_all	1.12	0.0	2..2	64.0
+2	S4_thread_churn_mixed_lengths	balanced_all	1.01	0.0	12..12	64.0
+2	S5_skewed_exit_after_placement	balanced_all	1.9	0.474	2..2	64.0
+4	S1_independent_processes_2N	production	4.0	0.75	0..8	0
+4	S1_independent_processes_2N	balanced_all	1.0	0.0	2..2	64.0
+4	S2_one_process_2N_threads	balanced_all	1.0	0.0	2..2	64.0
+4	S3_threads_blocked_at_spawn	balanced_all	1.12	0.0	2..2	64.0
+4	S4_thread_churn_mixed_lengths	balanced_all	1.48	0.303	10..17	64.0
+4	S5_skewed_exit_after_placement	balanced_all	1.9	0.474	2..2	64.0
+8	S1_independent_processes_2N	production	8.0	0.875	0..16	0
+8	S1_independent_processes_2N	balanced_all	1.0	0.0	2..2	64.0
+8	S2_one_process_2N_threads	balanced_all	1.0	0.0	2..2	64.0
+8	S3_threads_blocked_at_spawn	balanced_all	1.12	0.0	2..2	64.0
+8	S4_thread_churn_mixed_lengths	balanced_all	1.34	0.243	7..17	64.0
+8	S5_skewed_exit_after_placement	balanced_all	1.9	0.474	2..2	64.0
+16	S1_independent_processes_2N	production	16.0	0.937	0..32	0
+16	S1_independent_processes_2N	balanced_all	1.0	0.0	2..2	64.0
+16	S2_one_process_2N_threads	balanced_all	1.0	0.0	2..2	64.0
+16	S3_threads_blocked_at_spawn	balanced_all	1.12	0.0	2..2	64.0
+16	S4_thread_churn_mixed_lengths	balanced_all	1.25	0.176	7..19	64.0
+16	S5_skewed_exit_after_placement	balanced_all	1.9	0.474	2..2	64.0
+64	S1_independent_processes_2N	production	64.0	0.984	0..128	0
+64	S1_independent_processes_2N	balanced_all	1.0	0.0	2..2	64.0
+64	S2_one_process_2N_threads	balanced_all	1.0	0.0	2..2	64.0
+64	S3_threads_blocked_at_spawn	balanced_all	1.16	0.0	2..2	64.0
+64	S4_thread_churn_mixed_lengths	balanced_all	1.37	0.259	6..22	64.0
+64	S5_skewed_exit_after_placement	balanced_all	1.9	0.474	2..2	64.0

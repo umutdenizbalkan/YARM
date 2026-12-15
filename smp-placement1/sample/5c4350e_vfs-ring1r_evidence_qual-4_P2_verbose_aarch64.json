@@ -1,0 +1,217 @@
+{
+ "lines": 5261169,
+ "sched_config": [],
+ "dispatch_records_present": true,
+ "spawn_classes": {
+  "SystemServer": 18
+ },
+ "admitted": [
+  "AARCH64_AP_SCHED_ADMITTED cpu=1 mpidr=0x80000001 mode=production wake_only=0 balance_excluded=0 timer=own sgi_ready=1 interface_mask=0x2 root=kernel root_released=1 stack_bytes=0x200000 result\r"
+ ],
+ "admission_refused": [],
+ "selections_by_cpu": {
+  "0": 113699,
+  "1": 157
+ },
+ "tasks_dispatched_off_cpu0": {
+  "10007": "vfs_lane0"
+ },
+ "tasks_on_more_than_one_cpu": [],
+ "tasks": {
+  "1": {
+   "role": "init",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 499
+   }
+  },
+  "2": {
+   "role": "supervisor",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 7112
+   }
+  },
+  "3": {
+   "role": "pm",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 62
+   }
+  },
+  "10000": {
+   "role": "initramfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 57
+   }
+  },
+  "10001": {
+   "role": "devfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 2
+   }
+  },
+  "10002": {
+   "role": "vfs_dispatcher",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 40023
+   }
+  },
+  "10003": {
+   "role": "driver_manager",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 2
+   }
+  },
+  "10004": {
+   "role": "blkcache_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 7
+   }
+  },
+  "10005": {
+   "role": "virtio_blk_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 5
+   }
+  },
+  "10006": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 9171
+   }
+  },
+  "10007": {
+   "role": "vfs_lane0",
+   "creator": "nr11",
+   "class": "?",
+   "first_user_msg": "USER_RT_RECV_AFTER_SYSCALL",
+   "dispatch_cpus": {
+    "1": 157
+   }
+  },
+  "10008": {
+   "role": "vfs_lane1",
+   "creator": "nr11",
+   "class": "?",
+   "first_user_msg": "VFS_CLIENT_REPLY_FAIL",
+   "dispatch_cpus": {
+    "0": 15757
+   }
+  },
+  "10009": {
+   "role": "ext4_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 4
+   }
+  },
+  "10010": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 10124
+   }
+  },
+  "10011": {
+   "role": "vfs_lane2",
+   "creator": "nr11",
+   "class": "?",
+   "first_user_msg": "VFS_SESSION_OPEN_ROLLBACK",
+   "dispatch_cpus": {
+    "0": 13547
+   }
+  },
+  "10012": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 3576
+   }
+  },
+  "10013": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 11928
+   }
+  },
+  "10014": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 1806
+   }
+  },
+  "10015": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 5
+   }
+  },
+  "10016": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  },
+  "10017": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 9
+   }
+  }
+ },
+ "ref": "5c4350e",
+ "path": "vfs-ring1r/evidence/qual-4/P2_verbose_aarch64/boot.log.gz",
+ "stage": "vfs-ring1r qual-4",
+ "binding": "vfs-ring1r/evidence/qual-4/P2_verbose_aarch64/artifact-binding.txt",
+ "kernel_features": "vfs-perf-witness",
+ "DIRECTED_PLACEMENT": false
+}

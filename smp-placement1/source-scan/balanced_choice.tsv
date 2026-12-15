@@ -1,0 +1,23 @@
+test	src/kernel/boot/tests.rs:61995	                && SCHED_SRC.contains("fn least_loaded("),
+test	src/kernel/kthread_tests.rs:794	    let before = k.sched_domain().load_mirror(CPU.0 as usize);
+test	src/kernel/kthread_tests.rs:801	        k.sched_domain().load_mirror(CPU.0 as usize),
+test	src/kernel/kthread_tests.rs:810	    assert_eq!(k.sched_domain().load_mirror(CPU.0 as usize), before + 1);
+witness	src/kernel/nr6_settle_witness.rs:50	//!   (`SchedDomain  balanced_choice_and_note`), so participants are spread by construction; each
+prod?	src/kernel/scheduler.rs:1739	    fn least_loaded(
+prod?	src/kernel/scheduler.rs:1767	    next_balance_cpu  usize,
+prod?	src/kernel/scheduler.rs:1838	                next_balance_cpu  0,
+prod?	src/kernel/scheduler.rs:1844	                    next_balance_cpu  0,
+prod?	src/kernel/scheduler.rs:1910	    pub(crate) fn load_mirror(&self, idx  usize) -> usize {
+prod?	src/kernel/scheduler.rs:1953	    pub(crate) fn balanced_choice_and_note(&self) -> Result<CpuId, SchedulerError> {
+prod?	src/kernel/scheduler.rs:1961	        let cpu = self.topo.least_loaded(admission.next_balance_cpu, |_| 0)?;
+prod?	src/kernel/scheduler.rs:1965	            .least_loaded(admission.next_balance_cpu, |idx| self.load_mirror(idx))?;
+prod?	src/kernel/scheduler.rs:1966	        admission.next_balance_cpu = (cpu.0 as usize + 1) % MAX_CPUS;
+prod?	src/kernel/scheduler.rs:2794	            .least_loaded(self.admission.next_balance_cpu, |idx| self.cpus[idx].load())
+prod?	src/kernel/scheduler.rs:2798	        self.admission.next_balance_cpu = (cpu.0 as usize + 1) % MAX_CPUS;
+prod?	src/kernel/scheduler.rs:2854	        self.admission.next_balance_cpu = 0;
+test	src/kernel/sched_lock1_tests/tests.rs:79	    assert_eq!(d.load_mirror(1), 1);
+test	src/kernel/sched_lock1_tests/tests.rs:81	    assert_eq!(d.load_mirror(0), 0);
+test	src/kernel/sched_lock1_tests/tests.rs:387	        let a = d_mirror.balanced_choice_and_note();
+prod?	src/runtime.rs:4441	                .balanced_choice_and_note()
+prod?	src/runtime.rs:4466	            .balanced_choice_and_note()
+prod?	src/runtime.rs:7111	                                domain.load_mirror(n as usize)

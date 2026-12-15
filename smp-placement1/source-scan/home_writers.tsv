@@ -1,0 +1,22 @@
+prod?	src/kernel/boot/exec_state.rs:4512	        tcb.cpu_affinity = Some(CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID));
+prod?	src/kernel/boot/scheduler_state.rs:655	            tcb.cpu_affinity = Some(cpu);
+prod?	src/kernel/boot/scheduler_state.rs:671	    pub(crate) fn set_task_home_cpu(&mut self, tid  u64, cpu  CpuId) -> Result<(), KernelError> {
+test	src/kernel/boot/tests.rs:96266	            "fn smp_assign_task_home_cpu",
+test	src/kernel/boot/tests.rs:96291	            body_of("fn smp_assign_task_home_cpu")
+test	src/kernel/boot/tests.rs:127788	            tcb.cpu_affinity = Some(CpuId(1));
+test	src/kernel/boot/tests.rs:169146	        t.cpu_affinity = Some(CpuId(0));
+test	src/kernel/boot/tests.rs:203881	            s.with_tcb_mut(86, |tcb| tcb.cpu_affinity = Some(CpuId(2)))
+test	src/kernel/boot/tests.rs:203941	            s.with_tcb_mut(93, |tcb| tcb.cpu_affinity = Some(CpuId(2)))
+test	src/kernel/boot/tests.rs:203983	                s.with_tcb_mut(100 + i as u64, |tcb| tcb.cpu_affinity = Some(cpu))
+test	src/kernel/boot/tests.rs:204021	                    s.with_tcb_mut(tid_of(i, r), |tcb| tcb.cpu_affinity = Some(cpu))
+test	src/kernel/boot/tests.rs:204190	                    s.with_tcb_mut(110, |tcb| tcb.cpu_affinity = Some(target))
+test	src/kernel/boot/tests.rs:204708	                            s.with_tcb_mut(tid_of(i, r), |tcb| tcb.cpu_affinity = Some(cpu))
+test	src/kernel/boot/tests.rs:204774	                    s.with_tcb_mut(tid, |tcb| tcb.cpu_affinity = Some(target))
+test	src/kernel/boot/tests.rs:214088	                t.cpu_affinity = Some(CpuId(5)); // present nowhere, online nowhere
+test	src/kernel/sched_lock1_tests/tests.rs:118	    homed.cpu_affinity = Some(CpuId(0));
+prod?	src/kernel/task_enqueue.rs:188	pub(crate) fn bind_home_locked(
+prod?	src/kernel/task_enqueue.rs:207	            tcb.cpu_affinity = Some(cpu);
+prod?	src/kernel/task_enqueue.rs:452	        tcb.cpu_affinity = Some(current_cpu);
+prod?	src/kernel/task_enqueue.rs:475	pub(crate) fn fix_home_locked(
+prod?	src/kernel/task_enqueue.rs:484	            *tcb.cpu_affinity.get_or_insert(chosen)
+prod?	src/runtime.rs:19614	    pub(crate) fn smp_assign_task_home_cpu(&self, tid  u64, cpu  CpuId) -> bool {

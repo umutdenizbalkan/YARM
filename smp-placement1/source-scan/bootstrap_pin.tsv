@@ -1,0 +1,118 @@
+prod?	src/arch/aarch64/boot.rs:8666	        if kernel.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/aarch64/platform_layout.rs:27	pub const BOOTSTRAP_CPU_ID  u8 = 0;
+prod?	src/arch/aarch64/smp.rs:357	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize
+prod?	src/arch/aarch64/smp.rs:375	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize || cpu >= MAX_CPUS {
+prod?	src/arch/boot_entry.rs:136	        if cpu.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/platform_constants.rs:15	pub const BOOTSTRAP_CPU_ID  u8 = super  platform_layout  BOOTSTRAP_CPU_ID;
+prod?	src/arch/riscv64/boot.rs:730	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize {
+prod?	src/arch/riscv64/boot.rs:752	            crate  arch  platform_constants  BOOTSTRAP_CPU_ID,
+prod?	src/arch/riscv64/boot.rs:817	    if on_trap_stack.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/riscv64/boot.rs:844	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize {
+prod?	src/arch/riscv64/boot.rs:944	    // The d82ef8de narrow-snapshot proof rested on "the bridge always passes BOOTSTRAP_CPU_ID on
+prod?	src/arch/riscv64/boot.rs:960	    // which always passes `BOOTSTRAP_CPU_ID` on a BSP-only architecture — it is the same
+prod?	src/arch/riscv64/boot.rs:1282	            if cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/riscv64/boot.rs:3296	/// boot hart `CpuId(BOOTSTRAP_CPU_ID)`. So logical CPU 0 belongs to whichever hart booted, and a
+prod?	src/arch/riscv64/boot.rs:3350	    crate  kernel  scheduler  CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID)
+prod?	src/arch/riscv64/boot.rs:3896	    // BOOTSTRAP_CPU_ID constant was wrong for any nonzero boot hart.
+prod?	src/arch/riscv64/boot.rs:3989	        if cpu_id == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/riscv64/boot.rs:4194	        crate  kernel  scheduler  CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID),
+prod?	src/arch/riscv64/ipi.rs:473	    let boot = CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/arch/riscv64/irq.rs:275	    if cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/riscv64/platform_layout.rs:27	pub const BOOTSTRAP_CPU_ID  u8 = 0;
+prod?	src/arch/riscv64/timer.rs:52	//! CPU other than `BOOTSTRAP_CPU_ID`, and secondaries never enable any interrupt-enable bit.
+prod?	src/arch/riscv64/timer.rs:147	    (cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize && stie_enabled())
+prod?	src/arch/riscv64/timer.rs:623	    if let Some(f) = STIE_ENABLED_ON.get(crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize)
+prod?	src/arch/riscv64/timer.rs:655	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize || cpu >= MAX_CPUS {
+prod?	src/arch/riscv64/timer.rs:700	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize || !stie_enabled_on(cpu) {
+prod?	src/arch/riscv64/timer.rs:713	    if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize || cpu >= MAX_CPUS {
+prod?	src/arch/riscv64/timer.rs:1002	            source.contains("BOOTSTRAP_CPU_ID as usize && stie_enabled()"),
+prod?	src/arch/x86_64/boot.rs:1436	            crate  kernel  scheduler  CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID),
+prod?	src/arch/x86_64/boot.rs:1972	    crate  arch  x86_64  descriptor_tables  bind_bootstrap_cpu();
+prod?	src/arch/x86_64/descriptor_tables.rs:493	        let t = if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize {
+prod?	src/arch/x86_64/descriptor_tables.rs:704	    let bsp = crate  kernel  scheduler  CpuId(crate  arch  platform_layout  BOOTSTRAP_CPU_ID);
+prod?	src/arch/x86_64/descriptor_tables.rs:840	    bind_bootstrap_cpu();
+prod?	src/arch/x86_64/descriptor_tables.rs:903	pub fn bind_bootstrap_cpu() {
+prod?	src/arch/x86_64/descriptor_tables.rs:908	        .bind(apic, crate  arch  platform_layout  BOOTSTRAP_CPU_ID)
+prod?	src/arch/x86_64/descriptor_tables.rs:1347	        crate  kernel  scheduler  CpuId(crate  arch  platform_layout  BOOTSTRAP_CPU_ID),
+prod?	src/arch/x86_64/descriptor_tables.rs:1912	        if cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/x86_64/descriptor_tables.rs:3517	        if cpu == crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize {
+prod?	src/arch/x86_64/platform_layout.rs:35	pub const BOOTSTRAP_CPU_ID  u8 = 0;
+prod?	src/arch/x86_64/smp.rs:828	            crate  arch  platform_constants  BOOTSTRAP_CPU_ID,
+prod?	src/arch/x86_64/smp.rs:836	        if cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/x86_64/smp.rs:1624	            if cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/arch/x86_64/smp.rs:1979	        crate  arch  platform_constants  BOOTSTRAP_CPU_ID,
+prod?	src/arch/x86_64/smp.rs:2654	    let dispatching = target.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/arch/x86_64/tlb_shootdown.rs:32	use crate  arch  platform_layout  BOOTSTRAP_CPU_ID;
+prod?	src/arch/x86_64/tlb_shootdown.rs:194	    classify(ipi_capable_targets(online, wake_only, BOOTSTRAP_CPU_ID))
+prod?	src/arch/x86_64/tlb_shootdown.rs:201	    const BSP  u8 = BOOTSTRAP_CPU_ID;
+prod?	src/bin/kernel_boot.rs:54	    if observed_cpu.0 != yarm  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/bin/kernel_boot.rs:62	        yarm  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/bin/kernel_boot.rs:183	        if cpu.0 == yarm  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/kernel/boot/bootstrap_state.rs:607	                CpuId(platform_constants  BOOTSTRAP_CPU_ID),
+prod?	src/kernel/boot/bootstrap_state.rs:622	                core  sync  atomic  AtomicU8  new(platform_constants  BOOTSTRAP_CPU_ID),
+prod?	src/kernel/boot/capability_lifecycle_state.rs:1254	            crate  kernel  scheduler  CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/kernel/boot/exec_state.rs:1112	            let is_bsp = self.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID;
+prod?	src/kernel/boot/exec_state.rs:1168	            let is_bsp = cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID;
+prod?	src/kernel/boot/exec_state.rs:3030	                    && self.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/boot/exec_state.rs:3040	                    if self.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/kernel/boot/exec_state.rs:3047	                    && self.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID;
+prod?	src/kernel/boot/exec_state.rs:3128	                && current_cpu.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/boot/exec_state.rs:3140	                        crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/boot/exec_state.rs:3146	                && current_cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/boot/exec_state.rs:3177	                && current_cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/boot/exec_state.rs:3185	                && current_cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/boot/exec_state.rs:3319	            let is_bsp = self.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID;
+prod?	src/kernel/boot/exec_state.rs:4512	        tcb.cpu_affinity = Some(CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID));
+prod?	src/kernel/boot/orchestrator_state.rs:2302	            && self.current_cpu().0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID;
+prod?	src/kernel/boot/scheduler_state.rs:787	            if cpu.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID {
+prod?	src/kernel/boot/scheduler_state.rs:795	                    assert_eq!(cpu.0, crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/kernel/boot/scheduler_state.rs:798	                        crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize
+test	src/kernel/boot/tests.rs:6078	    // hard invariant that it must be pinned to CPU 0 (BOOTSTRAP_CPU_ID).
+test	src/kernel/boot/tests.rs:77066	            "BOOTSTRAP_CPU_ID",
+test	src/kernel/boot/tests.rs:77283	            "BOOTSTRAP_CPU_ID",
+test	src/kernel/boot/tests.rs:77586	            "BOOTSTRAP_CPU_ID",
+test	src/kernel/boot/tests.rs:117889	// `BOOTSTRAP_CPU_ID`, and `validate_online_cpu` admits no other CPU while `online_cpus == 1`, so
+test	src/kernel/boot/tests.rs:118086	    /// passes `BOOTSTRAP_CPU_ID` on a BSP-only architecture", which made the dropped
+test	src/kernel/boot/tests.rs:118101	                "let cpu = crate  kernel  scheduler  CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID);"
+test	src/kernel/boot/tests.rs:118129	                "crate  kernel  scheduler  CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID)"
+test	src/kernel/boot/tests.rs:120395	            "BOOTSTRAP_CPU_ID",
+test	src/kernel/boot/tests.rs:129180	            CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID),
+test	src/kernel/boot/tests.rs:139289	            seam.contains("if cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID {"),
+test	src/kernel/boot/tests.rs:142216	            aarch64.contains("cpu.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID"),
+test	src/kernel/boot/tests.rs:173677	        fn is_bootstrap_cpu(&self, cpu  CpuId) -> bool {
+test	src/kernel/boot/tests.rs:173678	            cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+test	src/kernel/boot/tests.rs:195098	        fn is_bootstrap_cpu(&self, cpu  CpuId) -> bool {
+test	src/kernel/boot/tests.rs:195099	            self.inner.is_bootstrap_cpu(cpu)
+test	src/kernel/boot/tests.rs:204619	            park.contains("BOOTSTRAP_CPU_ID"),
+test	src/kernel/boot/tests.rs:205541	            "BOOTSTRAP_CPU_ID",
+test	src/kernel/boot/tests.rs:205574	            prep.find("bind_bootstrap_cpu()").unwrap()
+prod?	src/kernel/boot/thread_state.rs:234	        let cpu_idx = crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize;
+prod?	src/kernel/boot_command_line.rs:687	            crate  arch  platform_constants  BOOTSTRAP_CPU_ID,
+prod?	src/kernel/scheduler.rs:1474	pub(crate) const CLOCK_OWNER_CPU  CpuId = CpuId(platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/kernel/syscall/spawn_txn.rs:1056	    let bootstrap_cpu = CpuId(crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/kernel/syscall/spawn_txn.rs:1061	    let should_pin =
+prod?	src/kernel/syscall/spawn_txn.rs:1068	            bootstrap_cpu.0,
+prod?	src/kernel/syscall/spawn_txn.rs:1069	            if should_pin {
+prod?	src/kernel/syscall/spawn_txn.rs:1077	    let enqueued_cpu = if should_pin {
+prod?	src/kernel/syscall/spawn_txn.rs:1078	        let chosen_cpu = bootstrap_cpu;
+prod?	src/kernel/syscall/spawn_txn.rs:1085	                should_pin as u8
+prod?	src/kernel/syscall/spawn_txn.rs:1088	        if chosen_cpu != bootstrap_cpu
+prod?	src/kernel/syscall/spawn_txn.rs:1099	        assert_eq!(chosen_cpu.0, bootstrap_cpu.0);
+prod?	src/kernel/syscall/yield_txn.rs:171	    fn is_bootstrap_cpu(&self, cpu  CpuId) -> bool;
+prod?	src/kernel/syscall/yield_txn.rs:246	    let _ = owners.is_bootstrap_cpu(cpu);
+prod?	src/kernel/syscall/yield_txn.rs:473	    fn is_bootstrap_cpu(&self, cpu  CpuId) -> bool {
+prod?	src/kernel/syscall/yield_txn.rs:474	        cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/syscall/yield_txn.rs:550	    fn is_bootstrap_cpu(&self, cpu  CpuId) -> bool {
+prod?	src/kernel/syscall/yield_txn.rs:551	        self.split().is_bootstrap_cpu(cpu)
+prod?	src/kernel/syscall/yield_txn.rs:599	    fn is_bootstrap_cpu(&self, cpu  CpuId) -> bool {
+prod?	src/kernel/syscall/yield_txn.rs:600	        cpu.0 == crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/kernel/syscall_split.rs:5327	/// On AArch64 the gate is still `!is_bootstrap_cpu(cpu)`, and it is still UNREACHABLE for a
+prod?	src/kernel/topology.rs:60	        let bootstrap = 1u64 << platform_constants  BOOTSTRAP_CPU_ID;
+prod?	src/kernel/topology.rs:113	            if cpu_id != platform_constants  BOOTSTRAP_CPU_ID && self.cpu_present(cpu_id) {
+prod?	src/runtime.rs:2897	                            && cpu.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/runtime.rs:2906	                            assert_eq!(cpu.0, crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/runtime.rs:6720	                && target.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/runtime.rs:6729	                assert_eq!(target.0, crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/runtime.rs:7081	                        && cpu.0 != crate  arch  platform_constants  BOOTSTRAP_CPU_ID
+prod?	src/runtime.rs:7090	                        assert_eq!(cpu.0, crate  arch  platform_constants  BOOTSTRAP_CPU_ID);
+prod?	src/runtime.rs:7093	                            crate  arch  platform_constants  BOOTSTRAP_CPU_ID as usize

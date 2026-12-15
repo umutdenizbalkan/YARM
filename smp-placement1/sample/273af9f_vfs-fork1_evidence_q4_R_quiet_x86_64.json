@@ -1,0 +1,70 @@
+{
+ "lines": 2296,
+ "sched_config": [],
+ "dispatch_records_present": false,
+ "spawn_classes": {},
+ "admitted": [
+  "JX86_AP_SCHED_ADMITTED cpu=1 apic_id=1 mode=production wake_only=0 balance_excluded=0 timer=own ipi_target=1 idt=production root=kernel root_released=1 stack_top=0xffffffff81754780 stack_bytes=\r"
+ ],
+ "admission_refused": [],
+ "selections_by_cpu": {},
+ "tasks_dispatched_off_cpu0": {},
+ "tasks_on_more_than_one_cpu": [],
+ "tasks": {
+  "1": {
+   "role": "init",
+   "creator": "boot",
+   "class": "?",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {}
+  },
+  "2": {
+   "role": "supervisor",
+   "creator": "boot",
+   "class": "?",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {}
+  },
+  "3": {
+   "role": "pm",
+   "creator": "boot",
+   "class": "?",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {}
+  },
+  "10002": {
+   "role": "vfs_dispatcher",
+   "creator": "?",
+   "class": "?",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {}
+  },
+  "10007": {
+   "role": "vfs_lane0",
+   "creator": "?",
+   "class": "?",
+   "first_user_msg": "USER_RT_RECV_AFTER_SYSCALL",
+   "dispatch_cpus": {}
+  },
+  "10008": {
+   "role": "vfs_lane1",
+   "creator": "?",
+   "class": "?",
+   "first_user_msg": "",
+   "dispatch_cpus": {}
+  },
+  "10011": {
+   "role": "vfs_lane2",
+   "creator": "?",
+   "class": "?",
+   "first_user_msg": "VFS_SESSION_RECLAIM",
+   "dispatch_cpus": {}
+  }
+ },
+ "ref": "273af9f",
+ "path": "vfs-fork1/evidence/q4/R_quiet_x86_64/boot.log",
+ "stage": "vfs-fork1 q4",
+ "binding": "vfs-fork1/evidence/q4/R_quiet_x86_64/artifact-binding.txt",
+ "kernel_features": "console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness",
+ "DIRECTED_PLACEMENT": false
+}

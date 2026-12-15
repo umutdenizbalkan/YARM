@@ -1,0 +1,60 @@
+prod?	src/arch/aarch64/boot.rs:8823	static LOGICAL_AFFINITY  [AtomicU64; crate  arch  aarch64_cpu_admission  PRODUCTION_CPU_CEILING] =
+prod?	src/arch/aarch64/boot.rs:8825	        crate  arch  aarch64_cpu_admission  PRODUCTION_CPU_CEILING];
+prod?	src/arch/aarch64/boot.rs:8904	        policy  PRODUCTION_CPU_CEILING
+prod?	src/arch/aarch64/boot.rs:8927	    for cpu_id in 1..crate  arch  aarch64_cpu_admission  PRODUCTION_CPU_CEILING as u8 {
+prod?	src/arch/aarch64_cpu_admission.rs:30	//! * [`PRODUCTION_CPU_CEILING`] — the total number of logical CPUs production admits, the boot CPU
+prod?	src/arch/aarch64_cpu_admission.rs:45	pub const PRODUCTION_CPU_CEILING  usize = 8;
+prod?	src/arch/aarch64_cpu_admission.rs:48	pub const DISPATCH_STACKS  usize = PRODUCTION_CPU_CEILING - 1;
+prod?	src/arch/aarch64_cpu_admission.rs:64	    /// The production ceiling already holds [`PRODUCTION_CPU_CEILING`] logical CPUs.
+prod?	src/arch/aarch64_cpu_admission.rs:104	    let mut limit = (PRODUCTION_CPU_CEILING, Exclusion  ProductionCeiling);
+prod?	src/arch/aarch64_cpu_admission.rs:329	        assert_eq!(DISPATCH_STACKS, PRODUCTION_CPU_CEILING - 1);
+prod?	src/arch/riscv64/boot.rs:733	    for slot in 0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT {
+prod?	src/arch/riscv64/boot.rs:755	    for slot in 0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT {
+prod?	src/arch/riscv64/boot.rs:828	            let claimed = (0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT)
+prod?	src/arch/riscv64/boot.rs:847	    (0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT)
+prod?	src/arch/riscv64/boot.rs:879	    for slot in 0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT {
+prod?	src/arch/riscv64/boot.rs:3108	const QEMU_VIRT_HSM_SECONDARY_HART_LIMIT  usize = crate  arch  riscv_hart_admission  HANDOFF_SLOTS;
+prod?	src/arch/riscv64/boot.rs:3179	static mut RISCV64_SECONDARY_HANDOFFS  [SecondaryHartHandoff; QEMU_VIRT_HSM_SECONDARY_HART_LIMIT] =
+prod?	src/arch/riscv64/boot.rs:3180	    [SecondaryHartHandoff  empty(); QEMU_VIRT_HSM_SECONDARY_HART_LIMIT];
+prod?	src/arch/riscv64/boot.rs:3221	    QEMU_VIRT_HSM_SECONDARY_HART_LIMIT] =
+prod?	src/arch/riscv64/boot.rs:3222	    [const { core  sync  atomic  AtomicUsize  new(0) }; QEMU_VIRT_HSM_SECONDARY_HART_LIMIT];
+prod?	src/arch/riscv64/boot.rs:3264	    QEMU_VIRT_HSM_SECONDARY_HART_LIMIT] =
+prod?	src/arch/riscv64/boot.rs:3265	    [const { core  sync  atomic  AtomicUsize  new(0) }; QEMU_VIRT_HSM_SECONDARY_HART_LIMIT];
+prod?	src/arch/riscv64/boot.rs:3270	    QEMU_VIRT_HSM_SECONDARY_HART_LIMIT] = [const { core  sync  atomic  AtomicUsize  new(usize  MAX) };
+prod?	src/arch/riscv64/boot.rs:3271	    QEMU_VIRT_HSM_SECONDARY_HART_LIMIT];
+prod?	src/arch/riscv64/boot.rs:3339	    for slot in 0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT {
+prod?	src/arch/riscv64/boot.rs:3899	    for hart_id in 0..QEMU_VIRT_HSM_SECONDARY_HART_LIMIT {
+prod?	src/arch/riscv64/boot.rs:4410	            .take(QEMU_VIRT_HSM_SECONDARY_HART_LIMIT)
+prod?	src/arch/riscv_hart_admission.rs:11	//! * [`HANDOFF_SLOTS`] — the secondary handoff table (the handoff record, the claimed logical id
+prod?	src/arch/riscv_hart_admission.rs:19	//! * [`PRODUCTION_CPU_CEILING`] — the total number of logical CPUs production admits, the boot
+prod?	src/arch/riscv_hart_admission.rs:28	//!   bound). One such stack per secondary the ceiling admits  `PRODUCTION_CPU_CEILING - 1` = 7,
+prod?	src/arch/riscv_hart_admission.rs:46	pub const HANDOFF_SLOTS  usize = 16;
+prod?	src/arch/riscv_hart_admission.rs:49	pub const PRODUCTION_CPU_CEILING  usize = 8;
+prod?	src/arch/riscv_hart_admission.rs:52	pub const DISPATCH_TRAP_STACKS  usize = PRODUCTION_CPU_CEILING - 1;
+prod?	src/arch/riscv_hart_admission.rs:56	pub const SECONDARY_STACK_SLOTS  usize = PRODUCTION_CPU_CEILING - 1;
+prod?	src/arch/riscv_hart_admission.rs:61	    /// Hart id ≥ [`HANDOFF_SLOTS`]  no handoff slot, never started.
+prod?	src/arch/riscv_hart_admission.rs:65	    /// The production ceiling already holds [`PRODUCTION_CPU_CEILING`] logical CPUs.
+prod?	src/arch/riscv_hart_admission.rs:86	    if hart >= HANDOFF_SLOTS || hart >= 64 {
+prod?	src/arch/riscv_hart_admission.rs:104	    if id >= PRODUCTION_CPU_CEILING {
+prod?	src/arch/riscv_hart_admission.rs:259	        assert_eq!(DISPATCH_TRAP_STACKS, PRODUCTION_CPU_CEILING - 1);
+prod?	src/arch/riscv_hart_admission.rs:260	        assert_eq!(SECONDARY_STACK_SLOTS, PRODUCTION_CPU_CEILING - 1);
+prod?	src/arch/riscv_hart_admission.rs:262	            HANDOFF_SLOTS > PRODUCTION_CPU_CEILING,
+prod?	src/arch/riscv_hart_admission.rs:330	                .filter(|&h| h < HANDOFF_SLOTS && h != boot)
+prod?	src/arch/riscv_hart_admission.rs:332	            eligible.truncate(PRODUCTION_CPU_CEILING - 1);
+prod?	src/arch/riscv_hart_admission.rs:336	                    let named = if h >= HANDOFF_SLOTS {
+prod?	src/arch/x86_64/smp.rs:688	    crate  arch  x86_cpu_admission  PRODUCTION_CPU_CEILING] =
+prod?	src/arch/x86_64/smp.rs:690	        crate  arch  x86_cpu_admission  PRODUCTION_CPU_CEILING];
+prod?	src/arch/x86_64/smp.rs:782	        crate  arch  x86_cpu_admission  PRODUCTION_CPU_CEILING
+prod?	src/arch/x86_cpu_admission.rs:22	//! * [`PRODUCTION_CPU_CEILING`] — 8 logical CPUs including the boot CPU, the qualified topology
+prod?	src/arch/x86_cpu_admission.rs:36	pub const PRODUCTION_CPU_CEILING  usize = 8;
+prod?	src/arch/x86_cpu_admission.rs:39	pub const DISPATCH_STACKS  usize = PRODUCTION_CPU_CEILING - 1;
+prod?	src/arch/x86_cpu_admission.rs:56	    /// The production ceiling already holds [`PRODUCTION_CPU_CEILING`] logical CPUs.
+prod?	src/arch/x86_cpu_admission.rs:104	    let limit = PRODUCTION_CPU_CEILING.min(max_cpus).min(64);
+prod?	src/arch/x86_cpu_admission.rs:105	    let limit_why = if max_cpus < PRODUCTION_CPU_CEILING {
+prod?	src/arch/x86_cpu_admission.rs:271	            assert_eq!(admitted, PRODUCTION_CPU_CEILING, "boot apic {boot}");
+prod?	src/arch/x86_cpu_admission.rs:277	            assert_eq!(refused, 12 - PRODUCTION_CPU_CEILING);
+prod?	src/arch/x86_cpu_admission.rs:288	                    .all(|c| (c as usize) < PRODUCTION_CPU_CEILING)
+prod?	src/arch/x86_cpu_admission.rs:321	        assert_eq!(DISPATCH_STACKS + 1, PRODUCTION_CPU_CEILING);
+test	src/kernel/boot/tests.rs:119581	                && policy.contains("if hart >= HANDOFF_SLOTS || hart >= 64 {\n        return Err(Exclusion  BeyondHandoffTable);"),
+test	src/kernel/boot/tests.rs:204274	        assert_eq!(policy  PRODUCTION_CPU_CEILING, 8);
+test	src/kernel/boot/tests.rs:204277	            policy  PRODUCTION_CPU_CEILING - 1,

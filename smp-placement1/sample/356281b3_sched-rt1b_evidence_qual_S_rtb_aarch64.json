@@ -1,0 +1,109 @@
+{
+ "lines": 13665,
+ "sched_config": [
+  "YARM_SCHED_PROFILE profile=rt route=construction\r",
+  "YARM_SCHED_BUDGET req=on profile=rt result=enforced route=construction clock=global_scheduler_tick owner=cpu0 grain=1tick enforce=tick period_ns=50000000 pool=3"
+ ],
+ "dispatch_records_present": true,
+ "spawn_classes": {
+  "SystemServer": 10
+ },
+ "admitted": [
+  "AARCH64_AP_SCHED_ADMITTED cpu=1 mpidr=0x80000001 mode=production wake_only=0 balance_excluded=0 timer=own sgi_ready=1 interface_mask=0x2 root=kernel root_released=1 stack_bytes=0x200000 result\r"
+ ],
+ "admission_refused": [],
+ "selections_by_cpu": {
+  "0": 109
+ },
+ "tasks_dispatched_off_cpu0": {},
+ "tasks_on_more_than_one_cpu": [],
+ "tasks": {
+  "1": {
+   "role": "init",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 13
+   }
+  },
+  "2": {
+   "role": "supervisor",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 15
+   }
+  },
+  "3": {
+   "role": "pm",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 20
+   }
+  },
+  "10000": {
+   "role": "initramfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 17
+   }
+  },
+  "10001": {
+   "role": "devfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 2
+   }
+  },
+  "10002": {
+   "role": "vfs_dispatcher",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 35
+   }
+  },
+  "10003": {
+   "role": "driver_manager",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 1
+   }
+  },
+  "10004": {
+   "role": "blkcache_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  },
+  "10005": {
+   "role": "virtio_blk_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  }
+ },
+ "ref": "356281b3",
+ "path": "sched-rt1b/evidence/qual/S_rtb_aarch64.boot.log.gz",
+ "stage": "rt-sched1b qual",
+ "binding": null,
+ "kernel_features": "?",
+ "DIRECTED_PLACEMENT": false
+}

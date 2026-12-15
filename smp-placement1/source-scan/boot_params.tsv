@@ -1,0 +1,19 @@
+test	src/kernel/boot/tests.rs:58727	                && CMDLINE_SRC.contains("yarm.smp_ready"),
+test	src/kernel/boot/tests.rs:58728	            "yarm.smp_ready must be an Option<bool> cmdline knob"
+test	src/kernel/boot/tests.rs:58907	                && SMOKE_SRC.contains("yarm.smp_ready=1"),
+test	src/kernel/boot/tests.rs:59793	            "yarm.smp_ready=1",
+prod?	src/kernel/boot_command_line.rs:1207	            b"yarm.sched_quantum_ticks" => {
+prod?	src/kernel/boot_command_line.rs:1212	            b"yarm.sched_budget" => match value {
+prod?	src/kernel/boot_command_line.rs:1217	            b"yarm.sched_profile" => match value {
+prod?	src/kernel/boot_command_line.rs:1236	        if key == b"yarm.x86_ap_rust" {
+prod?	src/kernel/boot_command_line.rs:1272	        if key == b"yarm.smp_ready" {
+prod?	src/kernel/boot_command_line.rs:1512	        if key == b"yarm.ap_user_dispatch" {
+test	src/kernel/rt_sched1b_tests/tests.rs:566	        parse(b"yarm.sched_profile=rt yarm.sched_budget=on").sched_budget,
+test	src/kernel/rt_sched1b_tests/tests.rs:569	    assert_eq!(parse(b"yarm.sched_budget=1").sched_budget, Some(true));
+test	src/kernel/rt_sched1b_tests/tests.rs:570	    assert_eq!(parse(b"yarm.sched_budget=off").sched_budget, Some(false));
+test	src/kernel/rt_sched1b_tests/tests.rs:571	    assert_eq!(parse(b"yarm.sched_budget=0").sched_budget, Some(false));
+test	src/kernel/rt_sched1b_tests/tests.rs:572	    assert_eq!(parse(b"yarm.sched_budget=maybe").sched_budget, None);
+test	src/kernel/rt_sched1b_tests/tests.rs:573	    assert_eq!(parse(b"yarm.sched_profile=rt").sched_budget, None);
+prod?	src/kernel/syscall.rs:7608	        let parsed = parse_yarm_boot_options(b"yarm.x86_ap_rust=1");
+prod?	src/kernel/syscall.rs:7611	        let parsed = parse_yarm_boot_options(b"yarm.x86_ap_rust=0");
+prod?	src/kernel/syscall.rs:7614	        let parsed = parse_yarm_boot_options(b"yarm.x86_ap_rust=bogus");

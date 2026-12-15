@@ -1,0 +1,126 @@
+{
+ "lines": 322976,
+ "sched_config": [
+  "YARM_SCHED_BUDGET req=on profile=gp result=refused_gp route=construction clock=global_scheduler_tick owner=cpu0 grain=1tick enforce=tick period_ns=10000000 pool"
+ ],
+ "dispatch_records_present": true,
+ "spawn_classes": {
+  "SystemServer": 11
+ },
+ "admitted": [
+  "RISCV_AP_SCHED_ADMITTED hart=1 cpu=1 mode=production wake_only=0 balance_excluded=0 timer=own ipi_ready=1 root=kernel root_released=1 trap_stack_top=0x85a44000 \r\r"
+ ],
+ "admission_refused": [],
+ "selections_by_cpu": {
+  "0": 8947
+ },
+ "tasks_dispatched_off_cpu0": {},
+ "tasks_on_more_than_one_cpu": [],
+ "tasks": {
+  "1": {
+   "role": "init",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 26
+   }
+  },
+  "2": {
+   "role": "supervisor",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 8773
+   }
+  },
+  "3": {
+   "role": "pm",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 35
+   }
+  },
+  "10000": {
+   "role": "initramfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 32
+   }
+  },
+  "10001": {
+   "role": "devfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  },
+  "10002": {
+   "role": "vfs_dispatcher",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 62
+   }
+  },
+  "10003": {
+   "role": "driver_manager",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 1
+   }
+  },
+  "10004": {
+   "role": "blkcache_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 7
+   }
+  },
+  "10005": {
+   "role": "virtio_blk_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 4
+   }
+  },
+  "10006": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 2
+   }
+  },
+  "10007": {
+   "role": "ext4_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "RISCV_STARTUP_CAPS_INSTALL_BEGIN",
+   "dispatch_cpus": {
+    "0": 2
+   }
+  }
+ },
+ "ref": "356281b3",
+ "path": "sched-rt1b/evidence/qual/S_gpb_riscv64.boot.log.gz",
+ "stage": "rt-sched1b qual",
+ "binding": null,
+ "kernel_features": "?",
+ "DIRECTED_PLACEMENT": false
+}

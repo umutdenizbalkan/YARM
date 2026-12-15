@@ -1,0 +1,124 @@
+{
+ "lines": 43364,
+ "sched_config": [],
+ "dispatch_records_present": true,
+ "spawn_classes": {
+  "SystemServer": 11
+ },
+ "admitted": [
+  "X86_AP_SCHED_ADMITTED cpu=1 apic_id=1 mode=production wake_only=0 balance_excluded=0 timer=own ipi_target=1 idt=production root=kernel root_released=1 stack_top=0xffffffff81bdb640 stack_bytes=\r"
+ ],
+ "admission_refused": [],
+ "selections_by_cpu": {
+  "0": 860
+ },
+ "tasks_dispatched_off_cpu0": {},
+ "tasks_on_more_than_one_cpu": [],
+ "tasks": {
+  "1": {
+   "role": "init",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 17
+   }
+  },
+  "2": {
+   "role": "supervisor",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 743
+   }
+  },
+  "3": {
+   "role": "pm",
+   "creator": "boot",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 25
+   }
+  },
+  "10000": {
+   "role": "initramfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 21
+   }
+  },
+  "10001": {
+   "role": "devfs_srv",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 2
+   }
+  },
+  "10002": {
+   "role": "vfs_dispatcher",
+   "creator": "?",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 43
+   }
+  },
+  "10003": {
+   "role": "driver_manager",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 1
+   }
+  },
+  "10004": {
+   "role": "blkcache_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  },
+  "10005": {
+   "role": "virtio_blk_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 3
+   }
+  },
+  "10006": {
+   "role": "ramfs_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 1
+   }
+  },
+  "10007": {
+   "role": "ext4_srv",
+   "creator": "nr29",
+   "class": "SystemServer",
+   "first_user_msg": "STARTUP_INSTALL_FINAL",
+   "dispatch_cpus": {
+    "0": 1
+   }
+  }
+ },
+ "ref": "8676f26a",
+ "path": "sched-rt1a/evidence/qual/S_gp_x86_64.boot.log.gz",
+ "stage": "rt-sched1a qual",
+ "binding": null,
+ "kernel_features": "?",
+ "DIRECTED_PLACEMENT": false
+}

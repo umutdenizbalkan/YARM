@@ -1,0 +1,387 @@
+prod?	crates/yarm-compat-servers/src/posix_compat/sysdeps/kernel_hooks.rs:222	                class  TaskClass  App,
+prod?	crates/yarm-compat-servers/src/posix_compat/sysdeps/musl_startup.rs:608	                class  TaskClass  App,
+prod?	crates/yarm-compat-servers/src/posix_compat/sysdeps/musl_startup.rs:671	                class  TaskClass  App,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:1863	                    0 => TaskClass  App,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:1864	                    1 => TaskClass  Driver,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:1865	                    2 => TaskClass  SystemServer,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:3734	            TaskClass  App => 0,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:3735	            TaskClass  Driver => 1,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:3736	            TaskClass  SystemServer => 2,
+prod?	crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:3856	            requested_cnode_slots.map(|_| TaskClass  App),
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:278	        yarm  kernel  task  TaskClass  App => TaskClass  App,
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:279	        yarm  kernel  task  TaskClass  Driver => TaskClass  Driver,
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:280	        yarm  kernel  task  TaskClass  SystemServer => TaskClass  SystemServer,
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:287	        TaskClass  App => yarm  kernel  task  TaskClass  App,
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:288	        TaskClass  Driver => yarm  kernel  task  TaskClass  Driver,
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:289	        TaskClass  SystemServer => yarm  kernel  task  TaskClass  SystemServer,
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:3277	                .register_task_with_class(owner_tid, to_kernel_task_class(TaskClass  SystemServer))
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:4085	                .register_task_with_class(3, to_kernel_task_class(TaskClass  SystemServer))
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:4092	                .register_task_with_class(20, to_kernel_task_class(TaskClass  Driver))
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:4115	                Some(TaskClass  Driver)
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:4233	                .register_task_with_class(2, to_kernel_task_class(TaskClass  SystemServer))
+prod?	crates/yarm-control-plane-servers/src/control_plane/supervisor/service.rs:4356	                .register_task_with_class(20, to_kernel_task_class(TaskClass  Driver))
+prod?	src/arch/aarch64/boot.rs:7849	                .reserve_task_for_spawn_with_class(RING3_SUPERVISOR_TID, TaskClass  SystemServer)
+prod?	src/arch/aarch64/boot.rs:7861	                .reserve_task_for_spawn_with_class(RING3_PM_SERVER_TID, TaskClass  SystemServer)
+prod?	src/arch/aarch64/boot.rs:7871	        .reserve_task_for_spawn_with_class(RING3_INIT_SERVER_TID, TaskClass  SystemServer)
+prod?	src/arch/aarch64/boot.rs:8166	                    class  TaskClass  SystemServer,
+prod?	src/arch/aarch64/boot.rs:8202	                    class  TaskClass  SystemServer,
+prod?	src/arch/aarch64/boot.rs:8581	                class  TaskClass  SystemServer,
+witness	src/arch/aarch64/overtaken_witness.rs:103	    kernel.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+witness	src/arch/aarch64/smp2_witness.rs:241	    kernel.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+prod?	src/arch/aarch64/trap.rs:1636	                class  TaskClass  App,
+prod?	src/arch/aarch64/trap.rs:1681	                class  TaskClass  App,
+prod?	src/arch/riscv64/boot.rs:2462	                .reserve_task_for_spawn_with_class(RING3_SUPERVISOR_TID, TaskClass  SystemServer)?,
+prod?	src/arch/riscv64/boot.rs:2470	                .reserve_task_for_spawn_with_class(RING3_PM_SERVER_TID, TaskClass  SystemServer)?,
+prod?	src/arch/riscv64/boot.rs:2476	        kernel.reserve_task_for_spawn_with_class(RING3_INIT_SERVER_TID, TaskClass  SystemServer)?;
+prod?	src/arch/riscv64/boot.rs:2677	                class  TaskClass  SystemServer,
+prod?	src/arch/riscv64/boot.rs:2702	                class  TaskClass  SystemServer,
+prod?	src/arch/riscv64/boot.rs:3078	            class  TaskClass  SystemServer,
+witness	src/arch/riscv64/smp3_witness.rs:224	    kernel.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+witness	src/arch/riscv64/sr_replace_witness.rs:184	    kernel.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+prod?	src/arch/riscv64/trap.rs:3714	                class  TaskClass  App,
+prod?	src/arch/riscv64/trap.rs:3749	                class  TaskClass  App,
+witness	src/arch/riscv64/vmi_witness.rs:154	    kernel.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+prod?	src/arch/x86_64/boot.rs:676	                .reserve_task_for_spawn_with_class(RING3_SUPERVISOR_TID, TaskClass  SystemServer)?,
+prod?	src/arch/x86_64/boot.rs:684	                .reserve_task_for_spawn_with_class(RING3_PM_SERVER_TID, TaskClass  SystemServer)?,
+prod?	src/arch/x86_64/boot.rs:690	        kernel.reserve_task_for_spawn_with_class(RING3_INIT_SERVER_TID, TaskClass  SystemServer)?;
+prod?	src/arch/x86_64/boot.rs:921	                class  TaskClass  SystemServer,
+prod?	src/arch/x86_64/boot.rs:946	                class  TaskClass  SystemServer,
+prod?	src/arch/x86_64/boot.rs:1318	                class  TaskClass  SystemServer,
+prod?	src/arch/x86_64/trap.rs:1328	                        class  TaskClass  App,
+witness	src/arch/x86_64/vmi2_witness.rs:184	    kernel.register_task_with_class(MUTATOR_TID, crate  kernel  task  TaskClass  App)?;
+witness	src/kernel/apsched_witness.rs:206	    kernel.register_task_with_class(P_TID, crate  kernel  task  TaskClass  App)?;
+prod?	src/kernel/boot/capability_lifecycle_state.rs:43	        let requester_is_system_server = requester_class == TaskClass  SystemServer;
+prod?	src/kernel/boot/capability_lifecycle_state.rs:79	        let requester_is_system_server = plan.requester_class == TaskClass  SystemServer;
+prod?	src/kernel/boot/capability_lifecycle_state.rs:91	                    TaskClass  Driver | TaskClass  SystemServer => {}
+prod?	src/kernel/boot/capability_lifecycle_state.rs:92	                    TaskClass  App => return Err(KernelError  MissingRight),
+prod?	src/kernel/boot/capability_lifecycle_state.rs:229	            TaskClass  Driver | TaskClass  SystemServer => {}
+prod?	src/kernel/boot/capability_lifecycle_state.rs:230	            TaskClass  App => return Err(KernelError  MissingRight),
+prod?	src/kernel/boot/exec_state.rs:2264	            self.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+prod?	src/kernel/boot/exec_state.rs:2450	                self.register_task_with_class(client_tid, crate  kernel  task  TaskClass  App)?;
+prod?	src/kernel/boot/exec_state.rs:4509	        crate  kernel  task  TaskClass  SystemServer
+prod?	src/kernel/boot/orchestrator_state.rs:2969	        let requester_is_system_server = plan.requester_class == TaskClass  SystemServer;
+prod?	src/kernel/boot/orchestrator_state.rs:2977	                TaskClass  Driver | TaskClass  SystemServer => {}
+prod?	src/kernel/boot/orchestrator_state.rs:2978	                TaskClass  App => return Err(KernelError  MissingRight),
+test	src/kernel/boot/storage_transport_tests/tests.rs:435	            .register_task_with_class(OWNER, TaskClass  App)
+test	src/kernel/boot/storage_transport_tests/tests.rs:452	            .register_task_with_class(NEXT, TaskClass  App)
+prod?	src/kernel/boot/task_policy_state.rs:68	        self.register_task_with_class(tid, TaskClass  App)
+prod?	src/kernel/boot/task_policy_state.rs:237	            TaskClass  Driver => limits.driver_cnode_slot_capacity,
+prod?	src/kernel/boot/task_policy_state.rs:238	            TaskClass  App | TaskClass  SystemServer => limits.default_cnode_slot_capacity,
+prod?	src/kernel/boot/task_policy_state.rs:253	            TaskClass  App => {
+prod?	src/kernel/boot/task_policy_state.rs:258	            TaskClass  SystemServer | TaskClass  Driver => {}
+test	src/kernel/boot/tests.rs:712	            class  TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:720	    assert_eq!(state.task_class(55), Some(TaskClass  SystemServer));
+test	src/kernel/boot/tests.rs:764	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:779	        .register_task_with_class(1, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:860	        .register_task_with_class(1, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:887	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:4248	        .register_task_with_class(810, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:4251	        .register_task_with_class(811, TaskClass  App)
+test	src/kernel/boot/tests.rs:4276	        .register_task_with_class(820, TaskClass  App)
+test	src/kernel/boot/tests.rs:4279	        .register_task_with_class(821, TaskClass  App)
+test	src/kernel/boot/tests.rs:5239	        .register_task_with_class(220, TaskClass  App)
+test	src/kernel/boot/tests.rs:5255	        .register_task_with_class(221, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5274	            TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:5292	            TaskClass  App,
+test	src/kernel/boot/tests.rs:5304	        .register_task_with_class(227, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5344	        .register_task_with_class(232, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5364	        .register_task_with_class(233, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5385	        .register_task_with_class(234, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5407	        .register_task_with_class(235, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5424	        .register_task_with_class(236, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5443	        .register_task_with_class(228, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:5446	        .register_task_with_class(229, TaskClass  App)
+test	src/kernel/boot/tests.rs:5463	        .register_task_with_class(230, TaskClass  App)
+test	src/kernel/boot/tests.rs:5466	        .register_task_with_class(231, TaskClass  App)
+test	src/kernel/boot/tests.rs:5502	        .register_task_with_class(222, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:5517	        .register_task_with_class(223, TaskClass  App)
+test	src/kernel/boot/tests.rs:5530	        .register_task_with_class(224, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:6131	        .register_task_with_class(33, TaskClass  App)
+test	src/kernel/boot/tests.rs:6148	        .register_task_with_class(22, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:6192	        .register_task_with_class(71, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:6786	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:6812	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:6838	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:6908	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:6945	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7013	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7036	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7059	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7080	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7150	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7189	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7299	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7342	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7392	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7440	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:7973	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:8097	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:8437	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:8489	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:8808	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:8862	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:9012	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17118	        Some(TaskClass  App),
+test	src/kernel/boot/tests.rs:17680	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17737	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17786	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17851	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17906	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17956	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:17967	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:18094	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:18175	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:20617	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:22867	                    .register_task_with_class(SS, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:22870	                    .register_task_with_class(APP, TaskClass  App)
+test	src/kernel/boot/tests.rs:22915	                    .register_task_with_class(APP_A, TaskClass  App)
+test	src/kernel/boot/tests.rs:22918	                    .register_task_with_class(APP_B, TaskClass  App)
+test	src/kernel/boot/tests.rs:22938	                    .register_task_with_class(SS, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:22941	                    .register_task_with_class(APP, TaskClass  App)
+test	src/kernel/boot/tests.rs:22970	                    .register_task_with_class(SS, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:22973	                    .register_task_with_class(APP_X, TaskClass  App)
+test	src/kernel/boot/tests.rs:22976	                    .register_task_with_class(APP_Y, TaskClass  App)
+test	src/kernel/boot/tests.rs:23010	                    .register_task_with_class(SS, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:23013	                    .register_task_with_class(APP, TaskClass  App)
+test	src/kernel/boot/tests.rs:23051	                    .register_task_with_class(SS, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:23054	                    .register_task_with_class(APP, TaskClass  App)
+test	src/kernel/boot/tests.rs:23116	                .register_task_with_class(900, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:23119	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:23253	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:23256	                .register_task_with_class(902, TaskClass  App)
+test	src/kernel/boot/tests.rs:23581	                .register_task_with_class(900, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:23584	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:23888	                .register_task_with_class(1, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:24299	                .register_task_with_class(900, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:24302	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:24532	                .register_task_with_class(900, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:24535	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:25145	                .register_task_with_class(900, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:25148	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:33723	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:63183	                .register_task_with_class(t, TaskClass  App)
+test	src/kernel/boot/tests.rs:63188	            .register_task_with_class(10200, TaskClass  App)
+test	src/kernel/boot/tests.rs:63252	            .register_task_with_class(10301, TaskClass  App)
+test	src/kernel/boot/tests.rs:63803	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:64009	            s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:64415	            s.register_task_with_class(other, TaskClass  App)
+test	src/kernel/boot/tests.rs:64661	                s.register_task_with_class(30011, TaskClass  App)
+test	src/kernel/boot/tests.rs:65104	            .register_task_with_class(30001, crate  kernel  task  TaskClass  App)
+test	src/kernel/boot/tests.rs:65107	            .register_task_with_class(30002, crate  kernel  task  TaskClass  App)
+test	src/kernel/boot/tests.rs:65252	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:65271	            .register_task_with_class(next, TaskClass  App)
+test	src/kernel/boot/tests.rs:65637	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:65656	            .register_task_with_class(other, TaskClass  App)
+test	src/kernel/boot/tests.rs:110424	        k.register_task_with_class(40101, TaskClass  App)
+test	src/kernel/boot/tests.rs:110426	        k.register_task_with_class(40102, TaskClass  App)
+test	src/kernel/boot/tests.rs:110489	        k.register_task_with_class(40103, TaskClass  App)
+test	src/kernel/boot/tests.rs:110589	        k.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:120200	                .register_task_with_class(900, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:120203	                .register_task_with_class(901, TaskClass  App)
+test	src/kernel/boot/tests.rs:120648	            s.register_task_with_class(tid, crate  kernel  task  TaskClass  App)
+test	src/kernel/boot/tests.rs:126732	                .reserve_task_for_spawn_with_class(OTHER, crate  kernel  task  TaskClass  App)
+test	src/kernel/boot/tests.rs:126741	            class  crate  kernel  task  TaskClass  App,
+test	src/kernel/boot/tests.rs:127483	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:127494	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127511	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127535	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127558	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127585	            .reserve_task_for_spawn_with_class_in_process(T, TaskClass  SystemServer, VICTIM)
+test	src/kernel/boot/tests.rs:127608	            .reserve_task_for_spawn_with_class(T, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:127631	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127656	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127661	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127704	                    .reserve_task_for_spawn_with_class(VICTIM, TaskClass  App)
+test	src/kernel/boot/tests.rs:127727	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127768	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127810	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127822	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127830	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127850	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127854	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127877	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:127897	            .reserve_task_for_spawn_with_class(T, TaskClass  App)
+test	src/kernel/boot/tests.rs:129018	        register(&k, 90, TaskClass  App);
+test	src/kernel/boot/tests.rs:129067	        register(&k, 91, TaskClass  App);
+test	src/kernel/boot/tests.rs:129111	        register(&k, 92, TaskClass  App);
+test	src/kernel/boot/tests.rs:129194	        differential(|k| register(k, 93, TaskClass  App), 93);
+test	src/kernel/boot/tests.rs:129195	        differential(|k| register(k, 94, TaskClass  SystemServer), 94);
+test	src/kernel/boot/tests.rs:129196	        differential(|k| register(k, 95, TaskClass  Driver), 95);
+test	src/kernel/boot/tests.rs:129201	                register(k, 92, TaskClass  App);
+test	src/kernel/boot/tests.rs:129214	                register(k, 96, TaskClass  App);
+test	src/kernel/boot/tests.rs:129247	        register(&k, 96, TaskClass  App);
+test	src/kernel/boot/tests.rs:129266	        register(&k2, 96, TaskClass  App);
+test	src/kernel/boot/tests.rs:129282	        register(&k, 98, TaskClass  App);
+test	src/kernel/boot/tests.rs:129285	        register(&k, 99, TaskClass  App);
+test	src/kernel/boot/tests.rs:129306	            register(&k, 100, TaskClass  App);
+test	src/kernel/boot/tests.rs:129579	            s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:129720	            s.register_task_with_class(305, TaskClass  App)
+test	src/kernel/boot/tests.rs:129722	            s.register_task_with_class(306, TaskClass  App)
+test	src/kernel/boot/tests.rs:130020	            s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:130163	            s.register_task_with_class(402, TaskClass  App)
+test	src/kernel/boot/tests.rs:130472	            s.register_task_with_class(WAITER, TaskClass  App)
+test	src/kernel/boot/tests.rs:130474	            s.register_task_with_class(WAKE, TaskClass  App)
+test	src/kernel/boot/tests.rs:130770	            s.register_task_with_class(WAITER, TaskClass  App)
+test	src/kernel/boot/tests.rs:130772	            s.register_task_with_class(WAKE, TaskClass  App)
+test	src/kernel/boot/tests.rs:131137	            s.register_task_with_class(A, TaskClass  App).expect("A");
+test	src/kernel/boot/tests.rs:131221	            s.register_task_with_class(0, TaskClass  App).ok();
+test	src/kernel/boot/tests.rs:131343	            s.register_task_with_class(B, TaskClass  App).expect("B");
+test	src/kernel/boot/tests.rs:131374	            s.register_task_with_class(B, TaskClass  App).expect("B");
+test	src/kernel/boot/tests.rs:131434	            s.register_task_with_class(B, TaskClass  App).expect("B");
+test	src/kernel/boot/tests.rs:131912	            s.register_task_with_class(RECEIVER, TaskClass  App)
+test	src/kernel/boot/tests.rs:132457	                s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:132897	            s.register_task_with_class(RECEIVER, TaskClass  App)
+test	src/kernel/boot/tests.rs:132899	            s.register_task_with_class(SENDER, TaskClass  App)
+test	src/kernel/boot/tests.rs:134114	                s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:140493	                class  TaskClass  App,
+test	src/kernel/boot/tests.rs:142702	            s.register_task_with_class(EXITING, TaskClass  App)
+test	src/kernel/boot/tests.rs:142704	            s.register_task_with_class(NEXT, TaskClass  App)
+test	src/kernel/boot/tests.rs:142852	            s.register_task_with_class(802, TaskClass  App)
+test	src/kernel/boot/tests.rs:143783	        register(&k, 4_101, TaskClass  App);
+test	src/kernel/boot/tests.rs:143795	        register(&k, 4_102, TaskClass  App);
+test	src/kernel/boot/tests.rs:143798	        register(&k, 4_103, TaskClass  App);
+test	src/kernel/boot/tests.rs:143817	            register(&k, 4_201, TaskClass  App);
+test	src/kernel/boot/tests.rs:143820	            register(&k, 4_202, TaskClass  App);
+test	src/kernel/boot/tests.rs:143847	        register(&k, 4_301, TaskClass  App);
+test	src/kernel/boot/tests.rs:145658	                .register_task_with_class(2903, TaskClass  Driver)
+test	src/kernel/boot/tests.rs:147202	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:151024	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:151104	            .register_task_with_class(90201, TaskClass  App)
+test	src/kernel/boot/tests.rs:151147	            .register_task_with_class(90001, TaskClass  App)
+test	src/kernel/boot/tests.rs:151632	                class  TaskClass  App,
+test	src/kernel/boot/tests.rs:162145	        let rule = "TaskClass  SystemServer => TaskPriority  High";
+test	src/kernel/boot/tests.rs:162271	            !RUNTIME.contains("Some(TaskClass  SystemServer) => TaskPriority  High"),
+test	src/kernel/boot/tests.rs:162907	                    class  TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:163015	                .reserve_task_for_spawn_with_class(90_001, TaskClass  App)
+test	src/kernel/boot/tests.rs:163055	                .reserve_task_for_spawn_with_class(90_002, TaskClass  App)
+test	src/kernel/boot/tests.rs:164184	            class  TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:164218	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:164839	                    class  TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:167027	                .reserve_task_for_spawn_with_class(90_301, TaskClass  App)
+test	src/kernel/boot/tests.rs:176057	        eligible(state, 30000, TaskClass  App);
+test	src/kernel/boot/tests.rs:176146	        unmarkable(&mut state, 30100, TaskClass  App);
+test	src/kernel/boot/tests.rs:176533	        eligible(&mut state, 31001, TaskClass  App);
+test	src/kernel/boot/tests.rs:176557	        unmarkable(&mut state, 31002, TaskClass  App);
+test	src/kernel/boot/tests.rs:176583	        eligible(&mut state, 31003, TaskClass  App);
+test	src/kernel/boot/tests.rs:176603	        eligible(&mut state, 30301, TaskClass  App);
+test	src/kernel/boot/tests.rs:176633	        eligible(&mut state, 30400, TaskClass  SystemServer);
+test	src/kernel/boot/tests.rs:176634	        eligible(&mut state, 30401, TaskClass  App);
+test	src/kernel/boot/tests.rs:176635	        eligible(&mut state, 30402, TaskClass  App);
+test	src/kernel/boot/tests.rs:176721	            s.register_task_with_class(PUBLISHER, TaskClass  App)
+test	src/kernel/boot/tests.rs:176748	            s.register_task_with_class(ELIGIBLE, TaskClass  App)
+test	src/kernel/boot/tests.rs:177038	            s.register_task_with_class(ELIGIBLE, TaskClass  App)
+test	src/kernel/boot/tests.rs:177108	            s.register_task_with_class(32900, TaskClass  App)
+test	src/kernel/boot/tests.rs:177111	            s.register_task_with_class(ELIGIBLE, TaskClass  App)
+test	src/kernel/boot/tests.rs:177162	            s.register_task_with_class(ELIGIBLE, TaskClass  App)
+test	src/kernel/boot/tests.rs:177689	            s.register_task_with_class(41000, TaskClass  App)
+test	src/kernel/boot/tests.rs:177691	            s.register_task_with_class(41001, TaskClass  App)
+test	src/kernel/boot/tests.rs:177755	            s.register_task_with_class(41100, TaskClass  App)
+test	src/kernel/boot/tests.rs:177780	            s.register_task_with_class(41101, TaskClass  App)
+test	src/kernel/boot/tests.rs:178127	            s.register_task_with_class(41200, TaskClass  App)
+test	src/kernel/boot/tests.rs:178295	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:178306	            .register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:190962	                .register_task_with_class(RECEIVER, TaskClass  App)
+test	src/kernel/boot/tests.rs:192423	                .register_task_with_class(RECEIVER, TaskClass  App)
+test	src/kernel/boot/tests.rs:192677	                .register_task_with_class(RECEIVER, TaskClass  App)
+test	src/kernel/boot/tests.rs:195887	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:196362	            class  TaskClass  App,
+test	src/kernel/boot/tests.rs:196381	            .reserve_task_for_spawn_with_class(61, TaskClass  App)
+test	src/kernel/boot/tests.rs:196445	            .reserve_task_for_spawn_with_class(65, TaskClass  App)
+test	src/kernel/boot/tests.rs:196462	            .reserve_task_for_spawn_with_class(66, TaskClass  App)
+test	src/kernel/boot/tests.rs:196469	            .reserve_task_for_spawn_with_class(67, TaskClass  App)
+test	src/kernel/boot/tests.rs:197119	            k.with(|s| s.reserve_task_for_spawn_with_class(ACC_A, TaskClass  App))
+test	src/kernel/boot/tests.rs:202329	                class  TaskClass  App,
+test	src/kernel/boot/tests.rs:202543	            s.register_task_with_class(WOKEN, TaskClass  App)
+test	src/kernel/boot/tests.rs:205601	                    class  TaskClass  App,
+test	src/kernel/boot/tests.rs:207494	                class  TaskClass  App,
+test	src/kernel/boot/tests.rs:210816	            s.register_task_with_class_in_process(tid, TaskClass  App, pid)
+test	src/kernel/boot/tests.rs:212770	                    class  TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:212961	            s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:213951	            s.register_task_with_class(BASE + 600, crate  kernel  task  TaskClass  App)
+test	src/kernel/boot/tests.rs:215024	            s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/boot/tests.rs:218779	            k.with(|s| s.register_task_with_class(t, TaskClass  App))
+test	src/kernel/boot/tests.rs:219397	            k.with(|s| s.register_task_with_class(t1, TaskClass  App))
+test	src/kernel/boot/tests.rs:222909	            let high = park_classed(&mut w, TaskClass  SystemServer);
+test	src/kernel/boot/tests.rs:222911	                .map(|_| park_classed(&mut w, TaskClass  App))
+test	src/kernel/boot/tests.rs:223119	                    TaskClass  SystemServer
+test	src/kernel/boot/tests.rs:223121	                    TaskClass  App
+test	src/kernel/boot/tests.rs:223205	            let head = park_classed(&mut w, TaskClass  SystemServer);
+test	src/kernel/boot/tests.rs:223206	            let next = park_classed(&mut w, TaskClass  App);
+test	src/kernel/boot/tests.rs:223211	                w.s.register_task_with_class(f, TaskClass  SystemServer)
+test	src/kernel/boot/tests.rs:223820	        let (mut s, asid) = world(TaskClass  App);
+test	src/kernel/boot/tests.rs:223836	        let (mut s, asid) = world(TaskClass  App);
+test	src/kernel/boot/tests.rs:223850	        let (mut s, asid) = world(TaskClass  App);
+test	src/kernel/boot/tests.rs:223905	        let (mut s, asid) = world(TaskClass  App);
+test	src/kernel/boot/tests.rs:223932	        let (mut s, asid) = world(TaskClass  SystemServer);
+test	src/kernel/boot/tests.rs:223977	        let (s, asid) = world(TaskClass  App);
+test	src/kernel/boot/tests.rs:224019	        let (s, _asid) = world(TaskClass  App);
+test	src/kernel/boot/tests.rs:224123	                    class  TaskClass  SystemServer,
+test	src/kernel/boot/tests.rs:224498	        process(&mut state, 7, TaskClass  App);
+test	src/kernel/boot/tests.rs:224499	        process(&mut state, 9, TaskClass  App);
+test	src/kernel/boot/tests.rs:224525	        process(&mut state, 7, TaskClass  App);
+test	src/kernel/boot/tests.rs:224546	        process(&mut state, 7, TaskClass  App);
+test	src/kernel/boot/tests.rs:224555	        process(&mut state, 7, TaskClass  App);
+test	src/kernel/boot/tests.rs:224586	        process(&mut s, 7, TaskClass  App);
+test	src/kernel/boot/tests.rs:224603	        let (mut s, inc7, thread) = server_world_with_thread(TaskClass  SystemServer);
+test	src/kernel/boot/tests.rs:224647	        let (s2, inc) = server_world(TaskClass  App);
+test	src/kernel/boot/tests.rs:224658	        let (mut s, inc7) = server_world(TaskClass  App);
+test	src/kernel/boot/tests.rs:224664	        let (mut s, inc7) = server_world(TaskClass  SystemServer);
+prod?	src/kernel/boot/types.rs:87	            class  TaskClass  App,
+test	src/kernel/rt_sched1a_tests/tests.rs:55	    k.with(|s| s.register_task_with_class(tid, TaskClass  App))
+test	src/kernel/rt_sched1a_tests/tests.rs:372	    k.with(|s| s.register_task_with_class(46_002, TaskClass  App))
+test	src/kernel/rt_sched1a_tests/tests.rs:477	        s.register_task_with_class(48_001, TaskClass  App)
+test	src/kernel/rt_sched1a_tests/tests.rs:479	        s.register_task_with_class(48_002, TaskClass  App)
+test	src/kernel/rt_sched1a_tests/tests.rs:481	        s.register_task_with_class(48_003, TaskClass  SystemServer)
+test	src/kernel/rt_sched1b_tests/tests.rs:69	    k.with(|s| s.register_task_with_class(tid, TaskClass  App))
+test	src/kernel/rt_sched1b_tests/tests.rs:402	    k.with(|s| s.register_task_with_class(57_002, TaskClass  App))
+witness	src/kernel/rt_witness.rs:430	        kernel.register_task_with_class(tid, crate  kernel  task  TaskClass  App)?;
+test	src/kernel/sched_lock1_tests/tests.rs:656	            s.register_task_with_class(tid, TaskClass  App)
+test	src/kernel/sched_lock2a_tests/tests.rs:37	            s.register_task_with_class(tid, TaskClass  App)
+prod?	src/kernel/syscall.rs:3200	                class  crate  kernel  task  TaskClass  App,
+prod?	src/kernel/syscall.rs:5083	                crate  kernel  task  TaskClass  SystemServer,
+prod?	src/kernel/syscall.rs:5164	            .register_task_with_class(45, crate  kernel  task  TaskClass  App)
+prod?	src/kernel/syscall.rs:5213	            .register_task_with_class(230, crate  kernel  task  TaskClass  App)
+prod?	src/kernel/syscall.rs:5216	            .register_task_with_class(231, crate  kernel  task  TaskClass  App)
+prod?	src/kernel/syscall.rs:5236	            .register_task_with_class(228, crate  kernel  task  TaskClass  SystemServer)
+prod?	src/kernel/syscall.rs:5239	            .register_task_with_class(229, crate  kernel  task  TaskClass  App)
+prod?	src/kernel/syscall/clock.rs:212	    if kernel.task_class(tid) != Some(crate  kernel  task  TaskClass  SystemServer) {
+prod?	src/kernel/syscall/clock.rs:268	    if shared.task_class_split_read(tid) != Some(crate  kernel  task  TaskClass  SystemServer) {
+prod?	src/kernel/syscall/fork_txn.rs:459	            TaskClass  Driver => limits.driver_cnode_slot_capacity,
+prod?	src/kernel/syscall/initramfs.rs:20	/// Access control  caller must be `TaskClass  SystemServer` (initramfs_srv only).
+prod?	src/kernel/syscall/initramfs.rs:32	    if caller_class != Some(TaskClass  SystemServer) {
+prod?	src/kernel/syscall/process.rs:235	            class  TaskClass  SystemServer,
+prod?	src/kernel/syscall/process.rs:703	            class  TaskClass  SystemServer,
+prod?	src/kernel/syscall/session.rs:45	            if kernel.task_class(tid) != Some(TaskClass  SystemServer) {
+prod?	src/kernel/syscall/session.rs:84	            if shared.task_class_split_read(tid) != Some(TaskClass  SystemServer) {
+prod?	src/kernel/syscall/spawn_txn.rs:1062	        matches!(spec.class, TaskClass  SystemServer) || spec.tid == BOOTSTRAP_FIRST_USER_TID;
+prod?	src/kernel/syscall_split.rs:10682	    if shared.task_class_split_read(tid) != Some(TaskClass  SystemServer) {
+prod?	src/kernel/syscall_split.rs:11306	            class  TaskClass  SystemServer,
+prod?	src/kernel/syscall_split.rs:11474	            class  TaskClass  SystemServer,
+prod?	src/kernel/syscall_split.rs:12089	                .register_task_with_class(900, TaskClass  SystemServer)
+prod?	src/kernel/syscall_split.rs:12092	                .register_task_with_class(901, TaskClass  App)
+prod?	src/kernel/syscall_split.rs:12311	                .register_task_with_class(901, TaskClass  App)
+prod?	src/kernel/syscall_split.rs:12314	                .register_task_with_class(902, TaskClass  App)
+prod?	src/kernel/task_enqueue.rs:258	        TaskClass  SystemServer => TaskPriority  High,
+prod?	src/kernel/task_enqueue.rs:259	        TaskClass  Driver | TaskClass  App => TaskPriority  Normal,
+prod?	src/kernel/task_enqueue.rs:451	    if class == TaskClass  Driver && tcb.cpu_affinity.is_none() {
+prod?	src/kernel/task_enqueue.rs:684	        let classes = [Some(TaskClass  App)];
+prod?	src/kernel/task_enqueue.rs:744	        let classes = [Some(TaskClass  Driver)];
+prod?	src/kernel/task_enqueue.rs:754	        let classes = [Some(TaskClass  Driver)];
+prod?	src/kernel/task_enqueue.rs:764	        let classes = [Some(TaskClass  SystemServer)];
+prod?	src/kernel/task_enqueue.rs:778	        let classes = [Some(TaskClass  Driver)];
+prod?	src/kernel/task_enqueue.rs:794	            priority_for_class(TaskClass  SystemServer),
+prod?	src/kernel/task_enqueue.rs:797	        assert_eq!(priority_for_class(TaskClass  Driver), TaskPriority  Normal);
+prod?	src/kernel/task_enqueue.rs:798	        assert_eq!(priority_for_class(TaskClass  App), TaskPriority  Normal);
+prod?	src/kernel/task_enqueue.rs:802	        let rule = concat!("TaskClass  SystemServer =", "> TaskPriority  High");
+prod?	src/runtime.rs:23025	                .register_task_with_class(900, TaskClass  SystemServer)
+prod?	src/runtime.rs:23028	                .register_task_with_class(901, TaskClass  App)
+prod?	src/runtime.rs:23053	                .register_task_with_class(910, TaskClass  App)
+prod?	src/runtime.rs:23056	                .register_task_with_class(911, TaskClass  App)
+prod?	src/runtime.rs:23917	                .register_task_with_class(501, TaskClass  App)
+prod?	src/runtime.rs:23920	                .register_task_with_class(502, TaskClass  SystemServer)
+prod?	src/runtime.rs:23930	        assert_eq!(kernel.task_class_split_read(501), Some(TaskClass  App));
+prod?	src/runtime.rs:23939	            Some(TaskClass  SystemServer)
+prod?	src/runtime.rs:24004	                .register_task_with_class(PID, TaskClass  SystemServer)
+prod?	src/runtime.rs:24007	                .register_task_with_class(521, TaskClass  App)
+prod?	src/runtime.rs:24193	                .register_task_with_class(PID, TaskClass  SystemServer)
+prod?	src/runtime.rs:24196	                .register_task_with_class(621, TaskClass  App)

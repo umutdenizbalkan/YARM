@@ -1,0 +1,42 @@
+prod?	crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs:348	pub(crate) fn admit(world  &World, lane  usize, mut job  Job) -> Admission {
+prod?	src/arch/aarch64/smp.rs:562	    if let Err(e) = shared.admit_ap_dispatch_split(cpu) {
+prod?	src/arch/aarch64/smp.rs:571	        "AARCH64_AP_SCHED_ADMITTED cpu={} mpidr=0x{ x} mode=production wake_only=0 balance_excluded=0 timer=own sgi_ready=1 interface_mask=0x{ x} root=kernel ro
+prod?	src/arch/riscv64/boot.rs:3595	    if let Err(e) = shared.admit_ap_pinned_dispatch_split(cpu) {
+prod?	src/arch/riscv64/boot.rs:3654	    if let Err(e) = shared.admit_ap_dispatch_split(cpu) {
+prod?	src/arch/riscv64/boot.rs:3663	        "RISCV_AP_SCHED_ADMITTED hart={} cpu={} mode=production wake_only=0 balance_excluded=0 timer=own ipi_ready=1 root=kernel root_released={} trap_stack_top
+prod?	src/arch/x86_64/smp.rs:2795	    if let Err(e) = shared.admit_ap_dispatch_split(cpu) {
+prod?	src/arch/x86_64/smp.rs:2804	        "X86_AP_SCHED_ADMITTED cpu={} apic_id={} mode=production wake_only=0 balance_excluded=0 timer=own ipi_target=1 idt=production root=kernel root_released=
+prod?	src/kernel/boot/futex.rs:2248	    pub fn admit(tid  u64, deadline  u64, now  u64, mask  u32, result  &str) {
+test	src/kernel/boot/tests.rs:119006	                seam  "shared.admit_ap_pinned_dispatch_split(cpu)",
+test	src/kernel/boot/tests.rs:174947	            a64.matches("admit_ap_pinned_dispatch_split(cpu)").count(),
+test	src/kernel/boot/tests.rs:174950	        assert_eq!(a64.matches("admit_ap_dispatch_split(cpu)").count(), 1);
+test	src/kernel/boot/tests.rs:174960	        assert_eq!(rv.matches("admit_ap_pinned_dispatch_split(cpu)").count(), 1);
+test	src/kernel/boot/tests.rs:174975	        assert_eq!(rv.matches("admit_ap_dispatch_split(cpu)").count(), 1);
+test	src/kernel/boot/tests.rs:174983	            .find("admit_ap_dispatch_split(cpu)")
+test	src/kernel/boot/tests.rs:203276	        k.admit_ap_dispatch_split(CPU1)
+test	src/kernel/boot/tests.rs:203279	            k.admit_ap_dispatch_split(CPU1).is_err(),
+test	src/kernel/boot/tests.rs:203305	        k.admit_ap_dispatch_split(CPU1).expect("admit");
+test	src/kernel/boot/tests.rs:203846	                k.admit_ap_dispatch_split(CpuId(i as u8)).expect("admit");
+test	src/kernel/boot/tests.rs:203850	                assert!(k.admit_ap_dispatch_split(cpu).is_err(), "once each");
+test	src/kernel/boot/tests.rs:203862	        k.admit_ap_dispatch_split(CpuId(1)).expect("admit 1");
+test	src/kernel/boot/tests.rs:203863	        k.admit_ap_dispatch_split(CpuId(3)).expect("admit 3");
+test	src/kernel/boot/tests.rs:203897	            k.admit_ap_dispatch_split(CpuId(4)).is_err(),
+test	src/kernel/boot/tests.rs:203900	        assert!(k.admit_ap_dispatch_split(CpuId(63)).is_err());
+test	src/kernel/boot/tests.rs:203902	            k.admit_ap_dispatch_split(CpuId(64)).is_err(),
+test	src/kernel/boot/tests.rs:203905	        assert!(k.admit_ap_dispatch_split(CpuId(255)).is_err());
+test	src/kernel/boot/tests.rs:203907	            k.admit_ap_dispatch_split(CPU0).is_err(),
+test	src/kernel/boot/tests.rs:203922	            k.admit_ap_dispatch_split(cpu).expect("admit");
+test	src/kernel/boot/tests.rs:203971	            k.admit_ap_dispatch_split(cpu).expect("admit");
+test	src/kernel/boot/tests.rs:204014	            k.admit_ap_dispatch_split(cpu).expect("admit");
+test	src/kernel/boot/tests.rs:204137	            k.admit_ap_dispatch_split(cpu).expect("admit");
+test	src/kernel/boot/tests.rs:204173	                    k.admit_ap_dispatch_split(cpu).expect("admit");
+test	src/kernel/boot/tests.rs:204327	                "shared.admit_ap_dispatch_split(cpu)",
+test	src/kernel/boot/tests.rs:204338	            !main.contains("admit_ap_pinned_dispatch_split"),
+test	src/kernel/boot/tests.rs:204376	        assert!(!park.contains("admit_ap_dispatch_split"));
+test	src/kernel/boot/tests.rs:204665	                        scope.spawn(move || k.admit_ap_dispatch_split(cpu).expect("admit"));
+test	src/kernel/boot/tests.rs:204675	                    assert!(k.admit_ap_dispatch_split(cpu).is_err(), "once each");
+test	src/kernel/boot/tests.rs:205722	            "admit_ap_dispatch_split(cpu)",
+test	src/kernel/boot/tests.rs:205724	            "X86_AP_SCHED_ADMITTED",
+prod?	src/kernel/scheduler.rs:2123	fn admit(view  &mut CpuView<'_>, pinned_only  bool) -> Result<(), SchedulerError> {
+prod?	src/runtime.rs:4101	    pub(crate) fn admit_ap_pinned_dispatch_split(
+prod?	src/runtime.rs:4117	    pub(crate) fn admit_ap_dispatch_split(
