@@ -80,3 +80,6 @@ H5_test_vfs_perf_scope rc=0 secs=5 free=27G
 preserve after: H5_test_vfs_perf_scope rc=0 pushed=1 head=d3596d7
 === H5_test_console_quiet_scope [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test vs1_console_quiet_scope (start 13:03:08)
 H5_test_console_quiet_scope rc=0 secs=1 free=27G
+preserve after: H5_test_console_quiet_scope rc=0 pushed=1 head=e1c27cb
+=== H6_ring_grader_self_test [0605e0cce514 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 13:03:10)
+H6_ring_grader_self_test rc=0 secs=1 free=27G
