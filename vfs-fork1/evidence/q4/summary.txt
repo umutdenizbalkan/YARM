@@ -2,3 +2,6 @@ vf1 q4 phase=AB start 2026-12-15T13:35:42Z C=1349a3d runner=3b5ca4129942f375
 candidate 1349a3d54f98d41024b763fc3835ac4d17ae2bc5 tree ab4183bd172ff243acb46e579aaa574bbfb9758a
 === X_scope [1349a3d54f98 porcelain=0]: bash -c git diff --stat 65c0d18 1349a3d | tail -3; git diff --name-only 65c0d18 1349a3d (start 13:35:43)
 X_scope rc=0 secs=0 free=26G
+preserve after: X_scope rc=0 pushed=1 head=3bec36d
+=== H1_fmt [1349a3d54f98 porcelain=0]: cargo fmt --all -- --check (start 13:35:45)
+H1_fmt rc=0 secs=6 free=26G
