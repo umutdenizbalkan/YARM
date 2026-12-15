@@ -122,3 +122,5 @@ N_nc-fork-window_strict_smp2_aarch64 rc=0 secs=37 free=26G
 preserve after: N_nc-fork-window_strict_smp2_aarch64 rc=0 pushed=1 head=1882c26
 === S_sync_quiet_strict_smp2_x86_64 [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vf1-evidence/q3/S_sync_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-quiet (start 13:30:07)
 S_sync_quiet_strict_smp2_x86_64 rc=0 secs=124 free=26G
+preserve after: S_sync_quiet_strict_smp2_x86_64 rc=0 pushed=1 head=352059a
+verdict rc=1 VF1_Q2 result=fail steps=41 not_pass=1
