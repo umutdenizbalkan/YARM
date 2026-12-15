@@ -56,6 +56,34 @@ pub const LIFE_STALE_REG: u64 = 2;
 pub const LIFE_DROPPED: u64 = 3;
 pub const LIFE_CLOSE: u64 = 4;
 pub const LIFE_FORK: u64 = 5;
+/// VFS-FORK1: registered windows (synchronous transfers, a new pool, a new ring's control area
+/// and a pre-fork lease) across a fork; then fresh windows registered after it.
+pub const LIFE_FORK_WINDOW: u64 = 6;
+
+/// VFS-FORK1: the file offset the fork-window case writes (restored to the fixture at its end).
+pub const FW_OFF: u64 = 40960;
+/// VFS-FORK1: the 64-byte patterns of the fork-window case, distinct from each other and from
+/// the fixture: `P0` written before the fork, `Q` left in the window before the fork (never
+/// written to the file by a correct runtime), `P1` the parent's bytes after the fork, `S` a read
+/// destination's sentinel, `P2` the fresh ring's WRITE.
+pub const FW_P0: u8 = 0xA1;
+pub const FW_Q: u8 = 0x37;
+pub const FW_P1: u8 = 0xC5;
+pub const FW_S: u8 = 0x5A;
+pub const FW_P2: u8 = 0x7E;
+/// Byte `i` of the pattern seeded `seed`.
+pub const fn fw_byte(seed: u8, i: usize) -> u8 {
+    seed.wrapping_add((i as u8).wrapping_mul(3))
+}
+/// VFS-FORK1 result words for a refusal because the process forked: a synchronous transfer or
+/// registration (`SessionError::Forked`) and a pool's adoption or lease (`LeaseError::Forked`).
+/// `RingError::Forked` keeps its word (`0x5_0004`).
+pub const FW_SESSION_FORKED: u64 = 0x6_0000;
+pub const FW_POOL_FORKED: u64 = 0x6_0001;
+/// A pool's refusal for any other reason.
+pub const FW_POOL_OTHER: u64 = 0x6_0002;
+/// `RingError::Forked`'s word (`err_word`).
+pub const FW_RING_FORKED: u64 = 0x5_0004;
 
 /// The benchmark's pre-declared cells: transfer sizes, depths, operations per run; a cell runs
 /// only where `depth * size` fits the client's data windows (exclusive ranges for reads).
@@ -1236,8 +1264,254 @@ impl RingClient {
                 out[6] = self.close_session();
                 self.new_pool();
             }
+            LIFE_FORK_WINDOW => out = self.life_fork_window(vfs, recv),
             _ => out[0] = u64::MAX,
         }
+        out
+    }
+
+    /// VFS-FORK1 — registered windows across a fork, with patterns nothing else writes.
+    ///
+    /// Before the fork: W1 (synchronous transfers; `P0` written and read back exactly, then `Q`
+    /// left in it), Wc (registered, never used: offered after the fork as a new ring's control
+    /// area) and W3 (in a pool, with an exclusive lease held across the fork). After the fork the
+    /// child tries a WRITE and a READ on W1; the parent puts `P1` in W1 and tries a WRITE (the
+    /// file is then read inline: a stale WRITE would have stored `Q`), puts the sentinel `S` in
+    /// W1 and tries a READ, tries a cursor WRITE (then reads the cursor inline), offers Wc as a
+    /// new ring's control area and W1 to a new pool, and submits W3's pre-fork lease on a ring
+    /// built on a fresh control area. Then a window registered after the fork carries `P1` both
+    /// ways exactly, and the fresh ring writes `P2`. Everything is unregistered, the fixture
+    /// restored, the session closed.
+    ///
+    /// Words: 0 st, 1 forked, 2 pre-fork exact, 3 stale WRITE, 4 file after it (0 unchanged `P0`,
+    /// 1 `Q`, 2 `P1`, 3 other, 4 unread), 5 stale READ, 6 W1 after it (1 still `S`), 7 stale
+    /// cursor WRITE, 8 cursor (1 unmoved at 0, 2 at 64, 3 other), 9 new ring on Wc, 10 new pool
+    /// adopting W1, 11 pre-fork lease on the fresh ring, 12 fresh synchronous exact, 13 fresh
+    /// ring exact, 14 cleanup bits (1 W1, 2 Wc, 4 W3, 8 fresh window, 16 fresh ring and its
+    /// control area, 32 fixture restored, 64 session closed). A result word is 0 for an accepted
+    /// operation, else its refusal (`sess_word`, `err_word`, `FW_*`).
+    fn life_fork_window(&mut self, vfs: Option<u64>, recv: u64) -> [u64; 16] {
+        let mut out = [0u64; 16];
+        let fill = |b: &mut [u8], seed: u8| {
+            for (i, x) in b.iter_mut().enumerate() {
+                *x = fw_byte(seed, i);
+            }
+        };
+        let is = |b: &[u8], seed: u8| b.iter().enumerate().all(|(i, x)| *x == fw_byte(seed, i));
+        let sw = |r: Result<usize, SessionError>| match r {
+            Ok(_) => 0,
+            Err(e) => sess_word(e),
+        };
+        if let Err(e) = self.open(vfs, recv, SESSION_RIGHT_READ | SESSION_RIGHT_WRITE) {
+            out[0] = sess_word(e);
+            return out;
+        }
+        let (mut w1, wc, w3) = match (self.region(), self.region(), self.region()) {
+            (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+            _ => {
+                out[0] = 2;
+                return out;
+            }
+        };
+        let f = self.file.expect("open");
+        let mut cost = TransferCost::default();
+        // Before the fork: P0 there and back exactly; then Q left in the window.
+        fill(&mut w1.bytes_mut()[..64], FW_P0);
+        let a1 = f.write_window(&mut w1, 0, 64, Some(FW_OFF), &mut cost);
+        w1.bytes_mut()[..64].fill(0);
+        let a2 = f.read_window(&mut w1, 0, 64, Some(FW_OFF), &mut cost);
+        out[2] = (a1 == Ok(64) && a2 == Ok(64) && is(&w1.bytes()[..64], FW_P0)) as u64;
+        fill(&mut w1.bytes_mut()[..64], FW_Q);
+        let mut pool = BufPool::new(0xF0F0_0000 | self.pool_gen);
+        let Ok(i3) = pool.add(w3) else {
+            out[0] = 3;
+            return out;
+        };
+        let Ok(mut l3) = pool.lease(i3, 0, 64, true) else {
+            out[0] = 4;
+            return out;
+        };
+        if let Some(b) = pool.bytes_mut(&mut l3) {
+            fill(b, FW_S);
+        }
+        // SAFETY: the existing NR 12 wrapper; the child exits below and never returns.
+        let fr = unsafe { sys::fork_raw() };
+        if fr.ret0 == 0 && fr.err == 0 {
+            // CHILD: the parent's window and session, inherited.
+            let w = sw(f.write_window(&mut w1, 0, 64, Some(FW_OFF), &mut cost));
+            let r = sw(f.read_window(&mut w1, 0, 64, Some(FW_OFF), &mut cost));
+            yarm_user_rt::user_log!("VF1_FORKWIN_CHILD write={} read={}", w, r);
+            // SAFETY: no pointer arguments; ends the child.
+            let _ = unsafe { sys::exit_current_task() };
+            loop {
+                let _ = sys::yield_now();
+            }
+        }
+        out[1] = (fr.ret0 != 0 && fr.err == 0) as u64;
+        yarm_user_rt::user_log!("VF1_FORKWIN_PARENT child={} err={}", fr.ret0, fr.err);
+        sys::nanosleep(&sys::Timespec::from_ns(300_000_000 * scale()), None).ok();
+        // B: the parent's new bytes, and a registered WRITE; then the file's truth, inline.
+        fill(&mut w1.bytes_mut()[..64], FW_P1);
+        out[3] = sw(f.write_window(&mut w1, 0, 64, Some(FW_OFF), &mut cost));
+        let mut truth = [0u8; 64];
+        out[4] = match f.read_inline(Some(FW_OFF), &mut truth, &mut cost) {
+            Ok(64) if is(&truth, FW_P0) => 0,
+            Ok(64) if is(&truth, FW_Q) => 1,
+            Ok(64) if is(&truth, FW_P1) => 2,
+            Ok(_) => 3,
+            Err(_) => 4,
+        };
+        // C: a sentinel, and a registered READ.
+        fill(&mut w1.bytes_mut()[..64], FW_S);
+        out[5] = sw(f.read_window(&mut w1, 0, 64, Some(FW_OFF), &mut cost));
+        out[6] = is(&w1.bytes()[..64], FW_S) as u64;
+        // The cursor: every earlier transfer of this session named its offset, so it is at 0.
+        fill(&mut w1.bytes_mut()[..64], FW_P1);
+        out[7] = sw(f.write_window(&mut w1, 0, 64, None, &mut cost));
+        let (mut c8, mut at0, mut at64) = ([0u8; 8], [0u8; 8], [0u8; 8]);
+        let cr = f.read_inline(None, &mut c8, &mut cost);
+        let r0 = f.read_inline(Some(0), &mut at0, &mut cost);
+        let r64 = f.read_inline(Some(64), &mut at64, &mut cost);
+        out[8] = match (cr, r0, r64) {
+            (Ok(8), Ok(8), Ok(8)) if c8 == at0 && c8 != at64 => 1,
+            (Ok(8), Ok(8), Ok(8)) if c8 == at64 && c8 != at0 => 2,
+            _ => 3,
+        };
+        // G: a new ring on the pre-fork control area.
+        let wc = match RingQueue::create(&f, wc, 8) {
+            Ok(q) => match q.destroy(|_| {}) {
+                Ok(w) => w,
+                Err((e, q)) => {
+                    out[0] = 0x10_0000 | err_word(e);
+                    drop(q);
+                    return out;
+                }
+            },
+            Err((e, w)) => {
+                out[9] = err_word(e);
+                w
+            }
+        };
+        // H1: a new pool adopting the pre-fork window.
+        let mut pool2 = BufPool::new(0xF0F1_0000 | self.pool_gen);
+        let w1 = match pool2.add(w1) {
+            Ok(i) => pool2.take_window(i).expect("no lease"),
+            Err(w) => {
+                out[10] = FW_POOL_OTHER;
+                w
+            }
+        };
+        let mut bits = 0u64;
+        bits |= f.unregister(w1).is_ok() as u64;
+        bits |= (f.unregister(wc).is_ok() as u64) << 1;
+        // H2: the pre-fork lease, on a ring built after the fork on a fresh control area.
+        let mut q2 = match self.region() {
+            Ok(ctrl) => match RingQueue::create(&f, ctrl, 8) {
+                Ok(q) => q,
+                Err((e, w)) => {
+                    out[0] = 0x20_0000 | err_word(e);
+                    let _ = f.unregister(w);
+                    return out;
+                }
+            },
+            Err(e) => {
+                out[0] = 0x30_0000 | sess_word(e);
+                return out;
+            }
+        };
+        let deadline = now_ns() + 4 * WAIT_NS * scale();
+        out[11] = match q2.submit(&pool, SQE_OP_READ, l3, FW_OFF) {
+            Ok(_) => {
+                let _ = q2.publish();
+                let mut back = None;
+                while back.is_none() && now_ns() < deadline {
+                    q2.wait(Some(now_ns() + WAIT_NS * scale()));
+                    q2.reap(|c| back = Some(c.lease));
+                }
+                if let Some(l) = back {
+                    let _ = pool.release(l);
+                }
+                0
+            }
+            Err((e, l)) => {
+                let _ = pool.release(l);
+                err_word(e)
+            }
+        };
+        if let Some(w3) = pool.take_window(i3) {
+            bits |= (f.unregister(w3).is_ok() as u64) << 2;
+        }
+        // E: a window registered after the fork carries P1 both ways exactly.
+        let Ok(mut w4) = self.region() else {
+            out[0] = 5;
+            return out;
+        };
+        fill(&mut w4.bytes_mut()[..64], FW_P1);
+        let e1 = f.write_window(&mut w4, 0, 64, Some(FW_OFF), &mut cost);
+        let mut seen = [0u8; 64];
+        let e2 = f.read_inline(Some(FW_OFF), &mut seen, &mut cost);
+        fill(&mut w4.bytes_mut()[..64], FW_S);
+        let e3 = f.read_window(&mut w4, 0, 64, Some(FW_OFF), &mut cost);
+        out[12] = (e1 == Ok(64)
+            && e2 == Ok(64)
+            && is(&seen, FW_P1)
+            && e3 == Ok(64)
+            && is(&w4.bytes()[..64], FW_P1)) as u64;
+        // The fresh ring writes P2 from the fresh window.
+        let mut pool3 = BufPool::new(0xF0F2_0000 | self.pool_gen);
+        let Ok(i4) = pool3.add(w4) else {
+            out[0] = 6;
+            return out;
+        };
+        let mut ring_ok = false;
+        if let Ok(mut l4) = pool3.lease(i4, 0, 64, true) {
+            if let Some(b) = pool3.bytes_mut(&mut l4) {
+                fill(b, FW_P2);
+            }
+            match q2.submit(&pool3, SQE_OP_WRITE, l4, FW_OFF) {
+                Ok(_) => {
+                    let _ = q2.publish();
+                    let mut done = None;
+                    let deadline = now_ns() + 4 * WAIT_NS * scale();
+                    while done.is_none() && now_ns() < deadline {
+                        q2.wait(Some(now_ns() + WAIT_NS * scale()));
+                        q2.reap(|c| done = Some((c.status, c.value, c.lease)));
+                    }
+                    if let Some((status, value, l)) = done {
+                        let mut seen = [0u8; 64];
+                        let rd = f.read_inline(Some(FW_OFF), &mut seen, &mut cost);
+                        ring_ok = status == 0 && value == 64 && rd == Ok(64) && is(&seen, FW_P2);
+                        let _ = pool3.release(l);
+                    }
+                }
+                Err((_, l)) => {
+                    let _ = pool3.release(l);
+                }
+            }
+        }
+        out[13] = ring_ok as u64;
+        if let Some(w4) = pool3.take_window(i4) {
+            bits |= (f.unregister(w4).is_ok() as u64) << 3;
+        }
+        if let Ok(ctrl) = q2.destroy(|_| {}) {
+            bits |= (f.unregister(ctrl).is_ok() as u64) << 4;
+        }
+        // The fixture back where this case wrote it (and at 0, had a cursor WRITE been taken).
+        let mut fx = [0u8; 64];
+        let mut restored = true;
+        for base in [FW_OFF as usize, 0] {
+            if base == 0 && out[7] != 0 {
+                continue;
+            }
+            for (i, b) in fx.iter_mut().enumerate() {
+                *b = vr1_byte(base + i);
+            }
+            restored &= f.write_inline(Some(base as u64), &fx, &mut cost) == Ok(64);
+        }
+        bits |= (restored as u64) << 5;
+        bits |= ((self.close_session() == 0) as u64) << 6;
+        out[14] = bits;
+        self.new_pool();
         out
     }
 

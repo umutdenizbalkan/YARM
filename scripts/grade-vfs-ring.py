@@ -45,6 +45,22 @@ Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
             (VR1_FORK_CHILD, by a TID other than the parent, before the parent's verdict) and the
             parent wrote one after the fork; the backend accepted neither (d_accepted=0); the
             parent's queue refused to run (parent_refused=1) and its destroy RPC succeeded.
+  FORKWIN   VFS-FORK1, registered windows across a fork (VR1_LIFE case=forkwin, VF1_FORKWIN): the
+            client forked (forked=1) after a pre-fork WRITE and READ of one window were exact
+            (pre=1); afterwards every use of a pre-fork window was refused because the process
+            forked, before anything reached the backend: the parent's registered WRITE
+            (w=FORKED; the file then still holds its pre-fork bytes, file=0, never the window's
+            stale ones), READ (r=FORKED; the destination keeps its sentinel, dest=1), cursor WRITE
+            (cw=FORKED; the cursor is unmoved, cursor=1), a new ring on a pre-fork control area
+            (ring=RING_FORKED), a new pool's adoption of a pre-fork window (pool=POOL_FORKED) and
+            a pre-fork lease on a ring built after the fork (lease=RING_FORKED); the child's
+            WRITE and READ on the inherited window (VF1_FORKWIN_CHILD, by the child's TID, before
+            the verdict) were refused the same way. Windows registered after the fork carried
+            the new bytes exactly, synchronously (fresh=1) and through a fresh ring
+            (fresh_ring=1); every window and the ring were cleaned up, the fixture restored and
+            the session closed (cleanup=127). The backend created exactly one ring (d_created=1),
+            accepted exactly one entry (d_accepted=1) and refused no request as not the owner's
+            (d_refused_owner=0: no refused use reached it).
   COALESCE  (when the benchmark ran) every ring run at depth >= 8: at least 2 operations per
             doorbell and fewer IPC calls than operations; every rpc run: one IPC call per op.
   BENCH     (quiet) every pre-declared run is present once: 2 rounds x 9 cells x {ring, rpc}, each
@@ -65,6 +81,8 @@ INIT = "1"
 RACE_BEFORE, RACE_AFTER, RACE_CQ = "1", "2", "3"
 CONFLICT, REG, STALE = "17", "15", "4"
 DEAD, SESSION_ENDED = "2", "2"
+# VFS-FORK1 refusal words (ring_witness.rs: FW_SESSION_FORKED, FW_POOL_FORKED, FW_RING_FORKED).
+SESSION_FORKED, POOL_FORKED, RING_FORKED = str(0x6_0000), str(0x6_0001), str(0x5_0004)
 
 
 def kv(text):
@@ -240,6 +258,35 @@ def grade(text, console_expect="any", core_rc=None):
         if cf.get("wrote") != "1" or cf.get("forked_refused") != "1":
             fail("FORK", f"child: {cf}")
 
+    # FORKWIN (VFS-FORK1)
+    fw_n, fw = life.get("forkwin", (None, {}))
+    want = dict(st="0", forked="1", pre="1", w=SESSION_FORKED, file="0", r=SESSION_FORKED,
+                dest="1", cw=SESSION_FORKED, cursor="1")
+    bad = {k: fw.get(k) for k, v in want.items() if fw.get(k) != v}
+    if bad:
+        fail("FORKWIN", f"forkwin: {bad}")
+    fb = one("VF1_FORKWIN", "FORKWIN")
+    if fb is not None:
+        want = dict(ring=RING_FORKED, pool=POOL_FORKED, lease=RING_FORKED, fresh="1",
+                    fresh_ring="1", cleanup="127", d_created="1", d_accepted="1",
+                    d_refused_owner="0")
+        bad = {k: fb.get(k) for k, v in want.items() if fb.get(k) != v}
+        if bad:
+            fail("FORKWIN", f"VF1_FORKWIN: {bad}")
+    fparents = [(n, t, f) for n, t, g, f in recs if g == "VF1_FORKWIN_PARENT"]
+    fchildren = [(n, t, f) for n, t, g, f in recs if g == "VF1_FORKWIN_CHILD"]
+    if len(fparents) != 1 or len(fchildren) != 1:
+        fail("FORKWIN", f"{len(fparents)} VF1_FORKWIN_PARENT and {len(fchildren)} VF1_FORKWIN_CHILD lines, expected 1 each")
+    else:
+        (pn, pt, pf), (cn, ct, cf) = fparents[0], fchildren[0]
+        if ct == pt or pf.get("child") != ct:
+            fail("FORKWIN", f"the child line is by {ct}, the parent {pt} named child {pf.get('child')}")
+        if fw_n is None or not cn < fw_n:
+            fail("FORKWIN", "the child's attempt is not logged before the verdict")
+        if cf.get("write") != SESSION_FORKED or cf.get("read") != SESSION_FORKED:
+            fail("FORKWIN", f"child: {cf}")
+    facts["forkwin"] = 0 if any(r == "FORKWIN" for r, _ in fails) else 1
+
     # BENCH / COALESCE / EXACT for runs
     # A run is two records (VR1_BENCH, VR1_BENCH_X: one printk record holds 192 bytes).
     rx = {f.get("cell"): f for _, f in by("VR1_BENCH_X")}
@@ -327,6 +374,10 @@ def run_self_test():
               u(10011, "VR1_FORK_PARENT", "child=10040 err=0 head0=0"),
               u(10040, "VR1_FORK_CHILD", "wrote=1 tail=1 forked_refused=1"),
               u(1, "VR1_LIFE", "case=fork st=0 forked=1 parent_refused=1 destroyed=1 head0=0 close=0 d_accepted=0 d_refused_owner=0 d_destroyed=1"),
+              u(10011, "VF1_FORKWIN_PARENT", "child=10042 err=0"),
+              u(10042, "VF1_FORKWIN_CHILD", f"write={SESSION_FORKED} read={SESSION_FORKED}"),
+              u(1, "VR1_LIFE", f"case=forkwin st=0 forked=1 pre=1 w={SESSION_FORKED} file=0 r={SESSION_FORKED} dest=1 cw={SESSION_FORKED} cursor=1"),
+              u(1, "VF1_FORKWIN", f"ring={RING_FORKED} pool={POOL_FORKED} lease={RING_FORKED} fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=0"),
               u(1, "VR1_EXIT", "x_tid=10041 setup=0 fill=0 unaccepted=4 exit=0 d_torn_down=1 d_closed=1 live_before=3 live_after=2")]
         cell = 0
         for r in range(rounds):
@@ -395,6 +446,23 @@ def run_self_test():
         ("FORK", "d_accepted=0 d_refused_owner", "d_accepted=1 d_refused_owner"),
         ("FORK", "parent_refused=1", "parent_refused=0"),
         ("FORK", "tid=10040 msg=VR1_FORK_CHILD", "tid=10011 msg=VR1_FORK_CHILD"),
+        # VFS-FORK1: the baseline's silent stale WRITE (accepted, the window's pre-fork bytes
+        # stored), its stale READ (accepted, destination unchanged), an accepted cursor WRITE.
+        ("FORKWIN", f"w={SESSION_FORKED} file=0", "w=0 file=1"),
+        ("FORKWIN", f"r={SESSION_FORKED} dest=1", "r=0 dest=1"),
+        ("FORKWIN", f"cw={SESSION_FORKED} cursor=1", "cw=0 cursor=2"),
+        ("FORKWIN", f"ring={RING_FORKED}", "ring=0"),
+        ("FORKWIN", f"pool={POOL_FORKED}", "pool=0"),
+        ("FORKWIN", f"lease={RING_FORKED} fresh", "lease=0 fresh"),
+        ("FORKWIN", "fresh=1 fresh_ring", "fresh=0 fresh_ring"),
+        ("FORKWIN", "fresh_ring=1", "fresh_ring=0"),
+        ("FORKWIN", "cleanup=127", "cleanup=123"),
+        ("FORKWIN", "d_created=1 d_accepted=1 d_refused_owner=0", "d_created=2 d_accepted=1 d_refused_owner=0"),
+        ("FORKWIN", "d_created=1 d_accepted=1 d_refused_owner=0", "d_created=1 d_accepted=2 d_refused_owner=0"),
+        ("FORKWIN", "d_created=1 d_accepted=1 d_refused_owner=0", "d_created=1 d_accepted=1 d_refused_owner=2"),
+        ("FORKWIN", f"write={SESSION_FORKED} read", "write=12 read"),
+        ("FORKWIN", "tid=10042 msg=VF1_FORKWIN_CHILD", "tid=10011 msg=VF1_FORKWIN_CHILD"),
+        ("FORKWIN", "case=forkwin st=0 forked=1 pre=1", "case=forkwin st=0 forked=1 pre=0"),
         ("COALESCE", "cell=3 round=0 path=ring z=64 d=8 st=0 ops=256 bytes=16384 ns=1000000 ipc=1 bells=1", "cell=3 round=0 path=ring z=64 d=8 st=0 ops=256 bytes=16384 ns=1000000 ipc=256 bells=256"),
         ("BYTES", "VR1_BENCH_X cell=0 out_max=1 out_sum=256 samples=256 bad=0", "VR1_BENCH_X cell=0 out_max=1 out_sum=256 samples=256 bad=2"),
         ("EXACT", "VR1_BENCH_X cell=1 out_max=1 out_sum=256 samples=256 bad=0 unknown=0", "VR1_BENCH_X cell=1 out_max=1 out_sum=256 samples=256 bad=0 unknown=3"),
@@ -412,6 +480,13 @@ def run_self_test():
     idx = next(i for i, x in enumerate(moved) if "case=fork" in x)
     moved.insert(idx + 1, child)
     expect("FORK", "\n".join(moved))
+    # The fork-window child logged after the verdict; the case missing altogether.
+    child = next(x for x in lines if "VF1_FORKWIN_CHILD" in x)
+    moved = [x for x in lines if x != child]
+    idx = next(i for i, x in enumerate(moved) if "case=forkwin" in x)
+    moved.insert(idx + 1, child)
+    expect("FORKWIN", "\n".join(moved))
+    expect("FORKWIN", "\n".join(x for x in lines if "FORKWIN" not in x and "forkwin" not in x))
     print(f"grade-vfs-ring self-test: {ok} cases ok")
     return 0
 

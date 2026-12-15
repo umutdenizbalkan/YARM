@@ -22,10 +22,11 @@
 
 use super::*;
 use yarm_fs_servers::ramfs::ring_witness::{
-    BENCH_DEPTHS, BENCH_OPS, BENCH_RING_ENTRIES, BENCH_SIZES, LIFE_CLOSE, LIFE_DROPPED, LIFE_FORK,
-    LIFE_OVERLAP, LIFE_STALE_REG, PATH_RING, PATH_RPC, R_BENCH, R_DRAIN, R_DUMP, R_EXIT, R_FILL,
-    R_IO, R_LIFE, R_RACE, R_SETUP, R_STATUS, R_TEARDOWN, VR1_FILE_LEN, VR1_OP_RING,
-    VR1_OP_RING_COUNTERS, bench_cell_fits,
+    BENCH_DEPTHS, BENCH_OPS, BENCH_RING_ENTRIES, BENCH_SIZES, FW_POOL_FORKED, FW_RING_FORKED,
+    FW_SESSION_FORKED, LIFE_CLOSE, LIFE_DROPPED, LIFE_FORK, LIFE_FORK_WINDOW, LIFE_OVERLAP,
+    LIFE_STALE_REG, PATH_RING, PATH_RPC, R_BENCH, R_DRAIN, R_DUMP, R_EXIT, R_FILL, R_IO, R_LIFE,
+    R_RACE, R_SETUP, R_STATUS, R_TEARDOWN, VR1_FILE_LEN, VR1_OP_RING, VR1_OP_RING_COUNTERS,
+    bench_cell_fits,
 };
 
 const ENTRIES_A: u64 = BENCH_RING_ENTRIES as u64;
@@ -445,7 +446,68 @@ impl Bench {
                 && k3[K_ACCEPTED] == k2[K_ACCEPTED]
                 && k3[K_DESTROYED] == k2[K_DESTROYED] + 1,
         );
+        self.fork_window(c, &k3);
         self.owner_exit(pm_send, pm_recv, driver);
+    }
+
+    /// VFS-FORK1: registered windows across a fork (`LIFE_FORK_WINDOW`; the words are listed at
+    /// `life_fork_window`). Every stale use is refused before it reaches the backend, and windows
+    /// registered after the fork work exactly: the backend created one ring (the fresh one),
+    /// accepted one entry (the fresh WRITE) and refused no request as not the owner's.
+    fn fork_window(&mut self, c: (u64, u64), k0: &[u64; 16]) {
+        let w = self.r(c, [R_LIFE, LIFE_FORK_WINDOW, 0, 0, 0]);
+        let k = self.rk();
+        let d_created = k[K_CREATED].wrapping_sub(k0[K_CREATED]);
+        let d_accepted = k[K_ACCEPTED].wrapping_sub(k0[K_ACCEPTED]);
+        let d_owner = refused_owner(&k).wrapping_sub(refused_owner(k0));
+        yarm_user_rt::user_log!(
+            "VR1_LIFE case=forkwin st={} forked={} pre={} w={} file={} r={} dest={} cw={} cursor={}",
+            w[0],
+            w[1],
+            w[2],
+            w[3],
+            w[4],
+            w[5],
+            w[6],
+            w[7],
+            w[8]
+        );
+        yarm_user_rt::user_log!(
+            "VF1_FORKWIN ring={} pool={} lease={} fresh={} fresh_ring={} cleanup={} d_created={} d_accepted={} d_refused_owner={}",
+            w[9],
+            w[10],
+            w[11],
+            w[12],
+            w[13],
+            w[14],
+            d_created,
+            d_accepted,
+            d_owner
+        );
+        self.check(
+            "r_forkwin",
+            w[..15]
+                == [
+                    0,
+                    1,
+                    1,
+                    FW_SESSION_FORKED,
+                    0,
+                    FW_SESSION_FORKED,
+                    1,
+                    FW_SESSION_FORKED,
+                    1,
+                    FW_RING_FORKED,
+                    FW_POOL_FORKED,
+                    FW_RING_FORKED,
+                    1,
+                    1,
+                    127,
+                ]
+                && d_created == 1
+                && d_accepted == 1
+                && d_owner == 0,
+        );
     }
 
     /// A process that exits with its ring loaded (CQ full, entries waiting): VFS's reclaim of
