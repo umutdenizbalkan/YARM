@@ -50,3 +50,6 @@ H4_user_rt_reply_settlement rc=0 secs=0 free=28G
 preserve after: H4_user_rt_reply_settlement rc=0 pushed=1 head=73adb00
 === H4_user_rt_unwind [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test startup_slots_guard_unwind (start 13:01:45)
 H4_user_rt_unwind rc=0 secs=0 free=28G
+preserve after: H4_user_rt_unwind rc=0 pushed=1 head=9da4390
+=== H4_fs_servers_lib [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib (start 13:01:47)
+H4_fs_servers_lib rc=0 secs=4 free=28G
