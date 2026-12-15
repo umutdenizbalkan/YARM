@@ -53,3 +53,6 @@ H4_user_rt_unwind rc=0 secs=0 free=26G
 preserve after: H4_user_rt_unwind rc=0 pushed=1 head=b365f94
 === H4_fs_servers_lib [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib (start 13:24:25)
 H4_fs_servers_lib rc=0 secs=2 free=26G
+preserve after: H4_fs_servers_lib rc=0 pushed=1 head=d9c8b0f
+=== H4_fs_servers_perf [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness -- --test-threads=1 (start 13:24:28)
+H4_fs_servers_perf rc=0 secs=2 free=26G
