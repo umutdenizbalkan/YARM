@@ -126,6 +126,8 @@ struct World {
     fs: RamFsBackend,
     file: DirectFile,
     next_index: usize,
+    /// VFS-FORK1 helpers: server slots bound through `reg` (the server binds the first free one).
+    used: [bool; WINDOWS],
 }
 
 fn world(rights: u32) -> World {
@@ -171,6 +173,7 @@ fn world(rights: u32) -> World {
         fs,
         file,
         next_index: 0,
+        used: [false; WINDOWS],
     }
 }
 
@@ -567,4 +570,426 @@ fn e2e_a_completion_missing_below_the_final_head_is_counted() {
     q.reap(|c| out.push(c.accepted));
     assert_eq!(out, [true]);
     assert_eq!(q.stats.missing, 1);
+}
+
+// ── VFS-FORK1: registered windows across fork ──────────────────────────────────────────────────
+// The production client calls (`DirectFile::register_via`, `read_window_via`, `write_window_via`,
+// `unregister_via`, `RingQueue::create_via`) against this server through `Wire`. A fork is
+// simulated per object (`simulate_fork`: its stamp no longer matches the runtime's epoch), so
+// these tests never move the process-wide epoch (yarm-user-rt's `tests/fork_epoch.rs` does, in
+// its own process). In a live system the stale side's bytes have diverged from the backend's
+// mapping; here the memory is shared, so each test checks that nothing reached the backend at
+// all: no call, no counter, no file byte, no cursor move.
+
+use yarm_user_rt::file_session::{DirectCall, RegBuf, SessionError, TransferCost};
+use yarm_user_rt::syscall::{ReceivedMessage, fork_epoch};
+
+struct Wire<'a> {
+    srv: &'a mut DirectServer,
+    os: &'a mut Shm,
+    fs: &'a mut RamFsBackend,
+    reply_cap: u64,
+    calls: u32,
+    regions: u32,
+}
+
+impl DirectCall for Wire<'_> {
+    fn call(&mut self, _send: u64, _reply: u64, m: &Message) -> Result<ReceivedMessage, SessionError> {
+        self.calls += 1;
+        let r = self
+            .srv
+            .handle(self.os, self.fs, m, self.reply_cap)
+            .ok_or(SessionError::Ipc)?;
+        Ok(ReceivedMessage {
+            message: r,
+            reply_cap: None,
+            transferred_cap: None,
+            sender_tid: 0,
+        })
+    }
+    fn send_region(&mut self, _admin: u64, cap: u64, len: usize) -> Result<(), SessionError> {
+        self.regions += 1;
+        self.os.queue.push((cap, len as u64));
+        Ok(())
+    }
+}
+
+const FK_OFF: u64 = 100;
+
+fn pat(seed: u8, n: usize) -> Vec<u8> {
+    (0..n).map(|i| seed.wrapping_add((i as u8).wrapping_mul(3))).collect()
+}
+
+impl World {
+    fn wire(&mut self) -> Wire<'_> {
+        Wire {
+            srv: &mut self.srv,
+            os: &mut self.os,
+            fs: &mut self.fs,
+            reply_cap: 3,
+            calls: 0,
+            regions: 0,
+        }
+    }
+
+    /// Fresh object memory (mapped "now"), at the server slot the next registration binds.
+    fn buf(&mut self, len: usize) -> RegBuf {
+        let index = (0..WINDOWS).find(|i| !self.used[*i]).expect("a free slot");
+        self.next_index += 1;
+        let cap = 500 + self.next_index as u64;
+        // SAFETY: test memory, stamped with the epoch as it is now.
+        unsafe { RegBuf::adopt(self.os.win(index), len, cap, fork_epoch()) }
+    }
+
+    fn try_reg(&mut self, buf: RegBuf) -> (Result<Window, (SessionError, RegBuf)>, u32, u32) {
+        let f = self.file;
+        let mut t = self.wire();
+        // SAFETY: test memory.
+        let r = unsafe { f.register_via(&mut t, 0, buf, REG_DIR_READ_INTO | REG_DIR_WRITE_FROM) };
+        let (calls, regions) = (t.calls, t.regions);
+        if let Ok(w) = &r {
+            self.used[w.reg_id as usize - 1] = true;
+        }
+        (r, calls, regions)
+    }
+
+    fn reg(&mut self, len: usize) -> Window {
+        let b = self.buf(len);
+        self.try_reg(b).0.map_err(|(e, _)| e).unwrap()
+    }
+
+    fn unreg(&mut self, win: Window) -> RegBuf {
+        let f = self.file;
+        let id = win.reg_id as usize;
+        let b = f.unregister_via(&mut self.wire(), win).map_err(|(e, _)| e).unwrap();
+        self.used[id - 1] = false;
+        b
+    }
+
+    /// (result, calls that reached the backend).
+    fn wio(&mut self, write: bool, win: &mut Window, at: Option<u64>, reply_cap: u64) -> (Result<usize, SessionError>, u32) {
+        let f = self.file;
+        let mut t = self.wire();
+        t.reply_cap = reply_cap;
+        let mut cost = TransferCost::default();
+        let r = if write {
+            f.write_window_via(&mut t, win, 0, 64, at, &mut cost)
+        } else {
+            f.read_window_via(&mut t, win, 0, 64, at, &mut cost)
+        };
+        (r, t.calls)
+    }
+
+    /// An inline READ served directly (`None`: at the cursor, which advances).
+    fn inline_read(&mut self, at: Option<u64>, n: u32) -> Vec<u8> {
+        let io = DirectIo {
+            session: self.file.grant.session,
+            flags: if at.is_some() { DIRECT_F_EXPLICIT_OFFSET } else { 0 },
+            len: n,
+            offset: at.unwrap_or(0),
+        };
+        let m = Message::with_header(0, DIRECT_OP_READ, 0, None, &io.encode()).unwrap();
+        let r = self.srv.handle(&mut self.os, &mut self.fs, &m, 3).unwrap();
+        let (c, data) = VfsCompletion::decode(r.as_slice()).unwrap();
+        assert_eq!(c.status, 0);
+        data.to_vec()
+    }
+
+    fn file_at(&mut self, at: u64, n: u32) -> Vec<u8> {
+        self.inline_read(Some(at), n)
+    }
+
+    /// Where the session cursor is, as 0 or 64 (or `None`); moves it by 8.
+    fn cursor_at(&mut self) -> Option<u64> {
+        let (at0, at64) = (self.file_at(0, 8), self.file_at(64, 8));
+        let c = self.inline_read(None, 8);
+        match (c == at0, c == at64) {
+            (true, false) => Some(0),
+            (false, true) => Some(64),
+            _ => None,
+        }
+    }
+
+    fn fresh_ring(&mut self, entries: u32) -> RingQueue {
+        let ctrl = self.reg(16384);
+        let f = self.file;
+        let mut q = RingQueue::create_via(&mut self.wire(), &f, ctrl, entries)
+            .map_err(|(e, _)| e)
+            .unwrap();
+        q.offline = true;
+        q
+    }
+
+    /// The owner's ring destroy RPC served directly; then the client's settle.
+    fn destroy(&mut self, q: RingQueue) -> Window {
+        let d = RingDestroyRequest {
+            ring_id: q.ring_id,
+            ring_generation: q.ring_generation,
+        };
+        let m = Message::with_header(0, RING_OP_DESTROY, 0, None, &d.encode()).unwrap();
+        self.srv.handle(&mut self.os, &mut self.fs, &m, 3).unwrap();
+        q.destroy(|_| ()).map_err(|(e, _)| e).unwrap()
+    }
+}
+
+#[test]
+fn fork_a_before_the_fork_registered_read_and_write_are_exact() {
+    let mut w = world(3);
+    let mut win = w.reg(4096);
+    win.bytes_mut()[..64].copy_from_slice(&pat(0xA1, 64));
+    assert_eq!(w.wio(true, &mut win, Some(FK_OFF), 3), (Ok(64), 1));
+    assert_eq!(w.file_at(FK_OFF, 64), pat(0xA1, 64));
+    win.bytes_mut()[..64].fill(0);
+    assert_eq!(w.wio(false, &mut win, Some(FK_OFF), 3), (Ok(64), 1));
+    assert_eq!(&win.bytes()[..64], &pat(0xA1, 64)[..]);
+    assert_eq!((w.srv.counters.reg_writes, w.srv.counters.reg_reads), (1, 1));
+    assert_eq!(w.srv.counters.window_bytes, 128);
+    assert!(win.is_current());
+}
+
+#[test]
+fn fork_b_parent_write_after_fork_is_refused_before_the_backend() {
+    let mut w = world(3);
+    let mut win = w.reg(4096);
+    let before = w.file_at(FK_OFF, 64);
+    win.bytes_mut()[..64].copy_from_slice(&pat(0x37, 64));
+    win.simulate_fork();
+    assert!(!win.is_current());
+    // The parent's new bytes; a registered WRITE, explicit and at the cursor.
+    win.bytes_mut()[..64].copy_from_slice(&pat(0xC5, 64));
+    let k0 = w.srv.counters;
+    assert_eq!(w.wio(true, &mut win, Some(FK_OFF), 3), (Err(SessionError::Forked), 0));
+    assert_eq!(w.wio(true, &mut win, None, 3), (Err(SessionError::Forked), 0));
+    assert_eq!(w.srv.counters, k0, "nothing reached the backend");
+    assert_eq!(w.file_at(FK_OFF, 64), before, "the file is unchanged");
+    assert_eq!(w.file_at(0, 64), pat_file(0, 64), "the cursor WRITE wrote nothing");
+    assert_eq!(w.cursor_at(), Some(0), "the cursor did not move");
+    assert_eq!(&win.bytes()[..64], &pat(0xC5, 64)[..], "the window is the caller's still");
+    // The caller still owns the registration and can drop it.
+    let b = w.unreg(win);
+    assert!(!b.is_current());
+    assert_eq!(w.srv.windows.bound_count(), 0);
+}
+
+fn pat_file(at: usize, n: usize) -> Vec<u8> {
+    (at..at + n).map(fb).collect()
+}
+
+#[test]
+fn fork_c_parent_read_after_fork_is_refused_and_keeps_the_sentinel() {
+    let mut w = world(3);
+    let mut win = w.reg(4096);
+    win.simulate_fork();
+    win.bytes_mut()[..64].copy_from_slice(&pat(0x5A, 64));
+    let k0 = w.srv.counters;
+    assert_eq!(w.wio(false, &mut win, Some(FK_OFF), 3), (Err(SessionError::Forked), 0));
+    assert_eq!(w.wio(false, &mut win, None, 3), (Err(SessionError::Forked), 0));
+    assert_eq!(&win.bytes()[..64], &pat(0x5A, 64)[..], "the sentinel is intact");
+    assert_eq!(w.srv.counters, k0);
+    assert_eq!(w.cursor_at(), Some(0));
+}
+
+#[test]
+fn fork_d_a_child_using_inherited_registrations_never_reaches_the_backend() {
+    let mut w = world(3);
+    let mut win = w.reg(4096);
+    // The child: another process (another owner) holding a copy of the window value.
+    win.simulate_fork();
+    let k0 = w.srv.counters;
+    assert_eq!(w.wio(true, &mut win, Some(FK_OFF), 4), (Err(SessionError::Forked), 0));
+    assert_eq!(w.wio(false, &mut win, Some(FK_OFF), 4), (Err(SessionError::Forked), 0));
+    assert_eq!(w.srv.counters.refused_owner, k0.refused_owner, "refused locally, not NOT_OWNER");
+    assert_eq!(w.srv.counters, k0);
+    assert_eq!(w.file_at(FK_OFF, 64), pat_file(FK_OFF as usize, 64));
+}
+
+#[test]
+fn fork_e_fresh_registration_after_fork_moves_exact_bytes_both_ways() {
+    let mut w = world(3);
+    // A buffer mapped before the fork cannot be registered: refused before any call, returned.
+    let mut old = w.buf(4096);
+    old.simulate_fork();
+    let (va, len, cap) = (old.va, old.len, old.cap);
+    let (r, calls, regions) = w.try_reg(old);
+    let (e, back) = r.unwrap_err();
+    assert_eq!((e, calls, regions), (SessionError::Forked, 0, 0));
+    assert_eq!((back.va, back.len, back.cap), (va, len, cap));
+    assert!(!back.is_current(), "a refusal never refreshes the stamp");
+    assert!(w.os.queue.is_empty() && w.srv.windows.bound_count() == 0);
+    // Fresh memory registers and carries the new bytes exactly, synchronously ...
+    let mut win = w.reg(4096);
+    win.bytes_mut()[..64].copy_from_slice(&pat(0xC5, 64));
+    assert_eq!(w.wio(true, &mut win, Some(FK_OFF), 3), (Ok(64), 1));
+    assert_eq!(w.file_at(FK_OFF, 64), pat(0xC5, 64));
+    win.bytes_mut()[..64].copy_from_slice(&pat(0x5A, 64));
+    assert_eq!(w.wio(false, &mut win, Some(FK_OFF), 3), (Ok(64), 1));
+    assert_eq!(&win.bytes()[..64], &pat(0xC5, 64)[..]);
+    // ... and through a fresh ring.
+    let mut q = w.fresh_ring(8);
+    let mut pool = BufPool::new(7);
+    let i = pool.add(win).unwrap();
+    let mut l = pool.lease(i, 0, 64, true).unwrap();
+    pool.bytes_mut(&mut l).unwrap().copy_from_slice(&pat(0x7E, 64));
+    q.submit(&pool, SQE_OP_WRITE, l, FK_OFF).unwrap();
+    q.publish().unwrap();
+    w.pass();
+    let mut back = None;
+    q.reap(|c| back = Some(c));
+    let c = back.unwrap();
+    assert_eq!((c.status, c.value, c.accepted), (0, 64, true));
+    assert_eq!(w.file_at(FK_OFF, 64), pat(0x7E, 64));
+    pool.release(c.lease).unwrap();
+    let l = pool.lease(i, 64, 64, true).unwrap();
+    q.submit(&pool, SQE_OP_READ, l, FK_OFF).unwrap();
+    q.publish().unwrap();
+    w.pass();
+    let mut back = None;
+    q.reap(|c| back = Some(c));
+    let c = back.unwrap();
+    assert_eq!(pool.bytes(&c.lease).unwrap(), &pat(0x7E, 64)[..]);
+    pool.release(c.lease).unwrap();
+    let ctrl = w.destroy(q);
+    w.unreg(ctrl);
+    let win = pool.take_window(i).unwrap();
+    w.unreg(win);
+    assert_eq!(w.srv.windows.bound_count(), 0);
+    assert!(w.os.live_caps.is_empty());
+}
+
+#[test]
+fn fork_f_an_existing_ring_refuses_and_its_registrations_still_clean_up() {
+    let mut w = world(3);
+    let mut q = w.fresh_ring(8);
+    let mut pool = BufPool::new(1);
+    let i = pool.add(w.reg(4096)).unwrap();
+    // One lease in flight (published, not yet accepted) and one held, then the fork.
+    let l = pool.lease(i, 0, 64, true).unwrap();
+    q.submit(&pool, SQE_OP_READ, l, 0).unwrap();
+    q.publish().unwrap();
+    let held = pool.lease(i, 64, 64, true).unwrap();
+    q.simulate_fork();
+    pool.window_mut(i).unwrap().simulate_fork();
+    let (e, held) = q.submit(&pool, SQE_OP_READ, held, 0).unwrap_err();
+    assert_eq!(e, RingError::Forked);
+    assert_eq!(q.publish(), Err(RingError::Forked));
+    assert_eq!(q.reap(|_| ()), 0);
+    assert_eq!(pool.lease(i, 128, 8, true), Err(LeaseError::Forked));
+    // Cleanup: destroy (authenticated RPC), then the stale window comes out although the
+    // forked queue's in-flight lease can never be settled; both leases turn foreign.
+    let ctrl = w.destroy(q);
+    assert_eq!(w.srv.rings.live(), 0);
+    assert_eq!(pool.outstanding(), 2);
+    let win = pool.take_window(i).expect("a stale window comes back for unregistering");
+    assert_eq!(pool.outstanding(), 0);
+    assert!(pool.release(held).is_err(), "its leases are retired");
+    w.unreg(win);
+    w.unreg(ctrl);
+    assert_eq!(w.srv.windows.bound_count(), 0);
+    assert!(w.os.live_caps.is_empty());
+}
+
+#[test]
+fn fork_g_a_new_ring_on_a_pre_fork_control_window_is_refused() {
+    let mut w = world(3);
+    let mut ctrl = w.reg(16384);
+    ctrl.simulate_fork();
+    let f = w.file;
+    let created = w.srv.rings.counters.created;
+    let mut t = w.wire();
+    let r = RingQueue::create_via(&mut t, &f, ctrl, 8);
+    let calls = t.calls;
+    let (e, ctrl) = r.map(|_| ()).unwrap_err();
+    assert_eq!((e, calls), (RingError::Forked, 0));
+    assert_eq!(w.srv.rings.counters.created, created);
+    assert_eq!(w.srv.rings.live(), 0);
+    w.unreg(ctrl);
+    assert_eq!(w.srv.windows.bound_count(), 0);
+}
+
+#[test]
+fn fork_h_pre_fork_data_windows_and_leases_are_refused_on_a_fresh_ring() {
+    let mut w = world(3);
+    let mut pool = BufPool::new(1);
+    let i = pool.add(w.reg(4096)).unwrap();
+    let mut l = pool.lease(i, 0, 64, true).unwrap();
+    pool.bytes_mut(&mut l).unwrap().copy_from_slice(&pat(0x5A, 64));
+    let mut loose = w.reg(4096);
+    // The fork; then a ring on fresh memory.
+    pool.window_mut(i).unwrap().simulate_fork();
+    loose.simulate_fork();
+    let mut q = w.fresh_ring(8);
+    let (e, l) = q.submit(&pool, SQE_OP_READ, l, FK_OFF).unwrap_err();
+    assert_eq!(e, RingError::Forked);
+    assert_eq!((q.stats.submitted, q.unaccepted(), q.in_flight()), (0, 0, 0));
+    q.publish().unwrap();
+    w.pass();
+    assert_eq!(w.srv.rings.counters.accepted, 0);
+    assert_eq!(pool.bytes(&l).unwrap(), &pat(0x5A, 64)[..], "nothing landed in it");
+    pool.release(l).unwrap();
+    assert_eq!(pool.lease(i, 0, 64, true), Err(LeaseError::Forked));
+    let mut pool2 = BufPool::new(2);
+    let (e, loose) = pool2.add(loose).unwrap_err();
+    assert_eq!(e, LeaseError::Forked);
+    // A fresh window on the same ring works.
+    let j = pool2.add(w.reg(4096)).unwrap();
+    let l = pool2.lease(j, 0, 64, true).unwrap();
+    q.submit(&pool2, SQE_OP_READ, l, FK_OFF).unwrap();
+    q.publish().unwrap();
+    w.pass();
+    let mut back = None;
+    q.reap(|c| back = Some(c));
+    let c = back.unwrap();
+    assert_eq!(pool2.bytes(&c.lease).unwrap(), &pat_file(FK_OFF as usize, 64)[..]);
+    assert_eq!(w.srv.rings.counters.accepted, 1);
+    pool2.release(c.lease).unwrap();
+    // Everything unregisters.
+    w.unreg(loose);
+    let ctrl = w.destroy(q);
+    w.unreg(ctrl);
+    for (p, k) in [(&mut pool, i), (&mut pool2, j)] {
+        let win = p.take_window(k).unwrap();
+        w.unreg(win);
+    }
+    assert_eq!(w.srv.windows.bound_count(), 0);
+    assert!(w.os.live_caps.is_empty());
+}
+
+#[test]
+fn fork_i_cleanup_after_fork_unregister_close_and_owner_exit() {
+    // Unregister: allowed, and the buffer it returns stays stale (no re-registration).
+    let mut w = world(3);
+    let mut a = w.reg(4096);
+    a.simulate_fork();
+    let b = w.unreg(a);
+    let (r, calls, _) = w.try_reg(b);
+    assert_eq!((r.map(|_| ()).unwrap_err().0, calls), (SessionError::Forked, 0));
+    // Close: the session's end releases stale windows and the forked ring.
+    let mut q = w.fresh_ring(8);
+    let mut s = w.reg(4096);
+    q.simulate_fork();
+    s.simulate_fork();
+    assert_eq!(w.srv.windows.bound_count(), 2);
+    let close = yarm_ipc_abi::vfs_abi::ReadWriteArgs {
+        fd: session_handle(w.file.grant.session),
+        buf_ptr: 0,
+        len: 0,
+    };
+    let m = Message::with_header(0, VFS_OP_CLOSE, 0, None, &close.encode()).unwrap();
+    w.srv.handle(&mut w.os, &mut w.fs, &m, 2).unwrap();
+    assert_eq!(w.srv.windows.bound_count(), 0);
+    assert_eq!(w.srv.rings.live(), 0);
+    assert!(w.os.live_caps.is_empty());
+    drop((q, s));
+    // Owner exit: the sweep releases them too.
+    let mut w = world(3);
+    let mut q = w.fresh_ring(8);
+    let mut s = w.reg(4096);
+    q.simulate_fork();
+    s.simulate_fork();
+    w.os.dead.push(C);
+    w.srv.sweep_dead(&mut w.os, &mut w.fs);
+    assert_eq!(w.srv.windows.bound_count(), 0);
+    assert_eq!(w.srv.rings.live(), 0);
+    assert!(w.os.live_caps.is_empty());
+    drop((q, s));
 }
