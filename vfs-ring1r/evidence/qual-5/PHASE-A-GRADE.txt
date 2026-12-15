@@ -1,0 +1,11 @@
+VFS-RING1 recovery qual-5 — phase A grade (C5 = 48b8a57, 2026-12-15T05:32:32Z..05:45:19Z)
+PASSED: all 56 steps meet the predeclared verdicts (predeclared-qual-5-2026-12-15.txt).
+- Every step's rc equals qual-4's (step list and rc identical, 56 steps).
+- H6_helper_self_test: "RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases=209".
+- H5_test_riscv_census: 39 passed, 0 failed.
+- H3_integration: rc=0, 7310 passed / 0 failed (qual-4 7304 + the census's 6 new tests).
+- H2_hosted_lib 6860 / 0 (3 ignored); H5_startup_query_evidence 33 / 0; H5_settle_probe 11 / 0;
+  H6_perf_grader_self_test "self-test ok (171 cases)"; H6_pm_late_self_test, H5_test_console_quiet_scope rc=0.
+- H4_crate_control_plane: rc=101 with exactly the two inherited failures (same names as qual-4).
+- Expected-fail controls H4C_lost_wake (2), H4C_drop_cqe (1), H4C_dup_cqe (1), H2C_nc_waiter_refuse (6),
+  H2C_nc_f3_direct_unclaimed (4): rc=101, failing test names identical to qual-4's.
