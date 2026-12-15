@@ -1,0 +1,6 @@
+Q1_START 2026-12-15T16:38:44Z head=a8221dec79492884f2d3eab2ec0858a91218221e
+STEP1 rc=0 test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.76s
+STEP2 rc=0 RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases=257
+STEP3 9 ok-lines, FAIL-lines=0
+STEP5 rc=0 RISCV_CENSUS_REPLAY boots=120 table=/tmp/claude-0/s/237139476283/scratchpad/rc2-q1/replay/TABLE.tsv
+Q1_DONE 2026-12-15T16:43:56Z

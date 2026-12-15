@@ -1,0 +1,10 @@
+boots=120 verdict_diffs=0 rule_diffs=0 failcount_only_diffs=0 no_evidence=0
+census pass/fail base=68/52 cand=68/52
+registration fail base=0 cand=0
+summed secs base=1653 cand=1077
+max peak rss kb base=1878276 cand=604736
+large: 7fcaee4b45c5__vfs-session1__evidence__dev__k2dev3-riscv64-W_1b secs 64.79->71.70 rss_kb 371368->372180
+large: 37dc6aa9d0c6__vfs-ring1r__evidence__qual-1__W_1b_riscv64 secs 67.96->68.10 rss_kb 354724->355540
+large: d14b31238d31__vfs-perf1__evidence__qual-1__W_1b_riscv64 secs 70.77->79.59 rss_kb 406188->406884
+large: 37dc6aa9d0c6__vfs-ring1r__evidence__qual-3r__W_1b_riscv64 secs 77.59->73.17 rss_kb 373496->374268
+large: 37dc6aa9d0c6__vfs-ring1r__evidence__qual-2c__W_1b_riscv64 secs 85.18->77.61 rss_kb 406324->407004

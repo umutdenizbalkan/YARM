@@ -1,0 +1,11 @@
+REPLAY_BOOT ref=7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b dir=vfs-session1/evidence/qual-3/N_nc-f16-leak_riscv64
+REPLAY_LOG sha256_16=6a49689748e8bd8f bytes=387110756
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 delivered=3488 exited=10015,10016,10017 init=1 nr29_ok=12 nr6=3491 parks=3 settle_witness=0 spawned=10010,10012,10013,10014
+RISCV_WORKLOAD_CENSUS workload=vfs-perf-witness nr29_extra=7 nr29_refusals=0 nrs=6,12,16
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=12 nr12=0 nr16=3 nr6=3491
+FAILURES=0
+REPLAY_COST secs=13.86 maxrss_kb=384412
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=13144

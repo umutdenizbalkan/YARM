@@ -1,0 +1,19 @@
+bash-n smoke ok
+bash-n replay ok
+py_compile ok
+rustfmt ok
+--- changed files
+scripts/fixtures/riscv-workload/storage-transport-witness.txt
+scripts/fixtures/riscv-workload/vfs-perf-refuse-control.txt
+scripts/fixtures/riscv-workload/vfs-perf-settle-witness.txt
+scripts/fixtures/riscv-workload/vfs-perf-witness.txt
+scripts/qemu-riscv64-core-smoke.sh
+scripts/riscv64-census-replay.sh
+scripts/riscv64-workload-obligations.py
+scripts/riscv64_census.py
+tests/riscv_split_census.rs
+guard scope ok
+fixture storage-transport-witness old=267 new=302 subsequence=ok
+fixture vfs-perf-witness old=166 new=206 subsequence=ok
+fixture vfs-perf-settle-witness old=31461 new=31472 subsequence=ok
+fixture vfs-perf-refuse-control old=32400 new=32407 subsequence=ok

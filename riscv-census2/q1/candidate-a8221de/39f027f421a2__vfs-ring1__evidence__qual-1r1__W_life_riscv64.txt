@@ -1,0 +1,11 @@
+REPLAY_BOOT ref=39f027f421a26757700029c3cb9f1208d5faf24d dir=vfs-ring1/evidence/qual-1r1/W_life_riscv64
+REPLAY_LOG sha256_16=bda38ccdb06a3303 bytes=81007571
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-lifetime-witness result=ok fails=0 fork_child=10012 init=1 nr12=1 nr16=1 nr29_ok=9 nr29_refused=1
+RISCV_WORKLOAD_CENSUS workload=vfs-lifetime-witness nr29_extra=5 nr29_refusals=1 nrs=12,16
+[info] RISCV-STRICT1: workload=vfs-lifetime-witness nr29_owed=10 nr12=1 nr16=1
+FAILURES=0
+REPLAY_COST secs=3.18 maxrss_kb=85528
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=13164

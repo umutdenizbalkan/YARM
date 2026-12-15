@@ -1,0 +1,11 @@
+REPLAY_BOOT ref=727c71a860760e1fb2ade46604793a858a757395 dir=riscv-strict1/evidence/qual-2/W_fd_strict_smp2_riscv64_b
+REPLAY_LOG sha256_16=a29c8038d672433f bytes=112577601
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 fork_child=10009 init=1 nr12=1 nr16=2 nr29_ok=6 nr6=0 ramfs_a=10006 ramfs_b=10007 thread=10008
+RISCV_WORKLOAD_CENSUS workload=vfs-fd-witness nr29_extra=1 nr29_refusals=0 nrs=6,12,16
+[info] RISCV-STRICT1: workload=vfs-fd-witness nr29_owed=6 nr12=1 nr16=2 nr6=0
+FAILURES=0
+REPLAY_COST secs=3.99 maxrss_kb=116272
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.02 maxrss_kb=13144

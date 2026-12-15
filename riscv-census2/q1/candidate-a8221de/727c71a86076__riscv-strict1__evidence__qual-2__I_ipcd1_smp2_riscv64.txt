@@ -1,0 +1,10 @@
+REPLAY_BOOT ref=727c71a860760e1fb2ade46604793a858a757395 dir=riscv-strict1/evidence/qual-2/I_ipcd1_smp2_riscv64
+REPLAY_LOG sha256_16=54ff12f2f8bf4ecf bytes=69915563
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_CENSUS workload=core nr29_extra=0 nr29_refusals=0 nrs=none
+[info] RISCV-STRICT1: workload=core nr29_owed=5 nr12=0 nr16=0
+FAILURES=0
+REPLAY_COST secs=0.70 maxrss_kb=74624
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=13140

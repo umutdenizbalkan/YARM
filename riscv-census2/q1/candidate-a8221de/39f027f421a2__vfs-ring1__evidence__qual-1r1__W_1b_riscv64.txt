@@ -1,0 +1,11 @@
+REPLAY_BOOT ref=39f027f421a26757700029c3cb9f1208d5faf24d dir=vfs-ring1/evidence/qual-1r1/W_1b_riscv64
+REPLAY_LOG sha256_16=e34fafd109dac7ef bytes=98279202
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_CENSUS workload=vfs-mount-witness nr29_extra=0 nr29_refusals=0 nrs=none
+[info] RISCV-STRICT1: workload=vfs-mount-witness nr29_owed=5 nr12=0 nr16=0
+FAILURES=0
+REPLAY_COST secs=1.19 maxrss_kb=102404
+REPLAY_CALL riscv64_registration_obligation
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-mount-witness result=ok fails=0 grant_cap=4295032852 init_admin=4295032845 init_backend=4295294994 ram_forwards=8 stale_handle=stage_refused:4295360530 truncated_handle=stage_refused:327698 vfs_admin_recv=4295032834 vfs_local_backend=4295032841
+FAILURES=0
+REPLAY_COST secs=67.02 maxrss_kb=328600

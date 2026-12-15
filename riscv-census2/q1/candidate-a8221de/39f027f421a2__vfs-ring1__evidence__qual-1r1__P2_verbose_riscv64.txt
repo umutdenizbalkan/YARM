@@ -1,0 +1,13 @@
+REPLAY_BOOT ref=39f027f421a26757700029c3cb9f1208d5faf24d dir=vfs-ring1/evidence/qual-1r1/P2_verbose_riscv64
+REPLAY_LOG sha256_16=d9a8abdb167cd399 bytes=612741861
+REPLAY_CALL riscv64_split_census
+[fail] RISC-V vfs-perf-witness obligation: WITNESS: VP1_SEAL: 0 records, expected exactly 1
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1
+RISCV_WORKLOAD_CENSUS workload=vfs-perf-witness nr29_extra=4 nr29_refusals=0 nrs=6,12,16
+[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, forks, exits, deliveries, parks and reaps are not each its own task's (nr29=9 nr12=0 nr16=0 nr6=318 nr31=0)
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=9 nr12=0 nr16=0 nr6=318
+FAILURES=1
+REPLAY_COST secs=23.23 maxrss_kb=604736
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=13144
