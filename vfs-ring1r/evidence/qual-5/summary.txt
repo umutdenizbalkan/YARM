@@ -110,3 +110,6 @@ H5_settle_probe rc=0 secs=0 free=17G
 preserve after: H5_settle_probe rc=0 pushed=1 head=19f80db
 === H5_startup_query_evidence [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 startup_query_evidence terminal_ownership (start 05:44:35)
 H5_startup_query_evidence rc=0 secs=0 free=17G
+preserve after: H5_startup_query_evidence rc=0 pushed=1 head=cae7dbc
+=== H6_ring_grader_self_test [48b8a57cca74 porcelain=0]: python3 -I scripts/grade-vfs-ring.py --self-test (start 05:44:37)
+H6_ring_grader_self_test rc=0 secs=0 free=17G
