@@ -107,3 +107,6 @@ HC3_fs_nc_fork_ctrl_window rc=101 secs=0 free=25G
 preserve after: HC3_fs_nc_fork_ctrl_window rc=101 pushed=1 head=a7888b8
 === HC3_rt_nc_fork_ctrl_window [1349a3d54f98 porcelain=1]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test fork_epoch --features nc-fork-ctrl-window (start 13:43:40)
 HC3_rt_nc_fork_ctrl_window rc=0 secs=0 free=25G
+preserve after: HC3_rt_nc_fork_ctrl_window rc=0 pushed=1 head=ba8d5ec
+=== R_quiet_strict_smp2_x86_64 [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=2400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vf1-evidence/q4/R_quiet_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 ring-quiet (start 13:43:42)
+R_quiet_strict_smp2_x86_64 rc=0 secs=54 free=26G
