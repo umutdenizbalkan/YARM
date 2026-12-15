@@ -1,0 +1,9 @@
+BOOT 7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b:vfs-session1/evidence/qual-3/N_nc-f16-leak_riscv64 boot_sha256_16=6a49689748e8bd8f kernel_features=vfs-nc-f16-leak,vfs-perf-witness
+c4 REPLAY workload=vfs-perf-witness
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10015,10016,10017 init=1 nr29_ok=12 nr6=3491 parks=3 settle_witness=0 spawned=10010,10012,10013,10014
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-perf-witness
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10015,10016,10017 init=1 nr29_ok=12 nr6=3491 parks=3 settle_witness=0 spawned=10010,10012,10013,10014
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

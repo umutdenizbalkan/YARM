@@ -1,0 +1,13 @@
+BOOT 7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b:vfs-session1/evidence/qual-2/P2_verbose_riscv64 boot_sha256_16=ef99c9106c301d83 kernel_features=vfs-perf-witness
+c4 REPLAY workload=vfs-perf-witness
+c4 [fail] RISC-V vfs-perf-witness obligation: WITNESS: VP1_SEAL ('1', {'result': 'fail', 'fails': '1', 'b_tid': '10010', 'a_tid': '10006'}) is not init's result=ok
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10015,10016,10017 init=1 nr29_ok=12 nr6=3488 parks=3 settle_witness=0 spawned=10010,10012,10013,10014
+c4 [fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=12 nr6=3488 nr16=3)
+c4 FAILURES[riscv64_split_census]=1
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-perf-witness
+c5 [fail] RISC-V vfs-perf-witness obligation: WITNESS: VP1_SEAL ('1', {'result': 'fail', 'fails': '1', 'b_tid': '10010', 'a_tid': '10006'}) is not init's result=ok
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=1 exited=10015,10016,10017 init=1 nr29_ok=12 nr6=3488 parks=3 settle_witness=0 spawned=10010,10012,10013,10014
+c5 [fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=12 nr6=3488 nr16=3)
+c5 FAILURES[riscv64_split_census]=1
+c5 FAILURES[riscv64_registration_obligation]=0

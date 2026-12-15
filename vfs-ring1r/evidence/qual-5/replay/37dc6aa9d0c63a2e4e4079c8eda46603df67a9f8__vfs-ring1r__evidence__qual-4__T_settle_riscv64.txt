@@ -1,0 +1,9 @@
+BOOT 37dc6aa9d0c63a2e4e4079c8eda46603df67a9f8:vfs-ring1r/evidence/qual-4/T_settle_riscv64 boot_sha256_16=8fd587a265a1e0f8 kernel_features=nr6-settle-witness,vfs-perf-witness
+c4 REPLAY workload=vfs-perf-witness
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=256 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-perf-witness
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=256 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

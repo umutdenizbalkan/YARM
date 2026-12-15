@@ -1,0 +1,9 @@
+BOOT d14b31238d3152fa1dd1c7cdef849bd492ad06cf:vfs-perf1/evidence/qual-1/N_trace_leak_riscv64 boot_sha256_16=bf6d08128b29e0de kernel_features=vfs-perf-witness,vfs-request-trace
+c4 REPLAY workload=vfs-perf-witness
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=- init=1 nr29_ok=9 nr6=3 parks=0 settle_witness=0 spawned=10008,10009,10010,10011
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-perf-witness
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=- init=1 nr29_ok=9 nr6=3 parks=0 settle_witness=0 spawned=10008,10009,10010,10011
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

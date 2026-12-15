@@ -1,0 +1,7 @@
+BOOT 727c71a860760e1fb2ade46604793a858a757395:riscv-strict1/evidence/qual-2/I_ipcd1_smp2_riscv64 boot_sha256_16=54ff12f2f8bf4ecf kernel_features=riscv-shared-region-direct-oracle
+c4 REPLAY workload=core
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=core
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

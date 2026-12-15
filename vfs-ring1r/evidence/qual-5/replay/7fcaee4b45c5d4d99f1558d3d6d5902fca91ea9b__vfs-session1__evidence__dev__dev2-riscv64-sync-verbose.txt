@@ -1,0 +1,9 @@
+BOOT 7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b:vfs-session1/evidence/dev/dev2-riscv64-sync-verbose boot_sha256_16=6eed79400dba2cdf kernel_features=vfs-perf-witness
+c4 REPLAY workload=vfs-perf-witness
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=- init=1 nr29_ok=9 nr6=3 parks=0 settle_witness=0 spawned=10008,10009,10010,10011
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-perf-witness
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=- init=1 nr29_ok=9 nr6=3 parks=0 settle_witness=0 spawned=10008,10009,10010,10011
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

@@ -1,0 +1,9 @@
+BOOT 37dc6aa9d0c63a2e4e4079c8eda46603df67a9f8:vfs-ring1r/evidence/qual-2c/W_1b_riscv64 boot_sha256_16=0e599c07b7786947 kernel_features=cap-gen-witness,vfs-correct-witness,vfs-mount-witness,vfs-request-trace
+c4 REPLAY workload=vfs-mount-witness
+c4 FAILURES[riscv64_split_census]=0
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-mount-witness result=ok fails=0 grant_cap=4295032852 init_admin=4295032845 init_backend=4295163922 ram_forwards=8 stale_handle=stage_refused:4295229458 truncated_handle=stage_refused:196626 vfs_admin_recv=4295032834 vfs_local_backend=4295032841
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-mount-witness
+c5 FAILURES[riscv64_split_census]=0
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-mount-witness result=ok fails=0 grant_cap=4295032852 init_admin=4295032845 init_backend=4295163922 ram_forwards=8 stale_handle=stage_refused:4295229458 truncated_handle=stage_refused:196626 vfs_admin_recv=4295032834 vfs_local_backend=4295032841
+c5 FAILURES[riscv64_registration_obligation]=0

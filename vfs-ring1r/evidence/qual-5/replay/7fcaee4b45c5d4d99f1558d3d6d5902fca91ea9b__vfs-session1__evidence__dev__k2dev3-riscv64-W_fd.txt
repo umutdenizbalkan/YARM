@@ -1,0 +1,9 @@
+BOOT 7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b:vfs-session1/evidence/dev/k2dev3-riscv64-W_fd boot_sha256_16=6b59f5a410774506 kernel_features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace
+c4 REPLAY workload=vfs-fd-witness
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 fork_child=10011 init=1 nr12=1 nr16=2 nr29_ok=6 nr6=0 ramfs_a=10006 ramfs_b=10009 thread=10010
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-fd-witness
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 fork_child=10011 init=1 nr12=1 nr16=2 nr29_ok=6 nr6=0 ramfs_a=10006 ramfs_b=10009 thread=10010
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

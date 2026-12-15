@@ -1,0 +1,38 @@
+VFS-RING1 recovery — archived RISC-V boots replayed through the corrected census (before qual-5)
+
+What: every archived riscv64 boot that carries a verified binding on the five evidence branches
+whose boots the RISC-V workload census grades (wip/vfs-ring1r-evidence 37dc6aa,
+wip/vfs-ring1-evidence 39f027f, wip/vfs-session1-evidence 7fcaee4, wip/vfs-perf1-evidence d14b312,
+wip/riscv-strict1-evidence 727c71a): 117 boots (REPLAY-JOBS.txt). Each boot's own boot log and
+binding were run through the RISC-V core smoke's census and registration obligation
+(tools/census_replay.sh, tools/census_replay_one.sh) with the script trees of C4 = 6f9cbf96 and of
+C5 = 48b8a57 (git archive of scripts/). Workloads: 75 vfs-perf-witness, 14 vfs-fd-witness,
+10 vfs-mount-witness, 9 vfs-lifetime-witness, 8 storage-transport-witness, 1 core.
+Per-boot outputs: replay/*.txt; table: REPLAY-TABLE.tsv.
+
+Result: 112 boots grade identically under C4 and C5 (byte-identical census and obligation output).
+5 change, each as intended:
+  1. qual-4 N_nc-sync-settle-refuse_riscv64: C4 WITNESS (failed seal) -> C5 clean
+     (refused=3 refused_disputed=1 settle_thread=10015). qual-4 failure 1 resolved.
+  2. qual-4 W_fd_riscv64: C4 DELIVER (lane 0 10007 -> ramfs B 10009 on 24) -> C5 clean (nr6=1).
+     qual-4 failure 2 resolved.
+  3. qual-3r N_nc-sync-settle-refuse_riscv64: C4 clean -> C5 REFUSE ("no injected waiter_ordering
+     refusal"). That boot never paired and never refused a call; a missed interleaving no longer
+     clears the census.
+  4. qual-1 N_nc-sync-settle-refuse_riscv64 (C1's older witness, no spawned settle thread):
+     C4 SETTLE_EXIT + WITNESS -> C5 SETTLE_EXIT + REFUSE: 87 injected refusals, none the settle
+     thread's disputed one (refused_disputed=0); its failed seal is no longer the reason.
+  5. vfs-ring1 qual-1z Z2_P2_verbose_riscv64 (the ORIGINAL candidate's pre-repair kernel, an
+     ordinary benchmark image): C4 WITNESS -> C5 WITNESS + REFUSE: 13 waiter_ordering refusals on
+     an image that is not the refusal control. The new rule names the VR1-F2 defect itself.
+Every qual-4 verbose riscv64 boot that passed (P2_verbose, R2_verbose, T_settle, the unrelated
+control, W_st1, W_life, W_1b) is still clean under C5. Every existing negative control boot
+(the ring controls on every run, the quiet images' recorded census failures, qual-1's T_settle
+without a settle record, SESSION1's controls) grades identically, so none of them is weakened.
+The census tests' own controls (tests/riscv_split_census.rs, 39 at C5) pass at C5.
+
+Fixture equivalence: FIXTURE-EQUIVALENCE.txt (both new fixtures byte-equal to their full boots
+under C4 and C5).
+
+Cosmetic note: on a refusal-control image with no settle thread named (case 4), the REFUSE message
+prints "settle thread None"; the verdict is unaffected.

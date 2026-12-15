@@ -1,0 +1,9 @@
+BOOT 7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b:vfs-session1/evidence/dev/k2dev-riscv64-W_life boot_sha256_16=dd92ec138760cea4 kernel_features=vfs-lifetime-witness,vfs-request-trace
+c4 REPLAY workload=vfs-lifetime-witness
+c4 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-lifetime-witness result=ok fails=0 fork_child=10012 init=1 nr12=1 nr16=1 nr29_ok=9 nr29_refused=1
+c4 FAILURES[riscv64_split_census]=0
+c4 FAILURES[riscv64_registration_obligation]=0
+c5 REPLAY workload=vfs-lifetime-witness
+c5 RISCV_WORKLOAD_OBLIGATIONS workload=vfs-lifetime-witness result=ok fails=0 fork_child=10012 init=1 nr12=1 nr16=1 nr29_ok=9 nr29_refused=1
+c5 FAILURES[riscv64_split_census]=0
+c5 FAILURES[riscv64_registration_obligation]=0

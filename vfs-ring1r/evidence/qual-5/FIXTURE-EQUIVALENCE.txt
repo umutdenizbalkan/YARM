@@ -1,0 +1,13 @@
+# fixture equivalence: census + registration obligation output on each extract vs its full archived boot (md5 of the replay output), at C4=6f9cbf96 and at C5=48b8a57 (script trees from git archive)
+vfs-perf-refuse-control.txt vs qual-4/N_nc-sync-settle-refuse_riscv64/boot.log.gz at c4: full=ac5ccbbc84379c4ae36455e7afbbcb9e extract=ac5ccbbc84379c4ae36455e7afbbcb9e EQUAL
+vfs-perf-refuse-control.txt vs qual-4/N_nc-sync-settle-refuse_riscv64/boot.log.gz at c5: full=c24947a7e3b2e34bfc080e5d9d19b862 extract=c24947a7e3b2e34bfc080e5d9d19b862 EQUAL
+fd-witness-deliver-lane.txt vs qual-4/W_fd_riscv64/boot.log.gz at c4: full=e041e1d8407b6498bc105abaf68a228f extract=e041e1d8407b6498bc105abaf68a228f EQUAL
+fd-witness-deliver-lane.txt vs qual-4/W_fd_riscv64/boot.log.gz at c5: full=9499cd0b023a206a9b1233765024a5d4 extract=9499cd0b023a206a9b1233765024a5d4 EQUAL
+# refuse fixture under an ordinary settle binding (the same boot on the settle witness image)
+at c4: full=ac5ccbbc84379c4ae36455e7afbbcb9e extract=ac5ccbbc84379c4ae36455e7afbbcb9e EQUAL
+at c5: full=13b8eec98ed4f8180fb5c7812365eb37 extract=13b8eec98ed4f8180fb5c7812365eb37 EQUAL
+# note: the refuse fixture was extracted before the extractor kept VFS_MOUNT_LANE (commit twenty-one); re-extracting it now adds exactly the boot's VFS_MOUNT_LANE lines, which no perf rule reads
+230a231
+> USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1
+300a302
+> USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram/b instance=5 lane=2
