@@ -1,0 +1,78 @@
+VFS-FORK1 — Q2 TARGETED QUALIFICATION PREDECLARATION
+Written 2026-12-15 before any Q2 step runs. Nothing is rerun in place; a failed step keeps its
+verdict and gets a written disposition; criteria are not changed after the run starts.
+
+Candidate C = 0605e0c (wip/vfs-fork1), from baseline 65c0d18:
+  769f931  witness case LIFE_FORK_WINDOW + FORKWIN grader rule (baseline reproduction ran on it)
+  3d990bd  runtime invalidation (yarm-user-rt), NC features, witnesses on RegBuf, smoke profiles
+  611d675  hosted tests A-K
+  2f4ded0  docs (VFS.md §3.7/§3.8, KERNEL_UNLOCKING.md)
+  0605e0c  console-quiet scope admits the fork controls (found by the pre-check of H3)
+No kernel source changes (src/ untouched); root Cargo.toml gains features only.
+
+Runner  scripts/vf1_q2.sh       sha256 3b5ca4129942f375274de6378a78a00b49703dfa3b9e2c2e2cac04d7360f3811
+Verdict scripts/vf1_verdict.py  sha256 8d23395a358f239230d6796cede9f065ed225f03693b85e338f78a0cb4428bd9
+  RUN=q2 C=0605e0c PHASE=AB, in the clean detached worktree vf1-q; logs under evidence/q2/.
+Toolchain rustc 1.102.0-nightly (3839a756d 2026-12-08), cargo 17f7fa48a; QEMU 8.2.2 on all ports.
+
+AI_AGENT_RULES §13: the diff touches none of the §13.1 classes (no trap entry, IPC, tid, writeback,
+scheduler or VM/TLB code) nor §13.3's boot-facing FS behaviour, so no core or optional-FS smoke is
+mandatory; every live step below runs the core smoke inside the perf smoke anyway (quiet images:
+its rc recorded, not graded, as in VFS-RING1). The session witness changed (RegBuf), so one
+sync-quiet run (DIRECT rules) is added on x86_64.
+
+Phase A — hosted (verdict = vf1_verdict.py)
+  X_scope, H1_fmt, G1..G8 gates: rc=0.
+  H2_hosted_lib (root lib, single-threaded): rc=0, 0 failed.
+  H2_kernel_fork_cow (root lib filtered "fork" "cow": the kernel fork/COW tests): rc=0, >0 passed.
+  H3_integration (single-threaded): rc=0, 0 failed (pre-check on 0605e0c's tree: rc=0).
+  H4_user_rt_lib, H4_user_rt_reply_settlement, H4_user_rt_unwind: rc=0.
+  H4_user_rt_fork_epoch: rc=0, "2 passed" (J, K).
+  H4_fs_servers_lib / _perf / _ring: rc=0.
+  H4_fs_servers_fork_e2e: rc=0, "9 passed; 0 failed" (A..I).
+  H4_driver_servers_lib / _witness: rc=0.
+  H4_crate_control_plane: rc!=0 with exactly the two inherited failures
+    (sup_l5b_crash_test_binary_and_staging_are_test_gated,
+     sup_l6b_runtime_handoff_markers_and_guardrails_are_wired), as in qual-2..qual-5.
+  H4_check_control_plane_features (qual-4's list plus the three fork controls): rc=0.
+  H5_test_vfs_perf_scope, H5_test_console_quiet_scope: rc=0.
+  H6_ring_grader_self_test: "grade-vfs-ring self-test: 54 cases ok". H6_perf_grader_self_test rc=0.
+  X3_cross_target: x86_64, aarch64, riscv64 user targets x {ring-quiet, ring-quiet + all three fork
+    controls, sync-quiet} feature sets: 9 lines, every one errors=0.
+  Hosted NCs (each must fail exactly its intended tests, nothing else in the filter):
+    HC1_fs nc-fork-window       ring_e2e: fails exactly {fork_b, fork_c, fork_d}
+    HC1_rt nc-fork-window       fork_epoch: fails exactly {fork_j, fork_k}
+    HC2_fs nc-fork-data-window  ring_e2e: fails exactly {fork_f, fork_h}
+    HC2_rt nc-fork-data-window  fork_epoch: fails exactly {fork_j}
+    HC3_fs nc-fork-ctrl-window  ring_e2e: fails exactly {fork_g}
+    HC3_rt nc-fork-ctrl-window  fork_epoch: passes (the control's mechanism, RingQueue::create, is
+                                not exercised by that binary; recorded, G carries the control)
+
+Phase B — live, strict SMP2, each image built from C by its step
+  R_quiet_strict_smp2_{x86_64,aarch64,riscv64} (ring-quiet): smoke "result=ok"; grader
+    "VFS_RING_GRADE ... result=ok failures=0 forkwin=1"; the boot's lines exactly
+      VR1_LIFE case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1
+      VF1_FORKWIN ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127
+                  d_created=1 d_accepted=1 d_refused_owner=0
+      VF1_FORKWIN_CHILD write=393216 read=393216
+    i.e. the parent's stale WRITE/READ/cursor WRITE refused (Forked) with the file, sentinel and
+    cursor unchanged, stale control window / pool adoption / lease refused, the child refused
+    locally (no backend refusal), fresh windows exact synchronously and through a fresh ring,
+    every resource cleaned up; every other ring rule (acceptance, races, lifetime, fork, owner
+    exit, bench, quiet) passes as graded.
+  N_nc-fork-window_strict_smp2_aarch64 (one live NC, representative port): smoke "result=ok
+    control_detected=1 rule=FORKWIN"; failing rules a subset of {FORKWIN, SEAL} containing FORKWIN;
+    the boot shows the window refusal removed and only it:
+      VR1_LIFE case=forkwin st=0 forked=1 pre=1 w=0 file=1 r=0 dest=1 cw=0 cursor=2
+      VF1_FORKWIN ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127
+                  d_created=1 d_accepted=1 d_refused_owner=2
+      VF1_FORKWIN_CHILD write=13 read=13
+  S_sync_quiet_strict_smp2_x86_64 (sync-quiet; session witness on RegBuf): smoke "result=ok".
+  Not repeated (per the task): the VFS-RING1 matrix, verbose perf benchmarks, settle controls,
+  historical boot matrix, storage/mount/lifetime suites, scheduler/futex qualification.
+
+Pass and delivery
+  Q2 PASSES only if vf1_verdict.py prints "VF1_Q2 result=pass" with every step PASS. Then: record
+  commit on wip/vfs-fork1 (KERNEL_UNLOCKING.md qualification record), evidence pushed, fresh fetch
+  of dev, ancestry check (dev == 65c0d18 is an ancestor of the record), fast-forward dev normally.
+  On any failure: preserve, write DISPOSITION.txt, do not deliver.
