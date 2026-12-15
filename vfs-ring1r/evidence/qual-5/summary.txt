@@ -50,3 +50,6 @@ H4_crate_fs_servers_settle rc=0 secs=1 free=17G
 preserve after: H4_crate_fs_servers_settle rc=0 pushed=1 head=6d6f9f1
 === H4C_lost_wake_expect_fail [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-ring-nc-lost-wake -- --test-threads=1 ring_tests (start 05:41:11)
 H4C_lost_wake_expect_fail rc=101 secs=1 free=17G
+preserve after: H4C_lost_wake_expect_fail rc=101 pushed=1 head=8e57eb5
+=== H4C_drop_cqe_expect_fail [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-ring-nc-drop-cqe -- --test-threads=1 ring_tests (start 05:41:14)
+H4C_drop_cqe_expect_fail rc=101 secs=0 free=17G
