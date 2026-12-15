@@ -1594,6 +1594,75 @@ fn vr1r_each_wrong_lane_delivery_fails() {
     fails(&twice, "a reply executed twice");
 }
 
+// VFS-RING1 recovery (twenty-first commit) — a lane lane 0 started. Lane 0 starts lane N >= 1
+// while it commits a mount (`start_lane_for`): in the same archived boot lane 0 (10007) created
+// lane 1 (10008), logged `VFS_MOUNT_LANE prefix=/ram instance=3 lane=1` and its VFS_LANE_START.
+// The fixture's delivery, moved onto lane 1 and ramfs A's own endpoint, must reconcile only with
+// all three of lane 0's records.
+
+fn lane1_delivery() -> String {
+    edit(FIX_FD_DELIVER_LANE, |v| {
+        let i = at(v, DELIVER_LANE);
+        v[i] = v[i].replace(
+            "tid=10007 endpoint=24 waiter_tid=10009",
+            "tid=10008 endpoint=21 waiter_tid=10006",
+        );
+        let j = at(v, SEAM_LANE);
+        v[j] = v[j].replace("waiter_tid=10009", "waiter_tid=10006");
+    })
+}
+
+#[test]
+fn vr1r_a_lane_started_by_lane_zero_reconciles_only_on_its_production_path() {
+    let l1 = lane1_delivery();
+    let (n, out) = smoke_of(&l1, FD);
+    assert_eq!(n, 0, "{out}");
+    assert!(out.contains("nr6=1"), "{out}");
+    let fails = |log: &str, why: &str| {
+        let (n, out) = census_of(log, FD);
+        assert!(n >= 1 && out.contains("DELIVER:"), "{why} accepted:\n{out}");
+    };
+    let mutate = |pat: &'static str, a: &'static str, b: &'static str| {
+        edit(&l1, move |v| {
+            let i = at(v, pat);
+            v[i] = v[i].replacen(a, b, 1);
+        })
+    };
+    fails(
+        &edit(&l1, |v| {
+            let i = at(v, "msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1");
+            v.remove(i);
+        }),
+        "lane 1 without lane 0's mount commit record",
+    );
+    fails(
+        &mutate(
+            "SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10008 ",
+            "parent_tid=10007",
+            "parent_tid=10002",
+        ),
+        "lane 1 created by the dispatcher",
+    );
+    fails(
+        &mutate(
+            "msg=VFS_LANE_START lane=1 tid=10008 ",
+            "USER_LOG tid=10007 ",
+            "USER_LOG tid=10002 ",
+        ),
+        "lane 1 started by the dispatcher",
+    );
+    fails(
+        &mutate("msg=VFS_LANE_START lane=1 tid=10008 ", "lane=1 ", "lane=0 "),
+        "a second lane 0, started by lane 0",
+    );
+    fails(
+        &mutate(DELIVER_LANE_1, "endpoint=21 ", "endpoint=24 "),
+        "lane 1 reaching ramfs A on ramfs B's endpoint",
+    );
+}
+
+const DELIVER_LANE_1: &str = "IPCCALL_DELIVER_SPLIT_OK tid=10008 endpoint=21 waiter_tid=10006";
+
 #[test]
 fn vr1r_the_census_stays_strict_for_every_other_image() {
     // The same delivery, carried into images whose workload owes no NR 6, is outside the set.

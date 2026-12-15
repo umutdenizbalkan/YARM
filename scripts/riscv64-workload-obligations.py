@@ -296,23 +296,43 @@ def fd(lines):
 
 
 def vfs_lanes(lines, vfs_tid):
-    """VFS-RING1 recovery (twentieth commit): {lane tid: index of its thread creation} for each
-    VFS lane the dispatcher itself started. The dispatcher starts lane 0
-    (crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs `spawn_lane`): it creates
-    the thread, then logs `VFS_LANE_START lane=N tid=L ...` once the lane acknowledges. A lane
-    counts only with BOTH records by the dispatcher: exactly one `SPAWN_THREAD_SPLIT_OK
-    parent_tid=<dispatcher> tid=L ... result=ok` and exactly one VFS_LANE_START naming L."""
-    spawned, started = {}, {}
+    """VFS-RING1 recovery (twentieth and twenty-first commits): {lane tid: index of its thread
+    creation} for each VFS lane started on VFS's own production path
+    (crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs `spawn_lane`: the starter
+    creates the thread, then logs `VFS_LANE_START lane=N tid=L ...` once the lane acknowledges).
+    - Lane 0 is started by the dispatcher: exactly one `SPAWN_THREAD_SPLIT_OK parent_tid=<dispatcher>
+      tid=L ... result=ok` and exactly one VFS_LANE_START lane=0 naming L, both the dispatcher's,
+      and only one such lane.
+    - Lane N >= 1 is started by lane 0 while it commits a mount (`start_lane_for`, from
+      `commit_mount` on lane 0): exactly one SPAWN_THREAD_SPLIT_OK parent_tid=<lane 0> tid=L
+      result=ok, exactly one VFS_LANE_START lane=N naming L and exactly one
+      `VFS_MOUNT_LANE ... lane=N`, all three lane 0's, each N once.
+    A thread with any other creation or start record is no lane."""
+    spawns, starts = {}, {}
     for i, x in enumerate(lines):
         if x.startswith("SPAWN_THREAD_SPLIT_OK "):
             f = kv(x)
-            if f.get("parent_tid") == vfs_tid and f.get("result") == "ok":
-                spawned.setdefault(f.get("tid"), []).append(i)
+            spawns.setdefault(f.get("tid"), []).append((f.get("parent_tid"), f.get("result"), i))
     for t, f in user(lines, "VFS_LANE_START"):
-        if t == vfs_tid:
-            started.setdefault(f.get("tid"), []).append(f.get("lane"))
-    return {tid: idx[0] for tid, idx in spawned.items()
-            if len(idx) == 1 and len(started.get(tid, [])) == 1 and tid != vfs_tid}
+        starts.setdefault(f.get("tid"), []).append((t, f.get("lane")))
+
+    def started_by(tid, parent, lane_ok):
+        sp, st = spawns.get(tid, []), starts.get(tid, [])
+        if len(sp) != 1 or len(st) != 1 or sp[0][:2] != (parent, "ok") or st[0][0] != parent:
+            return None
+        return sp[0][2] if lane_ok(st[0][1]) and tid not in (vfs_tid, parent) else None
+    zero = {t: i for t in spawns if (i := started_by(t, vfs_tid, lambda n: n == "0")) is not None}
+    if len(zero) != 1:
+        return {}
+    lane0 = next(iter(zero))
+    mounted = [f.get("lane") for t, f in user(lines, "VFS_MOUNT_LANE") if t == lane0]
+    more = {}
+    for t in spawns:
+        i = started_by(t, lane0, lambda n: (n or "").isdigit() and n != "0" and not n.startswith("0")
+                       and mounted.count(n) == 1)
+        if i is not None:
+            more.setdefault(starts[t][0][1], []).append((t, i))
+    return {**zero, **{v[0][0]: v[0][1] for v in more.values() if len(v) == 1}}
 
 
 def fd_deliveries(lines, callers, fails, backends=()):
@@ -329,11 +349,12 @@ def fd_deliveries(lines, callers, fails, backends=()):
     (`REPLY_CAP_RANK_SEAM_BEGIN waiter_tid reply_index reply_gen`), and every reply-cap executor in
     the boot finished `result=ok`. Returns the count; any other NR 6 line fails.
 
-    VFS-RING1 recovery (twentieth commit): VFS forwards a client's request on one of its lanes to
-    the RAMFS backend that owns the path, and that call takes the same split deliver route when the
+    VFS-RING1 recovery (twentieth and twenty-first commits): VFS forwards a client's request on one
+    of its lanes to the RAMFS backend that owns the path, and that call takes the same split deliver
+    route when the
     backend is blocked in its receive on the other CPU (qual-4's W_fd: lane 0 to ramfs B). Such a
-    delivery counts only when its caller is a VFS lane the dispatcher itself started (`vfs_lanes`:
-    its thread creation AND its VFS_LANE_START, both by the dispatcher, the creation before the
+    delivery counts only when its caller is a VFS lane started on VFS's own path (`vfs_lanes`: lane
+    0 by the dispatcher, a later lane by lane 0 during a mount commit, the creation before the
     delivery), its receiver is one of the fd workload's two RAMFS `backends`, and its endpoint is
     one that backend receives on and no other backend or VFS's dispatcher does (its own). It is then
     held to every rule above: finalized dispatch in order, a distinct record incarnation, and
@@ -1128,6 +1149,51 @@ def self_test():
         ("VFS's dispatcher unknown", drop("msg=VFS_SRV_ENTRY")),
     ):
         expect(False, fd(lmut(fn)), why)
+
+    # VFS-RING1 recovery (twenty-first commit): lane 1, started by lane 0 (10020) while it commits
+    # the /ram mount, forwarding to ramfs A on its own endpoint.
+    l1_id = ["SPAWN_THREAD_SPLIT_OK parent_tid=10020 tid=10021 entry=0x40ee08 stack=0x47a020 tls=0x49a130 result=ok",
+             "USER_LOG tid=10020 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1",
+             "USER_LOG tid=10020 msg=VFS_LANE_START lane=1 tid=10021 reply_ep=4295032839 instance=3"]
+    l1_dl = [x.replace("tid=10020 endpoint", "tid=10021 endpoint") for x in to_a]
+    l1 = good + lane_id + l1_id + l1_dl
+    expect(True, fd(l1), "lane 1, started by lane 0 on a mount commit, delivering to ramfs A")
+    expect(True, fd(good + lane_id + l1_id + lane_dl + [x.replace("record_index=2 record_generation=154",
+                                                                  "record_index=3 record_generation=160")
+                                                        .replace("reply_index=2 reply_gen=154",
+                                                                 "reply_index=3 reply_gen=160") for x in l1_dl]),
+           "lane 0's delivery to ramfs B and lane 1's to ramfs A in one boot")
+    sp1, ml1, st1_ = l1_id
+
+    def l1mut(fn):
+        x = list(l1)
+        fn(x)
+        return x
+    for why, fn in (
+        ("lane 1 without its mount commit record", lambda x: x.remove(ml1)),
+        ("lane 1's mount commit logged twice", lambda x: x.insert(x.index(ml1), ml1)),
+        ("a mount commit record naming another lane", lambda x: x.__setitem__(x.index(ml1), ml1.replace("lane=1", "lane=2"))),
+        ("lane 1 created by the dispatcher, started by lane 0",
+         lambda x: x.__setitem__(x.index(sp1), sp1.replace("parent_tid=10020", "parent_tid=10002"))),
+        ("lane 1 created by lane 0, started by the dispatcher",
+         lambda x: x.__setitem__(x.index(st1_), st1_.replace("USER_LOG tid=10020 ", "USER_LOG tid=10002 "))),
+        ("lane 1 started by itself", lambda x: x.__setitem__(x.index(st1_), st1_.replace("USER_LOG tid=10020 ",
+                                                                                          "USER_LOG tid=10021 "))),
+        ("a second lane 0 started by lane 0", lambda x: x.__setitem__(x.index(st1_), st1_.replace("lane=1", "lane=0"))),
+        ("a malformed lane number", lambda x: [x.__setitem__(x.index(st1_), st1_.replace("lane=1", "lane=01")),
+                                               x.__setitem__(x.index(ml1), ml1.replace("lane=1", "lane=01"))]),
+        ("a lane chained from lane 1", lambda x: [
+            x.__setitem__(x.index(sp1), sp1.replace("parent_tid=10020", "parent_tid=10030")),
+            x.__setitem__(x.index(st1_), st1_.replace("USER_LOG tid=10020 ", "USER_LOG tid=10030 "))]),
+        ("two threads started as lane 1", lambda x: x.extend([
+            sp1.replace("tid=10021", "tid=10022"), st1_.replace("tid=10021", "tid=10022")])),
+        ("two lanes 0 started by the dispatcher", lambda x: x.extend([
+            lane_id[4].replace("tid=10020", "tid=10023"), lane_id[5].replace("tid=10020", "tid=10023")])),
+        ("lane 1's creation failed", lambda x: x.__setitem__(x.index(sp1), sp1.replace("result=ok", "result=fail"))),
+        ("lane 1 delivering to VFS's dispatcher", sub("IPCCALL_DELIVER_SPLIT_OK", "endpoint=21 waiter_tid=10006",
+                                                      "endpoint=10 waiter_tid=10002")),
+    ):
+        expect(False, fd(l1mut(fn)), why)
 
     g = mount_grader()
     syn = g.synthetic()

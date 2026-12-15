@@ -41071,3 +41071,54 @@ or witness change.
 
 qual-4's failed W_fd verdict stands. The repair is qualified only by a fresh run on the combined
 candidate.
+
+### VFS-RING1 recovery — the RISC-V fd census also owns lanes that lane 0 starts
+
+**Why.** The previous repair owns deliveries by a lane that VFS's dispatcher started, which is lane
+0. VFS starts its other lanes on a different production path. Lane 0, while it commits a mount,
+calls `start_lane_for` (`crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs`, from
+`commit_mount` in `service.rs`). That call creates lane N ≥ 1's thread, logs
+`VFS_MOUNT_LANE prefix=P instance=I lane=N`, and logs `VFS_LANE_START lane=N tid=L` once the lane
+acknowledges. Every archived strict RISC-V fd boot (qual-2d, qual-3r, qual-4) shows it: lane 0
+(10007) creates lane 1 (10008) for `/ram`, and lane 1 then makes about 76 direct calls to ramfs A
+per boot. When ramfs A is blocked in its receive on the other CPU, such a call takes the same split
+deliver route as qual-4's lane-0 delivery. The census would refuse it although it is VFS's own
+path. No archived boot has that delivery yet; this closes the gap before it can fail a
+qualification. The authority for this is the production code and these boots' lane records.
+
+**The repair.** Lane identity (`vfs_lanes`) now follows exactly the two production paths:
+- Lane 0: exactly one `SPAWN_THREAD_SPLIT_OK parent_tid=<dispatcher> tid=L ... result=ok` and
+  exactly one `VFS_LANE_START lane=0` naming L, both the dispatcher's. There must be exactly one
+  such lane; the dispatcher's start record must now say `lane=0`.
+- Lane N ≥ 1: exactly one `SPAWN_THREAD_SPLIT_OK parent_tid=<lane 0> tid=L result=ok`, exactly one
+  `VFS_LANE_START lane=N` naming L, and exactly one `VFS_MOUNT_LANE ... lane=N`, all three lane 0's.
+  Each N is claimed by only one thread, and N is a canonical number.
+
+A thread with any other creation or start record is no lane. A lane's delivery is held to every
+rule of the previous repair: a RAMFS backend, on its own endpoint, finalized dispatch, a distinct
+record, exactly one reply execution.
+
+**Tests.**
+- The obligations' self-test passes lane 1 delivering to ramfs A, and lane 0's and lane 1's
+  deliveries in one boot. It fails each of these:
+  - lane 1 without lane 0's mount commit record, with that record twice, or with it naming another
+    lane;
+  - lane 1 created by the dispatcher, started by the dispatcher, or started by itself;
+  - a second lane 0 started by lane 0, or two lanes 0 started by the dispatcher;
+  - a malformed lane number;
+  - a lane chained from lane 1;
+  - two threads started as lane 1;
+  - lane 1's creation failed;
+  - lane 1 delivering to VFS's dispatcher.
+- `tests/riscv_split_census.rs` moves the qual-4 fixture's delivery onto lane 1 and ramfs A's own
+  endpoint, and the smoke's census and registration obligation pass it. It fails DELIVER for each
+  of these:
+  - lane 0's mount commit record removed;
+  - lane 1 created, or started, by the dispatcher;
+  - lane 1's start relabelled lane 0;
+  - ramfs A reached on ramfs B's endpoint.
+- The fixture extractor now keeps `VFS_MOUNT_LANE`. The regenerated fd fixture differs from the
+  previous one by that one line. The census still gives byte-identical output on the extract and
+  on the full boot.
+
+**Scope.** Grading only: the obligations script, the fd fixture and the census test.

@@ -232,6 +232,7 @@ SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10008 entry=0x40ee08 stack=0x47a020 t
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
 USER_LOG tid=10007 msg=VFS_LANE_START lane=1 tid=10008 reply_ep=4295032839 instance=3
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
