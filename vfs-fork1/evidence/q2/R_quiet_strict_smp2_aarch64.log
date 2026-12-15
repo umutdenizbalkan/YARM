@@ -1,0 +1,7 @@
+[vfs-perf] building aarch64 artifacts with vfs-perf-witness,vfs-ring-witness,console-quiet
+[vfs-perf] booting QEMU -smp 2
+[fail] SEAL: VP1_SEAL result=fail fails=2
+[fail] SEAL: VR1_END fails=1
+[fail] FORK: fork: {'case': 'fork', 'st': '2', 'forked': '0', 'parent_refused': '0', 'destroyed': '0', 'head0': '0', 'close': '0', 'd_accepted': '0', 'd_refused_owner': '0', 'd_destroyed': '0'}
+VFS_RING_GRADE arch=aarch64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet result=fail failures=3 forkwin=1 quiet=1 races=9 runs=36
+VFS_PERF_SMOKE arch=aarch64 smp=2 profile=ring-quiet result=fail grade_rc=1
