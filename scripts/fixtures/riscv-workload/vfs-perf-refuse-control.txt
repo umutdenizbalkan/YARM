@@ -3,6 +3,7 @@
 # source sha256 (decompressed boot.log): b46029910f4311653c92b4ca6071bb4e8deb5600ec1b5bf0061c7201a2ac5846
 # selection: vfs-ring1r/tools/extract_workload_fixture.py (evidence branch); every kept line is verbatim, CR removed.
 # omitted: nr=2 dispatch lines after the first 40: 43228 nr=5 dispatch lines after the first 40: 30946 repeated D2_RECV_WAITER_PUBLISH (tid, endpoint) pairs: 74228
+# augmented: RISCV-CENSUS2 riscv-census2/tools/augment_fixture.py (wip/riscv-census2-evidence) added these verbatim lines of the same source, in source order: EXIT_TASK_=4 VFS_MOUNT_LANE=2
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=15 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=15 result=ok
 D2_RECV_WAITER_PUBLISH endpoint=5 tid=2 asid=2 recv_cap=65540
@@ -233,6 +234,7 @@ SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10008 entry=0x40d5b6 stack=0x479060 t
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
 USER_LOG tid=10007 msg=VFS_LANE_START lane=1 tid=10008 reply_ep=65543 instance=3
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
@@ -303,6 +305,7 @@ SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10011 entry=0x40d5b6 stack=0x489060 t
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
 USER_LOG tid=10007 msg=VFS_LANE_START lane=2 tid=10011 reply_ep=131083 instance=5
+USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram/b instance=5 lane=2
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
@@ -2079,6 +2082,7 @@ YIELD_SPLIT_COMMITTED cpu=0 tid=10012
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=0 result=queue_advance_committed outgoing=10012 captured=1 committed=1 a0=0
 USER_LOG tid=10015 msg=VR1_SETTLE_HANDSHAKE role=second offers=63 acks=63 timeouts=0 withdrawn=0
 USER_LOG tid=10015 msg=VR1_SETTLE_THREAD_DONE requests=64 ok=63 bad=0 errs=1
+EXIT_TASK_SPLIT_ENTER tid=10015 asid=14 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10015 asid=14 pid=10013 code=0 token=1 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10015 asid=14 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10015 asid=14 syscall_returns=0 result=ok
@@ -14456,12 +14460,14 @@ REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10006 reply_index=19 reply_gen=3
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok
 USER_LOG tid=10006 msg=VP1_HOLD_RECEIVED t=1711956141500 sender_tid=10008 acked=1 mode=0
 USER_LOG tid=10016 msg=VS1_ABANDON_DONE idx=10 target=0 sent=1 timed_out=1 busy=0 other=0 exit=1
+EXIT_TASK_SPLIT_ENTER tid=10016 asid=16 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10016 asid=16 pid=10016 code=0 token=2 caller_records=1 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10016 asid=16 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10016 asid=16 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10016 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10016 captured=0 committed=0 a0=0
 USER_LOG tid=10017 msg=VS1_ABANDON_DONE idx=11 target=3 sent=1 timed_out=0 busy=0 other=0 exit=1
+EXIT_TASK_SPLIT_ENTER tid=10017 asid=17 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10017 asid=17 pid=10017 code=0 token=3 caller_records=1 replier_records=0 links=1 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10017 asid=17 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10017 asid=17 syscall_returns=0 result=ok
@@ -14588,6 +14594,7 @@ DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+EXIT_TASK_SPLIT_ENTER tid=10018 asid=18 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10018 asid=18 pid=10018 code=0 token=4 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10018 asid=18 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10018 asid=18 syscall_returns=0 result=ok

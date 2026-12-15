@@ -1267,10 +1267,25 @@ fn ring_refuse_only_the_control_image_may_refuse_or_fail_its_seal() {
 
 // ── VFS-SESSION1: the witnesses' exited clients and VFS's parked full-queue sends ────────────
 
+// RISCV-CENSUS2: the fixture carries VFS's dispatcher (10002) and ramfs A's endpoint 21. The parking
+// thread is a lane proven on VFS's own path (created by the dispatcher, started as lane 0), and each
+// exited client's exit carries the kernel's own exit records, as every archived boot does.
+fn exit_records(t: u32) -> Vec<String> {
+    vec![
+        format!("EXIT_TASK_CLAIM_RETIRED tid={t} asid=14 pid={t} code=0 token=1 caller_records=0"),
+        format!("EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid={t} asid=14 target=self result=ok"),
+        format!("EXIT_TASK_LIFECYCLE_TRANSITION tid={t} asid=14 syscall_returns=0 result=ok"),
+        format!("QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid={t} cpu=0"),
+    ]
+}
+
 fn vs1_shape(v: &mut Vec<String>) {
-    v.push("USER_LOG tid=10002 msg=VFS_SRV_ENTRY".to_owned());
     v.push(
-        "USER_LOG tid=10002 msg=VFS_LANE_START lane=1 tid=10020 reply_ep=7 instance=3".to_owned(),
+        "SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10020 entry=0x1 stack=0x2 tls=0x3 result=ok"
+            .to_owned(),
+    );
+    v.push(
+        "USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10020 reply_ep=7 instance=0".to_owned(),
     );
     for rep in 0..3 {
         v.push(format!(
@@ -1287,6 +1302,7 @@ fn vs1_shape(v: &mut Vec<String>) {
     for t in [10030, 10031, 10032] {
         v.push(format!("SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}"));
         v.push(format!("{D} nr=29 cpu=0 result=ok"));
+        v.extend(exit_records(t));
         v.push(format!(
             "{D} nr=16 cpu=0 result=queue_advance_committed outgoing={t} captured=0 committed=0 a0=0"
         ));
@@ -1330,6 +1346,28 @@ fn vs1_the_benchmark_image_owes_its_exited_clients_and_parked_sends() {
         v.remove(i);
     });
     assert!(census_of(&unnamed, PERF).0 > 0);
+    // RISCV-CENSUS2: an exit without its kernel exit records, a park by a thread that only CLAIMS
+    // to be a lane (no creation by the dispatcher), and a park on an endpoint no backend receives
+    // on each fail, at the same totals.
+    let bare_exit = edit(&vs1, |v| {
+        let i = at(v, "EXIT_TASK_CLAIM_RETIRED tid=10031 ");
+        v.remove(i);
+    });
+    let (n, out) = census_of(&bare_exit, PERF);
+    assert!(n > 0 && out.contains("FORK/EXIT: tid 10031: exit claim"), "{out}");
+    let claimed_lane = edit(&vs1, |v| {
+        let i = at(v, "SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10020 ");
+        v.remove(i);
+    });
+    let (n, out) = census_of(&claimed_lane, PERF);
+    assert!(n > 0 && out.contains("the parked sender is not one of"), "{out}");
+    let unowned = edit(&vs1, |v| {
+        for l in v.iter_mut().filter(|l| l.starts_with("IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 ")) {
+            *l = l.replace("endpoint=21 ", "endpoint=99 ");
+        }
+    });
+    let (n, out) = census_of(&unowned, PERF);
+    assert!(n > 0 && out.contains("endpoint 99 is received on by []"), "{out}");
 }
 
 // ------------------------------------------------------------------------------------------------
