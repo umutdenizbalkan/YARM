@@ -1,0 +1,50 @@
+ARTIFACT_CARGO_OUTPUT bin=ext4_srv path=/tmp/claude-0/s/237139476283/scratchpad/vf1/target/x86_64-yarm-user-none/x86-none/ext4_srv fresh=0 sha256=0313f2da30545ad34ceaea6db2ea8a6216ea952899b40d69f75ae4ff7fa3ae48
+[error] init_server ELF is missing INIT_IDLE_PARK_BEGIN; rebuild/repackage would boot stale idle-yield path: /tmp/claude-0/s/237139476283/scratchpad/vf1/target/x86_64-yarm-user-none/x86-none/init_server
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] aux server ELF has executable/writable PT_LOAD page overlap: /tmp/claude-0/s/237139476283/scratchpad/vf1/target/x86_64-yarm-user-none/x86-none/process_manager
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] supervisor ELF has executable/writable PT_LOAD page overlap: /tmp/claude-0/s/237139476283/scratchpad/vf1/target/x86_64-yarm-user-none/x86-none/supervisor
+[ok] staged initramfs server ELF as /sbin/initramfs_srv
+[ok] staged devfs server ELF as /sbin/devfs_srv
+[ok] staged vfs server ELF as /sbin/vfs_server
+[ok] staged blkcache server ELF as /sbin/blkcache_srv
+[ok] staged virtio blk server ELF as /sbin/virtio_blk_srv
+[ok] staged driver manager ELF as /sbin/driver_manager
+[ok] staged ramfs server ELF as /sbin/ramfs_srv
+[ok] staged fat server ELF as /sbin/fat_srv
+[ok] staged ext4 server ELF as /sbin/ext4_srv
+[info] CRASH_TEST_IMAGE_GATED: supervisor restart test disabled; not staging /sbin/crash_test_srv
+[ok] staged VFS read fixture: build-x86_64/rootfs/etc/vfs-fixture (300 bytes)
+[ok] all required initramfs stage paths present and fresh
+[info] packing initramfs with mandatory 4096-byte alignment for every ELF
+[initramfs-pack] ALIGN_PROOF path=/init data_offset=4096 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/blkcache_srv data_offset=245760 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/devfs_srv data_offset=315392 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/driver_manager data_offset=368640 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ext4_srv data_offset=409600 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/fat_srv data_offset=458752 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/init_server data_offset=557056 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/initramfs_srv data_offset=794624 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/process_manager data_offset=872448 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ramfs_srv data_offset=966656 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/supervisor data_offset=1220608 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/vfs_server data_offset=1310720 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/virtio_blk_srv data_offset=1544192 alignment_mod=0 aligned=true
+[initramfs-pack] [ok] packed 20 entries, archive size=1586000 bytes
+[ok] aligned initramfs archive created: /tmp/claude-0/s/237139476283/scratchpad/vf1/build-x86_64/initramfs-core.cpio
+[integrity] console-quiet kernel (x86_64): diagnostics compiled out, required-marker presence check not applicable
+[integrity] kernel marker contract satisfied (x86_64): required present, forbidden absent
+NOFP_CHECK arch=x86_64 image_sha256=d4257cf5bcb1618d5dc0172663f2c96f09a5b68a2cbfc13d732449f3e05c498b features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness toolchain="3839a756d1176bb00e7013adf66e7319e3a2e0e4 1.102.0-nightly" disassembler="GNU objdump (GNU Binutils for Ubuntu) 2.42" disassembler_path="/usr/bin/objdump" failures=0 ordinary_fp=0 obligations=- result=pass
+[ok] ARTIFACT-PUBLISH: x86_64 kernel kernel_boot.elf published with provenance (default_features=0 features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness)
+[integrity] fresh: kernel image mtime=1797340550 > build-start=1797340515 (build-x86_64/kernel_boot.elf)
+[integrity] fresh: initramfs image mtime=1797340550 > build-start=1797340515 (/tmp/claude-0/s/237139476283/scratchpad/vf1/build-x86_64/initramfs-core.cpio)
+[ok] ARTIFACT-RECORD x86_64: kernel kernel_boot.elf features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness nofp=pass; initramfs initramfs-core.cpio features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness
+ARTIFACT_BINDING arch=x86_64 kernel=build-x86_64/kernel_boot.elf kernel_sha256=d4257cf5bcb1618d5dc0172663f2c96f09a5b68a2cbfc13d732449f3e05c498b kernel_features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness kernel_resolved_features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness kernel_nofp=pass kernel_cargo=/tmp/claude-0/s/237139476283/scratchpad/vf1/target/x86_64-yarm-none/x86-none/kernel_boot:fresh=0 initramfs=/tmp/claude-0/s/237139476283/scratchpad/vf1/build-x86_64/initramfs-core.cpio initramfs_sha256=e94dbe42b2f4a31e6afb9c7dd8c43d70c3ee92afc034719096f998409420e513 initramfs_features=console-quiet,timer-contract-witness,vfs-perf-witness,vfs-ring-witness initramfs_compile_env=none source=clean:ab4183bd172ff243acb46e579aaa574bbfb9758a required=none result=ok
+ARTIFACT_BUILD_INTEGRITY arch=x86_64 stale_artifact_acceptance=0 failed_build_rejected=1 result=ok
+[ok] initramfs image: /tmp/claude-0/s/237139476283/scratchpad/vf1/build-x86_64/initramfs-core.cpio
+[ok] kernel image: build-x86_64/kernel_boot.elf
+[ok] kernel debug elf: build-x86_64/kernel_boot.debug.elf
+[ok] x86_64 qemu artifacts completed
+[next] run smoke boot: scripts/qemu-x86_64-core-smoke.sh

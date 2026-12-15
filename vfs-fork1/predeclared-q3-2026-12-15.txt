@@ -1,0 +1,20 @@
+VFS-FORK1 — Q3 PREDECLARATION (requalification after Q2's failure)
+Written 2026-12-15 before any Q3 step runs. Q2's FAILED verdict and its disposition
+(evidence/q2/DISPOSITION.txt) stand.
+
+Candidate C = 1349a3d (wip/vfs-fork1) = Q2's candidate 0605e0c plus one commit:
+  1349a3d  LIFE_FORK holds its lease across the fork (ring_witness.rs) and the hosted twin forks
+           the pool's window too (session_ring_e2e.rs). No runtime, kernel, grader, script or
+           manifest change.
+
+Runner and verdict: unchanged and byte-identical to Q2's —
+  scripts/vf1_q2.sh       sha256 3b5ca4129942f375274de6378a78a00b49703dfa3b9e2c2e2cac04d7360f3811
+  scripts/vf1_verdict.py  sha256 8d23395a358f239230d6796cede9f065ed225f03693b85e338f78a0cb4428bd9
+  RUN=q3 C=1349a3d PHASE=AB: every phase A and phase B step runs fresh (nothing carried from Q2).
+Criteria: exactly those of predeclared-q2-2026-12-15.txt, word for word, with C = 1349a3d. In
+particular every R_quiet port must pass every ring rule (FORK included: the existing VFS-RING1
+fork case with parent_refused=1) besides FORKWIN's exact lines, and the live NC's failing rules
+must be a subset of {FORKWIN, SEAL}.
+Pre-check (not qualification, recorded): one x86_64 ring-quiet boot on 1349a3d's tree before this
+file was pushed (evidence/precheck-x86_64).
+Pass and delivery: as Q2's.
