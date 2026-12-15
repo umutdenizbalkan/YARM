@@ -26,3 +26,6 @@ H4_user_rt_reply_settlement rc=0 secs=0 free=17G
 preserve after: H4_user_rt_reply_settlement rc=0 pushed=1 head=c169044
 === H5_reply_scope [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test server_reply_settlement_scope (start 05:40:22)
 H5_reply_scope rc=0 secs=0 free=17G
+preserve after: H5_reply_scope rc=0 pushed=1 head=3962bb6
+=== H7_slot_stress_user_rt [48b8a57cca74 porcelain=0]: bash /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/vr1r_slot_stress.sh yarm-user-rt yarm_user_rt startup 3 500 (start 05:40:24)
+H7_slot_stress_user_rt rc=0 secs=27 free=17G
