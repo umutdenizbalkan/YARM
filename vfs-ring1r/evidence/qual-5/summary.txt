@@ -149,3 +149,6 @@ G1_contract_gate rc=0 secs=1 free=17G
 preserve after: G1_contract_gate rc=0 pushed=1 head=d32aa8a
 === G2_doc_enforcement_abi [48b8a57cca74 porcelain=0]: bash scripts/check-contract-doc-enforcement.sh (start 05:45:05)
 G2_doc_enforcement_abi rc=0 secs=0 free=17G
+preserve after: G2_doc_enforcement_abi rc=0 pushed=1 head=f5ceb72
+=== G3_proc_vfs_codec_freeze [48b8a57cca74 porcelain=0]: bash scripts/check-proc-vfs-codec-freeze.sh (start 05:45:07)
+G3_proc_vfs_codec_freeze rc=0 secs=0 free=17G
