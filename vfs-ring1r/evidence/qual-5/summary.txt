@@ -68,3 +68,6 @@ H4_crate_ipc_abi rc=0 secs=0 free=17G
 preserve after: H4_crate_ipc_abi rc=0 pushed=1 head=1bcb55c
 === H4_crate_driver_servers [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib (start 05:43:36)
 H4_crate_driver_servers rc=0 secs=0 free=17G
+preserve after: H4_crate_driver_servers rc=0 pushed=1 head=b1b7b06
+=== H4_crate_driver_servers_witness [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-driver-servers --lib --features storage-transport-witness (start 05:43:38)
+H4_crate_driver_servers_witness rc=0 secs=1 free=17G
