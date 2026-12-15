@@ -1,0 +1,4 @@
+grade: VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose result=fail failures=1; failing rules ['SETTLE']
+CORE: verbose image, core smoke rc=0, cleared
+SETTLE_EXIT: thread 10015's one exit owed and found (RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=386 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014)
+QUAL4_STEP_VERDICT dir=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/N_nc-sync-settle-unrelated_riscv64 mode=control-alone:SETTLE result=pass
