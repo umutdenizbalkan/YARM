@@ -1,0 +1,10 @@
+REPLAY_BOOT ref=727c71a860760e1fb2ade46604793a858a757395 dir=riscv-strict1/evidence/qual-2/W_1b_strict_smp2_riscv64
+REPLAY_LOG sha256_16=3f96a29584f1171f bytes=92831863
+REPLAY_CALL riscv64_split_census
+[info] RISCV-STRICT1: workload=vfs-mount-witness nr29_owed=5 nr12=0 nr16=0
+FAILURES=0
+REPLAY_COST secs=0.94 maxrss_kb=97032
+REPLAY_CALL riscv64_registration_obligation
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-mount-witness result=ok fails=0 grant_cap=4295032853 init_admin=4295032845 init_backend=4295426064 ram_forwards=8 stale_handle=stage_refused:4295491600 truncated_handle=stage_refused:458768 vfs_admin_recv=4295032834 vfs_local_backend=4295032844
+FAILURES=0
+REPLAY_COST secs=53.66 maxrss_kb=310540

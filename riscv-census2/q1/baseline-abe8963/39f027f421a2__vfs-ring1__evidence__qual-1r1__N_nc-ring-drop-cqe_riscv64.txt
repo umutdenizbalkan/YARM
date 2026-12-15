@@ -1,0 +1,25 @@
+REPLAY_BOOT ref=39f027f421a26757700029c3cb9f1208d5faf24d dir=vfs-ring1/evidence/qual-1r1/N_nc-ring-drop-cqe_riscv64
+REPLAY_LOG sha256_16=aed82ebb94c527d5 bytes=1770832
+REPLAY_CALL riscv64_split_census
+[fail] RISC-V SpawnProcess split count is 0, expected 3
+[fail] RISC-V SpawnFromMemoryObject split count is 0, expected 10
+[fail] RISC-V serviced no IpcRecv through the split dispatcher (nr2=0)
+[fail] RISC-V vfs-perf-witness obligation: WITNESS: VP1_SEAL ('1', {'result': 'fail', 'fails': '44', 'b_tid': '10010', 'a_tid': '10006'}) is not init's result=ok
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 0 successful NR 29 spawns, expected 10 (the core image's 5, mount B, three clients and 1 exited clients)
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10010 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10012 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10013 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10014 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10016 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: NR 29 dispatches ok=0 total=0, expected 10, all ok
+[fail] RISC-V vfs-perf-witness obligation: FORK: NR 12 dispatches [], expected exactly one `result=ok`
+[fail] RISC-V vfs-perf-witness obligation: FORK: committed forks [], expected exactly 10014 forking 10015
+[fail] RISC-V vfs-perf-witness obligation: FORK/EXIT: NR 16 dispatches by [], expected exactly one by each exited client ['10016'], fork child ['10015']
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=11 exited=10016 init=1 nr29_ok=0 nr6=0 parks=0 settle_witness=0 spawned=10010,10012,10013,10014
+[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=0 nr6=0 nr16=0)
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=10 nr12=0 nr16=0 nr6=0
+FAILURES=4
+REPLAY_COST secs=0.39 maxrss_kb=22656
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=12884

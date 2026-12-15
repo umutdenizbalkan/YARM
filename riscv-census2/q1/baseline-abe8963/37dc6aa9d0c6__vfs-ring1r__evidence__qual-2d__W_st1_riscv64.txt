@@ -1,0 +1,10 @@
+REPLAY_BOOT ref=37dc6aa9d0c63a2e4e4079c8eda46603df67a9f8 dir=vfs-ring1r/evidence/qual-2d/W_st1_riscv64
+REPLAY_LOG sha256_16=a43233c69968ac15 bytes=8016840
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=storage-transport-witness result=ok fails=0 init=1 nr12=1 nr16=1 nr29_ok=7 nr31=1 nr6=1 owner_child=10012
+[info] RISCV-STRICT1: workload=storage-transport-witness nr29_owed=7 nr12=1 nr16=1 nr6=1 nr31=1
+FAILURES=0
+REPLAY_COST secs=0.93 maxrss_kb=42036
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=12956

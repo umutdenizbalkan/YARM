@@ -1,0 +1,20 @@
+REPLAY_BOOT ref=7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b dir=vfs-session1/evidence/dev/dev2-riscv64-sync-quiet
+REPLAY_LOG sha256_16=e85a66d1ff74a4e7 bytes=1602234
+REPLAY_CALL riscv64_split_census
+[fail] RISC-V SpawnProcess split count is 0, expected 3
+[fail] RISC-V SpawnFromMemoryObject split count is 0, expected 9
+[fail] RISC-V serviced no IpcRecv through the split dispatcher (nr2=0)
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 0 successful NR 29 spawns, expected 9 (the core image's 5, mount B, three clients and 0 exited clients)
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10008 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10009 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10010 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: 10011 is not exactly one image-11 NR 29 spawn
+[fail] RISC-V vfs-perf-witness obligation: SPAWN: NR 29 dispatches ok=0 total=0, expected 9, all ok
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=fail fails=6 exited=- init=1 nr29_ok=0 nr6=0 parks=0 settle_witness=0 spawned=10008,10009,10010,10011
+[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=0 nr6=0 nr16=0)
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=9 nr12=0 nr16=0 nr6=0
+FAILURES=4
+REPLAY_COST secs=0.33 maxrss_kb=22176
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=13212

@@ -1,0 +1,10 @@
+REPLAY_BOOT ref=7fcaee4b45c5d4d99f1558d3d6d5902fca91ea9b dir=vfs-session1/evidence/dev/k2dev3-riscv64-W_st1
+REPLAY_LOG sha256_16=a30b197c06852141 bytes=7782617
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=storage-transport-witness result=ok fails=0 init=1 nr12=1 nr16=1 nr29_ok=7 nr31=1 nr6=2 owner_child=10012
+[info] RISCV-STRICT1: workload=storage-transport-witness nr29_owed=7 nr12=1 nr16=1 nr6=2 nr31=1
+FAILURES=0
+REPLAY_COST secs=0.81 maxrss_kb=41308
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=12884

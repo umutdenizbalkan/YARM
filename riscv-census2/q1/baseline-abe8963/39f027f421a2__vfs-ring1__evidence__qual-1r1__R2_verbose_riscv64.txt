@@ -1,0 +1,10 @@
+REPLAY_BOOT ref=39f027f421a26757700029c3cb9f1208d5faf24d dir=vfs-ring1/evidence/qual-1r1/R2_verbose_riscv64
+REPLAY_LOG sha256_16=d7ff599c7fe0e03a bytes=10635463
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 exited=10016 init=1 nr29_ok=10 nr6=0 parks=0 settle_witness=0 spawned=10010,10012,10013,10014
+[info] RISCV-STRICT1: workload=vfs-perf-witness nr29_owed=10 nr12=1 nr16=2 nr6=0
+FAILURES=0
+REPLAY_COST secs=1.22 maxrss_kb=48912
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=12912
