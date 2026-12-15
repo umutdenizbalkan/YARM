@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """VFS-FORK1 Q2 verdicts, evaluated from a run directory exactly as predeclared
-(predeclared-q2-2026-12-15.txt). Usage: vf1_verdict.py RUN_DIR [STEP ...]. Prints one line per
-step: `<step> PASS|FAIL|MISSING <why>` and a final `VF1_Q2 result=pass|fail`."""
+(predeclared-q2-2026-12-15.txt; from Q4 with the one amendment of predeclared-q4-2026-12-15.txt:
+HC2_fs also expects FS_TWIN, whose lease assertion candidate 1349a3d added).
+Usage: vf1_verdict.py RUN_DIR [STEP ...]. Prints one line per step: `<step> PASS|FAIL|MISSING <why>` and a final `VF1_Q2 result=pass|fail`."""
 import os
 import re
 import sys
@@ -16,6 +17,7 @@ FS_D = "fork_d_a_child_using_inherited_registrations_never_reaches_the_backend"
 FS_F = "fork_f_an_existing_ring_refuses_and_its_registrations_still_clean_up"
 FS_G = "fork_g_a_new_ring_on_a_pre_fork_control_window_is_refused"
 FS_H = "fork_h_pre_fork_data_windows_and_leases_are_refused_on_a_fresh_ring"
+FS_TWIN = "e2e_after_fork_the_queue_refuses_everything"
 RT_J = "fork_j_a_failed_fork_and_repeated_forks_each_stale_everything_older"
 RT_K = "fork_k_a_fork_racing_a_sibling_threads_io"
 CP_INHERITED = {
@@ -124,7 +126,7 @@ def nc(step, want):
 
 nc("HC1_fs_nc_fork_window", {FS_B, FS_C, FS_D})
 nc("HC1_rt_nc_fork_window", {RT_J, RT_K})
-nc("HC2_fs_nc_fork_data_window", {FS_F, FS_H})
+nc("HC2_fs_nc_fork_data_window", {FS_TWIN, FS_F, FS_H})
 nc("HC2_rt_nc_fork_data_window", {RT_J})
 nc("HC3_fs_nc_fork_ctrl_window", {FS_G})
 nc("HC3_rt_nc_fork_ctrl_window", set())

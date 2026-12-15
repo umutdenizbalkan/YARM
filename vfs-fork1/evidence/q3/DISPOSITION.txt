@@ -1,0 +1,32 @@
+VFS-FORK1 Q3 (candidate 1349a3d) — FAILED. Disposition, written 2026-12-15 after the run. The
+verdict stands; nothing is rerun in place.
+
+Verdict (VERDICT.txt): 40 of 41 steps PASS; FAIL: HC2_fs_nc_fork_data_window.
+
+What passed: every other phase A step (gates, root lib and integration suites, kernel fork/COW
+tests, crate suites, A-I and J-K, the inherited control-plane failures exactly, cross-target builds,
+the other five hosted NC verdicts) and every phase B step:
+  R_quiet_strict_smp2_{x86_64,aarch64,riscv64}: VFS_RING_GRADE result=ok failures=0 forkwin=1,
+    VR1_LIFE/VF1_FORKWIN/VF1_FORKWIN_CHILD exactly as predeclared, FORK passing (the repaired
+    VFS-RING1 fork case: st=0 forked=1 parent_refused=1 destroyed=1).
+  N_nc-fork-window_strict_smp2_aarch64: detected, failing rules {FORKWIN, SEAL} with the exact NC1
+    signature.
+  S_sync_quiet_strict_smp2_x86_64: pass.
+
+Why HC2_fs failed: the control vfs-fork-nc-window-data (nc-fork-data-window: the pool and the queue
+accept leases of a pre-fork data window) was predeclared, in predeclared-q2-2026-12-15.txt and
+carried word for word into Q3, to fail exactly {fork_f, fork_h} in ring_e2e. It failed those two
+and also e2e_after_fork_the_queue_refuses_everything:
+  session_ring_e2e.rs:516  assert_eq!(pool.lease(win, 64, 8, true), Err(LeaseError::Forked))
+    left: Ok(Lease { pool: 1, slot: 1, generation: 1, win: 0, off: 64, len: 8, exclusive: true })
+That assertion was added by 1349a3d itself (the Q2 repair: the hosted twin now forks the pool's
+window as well and asserts a post-fork lease of it is refused), after the Q2 criteria were written.
+The control removes exactly that refusal, so the twin now correctly detects it. The Q3
+predeclaration declared 1349a3d test-only and kept the criteria unchanged without re-deriving this
+NC's expected set against the strengthened test; the error is in the predeclaration, not the
+candidate. No product code, live result or other verdict is implicated.
+
+Not done: the exact-set criterion is not reinterpreted and Q3 is not counted as a pass.
+Next: Q4, a fresh run of every step on the same candidate 1349a3d, with one amended criterion
+(HC2_fs fails exactly {e2e_after_fork_the_queue_refuses_everything, fork_f, fork_h}), predeclared
+in predeclared-q4-2026-12-15.txt before it starts. All other criteria unchanged.

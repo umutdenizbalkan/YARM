@@ -1,0 +1,29 @@
+VFS-FORK1 — Q4 PREDECLARATION (requalification after Q3's failure)
+Written 2026-12-15 before any Q4 step runs. Q2's and Q3's FAILED verdicts and their dispositions
+(evidence/q2/DISPOSITION.txt, evidence/q3/DISPOSITION.txt) stand.
+
+Candidate C = 1349a3d (wip/vfs-fork1), unchanged from Q3. No code change since Q3.
+
+Runner: unchanged, byte-identical to Q2's and Q3's —
+  scripts/vf1_q2.sh       sha256 3b5ca4129942f375274de6378a78a00b49703dfa3b9e2c2e2cac04d7360f3811
+Verdict: Q3's script with one amendment —
+  scripts/vf1_verdict.py  sha256 924c7d153f8a92febbf1ec478c37df93a89e5e91ff309b5cef6e12eade933a48
+  (Q2/Q3: 8d23395a358f239230d6796cede9f065ed225f03693b85e338f78a0cb4428bd9)
+RUN=q4 C=1349a3d PHASE=AB: every phase A and phase B step runs fresh (nothing carried from Q3).
+
+Criteria: exactly those of predeclared-q2-2026-12-15.txt, word for word, with C = 1349a3d, except
+the single line
+    HC2_fs nc-fork-data-window  ring_e2e: fails exactly {fork_f, fork_h}
+which becomes
+    HC2_fs nc-fork-data-window  ring_e2e: fails exactly
+        {e2e_after_fork_the_queue_refuses_everything, fork_f, fork_h}
+Reason: 1349a3d added to that test the assertion that a post-fork lease of a pre-fork pool window
+is refused (LeaseError::Forked); the nc-fork-data-window control removes exactly that refusal, so
+the test is an intended detector of that control. The amendment adds a required failure; it
+relaxes nothing. No other expected set, live line, rule or threshold changes. In particular the
+exact-set rule still applies: any further or missing failure under this control fails HC2_fs.
+
+Pass and delivery: as Q2's. Q4 passes only if VF1_Q2 result=pass with all 41 steps PASS; then the
+qualification record is committed on wip/vfs-fork1, remote dev is rechecked (expected 65c0d18, an
+ancestor of the record commit) and dev is fast-forwarded normally. A Q4 failure is dispositioned
+and not reinterpreted.
