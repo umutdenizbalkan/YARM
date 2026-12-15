@@ -206,3 +206,6 @@ V_N_nc-ring-drop-cqe_riscv64 rc=0 secs=0 free=17G
 preserve after: V_N_nc-ring-drop-cqe_riscv64 rc=0 pushed=1 head=0a3e7b1
 === N_nc-ring-dup-cqe_strict_smp2_riscv64 [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/N_nc-ring-dup-cqe_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 nc-ring-dup-cqe (start 06:15:30)
 N_nc-ring-dup-cqe_strict_smp2_riscv64 rc=0 secs=54 free=17G
+preserve after: N_nc-ring-dup-cqe_strict_smp2_riscv64 rc=0 pushed=1 head=21dadb7
+=== V_N_nc-ring-dup-cqe_riscv64 [48b8a57cca74 porcelain=0]: python3 -I /tmp/claude-0/s/237139476283/scratchpad/vr1r-ev/vfs-ring1r/scripts/qual4_step_verdict.py /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/N_nc-ring-dup-cqe_riscv64 control:EXACT (start 06:16:27)
+V_N_nc-ring-dup-cqe_riscv64 rc=0 secs=0 free=17G

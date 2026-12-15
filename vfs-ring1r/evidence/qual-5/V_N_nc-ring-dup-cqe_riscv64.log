@@ -1,0 +1,3 @@
+grade: VFS_RING_GRADE arch=riscv64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-dup-cqe result=fail failures=53 quiet=1 races=9 runs=36; failing rules ['ACCEPT', 'EXACT', 'SEAL', 'WAKE']
+CORE: quiet image, core smoke rc=1 recorded, not graded
+QUAL4_STEP_VERDICT dir=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/N_nc-ring-dup-cqe_riscv64 mode=control:EXACT result=pass
