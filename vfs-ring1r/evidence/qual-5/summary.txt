@@ -176,3 +176,6 @@ vr1r qual qual-5 mode=qual start 2026-12-15T05:53:57Z C=48b8a57cca742d1d9267d697
 candidate tree 3d4c3d5486e75c1c248251558757c18bb7e9771d parent 17702a4f54422222c6d02973b7be7f1ec272f3b4
 === B_core_riscv64 [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-riscv64-artifacts.sh (start 05:53:57)
 B_core_riscv64 rc=0 secs=6 free=17G
+preserve after: B_core_riscv64 rc=0 pushed=1 head=680b11a
+=== S_core_strict_smp2_riscv64 [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-riscv64/yarm-riscv64.bin INITRAMFS_IMAGE=build-riscv64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/S_core_riscv64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/S_core_riscv64.smoke.log TIMEOUT_SECS=900 scripts/qemu-riscv64-core-smoke.sh (start 05:54:05)
+S_core_strict_smp2_riscv64 rc=0 secs=904 free=17G
