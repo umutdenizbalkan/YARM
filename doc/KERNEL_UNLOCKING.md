@@ -40930,3 +40930,77 @@ smoke, and the census test. No kernel, initramfs or witness change.
 
 qual-3r's failed T_settle verdict stands. The repair is qualified only by a fresh run on the
 combined candidate.
+
+### VFS-RING1 recovery — the RISC-V census accepts the refusal control's failed seal only with its injected refusal
+
+**Why.** qual-4's strict RISC-V refusal control (`nc-sync-settle-refuse`) failed CORE while its own
+rule, SETTLE, failed as intended. The `perf` obligations require init's `VP1_SEAL result=ok` on
+every benchmark image. Under the control, the kernel answers the disputed interleaving with the
+pre-repair WouldBlock, the refusal reaches the clients, and init's seal fails by design
+(`result=fail fails=3`). The x86_64 and AArch64 controls show the same client failures and clear
+CORE, because their core smokes have no seal obligation. qual-3r's RISC-V control never paired, so
+no refusal reached a client and this was never seen.
+
+**The repair.** Whether the image is the refusal control is read from the verified binding, never
+chosen by a caller. When either image carries `nc-nr6-waiter-refuse`, both must carry exactly
+`vfs-perf-witness`, `nr6-settle-witness` and `nc-nr6-waiter-refuse`. A binding whose images
+disagree, or that adds or drops a feature, is refused.
+
+Rule SEAL, on every benchmark image: exactly one `VP1_SEAL`, init's, well formed
+(`result=ok|fail fails=N b_tid=B a_tid=A`, with B mount B), whose result and count agree (ok
+exactly when `fails=0`). Every image but the refusal control still owes `result=ok`.
+
+Rule REFUSE: the control's kernel prints, for each refused NR 6,
+`IPCCALL_QUEUED_SPLIT_ORDERING ... reason=waiter_appeared found=F result=would_block` and then
+`IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering ... err=WouldBlock result=ok`. No other
+kernel prints either (src/kernel/syscall_split.rs, the control-only arm). On the control:
+- every refusal pairs, per task and in order, with the ordering record it follows (same task and
+  endpoint);
+- each is by one of the benchmark's own tasks;
+- at least one is the settle thread T's own call to an endpoint VFS's dispatcher receives on,
+  refused at `found=receiver_not_claimable`. That is the disputed interleaving itself.
+
+A control boot without that refusal fails REFUSE, whatever its seal says. So a missed interleaving
+cannot qualify because SETTLE failed for another reason. Any other image must have no such
+records. CORE, the census, CONTROL, the settlement identity and SETTLE_EXIT are unchanged and
+still owed on the control.
+
+**Tests.**
+- The obligations' self-test passes the control with its refusals and a failed seal, and with a
+  seal of `result=ok`. It fails each of these:
+  - a failed seal with no injected refusal;
+  - only another client's refusal (a missed interleaving);
+  - the settle thread refused at another state, or on an endpoint VFS's dispatcher does not
+    receive on;
+  - a refusal without its ordering record, an ordering record without its refusal, or a refusal
+    printed first;
+  - a refusal on another endpoint than its ordering, not WouldBlock, or by a task outside the
+    benchmark;
+  - a seal of `result=fail fails=0` or `result=ok fails=3`;
+  - a malformed seal, a seal naming another mount B, a seal by another task, two seals;
+  - the control without its settle exit;
+  - the same refusals on the ordinary settle image (failed or ok seal) and on the plain benchmark
+    image;
+  - bindings that disagree, carry the control without the settle witness, add `console-quiet` or
+    the other settle control, or are unverified.
+- `tests/riscv_split_census.rs` runs the smoke's own census on a verbatim extract of qual-4's
+  saved refusal-control boot (`scripts/fixtures/riscv-workload/vfs-perf-refuse-control.txt`,
+  provenance in its header; the census and obligations give byte-identical output on the extract
+  and on the full boot, at this commit and at the one before). Graded as the control it passes,
+  with three refusals, one of them the settle thread's disputed one.
+- Graded as the control, each of these fails:
+  - all refusals removed (REFUSE);
+  - only the settle thread's removed, or its state changed (the disputed interleaving was not
+    exercised);
+  - an orphaned refusal or ordering record (REFUSE);
+  - an inconsistent, malformed, foreign or duplicated seal (WITNESS);
+  - the settle exit removed (SETTLE_EXIT).
+- The same boot graded as the ordinary settle image fails WITNESS and REFUSE. As the plain
+  benchmark image it also fails FORK/EXIT. The settle witness's own boot graded as the control
+  fails REFUSE: it never refused a call.
+
+**Scope.** Grading only: the obligations script and the census test. No kernel, initramfs, smoke
+or witness change.
+
+qual-4's failed verdict stands. The repair is qualified only by a fresh run on the combined
+candidate.

@@ -113,6 +113,21 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             VR1_SETTLE_PAIR_SECOND thread=T spawned=1 (never one of init's other
                             tasks), with T's own exit records (as EXIT below) and code 0. Any other
                             image owes no such exit, so the same extra NR 16 fails FORK/EXIT there.
+                            SEAL (VFS-RING1 recovery): exactly one VP1_SEAL, init's, well formed
+                            (`result=ok|fail fails=N b_tid=B a_tid=A`, B mount B), whose result and
+                            failure count agree (ok exactly when fails=0); it must be result=ok on
+                            every image but the refusal control.
+                            REFUSE (VFS-RING1 recovery): where the binding verifies both images as
+                            exactly the refusal control (`vfs-perf-witness`, `nr6-settle-witness`
+                            and `nc-nr6-waiter-refuse`, nothing else), its injected refusal must be
+                            in the boot: every IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering
+                            paired, per task and in order, with the IPCCALL_QUEUED_SPLIT_ORDERING
+                            reason=waiter_appeared result=would_block it follows (same task and
+                            endpoint), each by one of the benchmark's own tasks, and at least one of
+                            them the settle thread T's own call to an endpoint VFS's dispatcher
+                            receives on, refused at found=receiver_not_claimable: the disputed
+                            interleaving itself. A seal of result=fail is then the refusal's own
+                            consequence. Any other image refuses no call that way.
   --self-test               the rules on synthetic boots.
 """
 import importlib.util
@@ -125,6 +140,8 @@ FD, MOUNT, LIFE = "vfs-fd-witness", "vfs-mount-witness", "vfs-lifetime-witness"
 ST1 = "storage-transport-witness"
 PERF = "vfs-perf-witness"
 SETTLE = "nr6-settle-witness"  # VFS-RING1 recovery: the claimed-receiver witness (a perf image)
+REFUSE = "nc-nr6-waiter-refuse"  # VFS-RING1 recovery: its refusal control (the pre-repair policy)
+REFUSE_IMAGE = frozenset((PERF, SETTLE, REFUSE))
 WORKLOADS = (FD, MOUNT, LIFE, ST1, PERF)
 PERF_SPAWNS = 4                # VFS-PERF1: mount B and three clients, all image 11
 CORE_IMAGE_SPAWNS = 5          # the ordinary census: images 7, 8, 9, 11, 12
@@ -523,6 +540,112 @@ def settle_witness(binding):
     return k, []
 
 
+def refuse_control(binding):
+    """VFS-RING1 recovery (nineteenth commit): (whether the verified binding is the refusal control
+    image, failures). The control is the claimed-receiver witness built with `nc-nr6-waiter-refuse`
+    and nothing else: when either image carries the control's feature, the kernel and the initramfs
+    must each carry exactly `vfs-perf-witness`, `nr6-settle-witness` and `nc-nr6-waiter-refuse`."""
+    if not binding or not binding.startswith("ARTIFACT_BINDING "):
+        return None, ["no ARTIFACT_BINDING line to derive the refusal control from"]
+    f = kv(binding)
+    if f.get("arch") != "riscv64" or f.get("result") != "ok":
+        return None, [f"the binding is not a verified riscv64 boot set ({f.get('arch')}, {f.get('result')})"]
+    k, i = feats(f.get("kernel_features")), feats(f.get("initramfs_features"))
+    if (REFUSE in k) != (REFUSE in i):
+        return None, [f"the bound kernel and initramfs disagree on {REFUSE} "
+                      f"(kernel={f.get('kernel_features')} initramfs={f.get('initramfs_features')})"]
+    if REFUSE not in k:
+        return False, []
+    if k != REFUSE_IMAGE or i != REFUSE_IMAGE:
+        return None, [f"an image carries {REFUSE} but is not exactly the refusal control "
+                      f"{','.join(sorted(REFUSE_IMAGE))} (kernel={f.get('kernel_features')} "
+                      f"initramfs={f.get('initramfs_features')})"]
+    return True, []
+
+
+SEAL_RE = re.compile(r"result=(ok|fail) fails=(\d+) b_tid=(\d+) a_tid=(\d+)")
+
+
+def seal_rule(lines, init, mount_b, refuse, fails):
+    """VFS-RING1 recovery (nineteenth commit): init's one VP1_SEAL, well formed and consistent.
+    Every image owes result=ok, except the refusal control, whose injected refusals reach the
+    clients (`refuse_rule` requires them), so its seal may be result=fail."""
+    raw = [m for m in (re.search(r"USER_LOG tid=(\d+) msg=VP1_SEAL(?: (.*))?$", x) for x in lines) if m]
+    if len(raw) != 1:
+        fails.append(f"WITNESS: VP1_SEAL: {len(raw)} records, expected exactly 1")
+        return
+    t, body = raw[0].group(1), (raw[0].group(2) or "").strip()
+    seal = SEAL_RE.fullmatch(body)
+    if t != init:
+        fails.append(f"WITNESS: VP1_SEAL logged by tid {t}, not init {init}")
+    if not seal:
+        fails.append(f"WITNESS: VP1_SEAL `{body}` is malformed (want result=ok|fail fails=N b_tid=B a_tid=A)")
+        return
+    result, n, b_tid = seal.group(1), int(seal.group(2)), seal.group(3)
+    if (result == "ok") != (n == 0):
+        fails.append(f"WITNESS: VP1_SEAL result={result} with fails={n}: its failure accounting is inconsistent")
+    elif result != "ok" and not refuse:
+        fails.append(f"WITNESS: VP1_SEAL ('{t}', {kv(body)}) is not init's result=ok")
+    if b_tid != mount_b:
+        fails.append(f"WITNESS: VP1_SEAL b_tid={b_tid} is not mount B {mount_b}")
+
+
+FOUND = ("waiter_gone", "receiver_not_claimable", "receiver_blocked")
+
+
+def refuse_rule(lines, refuse, tasks, settle_t, vfs_eps, fails, facts):
+    """VFS-RING1 recovery (nineteenth commit): the refusal control's injected refusal, and only
+    there. The control's kernel (`nc-nr6-waiter-refuse`, src/kernel/syscall_split.rs) answers an
+    NR 6 whose receiver changed state with the pre-repair WouldBlock: one
+    `IPCCALL_QUEUED_SPLIT_ORDERING tid=T endpoint=E reason=waiter_appeared found=F
+    result=would_block`, then that call's `IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering
+    tid=T endpoint=E ... err=WouldBlock result=ok`; no other kernel prints either. On the control,
+    every such refusal pairs, per task and in order, with its ordering record, each is by one of
+    the benchmark's own `tasks`, and at least one is the settle thread's own call to an endpoint
+    VFS's dispatcher receives on, refused at found=receiver_not_claimable (the disputed
+    interleaving). A control boot without it never exercised the refusal. Any other image owes
+    none."""
+    orders = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_QUEUED_SPLIT_ORDERING ")]
+    refs = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_QUEUED_SPLIT_REFUSED ")
+            and kv(x).get("reason") == "waiter_ordering"]
+    if not refuse:
+        if orders or refs:
+            fails.append(f"REFUSE: {len(orders)} waiter_appeared ordering and {len(refs)} waiter_ordering "
+                         f"refusal records on an image that is not the refusal control ({REFUSE})")
+        return
+    facts["refused"] = len(refs)
+    by_tid = {}
+    for i, o in orders:
+        by_tid.setdefault(o.get("tid"), ([], []))[0].append((i, o))
+    for i, r in refs:
+        by_tid.setdefault(r.get("tid"), ([], []))[1].append((i, r))
+    disputed = 0
+    for tid, (os_, rs) in sorted(by_tid.items(), key=lambda kvp: str(kvp[0])):
+        if len(os_) != len(rs):
+            fails.append(f"REFUSE: tid {tid}: {len(os_)} ordering records for {len(rs)} waiter_ordering refusals")
+        if tid not in tasks:
+            fails.append(f"REFUSE: tid {tid} is not one of the benchmark's tasks {sorted(tasks)}")
+        for k, ((oi, o), (ri, r)) in enumerate(zip(os_, rs)):
+            who = f"refusal {k} of tid {tid}"
+            nxt = os_[k + 1][0] if k + 1 < len(os_) else len(lines)
+            if not oi < ri < nxt:
+                fails.append(f"REFUSE: {who} does not follow its own ordering record")
+            if o.get("endpoint") != r.get("endpoint"):
+                fails.append(f"REFUSE: {who} is on endpoint {r.get('endpoint')}, its ordering on {o.get('endpoint')}")
+            if (o.get("reason"), o.get("result")) != ("waiter_appeared", "would_block") or o.get("found") not in FOUND:
+                fails.append(f"REFUSE: {who}: ordering record {o} is not reason=waiter_appeared result=would_block")
+            if (r.get("err"), r.get("result")) != ("WouldBlock", "ok"):
+                fails.append(f"REFUSE: {who}: refusal record {r} is not err=WouldBlock result=ok")
+            if tid == settle_t and r.get("endpoint") in vfs_eps and o.get("found") == "receiver_not_claimable":
+                disputed += 1
+    facts["refused_disputed"] = disputed
+    if not refs:
+        fails.append("REFUSE: no injected waiter_ordering refusal: the refusal control never refused a call")
+    elif not disputed:
+        fails.append(f"REFUSE: no waiter_ordering refusal of the settle thread {settle_t}'s own call to VFS's "
+                     f"dispatcher at found=receiver_not_claimable: the disputed interleaving was not exercised")
+
+
 def settle_exit(lines, init, taken, fails, facts):
     """VFS-RING1 recovery (eighteenth commit): the claimed-receiver witness's second caller runs
     on a thread its client spawns (crates/yarm-fs-servers/src/fs/ramfs/settle_pair.rs), and that
@@ -557,7 +680,7 @@ def settle_exit(lines, init, taken, fails, facts):
     return [t]
 
 
-def perf(lines, settle=False):
+def perf(lines, settle=False, refuse=False):
     fails, facts = [], {}
     begin = one(user(lines, "VP1_BEGIN"), "VP1_BEGIN", fails)
     seal = one(user(lines, "VP1_SEAL"), "VP1_SEAL", fails)
@@ -566,8 +689,7 @@ def perf(lines, settle=False):
     if None in (begin, seal, mb):
         return [f"WITNESS: {x}" for x in fails], facts
     init = begin[0]
-    if seal[0] != init or seal[1].get("result") != "ok":
-        fails.append(f"WITNESS: VP1_SEAL {seal} is not init's result=ok")
+    seal_rule(lines, init, mb[1].get("tid"), refuse, fails)
     if mb[0] != init or mb[1].get("status") != "0":
         fails.append(f"WITNESS: VP1_MOUNT_B {mb} is not init's status=0")
     tids = [mb[1].get("tid")] + [f.get("tid") for t, f in clients if t == init]
@@ -631,6 +753,11 @@ def perf(lines, settle=False):
         fork_children = [child]
     settle_t = (settle_exit(lines, init, set(tids) | set(exited) | set(fork_children), fails, facts)
                 if settle else [])
+    vfs_tid = [t for t, _ in user(lines, "VFS_SRV_ENTRY")]
+    vfs_eps = {kv(x).get("endpoint") for x in lines if x.startswith("D2_RECV_WAITER_PUBLISH ")
+               and len(vfs_tid) == 1 and kv(x).get("tid") == vfs_tid[0]}
+    refuse_rule(lines, refuse, {init} | set(tids) | set(exited) | set(fork_children) | set(settle_t),
+                settle_t[0] if settle_t else None, vfs_eps, fails, facts)
     out16 = sorted(kv(x).get("outgoing") for x in lines if x.startswith(DISPATCH + "nr=16 "))
     if out16 != sorted(exited + fork_children + settle_t):
         fails.append(f"FORK/EXIT: NR 16 dispatches by {out16}, expected exactly one by each exited client "
@@ -1112,6 +1239,77 @@ def self_test():
     assert settle_witness(b.format(k="x", i="x").replace("result=ok", "result=fail"))[0] is None
     assert settle_witness("")[0] is None
     n += 5
+
+    # VFS-RING1 recovery (nineteenth commit): the refusal control. Its injected refusal of the
+    # settle thread's own call (found=receiver_not_claimable, on VFS's dispatcher endpoint) and a
+    # client's, and the failed seal that is their consequence.
+    vfs_lines = ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY",
+                 "D2_RECV_WAITER_PUBLISH endpoint=4 tid=10002 asid=3 recv_cap=4295032836"]
+    ord_t = (f"IPCCALL_QUEUED_SPLIT_ORDERING tid={T} endpoint=4 reason=waiter_appeared "
+             "found=receiver_not_claimable result=would_block")
+    ref_t = (f"IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering tid={T} endpoint=4 endpoint_generation=1 "
+             "err=WouldBlock result=ok")
+    ord_c = ord_t.replace(f"tid={T}", "tid=10010")
+    ref_c = ref_t.replace(f"tid={T}", "tid=10010")
+    fail_seal = rg[-1].replace("result=ok fails=0", "result=fail fails=3")
+    rf = vfs_lines + list(se[:-1]) + [ord_t, "NR6_SETTLE_PROBE phase=release_detail", ref_t, ord_c, ref_c,
+                                      fail_seal]
+    expect(True, perf(rf, settle=True, refuse=True), "the refusal control's injected refusal and its failed seal")
+    f, facts = perf(rf, settle=True, refuse=True)
+    assert (facts.get("refused"), facts.get("refused_disputed")) == (2, 1), facts
+    expect(True, perf(rf[:-1] + [rg[-1]], settle=True, refuse=True),
+           "the refusal control with its refusals and a seal of result=ok")
+
+    def fmut(fn):
+        x = list(rf)
+        fn(x)
+        return x
+    rep = lambda old, new: (lambda x: x.__setitem__(x.index(old), new))
+    for why, fn in (
+        ("a failed seal without any injected refusal", lambda x: [x.remove(y) for y in (ord_t, ref_t, ord_c, ref_c)]),
+        ("a failed seal whose only refusal is another client's (a missed interleaving)",
+         lambda x: [x.remove(y) for y in (ord_t, ref_t)]),
+        ("the settle thread refused at another state", rep(ord_t, ord_t.replace("receiver_not_claimable",
+                                                                                "receiver_blocked"))),
+        ("the settle thread refused on an endpoint VFS's dispatcher does not receive on",
+         lambda x: [rep(ord_t, ord_t.replace("endpoint=4", "endpoint=9"))(x),
+                    rep(ref_t, ref_t.replace("endpoint=4 ", "endpoint=9 "))(x)]),
+        ("a refusal without its ordering record", lambda x: x.remove(ord_c)),
+        ("an ordering record without its refusal", lambda x: x.remove(ref_c)),
+        ("a refusal printed before its ordering record",
+         lambda x: [x.remove(ref_c), x.insert(x.index(ord_c), ref_c)]),
+        ("a refusal on another endpoint than its ordering", rep(ref_c, ref_c.replace("endpoint=4 ", "endpoint=5 "))),
+        ("a refusal that is not WouldBlock", rep(ref_c, ref_c.replace("err=WouldBlock", "err=WrongObject"))),
+        ("a refusal by a task outside the benchmark",
+         lambda x: x.__setitem__(slice(-1, -1), [ord_c.replace("tid=10010", "tid=10099"),
+                                                 ref_c.replace("tid=10010", "tid=10099")])),
+        ("a seal of result=fail with fails=0", rep(fail_seal, fail_seal.replace("fails=3", "fails=0"))),
+        ("a seal of result=ok with fails=3", rep(fail_seal, fail_seal.replace("result=fail", "result=ok"))),
+        ("a malformed seal (no b_tid)", rep(fail_seal, fail_seal.replace(" b_tid=10008", ""))),
+        ("a malformed seal (an extra token)", rep(fail_seal, fail_seal + " late")),
+        ("a seal naming another mount B", rep(fail_seal, fail_seal.replace("b_tid=10008", "b_tid=10009"))),
+        ("a seal by another task", rep(fail_seal, fail_seal.replace("USER_LOG tid=1 ", "USER_LOG tid=10009 "))),
+        ("two seals", lambda x: x.append(fail_seal)),
+        ("the settle thread's exit missing on the control", lambda x: x.remove(exit_line)),
+    ):
+        expect(False, perf(fmut(fn), settle=True, refuse=True), why)
+    expect(False, perf(rf, settle=True), "the same refusals and failed seal on the ordinary settle witness image")
+    expect(False, perf(rf[:-1] + [rg[-1]], settle=True), "the same refusals on the settle witness image, seal ok")
+    expect(False, perf(vfs_lines + list(pg[:-1]) + [ord_c, ref_c, pg[-1]]),
+           "a waiter_ordering refusal on an ordinary benchmark image")
+    rb = "ARTIFACT_BINDING arch=riscv64 kernel_features={k} initramfs_features={i} result=ok"
+    ctl = "nc-nr6-waiter-refuse,nr6-settle-witness,vfs-perf-witness"
+    assert refuse_control(rb.format(k=ctl, i=ctl)) == (True, [])
+    assert refuse_control(rb.format(k="nr6-settle-witness,vfs-perf-witness",
+                                    i="nr6-settle-witness,vfs-perf-witness")) == (False, [])
+    assert refuse_control(rb.format(k=ctl, i="nr6-settle-witness,vfs-perf-witness"))[0] is None
+    assert refuse_control(rb.format(k="nc-nr6-waiter-refuse,vfs-perf-witness",
+                                    i="nc-nr6-waiter-refuse,vfs-perf-witness"))[0] is None
+    assert refuse_control(rb.format(k=ctl + ",console-quiet", i=ctl + ",console-quiet"))[0] is None
+    assert refuse_control(rb.format(k=ctl + ",nc-nr6-settle-unrelated", i=ctl + ",nc-nr6-settle-unrelated"))[0] is None
+    assert refuse_control(rb.format(k=ctl, i=ctl).replace("result=ok", "result=fail"))[0] is None
+    assert refuse_control("")[0] is None
+    n += 8
     print(f"RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases={n}")
 
 
@@ -1137,9 +1335,10 @@ def main(argv):
         return report(ST1, *st1(load(argv[1])))
     if argv[:1] == ["perf"] and len(argv) == 4 and argv[2] == "--binding":
         settle, f = settle_witness(argv[3])
-        if settle is None:
-            return report(PERF, f, {})
-        return report(PERF, *perf(load(argv[1]), settle))
+        refuse, g = refuse_control(argv[3])
+        if settle is None or refuse is None:
+            return report(PERF, f + g, {})
+        return report(PERF, *perf(load(argv[1]), settle, refuse))
     print(__doc__)
     return 2
 

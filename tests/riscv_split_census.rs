@@ -258,6 +258,10 @@ fn graded(log: &str, workload: &str, body: &str, call: &str, chain_owed: bool) -
     // carries.
     let (workload, features) = match workload {
         SETTLE => (PERF, "nr6-settle-witness,vfs-perf-witness"),
+        REFUSE => (
+            PERF,
+            "nc-nr6-waiter-refuse,nr6-settle-witness,vfs-perf-witness",
+        ),
         "core" => ("core", "none"),
         w => (w, w),
     };
@@ -1084,6 +1088,181 @@ fn ring_settle_each_wrong_settle_exit_fails() {
     // And the ordinary benchmark boot graded as a settle image owes a settle thread it never had.
     let (n, out) = census_of(FIX_PERF, SETTLE);
     assert!(n > 0 && out.contains("SETTLE_EXIT"), "{out}");
+}
+
+// ── VFS-RING1 recovery: the settle witness's refusal control ────────────────────────────────
+//
+// The refusal control (`nc-nr6-waiter-refuse`) answers the disputed interleaving with the
+// pre-repair WouldBlock, and the refusal reaches the clients, so init's seal fails by design.
+// qual-4's strict RISC-V refuse boot failed CORE only on the `perf` obligations' WITNESS rule. The
+// fixture is an extract of that archived boot (provenance in its header). On the control, a
+// failed seal is accepted only together with the injected refusal of the settle thread's own call.
+
+const REFUSE: &str = "vfs-perf-witness+refuse";
+const FIX_REFUSE: &str =
+    include_str!("../scripts/fixtures/riscv-workload/vfs-perf-refuse-control.txt");
+
+fn refusal_lines(v: &[String], tid: &str) -> Vec<usize> {
+    v.iter()
+        .enumerate()
+        .filter(|(_, l)| {
+            (l.starts_with("IPCCALL_QUEUED_SPLIT_ORDERING ")
+                || l.starts_with("IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering "))
+                && l.contains(&format!(" tid={tid} "))
+        })
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[test]
+fn ring_refuse_the_control_image_reconciles_its_injected_refusal() {
+    let (n, out) = smoke_of(FIX_REFUSE, REFUSE);
+    assert_eq!(n, 0, "{out}");
+    let t = settle_thread(FIX_REFUSE);
+    for want in [
+        format!("settle_thread={t}"),
+        "settle_witness=1".to_owned(),
+        "refused=3".to_owned(),
+        "refused_disputed=1".to_owned(),
+        "RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok".to_owned(),
+    ] {
+        assert!(out.contains(&want), "{want}:\n{out}");
+    }
+    assert!(
+        FIX_REFUSE.contains("msg=VP1_SEAL result=fail fails=3 "),
+        "the fixture's own seal failed"
+    );
+}
+
+#[test]
+fn ring_refuse_each_wrong_control_fails() {
+    let t = settle_thread(FIX_REFUSE);
+    let fails = |log: &str, rule: &str, why: &str| {
+        let (n, out) = census_of(log, REFUSE);
+        assert!(n > 0, "{why} passed:\n{out}");
+        assert!(out.contains(rule), "{why} did not fail {rule}:\n{out}");
+    };
+    // The failed seal without any injected refusal: a missed interleaving.
+    let none = edit(FIX_REFUSE, |v| {
+        v.retain(|l| {
+            !l.starts_with("IPCCALL_QUEUED_SPLIT_ORDERING ")
+                && !l.starts_with("IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering ")
+        })
+    });
+    fails(
+        &none,
+        "REFUSE: no injected waiter_ordering refusal",
+        "a failed seal without the injected refusal",
+    );
+    // Only the clients' refusals: the settle thread's own call was never refused.
+    let others = edit(FIX_REFUSE, |v| {
+        for i in refusal_lines(v, &t).into_iter().rev() {
+            v.remove(i);
+        }
+    });
+    fails(
+        &others,
+        "the disputed interleaving was not exercised",
+        "only other callers refused",
+    );
+    // The settle thread refused at another state than the disputed one.
+    let state = edit(FIX_REFUSE, |v| {
+        let i = refusal_lines(v, &t)[0];
+        v[i] = v[i].replace("found=receiver_not_claimable", "found=receiver_blocked");
+    });
+    fails(
+        &state,
+        "the disputed interleaving was not exercised",
+        "a refusal at another state",
+    );
+    // A refusal record without its ordering record, and an ordering record without its refusal.
+    let orphan = edit(FIX_REFUSE, |v| {
+        let i = refusal_lines(v, &t)[0];
+        v.remove(i);
+    });
+    fails(&orphan, "REFUSE:", "a refusal without its ordering record");
+    let unrefused = edit(FIX_REFUSE, |v| {
+        let i = refusal_lines(v, &t)[1];
+        v.remove(i);
+    });
+    fails(
+        &unrefused,
+        "REFUSE:",
+        "an ordering record without its refusal",
+    );
+    // The seal: inconsistent accounting, malformed, by another task, or twice.
+    let seal = |a: &'static str, b: &'static str| {
+        edit(FIX_REFUSE, move |v| {
+            let i = at(v, "msg=VP1_SEAL result=fail fails=3 ");
+            v[i] = v[i].replacen(a, b, 1);
+        })
+    };
+    fails(
+        &seal("fails=3", "fails=0"),
+        "failure accounting is inconsistent",
+        "result=fail with fails=0",
+    );
+    fails(
+        &seal("result=fail", "result=ok"),
+        "failure accounting is inconsistent",
+        "result=ok with fails=3",
+    );
+    fails(
+        &seal(" b_tid=", " btid="),
+        "is malformed",
+        "a malformed seal",
+    );
+    fails(
+        &seal("USER_LOG tid=1 ", "USER_LOG tid=10012 "),
+        "WITNESS: VP1_SEAL",
+        "a seal by a client",
+    );
+    let twice = edit(FIX_REFUSE, |v| {
+        let i = at(v, "msg=VP1_SEAL result=fail fails=3 ");
+        let line = v[i].clone();
+        v.insert(i, line);
+    });
+    fails(&twice, "WITNESS: VP1_SEAL", "two seals");
+    // The settle thread's exit is still owed on the control.
+    let no_exit = edit(FIX_REFUSE, |v| {
+        let i = v
+            .iter()
+            .position(|l| {
+                l.starts_with("YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 ")
+                    && l.contains(&format!(" outgoing={t} "))
+            })
+            .expect("the settle thread's NR 16");
+        v.remove(i);
+    });
+    fails(
+        &no_exit,
+        "SETTLE_EXIT",
+        "the control without its settle exit",
+    );
+}
+
+#[test]
+fn ring_refuse_only_the_control_image_may_refuse_or_fail_its_seal() {
+    // The same boot on the ordinary settle witness image: its seal fails, and no other image
+    // refuses a call that way.
+    let (n, out) = census_of(FIX_REFUSE, SETTLE);
+    assert!(n > 0, "{out}");
+    assert!(
+        out.contains("is not init's result=ok") && out.contains("REFUSE:"),
+        "{out}"
+    );
+    // On the plain benchmark image the settle exit is owed by no one as well.
+    let (n, out) = census_of(FIX_REFUSE, PERF);
+    assert!(
+        n > 0 && out.contains("REFUSE:") && out.contains("FORK/EXIT"),
+        "{out}"
+    );
+    // The settle witness's own boot, graded as the control: it never refused a call.
+    let (n, out) = census_of(FIX_SETTLE, REFUSE);
+    assert!(
+        n > 0 && out.contains("REFUSE: no injected waiter_ordering refusal"),
+        "{out}"
+    );
 }
 
 // ── VFS-SESSION1: the witnesses' exited clients and VFS's parked full-queue sends ────────────
