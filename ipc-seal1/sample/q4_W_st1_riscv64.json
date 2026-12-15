@@ -228,6 +228,9 @@
    "IPCCALL_DIRECT_SPLIT_OK": 406,
    "TERMINAL_CLAIM resolution=commit settled=1 result=ok": 409,
    "CAP_SETTLED terminal_committed=1": 20,
+   "U6_BLOCKING_SEND_COMMIT": 2,
+   "U6_BLOCKING_SEND_COMMITTED": 2,
+   "U6_BLOCKING_SEND_WRAPPER_BLOCKED": 2,
    "IPCCALL_PARK_SPLIT_PUBLISHED": 1
   },
   "to_buffered_reasons": {},
