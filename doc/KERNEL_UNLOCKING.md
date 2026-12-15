@@ -41487,3 +41487,57 @@ it) and the 8-CPU ceiling.
 - Archived-evidence sample: 18 boots from six evidence refs, streamed from git.
 - The hosted model of the exact balancer at 2/4/8/16/64 CPUs is labelled a projection.
 - The offline Q1 result is on the evidence branch.
+
+### IPC-SEAL1 — why the quiescent seal fails (audit only, from `ddcfb4f9`)
+
+The audit is `doc/IPC_SEAL_AUDIT.md`. Branch `wip/ipc-seal1`; evidence `wip/ipc-seal1-evidence`
+(`ipc-seal1/`).
+
+**No behaviour change (§13.4).** The stage adds this record and the audit. No kernel, runtime,
+ABI, script, grader, D2 checker or fixture changed; no boot ran. The qual-4 and qual-5 boots
+examined were built from a `src/` tree identical to `ddcfb4f9`'s.
+
+**Answer.** In 37 archived boots (qual-4 on three ports, qual-5 riscv64, plus history), the seal
+fails in 14 of the 30 that print it, through four mechanisms:
+- NR 6 `no_orphaned_lease` fails by EXCESS on every P2_verbose and T_settle boot, on all ports.
+  `DirectAckStore::restore` re-arms a consumed lease after the direct-to-buffered hand-off and
+  counts nothing. In qual-5 P2_verbose the excess (3486) equals `consume − rel_after_consume` and
+  the RecordFull hand-off count, and removing it closes the identity exactly (IPC-SF02).
+- NR 7 `terminals_balance` fails on every W_fd and W_life boot. `nr7_refuse_preflight` charges
+  `preflight` and then `failed`; the over-count equals the `REFUSED_PRE_LOCK … reason=` count in
+  every boot (IPC-SF03, the inherited "x86 nr7 `failed=2 preflight=2`").
+- `fuses_clear`: `not_committed`, a removal while Reserved that the store handles by design
+  (IPC-SF04); `duplicate_release`, unresolved (IPC-SF05).
+- `fuses_clear`: `endpoint_live`, the trace of a genuine defect (IPC-SF01).
+Quiet profiles never print the seal; it is unobserved there, not clean.
+
+**Genuine ownership defect, IPC-SF01 (High).**
+- The NR 6 drain restores a consumed acknowledgement by sequence alone.
+- `release` on a Consumed slot changes nothing, so a restore landing after the server's waiter
+  was removed resurrects a lease describing a finished receive.
+- q4 T_settle_x86_64 shows the chain:
+  - a claim-lost NR 6 restored server 10002's lease after a concurrent NR 1 delivery removed it;
+  - the server's next receive hit `IPCCALL_DIRECT_ACK_OVERWRITE_FUSE`;
+  - the next NR 6 consumed the stale lease and delivered into the new receive using the old
+    receive's buffer pointer and length. The buffers were identical, so no wrong write occurred.
+- The NR 7 drain has the same shape. Not repaired here.
+- It should be fixed before placement work spreads servers across CPUs.
+
+**D2 S6.** The checker counts `resolution=commit` without reading `settled`, the commit CAS
+result. On all three real plain fixtures, the unmodified checker accepts `settled=0`, a missing or
+malformed `settled`, and `settled=0 result=fail`, and misreports a refused commit followed by a
+real one as a duplicate. No sampled boot has `settled=0`. A repair and validation plan are
+proposed; the checker is unchanged.
+
+**Findings** IPC-SF01…SF10. **Repairs (not implemented), in order:**
+1. retire a Consumed slot on release, and discard on claim loss;
+2. a `restores` counter in the lease identity;
+3. charge NR 7 preflight refusals once;
+4. S6 reads `settled`;
+5. `not_committed` reported rather than fused;
+6. single-read-set sampling, a quiet one-line seal, and the park charged at the drain;
+7. a `duplicate_release` marker.
+
+**Verification.** Offline Q1 on the evidence branch: targeted hosted tests, the D2 checker
+test and self-test, the 37-boot extraction, the S6 controls, a transcribed store model and a
+scope guard.
