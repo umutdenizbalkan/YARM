@@ -17,8 +17,8 @@ use yarm_ipc_abi::regio_abi::{REG_DIR_BOTH, REG_PAGE_BYTES};
 use yarm_ipc_abi::ring_abi::{
     RACE_CQ_BEFORE_ARM, RingHeader as H, SQE_F_EXPLICIT_OFFSET, SQE_OP_READ, SQE_OP_WRITE, Sqe,
 };
-use yarm_user_rt::file_ring::{BufPool, Completion, RingError, RingQueue};
-use yarm_user_rt::file_session::{DirectFile, SessionError, TransferCost, Window};
+use yarm_user_rt::file_ring::{BufPool, Completion, LeaseError, RingError, RingQueue};
+use yarm_user_rt::file_session::{DirectFile, RegBuf, SessionError, TransferCost, Window};
 use yarm_user_rt::syscall as sys;
 
 /// init → client: `[cmd, a, b, c, d]` (one of the `R_*` commands); the reply is up to 16 words.
@@ -184,6 +184,7 @@ fn sess_word(e: SessionError) -> u64 {
         SessionError::TooLarge => 0x2_0000,
         SessionError::Malformed => 0x3_0000,
         SessionError::Ipc => u64::MAX,
+        SessionError::Forked => FW_SESSION_FORKED,
     }
 }
 
@@ -250,14 +251,13 @@ impl RingClient {
         let va = REGION_VA + self.next_region * REGION_STRIDE;
         self.next_region += 1;
         // SAFETY: a range this client reserves for its regions, used once each.
-        let (va, len, cap) = unsafe { sys::vm_anon_map_object(va, VR1_REGION_BYTES, 0x3) }
-            .map_err(|_| SessionError::Ipc)?;
-        // SAFETY: just mapped writable, backed by `cap`, which this process owns.
-        match unsafe { f.register(admin, va, len, cap, REG_DIR_BOTH) } {
+        let buf = unsafe { RegBuf::map(va, VR1_REGION_BYTES) }?;
+        // SAFETY: just mapped writable, backed by its object, which this process owns.
+        match unsafe { f.register(admin, buf, REG_DIR_BOTH) } {
             Ok(w) => Ok(w),
-            Err(e) => {
+            Err((e, b)) => {
                 // SAFETY: this process's own buffer; not registered.
-                let _ = unsafe { sys::release_shared_region_range(cap, va, len) };
+                let _ = unsafe { sys::release_shared_region_range(b.cap, b.va, b.len) };
                 Err(e)
             }
         }
@@ -1396,7 +1396,11 @@ impl RingClient {
         let mut pool2 = BufPool::new(0xF0F1_0000 | self.pool_gen);
         let w1 = match pool2.add(w1) {
             Ok(i) => pool2.take_window(i).expect("no lease"),
-            Err(w) => {
+            Err((LeaseError::Forked, w)) => {
+                out[10] = FW_POOL_FORKED;
+                w
+            }
+            Err((_, w)) => {
                 out[10] = FW_POOL_OTHER;
                 w
             }

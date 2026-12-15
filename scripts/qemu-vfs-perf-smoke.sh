@@ -56,6 +56,13 @@
 #            nc-ring-dup-cqe   ring-quiet + `vfs-ring-nc-dup-cqe`: EXACT must fail
 #            nc-ring-bell-per-op ring-quiet + `vfs-ring-nc-bell-per-op`: COALESCE must fail (bytes stay
 #                              correct)
+#   VFS-FORK1 — registered windows across fork (the ring witness's forkwin case; FORKWIN must fail):
+#            nc-fork-window    ring-quiet + `vfs-fork-nc-window`: a pre-fork window's direct
+#                              READ/WRITE is no longer refused
+#            nc-fork-data-window ring-quiet + `vfs-fork-nc-data-window`: pre-fork data window on a
+#                              fresh pool and ring
+#            nc-fork-ctrl-window ring-quiet + `vfs-fork-nc-ctrl-window`: a new ring on a pre-fork
+#                              control window
 #
 # Trace mode, proven per run: VFS's `VFS_REQUEST_TRACE mode=` line, VFS's own NR 15 counter over
 # every phase, the per-request markers inside each phase, and the trace format strings present in
@@ -118,6 +125,9 @@ case "$PROFILE" in
   nc-ring-drop-cqe) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-drop-cqe; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=EXACT ;;
   nc-ring-dup-cqe) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-dup-cqe; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=EXACT ;;
   nc-ring-bell-per-op) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-ring-nc-bell-per-op; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=COALESCE ;;
+  nc-fork-window) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=FORKWIN ;;
+  nc-fork-data-window) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-data-window; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=FORKWIN ;;
+  nc-fork-ctrl-window) FEATURES=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-ctrl-window; TRACE=off; CONSOLE=quiet; RING=1; EXPECT_RULE=FORKWIN ;;
   # VR1-F2 (VFS-RING1 recovery): the directed settlement witness (kernel `nr6-settle-witness`) on the
   # verbose benchmark — SETTLE requires both disputed states caught and settled, no refusal — and
   # its control with the pre-repair refusal (`nc-nr6-waiter-refuse`), which must fail SETTLE.

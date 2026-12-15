@@ -101,6 +101,15 @@ vfs-ring-nc-lost-wake = []
 vfs-ring-nc-drop-cqe = []
 vfs-ring-nc-dup-cqe = []
 vfs-ring-nc-bell-per-op = []
+# VFS-FORK1 — negative controls for the runtime's fork-epoch refusals (never in a product build),
+# forwarded to yarm-user-rt; built with the ring witness (`ring-quiet`), FORKWIN must fail:
+# `vfs-fork-nc-window` — registered direct READ/WRITE on a pre-fork window; `vfs-fork-nc-data-window`
+# — pool adoption, leases and ring submission on a pre-fork data window; `vfs-fork-nc-ctrl-window` —
+# a new ring on a pre-fork control window. Accepted in every package so one feature list builds
+# every image.
+vfs-fork-nc-window = ["yarm-user-rt/nc-fork-window"]
+vfs-fork-nc-data-window = ["yarm-user-rt/nc-fork-data-window"]
+vfs-fork-nc-ctrl-window = ["yarm-user-rt/nc-fork-ctrl-window"]
 # VR1-F2 — kernel features (see the root manifest), accepted and inert here so one feature list
 # builds every image.
 nr6-settle-witness = []

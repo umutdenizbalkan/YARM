@@ -642,26 +642,40 @@ pub mod syscall {
     /// `Some(value)`; the proof-only caller must therefore still tolerate a missing
     /// child (bounded coordination poll, never an unbounded wait). Reuses the
     /// existing `Fork` syscall — no ABI change.
-    /// VFS-RING1 — how many forks this runtime has returned from in this process (in the parent
-    /// and, inherited plus one, in the child). A shared-memory queue records it at creation and
-    /// refuses to run after it changes (`file_ring`): after fork every page is copy-on-write, so
-    /// neither process's writes reach the backend's mapping of the ring any more.
+    /// VFS-RING1 / VFS-FORK1 — this runtime's fork epoch. [`fork`] and [`fork_raw`] advance it
+    /// twice: once before entering NR 12 and once after it returns (in the parent, and in the
+    /// child, which inherits the first advance), whether the fork succeeded or not.
+    ///
+    /// Every registered window, registration buffer and ring control window records the epoch
+    /// read *before* its memory was mapped (`file_session::RegBuf`), and every use refuses once
+    /// the epoch differs: after a fork every writable page is copy-on-write in both processes, so
+    /// neither side's writes reach a backend's mapping of that memory any more. The advance before
+    /// the syscall makes a sibling thread's check fail from the moment a fork starts; the advance
+    /// after it makes memory mapped while the fork was in progress stale too. A failed fork moves
+    /// the epoch as well (no error lane on AArch64 and RISC-V; conservative everywhere).
+    ///
+    /// Runtime-only: an NR 12 issued without these wrappers does not move the epoch, and the
+    /// kernel enforces none of this.
     static FORK_EPOCH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
     pub fn fork_epoch() -> u64 {
         FORK_EPOCH.load(core::sync::atomic::Ordering::Acquire)
     }
 
-    fn note_fork_returned() {
+    /// One advance of the fork epoch. The fork wrappers call it before and after NR 12; hosted
+    /// tests call it to stand for those two points (no real fork there).
+    #[doc(hidden)]
+    pub fn note_fork_boundary() {
         FORK_EPOCH.fetch_add(1, core::sync::atomic::Ordering::AcqRel);
     }
 
     #[inline]
     pub unsafe fn fork() -> Option<u64> {
         let args = [0usize; 6];
+        note_fork_boundary();
         // SAFETY: Uses architecture syscall ABI to enter kernel.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_FORK_NR, args) };
-        note_fork_returned();
+        note_fork_boundary();
         #[cfg(target_arch = "x86_64")]
         if ret.error != 0 {
             return None;
@@ -690,9 +704,10 @@ pub mod syscall {
     #[inline]
     pub unsafe fn fork_raw() -> ForkSyscallRet {
         let args = [0usize; 6];
+        note_fork_boundary();
         // SAFETY: Uses architecture syscall ABI to enter kernel.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_FORK_NR, args) };
-        note_fork_returned();
+        note_fork_boundary();
         let arch = if cfg!(target_arch = "x86_64") {
             "x86_64"
         } else if cfg!(target_arch = "aarch64") {

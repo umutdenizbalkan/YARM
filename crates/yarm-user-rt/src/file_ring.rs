@@ -31,8 +31,16 @@
 //! private copy the backend never sees. A queue therefore refuses every operation after a fork
 //! made through this runtime ([`crate::syscall::fork_epoch`]) with [`RingError::Forked`]; the
 //! parent destroys it (an RPC: authenticated, unaffected by copy-on-write) and builds a new one.
+//!
+//! VFS-FORK1: a new queue must be built on memory mapped after the fork, too. A queue takes its
+//! fork stamp from its control window, so [`RingQueue::create`] refuses a pre-fork control window
+//! before its RPC; [`BufPool::add`] and [`BufPool::lease`] refuse a pre-fork data window
+//! ([`LeaseError::Forked`]); and [`RingQueue::submit`] refuses a lease of one, returning the lease,
+//! before anything is written to the SQ. [`BufPool::take_window`] hands a pre-fork window back
+//! for unregistering even with leases outstanding (they can never be submitted again; they turn
+//! foreign), so no registration is stranded by leases lost in a forked queue.
 
-use crate::file_session::{DirectFile, SessionError, Window};
+use crate::file_session::{DirectCall, DirectFile, Kernel, SessionError, Window};
 use crate::ipc::Message;
 use crate::syscall as sys;
 use core::sync::atomic::{AtomicU32, Ordering, fence};
@@ -58,6 +66,8 @@ pub enum LeaseError {
     Full,
     /// The lease is not this pool's.
     Foreign,
+    /// VFS-FORK1: the window was mapped before this process's last fork.
+    Forked,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -109,14 +119,20 @@ impl BufPool {
         }
     }
 
-    /// Adopt a registered window; returns its index in the pool.
-    pub fn add(&mut self, w: Window) -> Result<u8, Window> {
+    /// Adopt a registered window; returns its index in the pool. Refused, the window coming
+    /// back, when the pool is full (`Full`) or the window predates this process's last fork
+    /// (`Forked`).
+    pub fn add(&mut self, w: Window) -> Result<u8, (LeaseError, Window)> {
+        #[cfg(not(feature = "nc-fork-data-window"))]
+        if !w.is_current() {
+            return Err((LeaseError::Forked, w));
+        }
         match self.windows.iter().position(|x| x.is_none()) {
             Some(i) => {
                 self.windows[i] = Some(w);
                 Ok(i as u8)
             }
-            None => Err(w),
+            None => Err((LeaseError::Full, w)),
         }
     }
 
@@ -145,6 +161,10 @@ impl BufPool {
         exclusive: bool,
     ) -> Result<Lease, LeaseError> {
         let w = self.window(win).ok_or(LeaseError::Range)?;
+        #[cfg(not(feature = "nc-fork-data-window"))]
+        if !w.is_current() {
+            return Err(LeaseError::Forked);
+        }
         let end = off.checked_add(len).ok_or(LeaseError::Range)?;
         if len == 0 || end as usize > w.len {
             return Err(LeaseError::Range);
@@ -230,10 +250,20 @@ impl BufPool {
     }
 
     /// Take window `win` out of the pool (to unregister it): refused while any of its leases is
-    /// outstanding.
+    /// outstanding — unless the window predates this process's last fork. Such a window can never
+    /// be leased or submitted again, and leases of it may be stranded in a queue the fork made
+    /// unusable, so its lease records are retired (those leases become foreign: `release` refuses
+    /// them) and the window comes back for its authenticated unregister.
     pub fn take_window(&mut self, win: u8) -> Option<Window> {
+        let stale = !self.window(win)?.is_current();
         if self.outstanding_on(win) != 0 {
-            return None;
+            if !stale {
+                return None;
+            }
+            for r in self.leases.iter_mut().filter(|r| r.active && r.win == win) {
+                r.active = false;
+                self.outstanding -= 1;
+            }
         }
         self.windows.get_mut(win as usize)?.take()
     }
@@ -352,12 +382,28 @@ impl RingQueue {
 
     /// Bind a queue pair of `entries` to `file`'s session, on `ctrl`, a window of this process
     /// registered with the session's backend (direction both, at least `ring_bytes(entries)`).
-    /// On failure the window comes back.
+    /// A control window mapped before this process's last fork is refused (`Forked`) before the
+    /// RPC. On failure the window comes back.
     pub fn create(
         file: &DirectFile,
         ctrl: Window,
         entries: u32,
     ) -> Result<Self, (RingError, Window)> {
+        Self::create_via(&mut Kernel, file, ctrl, entries)
+    }
+
+    /// [`RingQueue::create`] over transport `t`.
+    #[doc(hidden)]
+    pub fn create_via(
+        t: &mut impl DirectCall,
+        file: &DirectFile,
+        ctrl: Window,
+        entries: u32,
+    ) -> Result<Self, (RingError, Window)> {
+        #[cfg(not(feature = "nc-fork-ctrl-window"))]
+        if !ctrl.is_current() {
+            return Err((RingError::Forked, ctrl));
+        }
         let req = RingCreateRequest {
             session: file.grant.session,
             reg_id: ctrl.reg_id,
@@ -369,7 +415,7 @@ impl RingQueue {
             Ok(m) => m,
             Err(_) => return Err((RingError::Session(SessionError::TooLarge), ctrl)),
         };
-        let r = match call(file.backend, file.reply_ep, &m) {
+        let r = match t.call(file.backend, file.reply_ep, &m) {
             Ok(r) => r,
             Err(e) => return Err((RingError::Session(e), ctrl)),
         };
@@ -411,6 +457,12 @@ impl RingQueue {
         if !ok {
             return Err((RingError::BadHeader, ctrl));
         }
+        // The queue's fork stamp is its control window's: a fork after the window was mapped
+        // leaves the queue unusable from the start, never usable on divergent pages.
+        #[cfg(not(feature = "nc-fork-ctrl-window"))]
+        let fork_epoch = ctrl.fork_epoch();
+        #[cfg(feature = "nc-fork-ctrl-window")]
+        let fork_epoch = sys::fork_epoch();
         Ok(Self {
             backend: file.backend,
             reply_ep: file.reply_ep,
@@ -423,7 +475,7 @@ impl RingQueue {
             cq_head: 0,
             inflight: [const { None }; RING_MAX_INFLIGHT],
             tag_round: 0,
-            fork_epoch: sys::fork_epoch(),
+            fork_epoch,
             dead: false,
             bell_always: false,
             offline: false,
@@ -484,6 +536,11 @@ impl RingQueue {
         let Some(w) = pool.window(lease.win) else {
             return Err((RingError::BadLease, lease));
         };
+        // VFS-FORK1: a lease of a pre-fork data window, even on a queue built after the fork.
+        #[cfg(not(feature = "nc-fork-data-window"))]
+        if !w.is_current() {
+            return Err((RingError::Forked, lease));
+        }
         if self.unaccepted() >= self.entries {
             return Err((RingError::Full, lease));
         }

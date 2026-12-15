@@ -20,3 +20,11 @@ timer-contract-witness = []
 # VFS-PERF1: count this process's NR 15 (DebugLog) calls (`debug_log_calls`). Default-off; the
 # benchmark image enables it in every process it measures, in both trace modes.
 debug-log-count = []
+# VFS-FORK1 negative controls (never in a shipped image): each removes one fork-epoch refusal so
+# its acceptance test and the FORKWIN witness rule must fail.
+#   nc-fork-window       DirectFile::read_window / write_window on a pre-fork window
+#   nc-fork-data-window  BufPool::add / lease and RingQueue::submit with a pre-fork data window
+#   nc-fork-ctrl-window  RingQueue::create on a pre-fork control window (stamped as fresh)
+nc-fork-window = []
+nc-fork-data-window = []
+nc-fork-ctrl-window = []

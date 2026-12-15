@@ -15,7 +15,7 @@
 
 use yarm_ipc_abi::file_session_abi::{SESSION_RIGHT_READ, SESSION_RIGHT_WRITE, SessionRef};
 use yarm_ipc_abi::regio_abi::{REG_DIR_BOTH, REG_PAGE_BYTES};
-use yarm_user_rt::file_session::{DirectFile, SessionError, TransferCost, Window};
+use yarm_user_rt::file_session::{DirectFile, RegBuf, SessionError, TransferCost, Window};
 use yarm_user_rt::syscall as sys;
 
 /// init → client: `[cmd, a, b, c, d]` (one of the `D_*` commands); the reply is up to 16 words.
@@ -130,6 +130,7 @@ pub fn status_word(e: SessionError) -> u64 {
         SessionError::TooLarge => 0x2_0000,
         SessionError::Malformed => 0x3_0000,
         SessionError::Ipc => u64::MAX,
+        SessionError::Forked => 0x6_0000,
     }
 }
 
@@ -374,13 +375,13 @@ impl DirectClient {
                 let maps0 = sys::map_ops();
                 let reg = (win.reg_id, win.generation);
                 match s.file.unregister(win) {
-                    Ok((va, len, cap)) => {
+                    Ok(b) => {
                         self.old_reg = Some(reg);
                         // SAFETY: this process's own object-mode buffer, no longer registered.
-                        let _ = unsafe { sys::release_shared_region_range(cap, va, len) };
+                        let _ = unsafe { sys::release_shared_region_range(b.cap, b.va, b.len) };
                         out[..2].copy_from_slice(&[0, sys::map_ops() - maps0]);
                     }
-                    Err(e) => out[0] = status_word(e),
+                    Err((e, _)) => out[0] = status_word(e),
                 }
             }
             D_CLOSE => match self.slots[slot].take() {
@@ -447,14 +448,13 @@ impl DirectClient {
         };
         let bytes = pages * REG_PAGE_BYTES as usize;
         // SAFETY: a range this client reserves for its windows and keeps unmapped between uses.
-        let (va, len, cap) =
-            unsafe { sys::vm_anon_map_object(va, bytes, 0x3) }.map_err(|_| SessionError::Ipc)?;
-        // SAFETY: just mapped writable, backed by `cap`, which this process owns.
-        match unsafe { s.file.register(admin, va, len, cap, REG_DIR_BOTH) } {
+        let buf = unsafe { RegBuf::map(va, bytes) }?;
+        // SAFETY: just mapped writable, backed by its object, which this process owns.
+        match unsafe { s.file.register(admin, buf, REG_DIR_BOTH) } {
             Ok(w) => Ok(w),
-            Err(e) => {
+            Err((e, b)) => {
                 // SAFETY: this process's own buffer; not registered.
-                let _ = unsafe { sys::release_shared_region_range(cap, va, len) };
+                let _ = unsafe { sys::release_shared_region_range(b.cap, b.va, b.len) };
                 Err(e)
             }
         }
@@ -627,10 +627,10 @@ impl DirectClient {
                                     .read_window(&mut w, 0, size, Some(at as u64), &mut cost)
                                     .map(|n| (n, w.bytes()[..n] == self.shadow[at..at + n]));
                                 match s.file.unregister(w) {
-                                    Ok((va, len, cap)) => {
+                                    Ok(b) => {
                                         // SAFETY: this process's own buffer, unregistered.
                                         let _ = unsafe {
-                                            sys::release_shared_region_range(cap, va, len)
+                                            sys::release_shared_region_range(b.cap, b.va, b.len)
                                         };
                                     }
                                     Err(_) => good = false,
