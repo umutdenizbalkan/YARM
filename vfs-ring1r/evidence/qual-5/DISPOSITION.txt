@@ -1,0 +1,57 @@
+VFS-RING1 recovery — qual-5 disposition
+Predeclaration: vfs-ring1r/predeclared-qual-5-2026-12-15.txt (4f64cfc), carry addendum CARRY.txt (e3aa269).
+Candidate C5 = 48b8a57cca742d1d9267d6972a11829d690c3ec6 (tree 3d4c3d54…), runner vr1r_qual4.sh ba2316c2…,
+verdict helper qual4_step_verdict.py e11deff2…, comparison vr1r_image_compare5.sh 5c2b9fb2….
+
+RESULT: qual-5 PASSED. Phase A holds (PHASE-A-GRADE.txt); 62 x86_64/aarch64 steps carried under
+rules (a)-(c) with 34/34 images byte-identical (CARRY.txt, compare/); all 31 fresh riscv64 steps
+meet their predeclared verdicts (below). qual-4's FAILED verdict and every earlier verdict stand.
+
+Conduct notes
+- Phase C's first launch (05:53:39Z) omitted FROM=B_core (qual-4 launched its phase C with it); the
+  runner skipped every step and logged "start … done" in the same second; nothing was built or
+  booted. Its two summary lines are kept. The relaunch (05:53:57Z, FROM=B_core) is qual-4's
+  invocation; it ran 05:53:57Z..11:51:19Z, one step at a time, every step preserved (pushed=1).
+- The keepalive watcher reached its 2 h limit three times and was restarted each time; the runner
+  was never interrupted.
+
+Phase C — riscv64, fresh (C5, strict SMP2), each verdict as predeclared
+  B_core rc=0; S_core rc=0 (core smoke, 904 s); S_core_identity rc=0 (kernel 347ff22c…, initramfs b93809f8…).
+  R1_quiet, R3_quiet: VFS_RING_GRADE result=ok (quiet, runs=36); R2_verbose: result=ok, core-smoke.rc=0,
+    obligations result=ok.
+  Ring controls, each detected on its intended rule and V_ result=pass (no CONTROL failure):
+    lost-wake WAKE, drop-cqe EXACT, dup-cqe EXACT, bell-per-op COALESCE. Quiet-image core rc=1 recorded,
+    not graded (as every earlier run).
+  P1_quiet: VFS_PERF_GRADE result=ok. L_pm_late_P1_quiet rc=0: EXERCISED — record 0/1 tracked
+    (line 261), Timeout claim won + commit ok (307, 309), the server's reply refused before the lock
+    with reply_copies=0 caller_wakes=0 mutations=0 (327), PM_REPLY_REFUSED (333); evidence lines
+    inside the benchmark brackets 0 (brackets 2949..18183); console lines inside them 13355.
+  P2_verbose: VFS_PERF_GRADE result=ok failures=0 (three-client counts, offsets, bytes, closes as the
+    grader checks them), core-smoke.rc=0, obligations result=ok nr6=3489.
+  T_settle: VFS_PERF_SMOKE profile=sync-settle result=ok, grade failures=0; V_T_settle pass: CORE
+    cleared, RISCV_WORKLOAD_OBLIGATIONS result=ok settle_thread=10015 settle_witness=1; init's
+    VR1_SETTLE_PAIR_SECOND thread=10015 spawned=1 requests=64 ok=64; first caller 256/256 ok;
+    VP1_SEAL result=ok fails=0. The disputed interleaving ran in this boot: 7 settlements
+    found=receiver_not_claimable outcome=enqueued, 64 found=receiver_blocked (L_T_settle), no refusal.
+  N_nc-sync-settle-refuse: detected (rule=SETTLE); V_ pass: core-smoke.rc=0, CORE cleared, SETTLE
+    fails, no CONTROL (client rules BYTES, COUNTS, SEAL, VFS also fail, recorded not graded);
+    obligations result=ok refused=4 refused_disputed=1 settle_thread=10015 settle_witness=1;
+    VP1_SEAL result=fail fails=3 b_tid=10010 (the seal C5's census accepts only with that refusal).
+  N_nc-sync-settle-unrelated: detected (rule=SETTLE); V_ pass: core-smoke.rc=0, SETTLE the only failing
+    rule, no CONTROL; obligations result=ok settle_thread=10015, no refusal.
+  D_settle_abandon: SETTLE_ABANDON_CHECK result=clean.
+  W_st1: STORAGE_TRANSPORT_GRADE result=ok; obligations result=ok.
+  W_life: VFS_LIFETIME_WITNESS_SEAL result=ok; obligations result=ok.
+  W_fd: VFS_FD_WITNESS_SEAL wide=1 result=ok, VFS_CORRECT_WITNESS_SEAL result=ok; core smoke fd census
+    RISCV_WORKLOAD_OBLIGATIONS workload=vfs-fd-witness result=ok fails=0 ramfs_a=10006 ramfs_b=10009 nr6=0.
+  W_1b: VFS_MOUNT_WITNESS_SEAL wide=1 result=ok; obligations result=ok.
+
+Readings (not verdicts)
+- W_fd took no split delivery in this boot (nr6=0; qual-4's boot took one, lane 0 -> ramfs B). The
+  lane-to-RAMFS census path is therefore demonstrated by the replay of qual-4's boot
+  (REPLAY.txt: C4 DELIVER -> C5 clean, nr6=1) and by the census tests, not by this boot.
+- Heap pool on the settle images: peak heap_held 217 of 256 pages (VS1_D_END), as in qual-4.
+- IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=0 nr7_ok=1 census_ok=1 result=fail on the verbose perf
+  images, as in qual-4 (reading).
+- L_P2_verbose: lane1 tid 10008 home_cpu=0, recv_cpu1=0.
+- Carried x86_64/aarch64 P1_quiet late-reply labels stay qual-4's: UNEXERCISED on both.
