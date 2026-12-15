@@ -1,0 +1,9 @@
+x86_64 [vfs-perf-witness,vfs-ring-witness,console-quiet] errors=0
+x86_64 [vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window,vfs-fork-nc-data-window,vfs-fork-nc-ctrl-window] errors=0
+x86_64 [vfs-perf-witness,console-quiet] errors=0
+aarch64 [vfs-perf-witness,vfs-ring-witness,console-quiet] errors=0
+aarch64 [vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window,vfs-fork-nc-data-window,vfs-fork-nc-ctrl-window] errors=0
+aarch64 [vfs-perf-witness,console-quiet] errors=0
+riscv64 [vfs-perf-witness,vfs-ring-witness,console-quiet] errors=0
+riscv64 [vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window,vfs-fork-nc-data-window,vfs-fork-nc-ctrl-window] errors=0
+riscv64 [vfs-perf-witness,console-quiet] errors=0

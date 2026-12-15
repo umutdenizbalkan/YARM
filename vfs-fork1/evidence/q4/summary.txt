@@ -86,3 +86,6 @@ H6_ring_grader_self_test rc=0 secs=0 free=26G
 preserve after: H6_ring_grader_self_test rc=0 pushed=1 head=429d847
 === H6_perf_grader_self_test [1349a3d54f98 porcelain=0]: python3 -I scripts/grade-vfs-perf.py --self-test (start 13:42:24)
 H6_perf_grader_self_test rc=0 secs=4 free=26G
+preserve after: H6_perf_grader_self_test rc=0 pushed=1 head=5ccddf9
+=== X3_cross_target [1349a3d54f98 porcelain=0]: bash -c export CARGO_TARGET_DIR=$PWD/target-cross; for t in x86_64 aarch64 riscv64; do for fs in vfs-perf-witness,vfs-ring-witness,console-quiet vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window,vfs-fork-nc-data-window,vfs-fork-nc-ctrl-window vfs-perf-witness,console-quiet; do out=$(cargo check --target targets/$t-yarm-user-none.json -Z build-std=core,alloc,compiler_builtins,panic_abort -Z json-target-spec -p yarm-fs-servers -p yarm-control-plane-servers -p yarm-driver-servers --no-default-features --features $fs --bins 2>&1); echo "$out" | grep -E "^error" -A6; echo "$t [$fs] errors=$(echo "$out" | grep -c "^error")"; done; done (start 13:42:29)
+X3_cross_target rc=0 secs=59 free=25G
