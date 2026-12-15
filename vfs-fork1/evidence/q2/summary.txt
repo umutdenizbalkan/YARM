@@ -8,3 +8,6 @@ H1_fmt rc=0 secs=5 free=31G
 preserve after: H1_fmt rc=0 pushed=1 head=bc72364
 === G1_contract_gate [0605e0cce514 porcelain=0]: bash scripts/check-current-contracts.sh (start 12:53:58)
 G1_contract_gate rc=0 secs=8 free=31G
+preserve after: G1_contract_gate rc=0 pushed=1 head=8121c2b
+=== G2_doc_enforcement_abi [0605e0cce514 porcelain=0]: bash scripts/check-contract-doc-enforcement.sh (start 12:54:08)
+G2_doc_enforcement_abi rc=0 secs=59 free=28G
