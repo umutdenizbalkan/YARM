@@ -59,3 +59,6 @@ H4_fs_servers_perf rc=0 secs=6 free=28G
 preserve after: H4_fs_servers_perf rc=0 pushed=1 head=ea0f5cf
 === H4_fs_servers_ring [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --features vfs-perf-witness,vfs-ring-witness -- --test-threads=1 (start 13:02:00)
 H4_fs_servers_ring rc=0 secs=5 free=28G
+preserve after: H4_fs_servers_ring rc=0 pushed=1 head=10ca48f
+=== H4_fs_servers_fork_e2e [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -p yarm-fs-servers --lib --features vfs-perf-witness,vfs-ring-witness -- --test-threads=1 ring_e2e::fork_ (start 13:02:08)
+H4_fs_servers_fork_e2e rc=0 secs=0 free=28G
