@@ -47,3 +47,6 @@ H4_user_rt_fork_epoch rc=0 secs=0 free=28G
 preserve after: H4_user_rt_fork_epoch rc=0 pushed=1 head=c647023
 === H4_user_rt_reply_settlement [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test reply_settlement (start 13:01:42)
 H4_user_rt_reply_settlement rc=0 secs=0 free=28G
+preserve after: H4_user_rt_reply_settlement rc=0 pushed=1 head=73adb00
+=== H4_user_rt_unwind [0605e0cce514 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test startup_slots_guard_unwind (start 13:01:45)
+H4_user_rt_unwind rc=0 secs=0 free=28G
