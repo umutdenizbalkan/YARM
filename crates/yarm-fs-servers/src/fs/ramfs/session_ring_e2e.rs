@@ -508,8 +508,12 @@ fn e2e_after_fork_the_queue_refuses_everything() {
     let mut q = w.ring(8);
     let mut pool = BufPool::new(1);
     let win = pool.add(w.register(4096)).unwrap();
-    q.simulate_fork();
+    // A lease held across the fork (the witness's LIFE_FORK does the same).
     let l = pool.lease(win, 0, 8, true).unwrap();
+    q.simulate_fork();
+    pool.window_mut(win).unwrap().simulate_fork();
+    // VFS-FORK1: a new lease of the pre-fork window is refused too.
+    assert_eq!(pool.lease(win, 64, 8, true), Err(LeaseError::Forked));
     let (e, l) = q.submit(&pool, SQE_OP_READ, l, 0).unwrap_err();
     assert_eq!(e, RingError::Forked);
     assert_eq!(q.publish(), Err(RingError::Forked));

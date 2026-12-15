@@ -1200,6 +1200,12 @@ impl RingClient {
                     file_offset: 0,
                 };
                 let head0 = self.ring.as_ref().expect("ring").header(H::SQ_HEAD);
+                // A lease the parent holds across the fork (VFS-FORK1: a new lease of the
+                // pre-fork window after the fork would itself be refused, LeaseError::Forked).
+                let Ok(l) = self.pool.lease(0, 512, 64, true) else {
+                    out[0] = 2;
+                    return out;
+                };
                 // SAFETY: the existing NR 12 wrapper; the child exits below and never returns.
                 let fr = unsafe { sys::fork_raw() };
                 if fr.ret0 == 0 && fr.err == 0 {
@@ -1225,10 +1231,6 @@ impl RingClient {
                     head0
                 );
                 sys::nanosleep(&sys::Timespec::from_ns(300_000_000 * scale()), None).ok();
-                let Ok(l) = self.pool.lease(0, 512, 64, true) else {
-                    out[0] = 2;
-                    return out;
-                };
                 let q = self.ring.as_mut().expect("ring");
                 let refused = match q.submit(&self.pool, SQE_OP_READ, l, 0) {
                     Err((RingError::Forked, l)) => {
