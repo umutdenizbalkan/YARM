@@ -167,3 +167,12 @@ G7_tid_allocation_policy rc=0 secs=1 free=17G
 preserve after: G7_tid_allocation_policy rc=0 pushed=1 head=8e2e819
 === G8_shell_syntax [48b8a57cca74 porcelain=0]: bash -c for f in scripts/qemu-riscv64-core-smoke.sh scripts/qemu-x86_64-core-smoke.sh scripts/qemu-aarch64-core-smoke.sh scripts/qemu-vfs-perf-smoke.sh scripts/qemu-vfs-fd-witness-smoke.sh scripts/qemu-vfs-mount-witness-smoke.sh scripts/qemu-vfs-lifetime-witness-smoke.sh scripts/qemu-storage-transport-witness-smoke.sh; do bash -n $f && echo "ok $f" || { echo "BAD $f"; exit 1; }; done (start 05:45:17)
 G8_shell_syntax rc=0 secs=0 free=17G
+preserve after: G8_shell_syntax rc=0 pushed=1 head=2dab222
+vr1r qual qual-5 done 2026-12-15T05:45:19Z
+vr1r qual qual-5 mode=qual start 2026-12-15T05:53:39Z C=48b8a57cca742d1d9267d6972a11829d690c3ec6 BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=X ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=ba2316c2923bf4d0
+candidate tree 3d4c3d5486e75c1c248251558757c18bb7e9771d parent 17702a4f54422222c6d02973b7be7f1ec272f3b4
+vr1r qual qual-5 done 2026-12-15T05:53:39Z
+vr1r qual qual-5 mode=qual start 2026-12-15T05:53:57Z C=48b8a57cca742d1d9267d6972a11829d690c3ec6 BASE=1a8aceb62da3b7b390f3ad7ad5ac0f414b5804f6 FROM=B_core ONLY_ARCH=all ARCHS=x86_64 aarch64 riscv64 runner=ba2316c2923bf4d0
+candidate tree 3d4c3d5486e75c1c248251558757c18bb7e9771d parent 17702a4f54422222c6d02973b7be7f1ec272f3b4
+=== B_core_riscv64 [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR scripts/build-qemu-riscv64-artifacts.sh (start 05:53:57)
+B_core_riscv64 rc=0 secs=6 free=17G
