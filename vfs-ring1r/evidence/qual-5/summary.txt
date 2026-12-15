@@ -5,3 +5,6 @@ X_scope rc=0 secs=1 free=18G
 preserve after: X_scope rc=0 pushed=1 head=94decda
 === H1_fmt [48b8a57cca74 porcelain=0]: cargo fmt --all -- --check (start 05:32:36)
 H1_fmt rc=0 secs=7 free=18G
+preserve after: H1_fmt rc=0 pushed=1 head=b782cbe
+=== H2_hosted_lib [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 (start 05:32:45)
+H2_hosted_lib rc=0 secs=193 free=18G
