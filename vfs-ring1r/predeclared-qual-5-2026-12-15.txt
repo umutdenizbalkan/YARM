@@ -1,0 +1,134 @@
+VFS-RING1 RECOVERY — qual-5 PREDECLARATION (one combined qualification)
+Written 2026-12-15, before any qual-5 step runs, under the user's direction ("Predeclare one combined
+qual-5. Carry forward unaffected x86_64 and AArch64 results where artifact identity, grading logic
+and qualification conditions are unchanged. Rerun affected RISC-V steps fresh, including both settle
+controls, T_settle and W_fd. Preserve qual-4's original failed verdict and all evidence.").
+
+Context
+  qual-4 (C4 = 6f9cbf9) FAILED: 91 of 93 phase C steps passed; V_N_nc-sync-settle-refuse_riscv64
+  (the refusal control's failed seal read as a WITNESS failure) and W_fd_strict_smp2_riscv64 (a VFS
+  lane's delivery to RAMFS read as DELIVER) missed their verdicts. That verdict and every earlier
+  run's verdict and disposition stand (evidence/qual-4/DISPOSITION.txt and its predecessors).
+  dev stays at ecdc4ed9 until qual-5 passes.
+
+Candidate C5 = 48b8a57 (wip/vfs-ring1r), chain from C4:
+  6f9cbf9 -> 5721eb0 (19, the refusal control's failed seal is accepted only with its injected
+  refusal) -> 17702a4 (20, a VFS lane's delivery to its RAMFS backend) -> 48b8a57 (21, autonomous
+  under the user's standing authorization: lanes that lane 0 starts).
+  `git diff --name-only 6f9cbf9 48b8a57` is exactly these 5 files (grading only):
+    doc/KERNEL_UNLOCKING.md
+    scripts/fixtures/riscv-workload/fd-witness-deliver-lane.txt
+    scripts/fixtures/riscv-workload/vfs-perf-refuse-control.txt
+    scripts/riscv64-workload-obligations.py
+    tests/riscv_split_census.rs
+  scripts/riscv64-workload-obligations.py is invoked only by scripts/qemu-riscv64-core-smoke.sh
+  (the RISC-V core smoke's census and registration obligation), i.e. by riscv64 steps only. No
+  kernel, server, build script, Cargo manifest or x86_64/AArch64 grader changes.
+
+Evidence already recorded before this predeclaration (readings; not graded again here)
+  evidence/qual-5/REPLAY.txt (evidence 9f04bdc): 117 archived riscv64 boots from five evidence
+  branches through the census of C4 and of C5: 112 identical; 5 changed, each as intended — both
+  qual-4 failures clear (refuse control refused=3 refused_disputed=1 settle_thread=10015; W_fd
+  nr6=1), qual-3r's refusal control that never refused now fails REFUSE, qual-1's control with 87
+  refusals and none disputed now fails REFUSE, and the original candidate's pre-repair ordinary
+  image (13 refusals) now fails REFUSE as well as WITNESS. Every existing negative control boot
+  grades identically. FIXTURE-EQUIVALENCE.txt: both new fixtures grade byte-equal to their boots.
+
+Runner: scripts/vr1r_qual4.sh, unchanged (sha256 ba2316c2923bf4d0cd8a12aeed07af0347a9d2b5d99634f29318377620d1cf2b),
+  RUN=qual-5 C=C5; verdict helper scripts/qual4_step_verdict.py unchanged (sha256 e11deff2d551…).
+  Toolchain: rustc 1.102.0-nightly (3839a756d 2026-12-08), cargo 17f7fa48a, the recorded ones;
+  QEMU 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20) on all three ports.
+
+Phase A — hosted steps and gates, fresh
+  RUN=qual-5 C=C5, SELECT = evidence/qual-5/SELECT-phase-A.txt (the same 56 steps as qual-4).
+  Verdicts: qual-4's for every step (predeclared-qual-4-2026-12-14.txt phase A), with these values
+  at C5:
+  - H6_helper_self_test: rc=0, "RISCV_WORKLOAD_OBLIGATIONS_SELF_TEST result=ok cases=209".
+  - H5_test_riscv_census: rc=0, 39 passed (qual-4 33 + commits nineteen 3, twenty 2, twenty-one 1).
+  - H3_integration (single-threaded, as before): rc=0, 0 failed; count recorded (qual-4 7304 plus
+    the census's 6 new tests).
+  - H6_perf_grader_self_test "self-test ok (171 cases)"; H5_settle_probe 11 passed;
+    H5_startup_query_evidence rc=0 0 failed; H6_pm_late_self_test, H5_test_console_quiet_scope,
+    H2_hosted_lib rc=0.
+  - H4_crate_control_plane: rc!=0 with exactly the two inherited failures, as in qual-2..qual-4.
+  - Expected-fail controls H4C_* and H2C_*: detected with the same failing test names as qual-4.
+
+Phase B — carry-forward comparison for x86_64 and AArch64 (builds only; nothing boots)
+  scripts/vr1r_image_compare5.sh (sha256 5c2b9fb21d3b85b1…; qual-2's comparison with the
+  unrelated settle control added) with C=C5, REF=qual-4's run directory, ARCHS="x86_64 aarch64",
+  OUT=evidence/qual-5/compare: every live step of qual-4's runner on both ports (17 x 2),
+  including the four ring controls and both settle controls. Published: compare.tsv, compare.log
+  and every build log.
+  A qual-4 (step, port) is CARRIED FORWARD only when all of these hold:
+  (a) in qual-4 it completed and passed its predeclared verdict (every x86_64 and AArch64 step did:
+      evidence/qual-4/DISPOSITION.txt);
+  (b) compare.tsv says IDENTICAL: kernel and initramfs SHA-256 rebuilt at C5 equal the hashes the
+      step recorded in its own artifact binding and sha256.txt, and its bound feature set equals
+      the one its script passes (S_core: S_core_identity_<arch>.log);
+  (c) grader, runner logic, inputs and boot arguments unchanged: the C4..C5 diff is the 5 files
+      above (no x86_64/AArch64 grader, no build input); the runner and verdict helper are
+      byte-identical to qual-4's; toolchain and QEMU as recorded above.
+  Groups carry only whole, per port:
+  - B_core + S_core + S_core_identity;
+  - T_settle + N_nc-sync-settle-refuse + N_nc-sync-settle-unrelated + V_T_settle +
+    V_N_nc-sync-settle-refuse + V_N_nc-sync-settle-unrelated + D_settle_abandon + L_T_settle +
+    L_N_nc-sync-settle-refuse;
+  - each ring control N_nc-ring-* with its V_N_nc-ring-*;
+  - P1_quiet with L_pm_late_P1_quiet; P2_verbose with L_P2_verbose;
+  - R1_quiet, R2_verbose, R3_quiet, W_st1, W_life, W_fd, W_1b each alone.
+  A carried read-only step (V_, L_, D_) is carried with its source steps; its log is qual-4's.
+  Anything not carried runs fresh in phase C with qual-4's verdicts. The carried and fresh lists
+  go into evidence/qual-5/CARRY.txt, an addendum to this file pushed before phase C starts.
+
+Phase C — fresh live steps (vr1r_qual4.sh, RUN=qual-5, C=C5, SKIP_HOSTED=1, one step at a time)
+  RISC-V, always fresh: all 31 riscv64 steps (evidence/qual-5/SELECT-phase-C.txt), because the
+  RISC-V core smoke's grader changed — B_core, S_core, S_core_identity, R1/R2/R3, the four ring
+  controls with their V_ steps, P1_quiet with L_pm_late, P2_verbose, T_settle, both settle controls,
+  their three V_ steps, D_settle_abandon, L_P2_verbose, L_T_settle, L_N_nc-sync-settle-refuse,
+  W_st1, W_life, W_fd, W_1b. Plus any x86_64/AArch64 step phase B does not carry (prepended in
+  port order x86_64, aarch64, riscv64).
+  Verdicts: qual-4's phase C verdicts word for word (predeclared-qual-4-2026-12-14.txt) with the
+  graders at C5; in particular, on riscv64:
+  - T_settle_strict_smp2_riscv64: VFS_PERF_SMOKE result=ok with SETTLE's one matched operation (the
+    disputed receiver_not_claimable settlement exercised in the boot itself; a boot that never
+    paired fails); V_T_settle passes with core-smoke.rc=0 and RISCV_WORKLOAD_OBLIGATIONS result=ok
+    settle_thread=T settle_witness=1 for init's one VR1_SETTLE_PAIR_SECOND thread=T spawned=1.
+  - N_nc-sync-settle-refuse_strict_smp2_riscv64: rc=0 by detection; V_ passes: core-smoke.rc=0, no
+    CORE failure, SETTLE fails, no CONTROL failure, obligations result=ok settle_thread=T. Under
+    C5's census this additionally requires (core smoke, graded inside CORE): kernel and initramfs
+    feature sets both exactly the refusal-control image; exactly one well-formed VP1_SEAL from init
+    with consistent failure accounting; at least one injected waiter_ordering refusal paired with
+    its ORDERING line, including the settle thread's disputed one on the VFS dispatcher endpoint
+    (found=receiver_not_claimable). A boot whose seal fails without that refusal fails CORE.
+  - N_nc-sync-settle-unrelated_strict_smp2_riscv64: rc=0 by detection on its signature; V_
+    passes: core-smoke.rc=0, SETTLE the only failing rule, no CONTROL; settle thread exit as above;
+    no injected refusal (C5's census fails REFUSE on any refusal off the refusal-control image).
+  - W_fd_strict_smp2_riscv64: grader result=ok and the core smoke's fd census clean, every
+    delivery reconciled (client-to-dispatcher or verified lane-to-RAMFS).
+  - P2_verbose_strict_smp2_riscv64: fresh strict sync-verbose verdict, required to pass, with the
+    three-client request counts, offsets, bytes and closes as its grader checks them.
+  - Ring controls: detected, V_ passes (intended rule fails, no CONTROL); quiet-image core rc
+    reported, not graded. P1_quiet: result=ok; L_pm_late labels EXERCISED or UNEXERCISED (either
+    passes; UNEXERCISED reported as not exercising the repair).
+  - W_st1, W_life, W_1b: result=ok with the shared PM_LATE accounting.
+  Readings, not verdicts: as qual-4 (D_settle_abandon, L_*, probe lines, records and reply commits,
+  REFUSED/PM_LATE counts, heap readings, P1_quiet evidence positions, quiet images' core rc), plus
+  the refusal control's refused/refused_disputed counts.
+
+Pass and delivery
+  qual-5 PASSES only if phase A holds and every phase C step meets its verdict (readings
+  excepted) and every carried step satisfies (a)-(c). In particular: T_settle, both settle
+  controls, W_fd and P2_verbose on riscv64, fresh.
+  If it passes:
+  1. the record (docs only) on wip/vfs-ring1r, its diff from C5 verified to touch only doc/;
+  2. the evidence branch completed (tested commit, artifact bindings, carry table, dispositions);
+  3. a fresh remote-head and ancestry check (dev still ecdc4ed9 and an ancestor of the record);
+  4. dev fast-forwarded from ecdc4ed9; then stop (VFS-RING1 delivery).
+  Anything else: stop and report with dispositions; dev stays at ecdc4ed9.
+
+Conduct
+  As qual-4: one step at a time; nothing rerun in place (a rerun is a new named run with its own
+  predeclaration); every finished step preserved to the evidence branch as it finishes; while a
+  step or build runs, nothing else runs on the host but log reading and text editing; runners start
+  detached with a keepalive watcher armed. Disk: 18 GB free at predeclaration. The seven
+  doc/YARM_*.md files stay untracked.
