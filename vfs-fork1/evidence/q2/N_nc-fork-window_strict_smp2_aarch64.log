@@ -1,0 +1,10 @@
+[vfs-perf] building aarch64 artifacts with vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window
+[vfs-perf] booting QEMU -smp 2
+[fail] SEAL: VP1_SEAL result=fail fails=3
+[fail] SEAL: VR1_END fails=2
+[fail] FORK: fork: {'case': 'fork', 'st': '2', 'forked': '0', 'parent_refused': '0', 'destroyed': '0', 'head0': '0', 'close': '0', 'd_accepted': '0', 'd_refused_owner': '0', 'd_destroyed': '0'}
+[fail] FORKWIN: forkwin: {'w': '0', 'file': '1', 'r': '0', 'cw': '0', 'cursor': '2'}
+[fail] FORKWIN: VF1_FORKWIN: {'d_refused_owner': '2'}
+[fail] FORKWIN: child: {'write': '13', 'read': '13'}
+VFS_RING_GRADE arch=aarch64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,vfs-fork-nc-window result=fail failures=6 forkwin=0 quiet=1 races=9 runs=36
+VFS_PERF_SMOKE arch=aarch64 smp=2 profile=nc-fork-window result=ok control_detected=1 rule=FORKWIN

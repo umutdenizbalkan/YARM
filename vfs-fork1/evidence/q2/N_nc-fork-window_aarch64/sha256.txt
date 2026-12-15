@@ -1,0 +1,3 @@
+24f5927ff53cd5866ef1d6298a707caa3902f25bbd10672f1bacebc0cbce9819  /tmp/claude-0/s/237139476283/scratchpad/vf1-evidence/q2/N_nc-fork-window_aarch64/boot.log
+727e6835537297e9682262284631f98aa85012686ae5c911780c25d1f84d8175  build-aarch64/yarm-aarch64.bin
+04129e860bf063582dc306ca1d90674d0a6dfa5620956e6a12bba18830193074  build-aarch64/initramfs-core.cpio
