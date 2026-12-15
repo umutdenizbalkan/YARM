@@ -1472,6 +1472,128 @@ fn vr1r_an_unrelated_syscall_at_the_same_total_fails() {
     );
 }
 
+// VFS-RING1 recovery (twentieth commit) — a VFS lane's delivery to a RAMFS backend. qual-4's
+// strict RISC-V fd boot failed only this census: VFS's lane 0 (created and started by VFS's
+// dispatcher) forwarded to ramfs B, blocked in its receive on the other CPU, through the split
+// deliver route. The fixture is an extract of that archived boot (provenance in its header).
+
+const FIX_FD_DELIVER_LANE: &str =
+    include_str!("../scripts/fixtures/riscv-workload/fd-witness-deliver-lane.txt");
+const DELIVER_LANE: &str = "IPCCALL_DELIVER_SPLIT_OK tid=10007 endpoint=24 waiter_tid=10009";
+const SEAM_LANE: &str = "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10009 reply_index=2 reply_gen=154";
+
+#[test]
+fn vr1r_a_vfs_lane_delivery_to_its_ramfs_backend_reconciles() {
+    let (n, out) = smoke_of(FIX_FD_DELIVER_LANE, FD);
+    assert_eq!(n, 0, "{out}");
+    assert!(
+        out.contains("nr6=1") && out.contains("ramfs_b=10009"),
+        "{out}"
+    );
+}
+
+#[test]
+fn vr1r_each_wrong_lane_delivery_fails() {
+    let fails = |log: &str, why: &str| {
+        let (n, out) = census_of(log, FD);
+        assert!(n >= 1, "{why} accepted:\n{out}");
+        assert!(
+            out.contains("DELIVER:") && out.contains("fd-witness workload is not reconciled"),
+            "{why}:\n{out}"
+        );
+    };
+    let sub = |pat: &'static str, a: &'static str, b: &'static str| {
+        edit(FIX_FD_DELIVER_LANE, move |v| {
+            let i = at(v, pat);
+            v[i] = v[i].replacen(a, b, 1);
+        })
+    };
+    let drop = |pat: &'static str| {
+        edit(FIX_FD_DELIVER_LANE, move |v| {
+            let i = at(v, pat);
+            v.remove(i);
+        })
+    };
+    // Cross-backend substitution: ramfs B reached on ramfs A's endpoint, and ramfs A on ramfs B's.
+    fails(
+        &sub(DELIVER_LANE, "endpoint=24 ", "endpoint=21 "),
+        "ramfs B on ramfs A's endpoint",
+    );
+    let a_on_b = edit(FIX_FD_DELIVER_LANE, |v| {
+        let i = at(v, DELIVER_LANE);
+        v[i] = v[i].replace("waiter_tid=10009", "waiter_tid=10006");
+        let j = at(v, SEAM_LANE);
+        v[j] = v[j].replace("waiter_tid=10009", "waiter_tid=10006");
+    });
+    fails(&a_on_b, "ramfs A on ramfs B's endpoint");
+    // The lane to VFS's own dispatcher, or to a server that is not a RAMFS backend.
+    fails(
+        &sub(
+            DELIVER_LANE,
+            "endpoint=24 waiter_tid=10009",
+            "endpoint=10 waiter_tid=10002",
+        ),
+        "a lane delivering to VFS's dispatcher",
+    );
+    fails(
+        &sub(DELIVER_LANE, "waiter_tid=10009", "waiter_tid=10004"),
+        "a lane delivering to a server that is not a RAMFS backend",
+    );
+    // Lane identity needs both of the dispatcher's records.
+    fails(
+        &drop("SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10007 "),
+        "a lane without its thread creation",
+    );
+    fails(
+        &drop("msg=VFS_LANE_START lane=0 tid=10007 "),
+        "a lane without its VFS_LANE_START",
+    );
+    fails(
+        &sub(
+            "SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10007 ",
+            "parent_tid=10002",
+            "parent_tid=1",
+        ),
+        "a lane created by another task",
+    );
+    fails(
+        &sub(
+            "msg=VFS_LANE_START lane=0 tid=10007 ",
+            "USER_LOG tid=10002 ",
+            "USER_LOG tid=10007 ",
+        ),
+        "a lane start logged by another task",
+    );
+    // A workload client delivering straight to ramfs B.
+    fails(
+        &sub(DELIVER_LANE, "tid=10007 ", "tid=10011 "),
+        "a client delivering to ramfs B",
+    );
+    // A duplicate delivery: the record and its dispatch twice.
+    let dup = edit(FIX_FD_DELIVER_LANE, |v| {
+        let i = at(v, DELIVER_LANE);
+        let pair = [v[i].clone(), v[i + 1].clone()];
+        v.splice(i + 2..i + 2, pair);
+    });
+    fails(&dup, "a duplicate delivery");
+    // Its dispatch not finalized; its reply never executed, or executed twice.
+    fails(
+        &sub(
+            "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 ",
+            "finalized=1",
+            "finalized=0",
+        ),
+        "an unfinalized dispatch",
+    );
+    fails(&drop(SEAM_LANE), "no reply-cap execution");
+    let twice = edit(FIX_FD_DELIVER_LANE, |v| {
+        let j = at(v, SEAM_LANE);
+        let line = v[j].clone();
+        v.insert(j, line);
+    });
+    fails(&twice, "a reply executed twice");
+}
+
 #[test]
 fn vr1r_the_census_stays_strict_for_every_other_image() {
     // The same delivery, carried into images whose workload owes no NR 6, is outside the set.

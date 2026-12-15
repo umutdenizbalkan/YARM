@@ -290,12 +290,32 @@ def fd(lines):
         if len(df) != 1 or df[0].get("cpu") != cpu:
             fails.append(f"EXIT: tid {tid}: the exit switch was deferred on {[x.get('cpu') for x in df]}, "
                          f"not once on the dispatch's CPU {cpu}")
-    n6 = fd_deliveries(lines, {init, t, c}, fails)
+    n6 = fd_deliveries(lines, {init, t, c}, fails, (tid_a, tid_b))
     facts.update(nr12=len(d12), nr16=len(d16), nr29_ok=len(oks), nr6=n6)
     return fails, facts
 
 
-def fd_deliveries(lines, callers, fails):
+def vfs_lanes(lines, vfs_tid):
+    """VFS-RING1 recovery (twentieth commit): {lane tid: index of its thread creation} for each
+    VFS lane the dispatcher itself started. The dispatcher starts lane 0
+    (crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs `spawn_lane`): it creates
+    the thread, then logs `VFS_LANE_START lane=N tid=L ...` once the lane acknowledges. A lane
+    counts only with BOTH records by the dispatcher: exactly one `SPAWN_THREAD_SPLIT_OK
+    parent_tid=<dispatcher> tid=L ... result=ok` and exactly one VFS_LANE_START naming L."""
+    spawned, started = {}, {}
+    for i, x in enumerate(lines):
+        if x.startswith("SPAWN_THREAD_SPLIT_OK "):
+            f = kv(x)
+            if f.get("parent_tid") == vfs_tid and f.get("result") == "ok":
+                spawned.setdefault(f.get("tid"), []).append(i)
+    for t, f in user(lines, "VFS_LANE_START"):
+        if t == vfs_tid:
+            started.setdefault(f.get("tid"), []).append(f.get("lane"))
+    return {tid: idx[0] for tid, idx in spawned.items()
+            if len(idx) == 1 and len(started.get(tid, [])) == 1 and tid != vfs_tid}
+
+
+def fd_deliveries(lines, callers, fails, backends=()):
     """VFS-RING1 recovery — the fd workload's NR 6 deliveries to VFS, each tied to its own call.
 
     An ordinary NR 6 by the fd witness (init, its second thread or its fork child) reaches VFS's
@@ -307,7 +327,18 @@ def fd_deliveries(lines, callers, fails):
     (`VFS_SRV_ENTRY`'s tid) and whose endpoint is one that dispatcher receives on; that record's
     reply-cap executor ran exactly once for the delivery's own record incarnation
     (`REPLY_CAP_RANK_SEAM_BEGIN waiter_tid reply_index reply_gen`), and every reply-cap executor in
-    the boot finished `result=ok`. Returns the count; any other NR 6 line fails."""
+    the boot finished `result=ok`. Returns the count; any other NR 6 line fails.
+
+    VFS-RING1 recovery (twentieth commit): VFS forwards a client's request on one of its lanes to
+    the RAMFS backend that owns the path, and that call takes the same split deliver route when the
+    backend is blocked in its receive on the other CPU (qual-4's W_fd: lane 0 to ramfs B). Such a
+    delivery counts only when its caller is a VFS lane the dispatcher itself started (`vfs_lanes`:
+    its thread creation AND its VFS_LANE_START, both by the dispatcher, the creation before the
+    delivery), its receiver is one of the fd workload's two RAMFS `backends`, and its endpoint is
+    one that backend receives on and no other backend or VFS's dispatcher does (its own). It is then
+    held to every rule above: finalized dispatch in order, a distinct record incarnation, and
+    exactly one reply-cap execution for it. A client's delivery is still owed to VFS's dispatcher
+    only."""
     d6 = [(i, x.strip()) for i, x in enumerate(lines) if x.startswith(DISPATCH + "nr=6 ")]
     delivers = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
     if not d6 and not delivers:
@@ -319,6 +350,9 @@ def fd_deliveries(lines, callers, fails):
         return len(d6)
     vfs_eps = {kv(x).get("endpoint") for x in lines
                if x.startswith("D2_RECV_WAITER_PUBLISH ") and kv(x).get("tid") == vfs_tid}
+    lanes = vfs_lanes(lines, vfs_tid)
+    eps_of = {b: {kv(x).get("endpoint") for x in lines
+                  if x.startswith("D2_RECV_WAITER_PUBLISH ") and kv(x).get("tid") == b} for b in backends}
     seams = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("REPLY_CAP_RANK_SEAM_BEGIN ")]
     done_ok = sum(1 for x in lines if x.strip() == "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok")
     failed = [x.strip() for x in lines if x.startswith("DISPATCH_POST_WORK_FAIL kind=blocked_waiter_reply_cap")]
@@ -333,12 +367,29 @@ def fd_deliveries(lines, callers, fails):
         who = f"delivery {k} ({d.get('tid')} -> {d.get('waiter_tid')} on {d.get('endpoint')})"
         if d.get("result") != "ok":
             fails.append(f"DELIVER: {who} is not result=ok")
-        if d.get("tid") not in callers:
-            fails.append(f"DELIVER: {who}: the caller is not the fd workload's {sorted(callers)}")
-        if d.get("waiter_tid") != vfs_tid:
-            fails.append(f"DELIVER: {who}: the receiver is not VFS's dispatcher {vfs_tid}")
-        if d.get("endpoint") not in vfs_eps:
-            fails.append(f"DELIVER: {who}: the endpoint is not one VFS's dispatcher receives on {sorted(vfs_eps)}")
+        if d.get("tid") in lanes:
+            # A VFS lane forwarding to a RAMFS backend, on that backend's own endpoint.
+            w, ep = d.get("waiter_tid"), d.get("endpoint")
+            if w not in eps_of:
+                fails.append(f"DELIVER: {who}: the receiver is not one of the fd workload's RAMFS backends "
+                             f"{sorted(eps_of)}")
+            else:
+                others = vfs_eps.union(*[e for b, e in eps_of.items() if b != w])
+                if ep not in eps_of[w]:
+                    fails.append(f"DELIVER: {who}: the endpoint is not one its RAMFS backend {w} receives on "
+                                 f"{sorted(eps_of[w])}")
+                elif ep in others:
+                    fails.append(f"DELIVER: {who}: endpoint {ep} is also received on by another server, "
+                                 f"so it is not the backend's own")
+            if not lanes[d.get("tid")] < di:
+                fails.append(f"DELIVER: {who}: the lane's thread creation does not precede its delivery")
+        else:
+            if d.get("tid") not in callers:
+                fails.append(f"DELIVER: {who}: the caller is not the fd workload's {sorted(callers)}")
+            if d.get("waiter_tid") != vfs_tid:
+                fails.append(f"DELIVER: {who}: the receiver is not VFS's dispatcher {vfs_tid}")
+            if d.get("endpoint") not in vfs_eps:
+                fails.append(f"DELIVER: {who}: the endpoint is not one VFS's dispatcher receives on {sorted(vfs_eps)}")
         if k < len(d6) and not di < d6[k][0]:
             fails.append(f"DELIVER: {who} does not precede its NR 6 dispatch")
         rec = (d.get("waiter_tid"), d.get("record_index"), d.get("record_generation"))
@@ -1015,6 +1066,68 @@ def self_test():
         x = list(dl)
         fn(x)
         expect(False, fd(x), why)
+
+    # VFS-RING1 recovery (twentieth commit): a VFS lane the dispatcher started, forwarding to a
+    # RAMFS backend (ramfs A 10006 on 21, ramfs B 10007 on 24) on that backend's own endpoint.
+    lane_id = ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY",
+               "D2_RECV_WAITER_PUBLISH endpoint=10 tid=10002 asid=6 recv_cap=4295032832",
+               "D2_RECV_WAITER_PUBLISH endpoint=21 tid=10006 asid=7 recv_cap=4295032832",
+               "D2_RECV_WAITER_PUBLISH endpoint=24 tid=10007 asid=11 recv_cap=4295032832",
+               "SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10020 entry=0x40ee08 stack=0x46a020 tls=0x49a030 result=ok",
+               "USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10020 reply_ep=4295032833 instance=0"]
+    lane_dl = ["IPCCALL_DELIVER_SPLIT_OK tid=10020 endpoint=24 waiter_tid=10007 reply_cap=4295032843 "
+               "record_index=2 record_generation=154 len=34 result=ok",
+               f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=1",
+               "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10007 reply_index=2 reply_gen=154",
+               "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok"]
+    ln = good + lane_id + lane_dl
+    expect(True, fd(ln), "a VFS lane's delivery to ramfs B on its own endpoint")
+    _, facts = fd(ln)
+    assert facts.get("nr6") == 1, facts
+    to_a = [x.replace("endpoint=24 waiter_tid=10007", "endpoint=21 waiter_tid=10006")
+             .replace("waiter_tid=10007 reply_index", "waiter_tid=10006 reply_index") for x in lane_dl]
+    expect(True, fd(good + lane_id + to_a), "a VFS lane's delivery to ramfs A on its own endpoint")
+    both = good + lane_id + deliver[2:] + lane_dl
+    expect(True, fd(both), "a client's delivery to VFS and a lane's to ramfs B in one boot")
+    assert fd(both)[1].get("nr6") == 2
+
+    def lmut(fn, base=None):
+        x = list(base or ln)
+        fn(x)
+        return x
+    spawn_line, start_line = lane_id[4], lane_id[5]
+    for why, fn in (
+        ("a lane without its VFS_LANE_START", drop("msg=VFS_LANE_START")),
+        ("a lane without its thread creation", drop("SPAWN_THREAD_SPLIT_OK")),
+        ("a lane created by another task", sub("SPAWN_THREAD_SPLIT_OK", "parent_tid=10002", "parent_tid=1")),
+        ("a lane whose creation failed", sub("SPAWN_THREAD_SPLIT_OK", "result=ok", "result=fail")),
+        ("a lane start logged by another task", sub("msg=VFS_LANE_START", "USER_LOG tid=10002 ", "USER_LOG tid=10020 ")),
+        ("a lane started twice", lambda x: x.insert(x.index(start_line), start_line)),
+        ("a lane created twice", lambda x: x.insert(x.index(spawn_line), spawn_line)),
+        ("a lane created after its delivery", lambda x: [x.remove(spawn_line), x.append(spawn_line)]),
+        ("a lane delivering to VFS's dispatcher", sub("IPCCALL_DELIVER_SPLIT_OK", "endpoint=24 waiter_tid=10007",
+                                                      "endpoint=10 waiter_tid=10002")),
+        ("a lane delivering to a server that is not a RAMFS backend",
+         sub("IPCCALL_DELIVER_SPLIT_OK", "waiter_tid=10007", "waiter_tid=10005")),
+        ("ramfs B reached on ramfs A's endpoint (cross-backend substitution)",
+         sub("IPCCALL_DELIVER_SPLIT_OK", "endpoint=24 ", "endpoint=21 ")),
+        ("ramfs A reached on ramfs B's endpoint (cross-backend substitution)",
+         lambda x: [sub("IPCCALL_DELIVER_SPLIT_OK", "waiter_tid=10007", "waiter_tid=10006")(x),
+                    sub("REPLY_CAP_RANK_SEAM_BEGIN", "waiter_tid=10007", "waiter_tid=10006")(x)]),
+        ("an endpoint both backends receive on", lambda x: x.append(
+            "D2_RECV_WAITER_PUBLISH endpoint=24 tid=10006 asid=7 recv_cap=4295032832")),
+        ("an endpoint VFS's dispatcher also receives on", lambda x: x.append(
+            "D2_RECV_WAITER_PUBLISH endpoint=24 tid=10002 asid=6 recv_cap=4295032832")),
+        ("a duplicate delivery of one record", lambda x: x.extend(lane_dl[:2])),
+        ("two deliveries sharing one record", lambda x: x.extend([lane_dl[0], lane_dl[1], lane_dl[2], lane_dl[3]])),
+        ("a lane delivery whose NR 6 did not finalize", sub(DISPATCH + "nr=6", "finalized=1", "finalized=0")),
+        ("a lane delivery without its reply-cap execution", drop("REPLY_CAP_RANK_SEAM_BEGIN")),
+        ("a lane delivery's reply executed twice", lambda x: x.extend(lane_dl[2:])),
+        ("a lane delivery that did not succeed", sub("IPCCALL_DELIVER_SPLIT_OK", "result=ok", "result=fail")),
+        ("a client delivering to ramfs B", sub("IPCCALL_DELIVER_SPLIT_OK", "tid=10020 ", "tid=10009 ")),
+        ("VFS's dispatcher unknown", drop("msg=VFS_SRV_ENTRY")),
+    ):
+        expect(False, fd(lmut(fn)), why)
 
     g = mount_grader()
     syn = g.synthetic()

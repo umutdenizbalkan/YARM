@@ -1,0 +1,849 @@
+# VFS-RING1 recovery workload fixture: vfs-fd-witness (one NR 6 split delivery by VFS lane 0 to ramfs B on its own endpoint)
+# source: VFS-RING1 recovery qual-4 (6f9cbf96), wip/vfs-ring1r-evidence 090e395, vfs-ring1r/evidence/qual-4/W_fd_riscv64/boot.log.gz (strict SMP2 wide fd witness; the census's DELIVER failure at 6f9cbf96)
+# source sha256 (decompressed boot.log): 200e29a844658cb792de751a5888331795fe8f46364159eace2314851f4e636a
+# selection: vfs-ring1r/tools/extract_workload_fixture.py (evidence branch); every kept line is verbatim, CR removed.
+# omitted: nr=2 dispatch lines after the first 40: 768 nr=5 dispatch lines after the first 40: 25541 repeated D2_RECV_WAITER_PUBLISH (tid, endpoint) pairs: 26369
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=15 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=15 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=5 tid=2 asid=2 recv_cap=4295032836
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032836
+USER_LOG tid=1 msg=INIT_BIN_ENTRY_START
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=0 tid=3 asid=3 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032832
+USER_LOG tid=1 msg=INIT_BEFORE_RUN
+USER_LOG tid=1 msg=INIT_RUN_ENTER
+USER_LOG tid=1 msg=INIT_PM_CAPS send=4295032832 reply=4295032833
+USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_BEGIN
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=23 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=23 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032832
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10000
+USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_RETURN ok=1 child_tid=10000
+USER_LOG tid=1 msg=INIT_INITRAMFS_SPAWN_CAPS recv_cap=4295032836
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=6 tid=10000 asid=4 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=23 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=23 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=8 tid=10001 asid=5 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10001 captured=1 committed=0 a0=4295032832
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10001
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10001
+USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_CAPS recv_cap=4295032841
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+D2_RECV_WAITER_PUBLISH endpoint=1 tid=1 asid=1 recv_cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=23 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=23 result=ok
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032832
+USER_LOG tid=10002 msg=VFS_SRV_ENTRY
+D2_RECV_WAITER_PUBLISH endpoint=10 tid=10002 asid=6 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 1, 0, 0, 0]
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[12, 27, 0, 0, 0, 0, 0, 0, c, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10002
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10002
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_CAPS recv_cap=4295032844 initramfs_send=4295032836 devfs_send=4295032841
+USER_LOG tid=1 msg=INIT_VFS_ADMIN_CAP present=1 init_local=4295032845
+USER_LOG tid=1 msg=INIT_VFS_LANES_ARMED ok=1
+USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=2 tid=3 asid=3 recv_cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+D2_RECV_WAITER_PUBLISH endpoint=11 tid=10002 asid=6 recv_cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+SPAWN_FROM_MO_OK image_id=7 spawned_tid=10003
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=13 tid=10003 asid=7 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10003 captured=1 committed=0 a0=4295032832
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 1, 0, 0, 0]
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10003
+USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_RETURN ok=1 child_tid=10003
+USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+SPAWN_FROM_MO_OK image_id=8 spawned_tid=10004
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=15 tid=10004 asid=8 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10004 captured=1 committed=0 a0=4295032832
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[14, 27, 0, 0, 0, 0, 0, 0, e, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10004
+USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_RETURN ok=1 child_tid=10004
+USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_BEGIN
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+SPAWN_FROM_MO_OK image_id=9 spawned_tid=10005
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10005
+USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_RETURN ok=1 child_tid=10005
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SMOKE_BEGIN
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_CAP_TRANSFER cap=4295032848
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SEND_META opcode=1 flags=1 transferred_cap=4295032848 payload_len=32 backend_id=1 block_size=512
+USER_LOG tid=1 msg=INIT_BLKCACHE_REGISTER_BACKEND_SEND_NO_REPLY
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+USER_LOG tid=1 msg=INIT_BLOCK_ADMIN_CAPS blkcache=1 virtio_blk=1
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_BEGIN path=/initramfs/boot-marker
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_BEGIN
+D2_RECV_WAITER_PUBLISH endpoint=18 tid=10005 asid=9 recv_cap=4295032832
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+D2_RECV_WAITER_PUBLISH endpoint=16 tid=10004 asid=8 recv_cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=10004 captured=1 committed=0 a0=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=4295032835
+USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_RETURN ok=1 status=0
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_BEGIN path=/dev/null
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_BEGIN
+USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_RETURN ok=1 status=2305843009213694336
+USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_BEGIN path=/initramfs/boot-marker
+USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_CALL_RETURN ok=1 fd=3
+USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_BEGIN fd=3
+USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_CALL_RETURN ok=1 len=0
+USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_BEGIN fd=3
+USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_CALL_RETURN ok=1 status=0
+USER_LOG tid=1 msg=INIT_BLKCACHE_SMOKE_BEGIN
+USER_LOG tid=1 msg=INIT_BLKCACHE_GET_INFO_SMOKE_RETURN ok=1 status=0
+USER_LOG tid=1 msg=INIT_PM_RECV_DRAIN_BEGIN
+USER_LOG tid=1 msg=INIT_PM_RECV_DRAIN_DONE count=0
+USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+SPAWN_FROM_MO_OK image_id=11 spawned_tid=10006
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=21 tid=10006 asid=10 recv_cap=4295032832
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 4, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 4, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 12, 0, 4, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10006
+USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_OK child_tid=10006 send_cap=4295229458 prefix=/ram
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=4295229458 lane_ep=4295032852
+USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram lane_ep=4295032852 ok=1
+USER_LOG tid=1 msg=INIT_RAMFS_SESSIONS prefix=/ram admin_send=4295032851 staged=1 vfs_tgid=10002 trusted=1
+SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10007 entry=0x40ee08 stack=0x46a020 tls=0x49a030 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=10 cpu=1 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=10 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10007 reply_ep=4295032833 instance=0
+D2_RECV_WAITER_PUBLISH endpoint=11 tid=10007 asid=6 recv_cap=4295032833
+SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10008 entry=0x40ee08 stack=0x47a020 tls=0x49a130 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=10007 msg=VFS_LANE_START lane=1 tid=10008 reply_ep=4295032839 instance=3
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_RAMFS_OK prefix=/ram
+USER_LOG tid=1 msg=VC1C_BEGIN tid_a=10006
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+SPAWN_FROM_MO_OK image_id=11 spawned_tid=10009
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=24 tid=10009 asid=11 recv_cap=4295032832
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 15, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10009
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_SECOND_RAMFS tid_b=10009 init_local_backend=4295032853 mount_status=0 reason=reply
+D2_RECV_WAITER_PUBLISH endpoint=22 tid=10008 asid=6 recv_cap=4295032839
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_BACKENDS next_a=105 open_a=1 next_b=105 open_b=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_ALIGN next_a=105 next_b=105 open_a=1 open_b=1 steps=0
+USER_LOG tid=1 msg=VC1C_CHECK name=collision_aligned ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_COLLISION client_fd_a=3 client_fd_b=4 backend_handle_a=105 backend_handle_b=105
+USER_LOG tid=1 msg=VC1C_CHECK name=collision_distinct_fds ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_COLLISION_RESULT read_a=1 read_b=1 close_a=0 read_b_after=1 read_a_after_close=4 close_b=0
+USER_LOG tid=1 msg=VC1C_CHECK name=collision_bytes_a ok=1
+USER_LOG tid=1 msg=VC1C_CHECK name=collision_bytes_b ok=1
+USER_LOG tid=1 msg=VC1C_CHECK name=collision_close_one_keep_other ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CHECK name=collision_backends_released ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram//vc1c-file backend=0 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram/./vc1c-file backend=0 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram/b/../vc1c-file backend=0 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram/b/x/../../vc1c-file backend=0 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=//ram/b//vc1c-file/ backend=1 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram/b/./vc1c-file backend=1 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/initramfs/../ram/b/vc1c-file backend=1 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram/./b/x/../vc1c-file backend=1 statx=1152921504613138816 open=0 bytes=1
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/initramfs//etc/vfs-fixture backend=initramfs statx=0 open=0
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical_initramfs ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/initramfs/etc/./vfs-fixture backend=initramfs statx=0 open=0
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical_initramfs ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_CANON path=/ram/../initramfs/etc/vfs-fixture backend=initramfs statx=0 open=0
+USER_LOG tid=1 msg=VC1C_CHECK name=canonical_initramfs ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YIELD_SPLIT_COMMITTED cpu=0 tid=10009
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=0 result=queue_advance_committed outgoing=10009 captured=1 committed=1 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_BOUNDARY ram_bx=2 ram_b=0 rbx=3
+USER_LOG tid=1 msg=VC1C_CHECK name=boundary ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_FULL opened=16 refused_status=9 again_status=9 backend_open_before=1 after_fill=17 after_refusal=17 after_close=1 closed=16
+USER_LOG tid=1 msg=VC1C_CHECK name=full_no_fd ok=1
+USER_LOG tid=1 msg=VC1C_CHECK name=full_nothing_opened_at_backend ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_FAILREPLY status=5 backend_next_before=126 after=127 backend_open_before=1 after=1
+USER_LOG tid=1 msg=VC1C_CHECK name=failreply_rolled_back ok=1
+SPAWN_THREAD_SPLIT_OK parent_tid=1 tid=10010 entry=0x407f40 stack=0x46a330 tls=0x46a360 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+D2_RECV_WAITER_PUBLISH endpoint=1 tid=10010 asid=1 recv_cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+USER_LOG tid=10010 msg=VC1C_THREAD_OPENED fd=3 read_ok=1
+USER_LOG tid=10010 msg=VC1C_THREAD_EXIT
+EXIT_TASK_CLAIM_RETIRED tid=10010 asid=1 pid=1 code=0 token=1 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10010 asid=1 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10010 asid=1 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10010 cpu=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=1 result=queue_advance_committed outgoing=10010 captured=0 committed=0 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_THREAD tid=10010 fd=3 thread_read=1 main_read_after_exit=1 main_close=0
+USER_LOG tid=1 msg=VC1C_CHECK name=thread_shares_session ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_FORK_PARENT_HOLDS fds=3,4,5 read=1 open_b=1
+USER_LOG tid=1 msg=VC1C_FORK_CAPMAP parent_vfs=4295032844 rank_vfs=12 parent_reply=4295032833 rank_reply=1 g0=65537
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10011 parent_asid=1 child_asid=12 cpu=1 inherited_caps=23 wp_runs=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+USER_LOG tid=10011 msg=VC1C_CHILD_CAPS vfs=4295032844 reply=4295032833
+D2_RECV_WAITER_PUBLISH endpoint=1 tid=10011 asid=12 recv_cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=10011 msg=VC1C_CHILD fd1=3 fd2=4 read_own=1 read_parents_fd=4 parents_fd=5 open_b=3 open_b_before=1
+USER_LOG tid=10011 msg=VC1C_CHILD_EXIT closed=0
+EXIT_TASK_CLAIM_RETIRED tid=10011 asid=12 pid=10011 code=0 token=2 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10011 asid=12 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10011 asid=12 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10011 cpu=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=1 result=queue_advance_committed outgoing=10011 captured=0 committed=0 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_FORK_PARENT_WAKE child=10011 slept=1
+IPCCALL_DELIVER_SPLIT_OK tid=10007 endpoint=24 waiter_tid=10009 reply_cap=4295032843 record_index=2 record_generation=154 len=34 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 cpu=1 result=post_work_committed finalized=1
+REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10009 reply_index=2 reply_gen=154
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_FORK_PARENT child=10011 open_b_before=1 open_b_after_child_exit=1 parent_read_after=1 parent_closed=3
+USER_LOG tid=1 msg=VC1C_CHECK name=fork_session_own_files ok=1
+USER_LOG tid=1 msg=VC1C_CHECK name=fork_session_reclaimed_on_exit ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=VC1C_FINAL open_a=1 open_a_start=1 open_b=1 open_b_start=1
+USER_LOG tid=1 msg=VC1C_CHECK name=final_backend_counts ok=1
+USER_LOG tid=1 msg=VC1C_FD_WITNESS_SEAL result=ok fails=0 tid_a=10006 tid_b=10009
+USER_LOG tid=1 msg=INIT_FAT_SPAWN_SKIPPED reason=server_disabled
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_BEGIN
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=4295032833
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+SPAWN_FROM_MO_OK image_id=12 spawned_tid=10012
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 1a, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 1a, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[1c, 27, 0, 0, 0, 0, 0, 0, 1a, 0, 1, 0, 1, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10012
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_OK child_tid=10012 send_cap=4295032858
+D2_RECV_WAITER_PUBLISH endpoint=27 tid=10012 asid=13 recv_cap=4295032832
+YIELD_SPLIT_COMMITTED cpu=0 tid=10012
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=0 result=queue_advance_committed outgoing=10012 captured=1 committed=1 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+USER_LOG tid=1 msg=INIT_NO_RECV_CAP_EXPECTED_ONE_SHOT_IDLE
+USER_LOG tid=1 msg=INIT_IDLE_PARK_BEGIN
+USER_LOG tid=1 msg=INIT_IDLE_PARK_FUTEX_BEGIN
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=1

@@ -41004,3 +41004,70 @@ or witness change.
 
 qual-4's failed verdict stands. The repair is qualified only by a fresh run on the combined
 candidate.
+
+### VFS-RING1 recovery — the RISC-V fd census accepts a VFS lane's delivery to its RAMFS backend
+
+**Why.** qual-4's strict RISC-V fd witness failed only CORE. Every fd and correct-witness rule
+passed, but the fd census's DELIVER rule refused the boot's one split delivery:
+`IPCCALL_DELIVER_SPLIT_OK tid=10007 endpoint=24 waiter_tid=10009 ... record_index=2
+record_generation=154 result=ok`. Task 10007 is VFS's lane 0, created and started by VFS's
+dispatcher 10002. Task 10009 is ramfs B, blocked in its receive on the other CPU, and endpoint 24 is
+its own. The delivery was complete and exactly once: its NR 6 dispatch finalized, one reply-cap
+execution for record 2/154, finished ok. The rule owned only deliveries from the fd workload's
+tasks to VFS's dispatcher. Earlier passing riscv64 fd boots had no lane delivery at all (`nr6=0`),
+so this was a coverage gap, not a regression.
+
+**The repair.** A delivery now also counts on a second route, held to every existing delivery
+rule:
+- Its caller is a VFS lane the dispatcher itself started. The dispatcher creates the lane's thread
+  and logs `VFS_LANE_START lane=N tid=L` once the lane acknowledges
+  (`crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs`, `spawn_lane`). A lane
+  counts only with BOTH records by the dispatcher: exactly one `SPAWN_THREAD_SPLIT_OK
+  parent_tid=<dispatcher> tid=L ... result=ok` and exactly one VFS_LANE_START naming L. The thread
+  creation must precede the delivery.
+- Its receiver is one of the fd workload's two RAMFS backends: ramfs A (`VC1C_BEGIN tid_a`) or
+  ramfs B (`VC1C_SECOND_RAMFS tid_b`).
+- Its endpoint is that backend's own: the backend receives on it (`D2_RECV_WAITER_PUBLISH`), and
+  neither the other backend nor VFS's dispatcher does.
+- As before, the dispatch pairs in order and is finalized, no two deliveries share a record
+  incarnation, and the record's reply-cap execution ran exactly once and finished ok.
+
+A workload task's delivery is still owed to VFS's dispatcher only. A lane's delivery anywhere else,
+or a delivery by any other task, still fails.
+
+**Tests.**
+- The obligations' self-test passes a lane's delivery to ramfs B and to ramfs A, each on its own
+  endpoint, and a client's and a lane's delivery in one boot. It fails each of these:
+  - a lane missing its VFS_LANE_START or its thread creation;
+  - a lane created by another task, whose creation failed, or whose start was logged by another
+    task;
+  - a lane started twice, created twice, or created after its delivery;
+  - a lane delivering to VFS's dispatcher or to a server that is not a RAMFS backend;
+  - cross-backend substitution in both directions;
+  - an endpoint both backends receive on, or one VFS's dispatcher also receives on;
+  - a duplicate delivery, or two deliveries sharing one record;
+  - an unfinalized dispatch;
+  - a reply never executed or executed twice;
+  - a delivery that did not succeed;
+  - a client delivering to ramfs B;
+  - VFS's dispatcher unknown.
+- `tests/riscv_split_census.rs` runs the smoke's own census and registration obligation on a
+  verbatim extract of qual-4's saved fd boot (`scripts/fixtures/riscv-workload/fd-witness-deliver-lane.txt`,
+  provenance in its header). The census gives byte-identical output on the extract and on the full
+  boot, at this commit and at C4. Graded as the fd image it passes, with `nr6=1`.
+- The same fixture fails DELIVER for each of these:
+  - cross-backend substitution in both directions;
+  - the lane delivering to VFS's dispatcher or to another server;
+  - either lane-identity record removed, the thread created by another task, or the start logged
+    by another task;
+  - a workload client as the caller;
+  - a duplicate delivery;
+  - an unfinalized dispatch;
+  - the reply never executed or executed twice.
+- The existing client-to-dispatcher fixtures and controls are unchanged and still pass.
+
+**Scope.** Grading only: the obligations script and the census test. No kernel, initramfs, smoke
+or witness change.
+
+qual-4's failed W_fd verdict stands. The repair is qualified only by a fresh run on the combined
+candidate.
