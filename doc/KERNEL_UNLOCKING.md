@@ -41240,4 +41240,59 @@ fork with live registrations becomes a requirement.
 `nc-fork-ctrl-window` (each removes one refusal), forwarded as `vfs-fork-nc-*` in every server
 package; perf-smoke profiles `nc-fork-window`, `nc-fork-data-window`, `nc-fork-ctrl-window`
 (FORKWIN must fail). Hosted: nc-fork-window fails B, C, D, J, K; nc-fork-data-window fails F, H,
-J; nc-fork-ctrl-window fails G.
+J and `e2e_after_fork_the_queue_refuses_everything`; nc-fork-ctrl-window fails G.
+
+### VFS-FORK1 — qualification record (tested candidate `1349a3d`)
+
+This documentation-only commit records VFS-FORK1's targeted qualification. Every scheduled result
+is kept, failed runs included. Branch `wip/vfs-fork1`, from `65c0d18`.
+
+**Commits:**
+- `769f931`: the witness case (`LIFE_FORK_WINDOW`), its init check and the FORKWIN grading rule,
+  which reproduced the defect on the baseline runtime.
+- `3d990bd`: the runtime invalidation and the three controls.
+- `611d675`: the hosted tests A–K.
+- `2f4ded0`: documentation.
+- `0605e0c`: the console-quiet scope test admits the control profiles.
+- `1349a3d`: VFS-RING1's ring fork case takes its lease before the fork (Q2's disposition).
+
+**Runs** (`wip/vfs-fork1-evidence`, `vfs-fork1/`). Each run was predeclared before it started and
+uses the same runner (`scripts/vf1_q2.sh`). Every step was run fresh.
+
+| run | candidate | verdict |
+|---|---|---|
+| q2 | `0605e0c` | FAILED: VFS-RING1's `LIFE_FORK` leased its pre-fork window after the fork, which is now refused. It left its ring live, so FORK and SEAL failed on all three ports and in the live NC. |
+| q3 | `1349a3d` | FAILED: the nc-fork-data-window control's predeclared exact set omitted the hosted twin that `1349a3d` strengthened (40/41; every live step passed). |
+| q4 | `1349a3d` | **PASSED** (41/41) |
+
+q4's criteria are q2's word for word, with one amendment. The nc-fork-data-window hosted control
+must fail exactly {`e2e_after_fork_the_queue_refuses_everything`, `fork_f`, `fork_h`}. The added
+test asserts the very refusal that this control removes, so the amendment adds a required failure
+and relaxes nothing.
+
+**q4.**
+- **Phase A (hosted), every step fresh:**
+  - Root library 6860/0; integration 7310/0; kernel fork/COW tests 161/0.
+  - Fork tests A–I 9/9 (`ring_e2e::fork_`) and J–K 2/2 (`fork_epoch`). The rest of the
+    `yarm-user-rt`, `yarm-fs-servers` and `yarm-driver-servers` suites pass.
+  - Control plane: exactly the two inherited failures (`sup_l5b`, `sup_l6b`).
+  - Gates, fmt, the scope tests and both grader self-tests pass.
+  - The cross-target build is clean on x86_64, AArch64 and RISC-V (9 feature sets, 0 errors).
+  - Each of the six hosted controls fails exactly its predeclared set.
+- **Phase B (live, strict SMP2):**
+  - **Ring-quiet, all three ports:** `VFS_RING_GRADE result=ok failures=0 forkwin=1`. Each port's
+    lines are exactly as predeclared:
+    - `VR1_LIFE case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1`
+    - `VF1_FORKWIN ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=0`
+    - the child's `write=393216 read=393216`
+    - VFS-RING1's fork case at `st=0 parent_refused=1`.
+  - **Live control (`nc-fork-window`, AArch64):** detected, failing only FORKWIN and SEAL, with
+    the baseline signature (`w=0 file=1 r=0 dest=1 cw=0 cursor=2`).
+  - **sync-quiet smoke (x86_64):** passed.
+
+**Open.**
+- The guarantee lives in the userspace runtime; it is not enforced by the kernel. A raw NR 12
+  does not advance the fork epoch, and neither does a caller-chosen epoch passed to
+  `RegBuf::adopt`.
+- VF1-F2 (storage-transport regio clients) and VF1-F3 (a READ in flight at the fork) stay as
+  documented above. Both need the separate VM proposal.
