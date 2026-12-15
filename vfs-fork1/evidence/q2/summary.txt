@@ -101,3 +101,6 @@ HC2_fs_nc_fork_data_window rc=101 secs=6 free=26G
 preserve after: HC2_fs_nc_fork_data_window rc=101 pushed=1 head=be90e9d
 === HC2_rt_nc_fork_data_window [0605e0cce514 porcelain=1]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test fork_epoch --features nc-fork-data-window (start 13:04:41)
 HC2_rt_nc_fork_data_window rc=101 secs=1 free=26G
+preserve after: HC2_rt_nc_fork_data_window rc=101 pushed=1 head=777afe1
+=== HC3_fs_nc_fork_ctrl_window [0605e0cce514 porcelain=1]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-fs-servers --lib --no-fail-fast --features vfs-perf-witness,vfs-ring-witness,vfs-fork-nc-ctrl-window -- --test-threads=1 ring_e2e (start 13:04:44)
+HC3_fs_nc_fork_ctrl_window rc=101 secs=5 free=26G
