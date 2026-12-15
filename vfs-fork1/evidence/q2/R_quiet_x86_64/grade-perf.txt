@@ -1,0 +1,4 @@
+[fail] SEAL: VP1_SEAL result=fail fails=2
+[fail] SEAL: VR1_END fails=1
+[fail] FORK: fork: {'case': 'fork', 'st': '2', 'forked': '0', 'parent_refused': '0', 'destroyed': '0', 'head0': '0', 'close': '0', 'd_accepted': '0', 'd_refused_owner': '0', 'd_destroyed': '0'}
+VFS_RING_GRADE arch=x86_64 smp=2 features=vfs-perf-witness,vfs-ring-witness,console-quiet,timer-contract-witness result=fail failures=3 forkwin=1 quiet=1 races=9 runs=36
