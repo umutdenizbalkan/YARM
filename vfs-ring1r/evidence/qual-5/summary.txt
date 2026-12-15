@@ -17,3 +17,6 @@ H4_crate_user_rt rc=0 secs=1 free=17G
 preserve after: H4_crate_user_rt rc=0 pushed=1 head=7a2db8c
 === H4_user_rt_unwind [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --test startup_slots_guard_unwind (start 05:40:16)
 H4_user_rt_unwind rc=0 secs=0 free=17G
+preserve after: H4_user_rt_unwind rc=0 pushed=1 head=87dfd5e
+=== H5_lock_census [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --test kthread_plain_lock_scope (start 05:40:18)
+H5_lock_census rc=0 secs=0 free=17G
