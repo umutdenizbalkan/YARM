@@ -1,0 +1,3 @@
+142c1ea97e736306b1b7e7f6b68654827bc1d7ae0f9964fb1a534dcb78d39f23  /tmp/claude-0/s/237139476283/scratchpad/vr1r-evidence/qual-5/R1_quiet_riscv64/boot.log
+37be60dfd4e4af9577d7749012ad7e09f834b8cda292718bf05556879142ce23  build-riscv64/yarm-riscv64.bin
+0d38e867058a95bf26e2f1401fc6773090558ce43852f873e5b11056bf0d07da  build-riscv64/initramfs-core.cpio
