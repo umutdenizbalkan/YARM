@@ -970,11 +970,36 @@ if (( riscv_split_nr23 != riscv_split_nr23_ok )); then
   echo "[fail] RISC-V SpawnProcess split serviced a switching disposition (nr23=${riscv_split_nr23} ok=${riscv_split_nr23_ok})"
   failures=$((failures + 1))
 fi
+# RISCV-CENSUS2: the booted image's workload obligations (`RISCV_WORKLOAD`, derived from the artifact
+# binding; `core` when unset) are graded in ONE call, which ties every extra spawn, fork, exit,
+# delivery, park and reap to its own task (scripts/riscv64-workload-obligations.py `census`, on
+# scripts/riscv64_census.py). Its last line is the image's declaration for THIS census:
+#   RISCV_WORKLOAD_CENSUS workload=W nr29_extra=N nr29_refusals=R nrs=6,12,16,…|none
+# -- the NR 29 dispatches the workload adds to the core chain's five (refusals included), how many
+# of those are refusals, and the dispatch classes beyond the generic retired set this image owns.
+# Every count below stays this function's own (`rg -c`); the declaration only says which classes
+# may be counted and how many spawns are owed, and a class is counted only when the workload's
+# obligations passed (else this census fails). A workload with no declaration fails by name.
+rv_census_rc=0
+rv_census_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" census "$LOGFILE" \
+  --workload "${RISCV_WORKLOAD:-core}" \
+  --binding "$(grep -m1 '^ARTIFACT_BINDING ' <<<"${rv_binding_out:-}" || true)")" || rv_census_rc=$?
+printf '%s\n' "$rv_census_out"
+rv_census_decl=$(grep -m1 '^RISCV_WORKLOAD_CENSUS ' <<<"$rv_census_out" || true)
+rv_workload_nr29=0; rv_nr29_refusal_owed=0; rv_owned_nrs=none
+if [[ -z "$rv_census_decl" ]]; then
+  echo "[fail] RISCV-STRICT1: unknown workload '${RISCV_WORKLOAD:-core}' (no census declaration, rc=${rv_census_rc})"
+  failures=$((failures + 1))
+else
+  rv_workload_nr29=$(sed -n 's/.* nr29_extra=\([0-9]*\) .*/\1/p' <<<"$rv_census_decl")
+  rv_nr29_refusal_owed=$(sed -n 's/.* nr29_refusals=\([0-9]*\) .*/\1/p' <<<"$rv_census_decl")
+  rv_owned_nrs=$(sed -n 's/.* nrs=\([0-9,]*\|none\)$/\1/p' <<<"$rv_census_decl")
+  rv_workload_nr29=${rv_workload_nr29:-0}; rv_nr29_refusal_owed=${rv_nr29_refusal_owed:-0}
+  rv_owned_nrs=${rv_owned_nrs:-none}
+fi
 # VFS-LIFETIME1: the lifetime witness's one refused NR 29 (PM's image 14, the fixture, not an ELF)
-# is the only non-`ok` NR 29 any image owes; scripts/riscv64-workload-obligations.py `life` ties it
-# to that use. Every other image, and every other NR 29 of this one, is `result=ok` as before.
-rv_nr29_refusal_owed=0
-[[ "${RISCV_WORKLOAD:-core}" == "vfs-lifetime-witness" ]] && rv_nr29_refusal_owed=1
+# is the only non-`ok` NR 29 any image owes (its declaration's nr29_refusals=1); its obligations tie
+# it to that use. Every other image, and every other NR 29 of this one, is `result=ok` as before.
 if (( riscv_split_nr29 != riscv_split_nr29_ok + rv_nr29_refusal_owed )); then
   echo "[fail] RISC-V SpawnFromMemoryObject split serviced a switching disposition (nr29=${riscv_split_nr29} ok=${riscv_split_nr29_ok} refusal_owed=${rv_nr29_refusal_owed})"
   failures=$((failures + 1))
@@ -992,32 +1017,10 @@ fi
 # (Defaulted: this census also runs on its own, extracted, where no derivation preceded it; an
 # ordinary boot owes the full chain.)
 #
-# RISCV-STRICT1: and the census is the booted image's (`RISCV_WORKLOAD`, derived from the artifact
-# binding; `core` when unset). The fd witness's init spawns ONE more ramfs through NR 29, so it owes
-# six; which task that sixth spawn produced is checked below, with the witness's other extras.
-case "${RISCV_WORKLOAD:-core}" in
-  core|vfs-mount-witness) rv_workload_nr29=0 ;;
-  vfs-fd-witness) rv_workload_nr29=1 ;;
-  # VFS-LIFETIME1: four more launches and the one refused image-14 use.
-  vfs-lifetime-witness) rv_workload_nr29=5 ;;
-  # STORAGE-TRANSPORT1: the replacement block service (image 9) and blkcache (image 8).
-  storage-transport-witness) rv_workload_nr29=2 ;;
-  # VFS-PERF1: mount B and three benchmark clients (image 11). VFS-SESSION1: plus each client its
-  # witnesses start and let exit, as init names them (two per VS1_ABANDON round=exit, one per
-  # VS1_D_EXIT); the `perf` obligations tie each to its own image-11 spawn and NR 16 exit.
-  vfs-perf-witness)
-    rv_vs1_exit_rounds=$(rg -c "msg=VS1_ABANDON round=exit " "$LOGFILE" 2>/dev/null || echo 0)
-    rv_vs1_exit_tests=$(rg -c "msg=VS1_D_EXIT " "$LOGFILE" 2>/dev/null || echo 0)
-    # VFS-RING1: the queue-pair witness's owner-exit client (VR1_EXIT), one more image-11 spawn.
-    rv_vr1_exit_tests=$(rg -c "msg=VR1_EXIT " "$LOGFILE" 2>/dev/null || echo 0)
-    rv_workload_nr29=$((4 + 2 * ${rv_vs1_exit_rounds:-0} + ${rv_vs1_exit_tests:-0} + ${rv_vr1_exit_tests:-0}))
-    ;;
-  *)
-    echo "[fail] RISCV-STRICT1: unknown workload '${RISCV_WORKLOAD}'"
-    failures=$((failures + 1))
-    rv_workload_nr29=0
-    ;;
-esac
+# RISCV-STRICT1: and the census is the booted image's: the core chain's five plus the NR 29 dispatches
+# its workload declares (`nr29_extra` above: the fd witness's second ramfs, the lifetime witness's
+# four launches and one refusal, the storage witness's two replacements, the benchmark's mount B, three
+# clients and each exited client init names). Which task each one produced is its obligations'.
 if [[ "${riscv_service_chain_owed:-1}" == "0" ]]; then
   rv_nr23_owed=0; rv_nr29_owed=0
 else
@@ -1083,101 +1086,37 @@ if (( riscv_split_nr0 != riscv_yield_committed || riscv_split_nr0_unpaired != 0 
   failures=$((failures + 1))
 fi
 echo "[info] RISC-V NR 0 (Yield) split dispatches: ${riscv_split_nr0}, each paired with its committed yield"
-# RISCV-STRICT1: the fd witness's workload owes three dispatches no other image does -- its fork
-# (NR 12, `result=ok` in init's own frame) and the exits of its second thread and its fork child
-# (NR 16, each a committed queue advance that never captures the exiting frame). They join the sum
-# ONLY for that image, and only once scripts/riscv64-workload-obligations.py has tied each one to
-# its own task, syscall and disposition (and the sixth NR 29 to the second ramfs): a total that is
-# merely right still fails. In every other image an NR 12 or NR 16 is outside the retired set, as
-# before.
-# VFS-RING1 recovery: its ordinary NR 6 calls to VFS may also take the split deliver route when VFS's
-# dispatcher is blocked in its receive on the other CPU (`finalized=1`, one IPCCALL_DELIVER_SPLIT_OK
-# each; timing decides how many, zero included). They join the sum only for this image, and only
-# once the `fd` obligations have tied each to an fd-workload caller, VFS's dispatcher and one of its
-# endpoints, and its own successfully finalized reply-cap execution.
+# RISCV-STRICT1 / RISCV-CENSUS2: the dispatch classes an image's workload owns beyond the generic
+# retired set -- NR 6 (deliveries and parked sends), NR 12 (forks), NR 16 (exits), NR 31 (reaps) --
+# join the sum ONLY for an image that declares them, and only once the obligations above tied each
+# one to its own task, syscall and disposition: a total that is merely right still fails. In every
+# other image they stay outside the retired set, as before.
 riscv_split_nr12=0
 riscv_split_nr16=0
 riscv_split_nr6=0
 riscv_split_nr31=0
-if [[ "${RISCV_WORKLOAD:-core}" == "vfs-fd-witness" ]]; then
-  riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr12=${riscv_split_nr12:-0}
-  riscv_split_nr16=${riscv_split_nr16:-0}
-  riscv_split_nr6=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr6=${riscv_split_nr6:-0}
-  rv_fd_rc=0
-  rv_fd_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" fd "$LOGFILE")" || rv_fd_rc=$?
-  printf '%s\n' "$rv_fd_out"
-  if (( rv_fd_rc != 0 )); then
-    echo "[fail] RISC-V fd-witness workload is not reconciled: its extra spawn, fork, exits and deliveries are not each its own task's (nr29=${riscv_split_nr29} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16} nr6=${riscv_split_nr6})"
-    failures=$((failures + 1))
-  fi
+for rv_nr in ${rv_owned_nrs//,/ }; do
+  case "$rv_nr" in
+    none) ;;
+    6) riscv_split_nr6=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 " "$LOGFILE" 2>/dev/null || echo 0) ;;
+    12) riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0) ;;
+    16) riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0) ;;
+    31) riscv_split_nr31=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 " "$LOGFILE" 2>/dev/null || echo 0) ;;
+    *)
+      echo "[fail] RISCV-CENSUS2: workload ${RISCV_WORKLOAD:-core} declares dispatch class '${rv_nr}', which no census term counts"
+      failures=$((failures + 1))
+      ;;
+  esac
+done
+riscv_split_nr12=${riscv_split_nr12:-0}
+riscv_split_nr16=${riscv_split_nr16:-0}
+riscv_split_nr6=${riscv_split_nr6:-0}
+riscv_split_nr31=${riscv_split_nr31:-0}
+if [[ -n "$rv_census_decl" ]] && (( rv_census_rc != 0 )); then
+  echo "[fail] RISC-V ${RISCV_WORKLOAD:-core} workload is not reconciled: its spawns, forks, exits, deliveries, parks and reaps are not each its own task's (nr29=${riscv_split_nr29} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16} nr6=${riscv_split_nr6} nr31=${riscv_split_nr31})"
+  failures=$((failures + 1))
 fi
-# VFS-LIFETIME1: the lifetime witness's fork (NR 12) and its fork child's exit (NR 16), joined to
-# the sum only once the `life` obligations tie each to that child (and the refused NR 29 to PM's
-# image-14 use).
-if [[ "${RISCV_WORKLOAD:-core}" == "vfs-lifetime-witness" ]]; then
-  riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr12=${riscv_split_nr12:-0}
-  riscv_split_nr16=${riscv_split_nr16:-0}
-  rv_life_rc=0
-  rv_life_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" life "$LOGFILE")" || rv_life_rc=$?
-  printf '%s\n' "$rv_life_out"
-  if (( rv_life_rc != 0 )); then
-    echo "[fail] RISC-V lifetime-witness workload is not reconciled: its launches, refused spawn, fork and exit are not each its own task's (nr29=${riscv_split_nr29} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16})"
-    failures=$((failures + 1))
-  fi
-fi
-# STORAGE-TRANSPORT1: the owner child's fork (NR 12), its exit (NR 16) and PM's reap of it (NR 31),
-# and blkcache's one call parked on a full endpoint (NR 6, finding F18), joined to the sum only once
-# the `st1` obligations tie each to its own task and step (and the two extra NR 29 to the
-# replacements).
-if [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]]; then
-  riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr6=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr31=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr12=${riscv_split_nr12:-0}
-  riscv_split_nr16=${riscv_split_nr16:-0}
-  riscv_split_nr6=${riscv_split_nr6:-0}
-  riscv_split_nr31=${riscv_split_nr31:-0}
-  rv_st1_rc=0
-  rv_st1_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" st1 "$LOGFILE")" || rv_st1_rc=$?
-  printf '%s\n' "$rv_st1_out"
-  if (( rv_st1_rc != 0 )); then
-    echo "[fail] RISC-V storage-transport-witness workload is not reconciled: its replacements, fork and exit are not each its own task's (nr29=${riscv_split_nr29} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16})"
-    failures=$((failures + 1))
-  fi
-fi
-# VFS-PERF1: the benchmark clients' calls that take the NR 6 deliver route (`finalized=1`, a call
-# delivered to VFS blocked on another CPU), joined to the sum only once the `perf` obligations tie
-# each to its IPCCALL_DELIVER_SPLIT_OK (and the four extra NR 29 to mount B and the clients).
-# VFS-SESSION1: also VFS's parked send per full-queue repetition (`finalized=0`, NR 6 has no send
-# timeout: F18) and the exits (NR 16) of the clients its witnesses start and let exit, each tied
-# by the same obligations to the client init names.
-if [[ "${RISCV_WORKLOAD:-core}" == "vfs-perf-witness" ]]; then
-  riscv_split_nr6=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=6 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr6=${riscv_split_nr6:-0}
-  riscv_split_nr16=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr16=${riscv_split_nr16:-0}
-  # VFS-RING1: the queue-pair witness's one fork (NR 12), tied by the `perf` obligations to the
-  # client that logged it and the child it names (whose exit is one of the NR 16 above).
-  riscv_split_nr12=$(rg -c "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 " "$LOGFILE" 2>/dev/null || echo 0)
-  riscv_split_nr12=${riscv_split_nr12:-0}
-  rv_perf_rc=0
-  # VFS-RING1 recovery: the same verified binding also says whether this is the claimed-receiver
-  # witness image (`nr6-settle-witness`), whose second caller's thread owes one more NR 16.
-  rv_perf_out="$(python3 -I "${RV_SCRIPT_DIR:-scripts}/riscv64-workload-obligations.py" perf "$LOGFILE" \
-    --binding "$(grep -m1 '^ARTIFACT_BINDING ' <<<"${rv_binding_out:-}" || true)")" || rv_perf_rc=$?
-  printf '%s\n' "$rv_perf_out"
-  if (( rv_perf_rc != 0 )); then
-    echo "[fail] RISC-V vfs-perf-witness workload is not reconciled: its spawns, deliveries, parks and exits are not each its own (nr29=${riscv_split_nr29} nr6=${riscv_split_nr6} nr16=${riscv_split_nr16})"
-    failures=$((failures + 1))
-  fi
-fi
-echo "[info] RISCV-STRICT1: workload=${RISCV_WORKLOAD:-core} nr29_owed=${rv_nr29_owed} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16}$( [[ "${RISCV_WORKLOAD:-core}" == "storage-transport-witness" ]] && echo " nr6=${riscv_split_nr6} nr31=${riscv_split_nr31}")$( [[ "${RISCV_WORKLOAD:-core}" == "vfs-perf-witness" || "${RISCV_WORKLOAD:-core}" == "vfs-fd-witness" ]] && echo " nr6=${riscv_split_nr6}")"
+echo "[info] RISCV-STRICT1: workload=${RISCV_WORKLOAD:-core} nr29_owed=${rv_nr29_owed} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16}$( [[ ",${rv_owned_nrs}," == *,31,* ]] && echo " nr6=${riscv_split_nr6} nr31=${riscv_split_nr31}")$( [[ ",${rv_owned_nrs}," == *,6,* && ",${rv_owned_nrs}," != *,31,* ]] && echo " nr6=${riscv_split_nr6}")"
 if (( riscv_split_total != riscv_split_nr15 + riscv_split_nr10 + riscv_split_nr9 + riscv_split_nr20 + riscv_split_nr5 + riscv_split_nr2 + riscv_split_nr1 + riscv_split_nr23 + riscv_split_nr29 + riscv_split_nr0 + riscv_split_nr12 + riscv_split_nr16 + riscv_split_nr6 + riscv_split_nr31 )); then
   echo "[fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=${riscv_split_total} nr15=${riscv_split_nr15} nr10=${riscv_split_nr10} nr9=${riscv_split_nr9} nr20=${riscv_split_nr20} nr5=${riscv_split_nr5} nr2=${riscv_split_nr2} nr1=${riscv_split_nr1} nr23=${riscv_split_nr23} nr29=${riscv_split_nr29} nr0=${riscv_split_nr0} nr12=${riscv_split_nr12} nr16=${riscv_split_nr16} nr6=${riscv_split_nr6} nr31=${riscv_split_nr31} workload=${RISCV_WORKLOAD:-core})"
   failures=$((failures + 1))

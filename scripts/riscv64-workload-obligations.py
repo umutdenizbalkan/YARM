@@ -136,6 +136,19 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _lib():
+    spec = importlib.util.spec_from_file_location("riscv64_census", os.path.join(HERE, "riscv64_census.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+C = _lib()
+Evidence, Route, kv, one = C.Evidence, C.Route, C.kv, C.one
+DISPATCH = C.DISPATCH
+
 FD, MOUNT, LIFE = "vfs-fd-witness", "vfs-mount-witness", "vfs-lifetime-witness"
 ST1 = "storage-transport-witness"
 PERF = "vfs-perf-witness"
@@ -144,13 +157,29 @@ REFUSE = "nc-nr6-waiter-refuse"  # VFS-RING1 recovery: its refusal control (the 
 REFUSE_IMAGE = frozenset((PERF, SETTLE, REFUSE))
 WORKLOADS = (FD, MOUNT, LIFE, ST1, PERF)
 PERF_SPAWNS = 4                # VFS-PERF1: mount B and three clients, all image 11
-CORE_IMAGE_SPAWNS = 5          # the ordinary census: images 7, 8, 9, 11, 12
+CORE_IMAGE_SPAWNS = len(C.CORE_IMAGES)  # the ordinary census: images 7, 8, 9, 11, 12
 MOUNT_RULES = ("CORE", "IDENTITY", "BYTES")
-DISPATCH = "YARM_LOCK_SPLIT_DISPATCH arch=riscv64 "
+
+# RISCV-CENSUS2: the USER_LOG tags and raw substrings the declarations below read (the evidence pass
+# keeps nothing else).
+TAGS = frozenset((
+    "VC1C_BEGIN", "VC1C_SECOND_RAMFS", "VC1C_FD_WITNESS_SEAL", "VC1C_THREAD", "VC1C_THREAD_EXIT",
+    "VC1C_FORK_PARENT", "VC1C_CHILD_EXIT", "INIT_RAMFS_SPAWN_OK", "VFS_SRV_ENTRY", "VFS_LANE_START",
+    "VFS_MOUNT_LANE", "VL1_BEGIN", "VL1_WITNESS_DONE", "VL1_FORK_PARENT_WAKE", "VL1_CHILD_EXIT", "VL1_CYCLE",
+    "ST1_BEGIN", "ST1_WITNESS_DONE", "ST1_OWNER_EXIT", "ST1_CHILD_EXIT", "ST1_BACKEND_REPLACE",
+    "ST1_CACHE_REPLACE", "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN", "PM_ST1_REAP_EXITED_CHILD", "VP1_BEGIN",
+    "VP1_SEAL", "VP1_MOUNT_B", "VP1_CLIENT", "VS1_ABANDON", "VS1_D_EXIT", "VR1_EXIT", "VR1_FORK_PARENT",
+    "VS1_FULL_D", "VR1_SETTLE_PAIR_SECOND"))
+SUBSTRINGS = ("VL1_GRANT_USE ", "msg=VL1_PM_SPAWN_REFUSED_EXPECTED ", "msg=ST1_QUEUE_BEGIN ", "msg=ST1_QUEUE ")
 
 
-def kv(text):
-    return dict(re.findall(r"(\w+)=(\S+)", text))
+def evidence(src):
+    """An Evidence from a log path, or from a list of complete lines (the self-test's boots)."""
+    if isinstance(src, Evidence):
+        return src
+    if isinstance(src, str):
+        return Evidence.from_path(src, tags=TAGS, substrings=SUBSTRINGS)
+    return Evidence.from_lines(src, tags=TAGS, substrings=SUBSTRINGS)
 
 
 def feats(v):
@@ -176,47 +205,63 @@ def profile(binding):
 
 
 def load(path):
+    """The mount grader's input: the complete, non-empty lines (a cut final record dropped)."""
     with open(path, "r", errors="replace") as fh:
         text = fh.read()
-    # Count complete records only (a boot ended by its timeout can cut the last one).
     lines = text.replace("\r", "\n").split("\n")
     if text and not text.endswith(("\n", "\r")):
         lines = lines[:-1]
     return [x for x in lines if x]
 
 
-def user(lines, tag):
-    """[(tid, fields)] for `USER_LOG tid=T msg=TAG …` lines."""
-    out = []
-    for x in lines:
-        m = re.search(r"USER_LOG tid=(\d+) msg=" + tag + r"(?: (.*))?$", x)
-        if m:
-            out.append((m.group(1), kv(m.group(2) or "")))
-    return out
+# ---------------------------------------------------------------------------------------------
+# Shared topology: VFS's dispatcher, its proven lanes and the routes a VFS workload's calls take.
+
+def vfs_topology(ev, fails, needed):
+    """(dispatcher tid, {lane tid: creation index}). The dispatcher is the one VFS_SRV_ENTRY task;
+    when `needed` (the boot has NR 6 route records) and it is not unique, DELIVER fails."""
+    vfs = [t for t, _ in ev.users("VFS_SRV_ENTRY")]
+    if len(vfs) != 1:
+        if needed:
+            fails.append(f"DELIVER: {len(vfs)} VFS_SRV_ENTRY records, so VFS's dispatcher is not known")
+        return None, {}
+    return vfs[0], C.vfs_lanes(ev, vfs[0])
 
 
-def kernel(lines, prefix):
-    return [kv(x[x.index(prefix):]) for x in lines if prefix in x and "USER_LOG" not in x]
+def vfs_routes(vfs_tid, lanes, clients, backends):
+    """The two routes of a VFS workload.
+    * client→VFS: a workload client's call to VFS's dispatcher, on an endpoint the dispatcher
+      receives on.
+    * VFS→backend: VFS forwarding a request to a mounted RAMFS backend, on that backend's own
+      endpoint. The caller is the dispatcher (`service.rs` `call_backend`) or one of its proven lanes
+      (`lanes.rs`), and a lane's creation precedes its call."""
+    if vfs_tid is None:
+        return []
+    return [Route("client->VFS", clients, {vfs_tid}),
+            Route("VFS->backend", set(lanes) | {vfs_tid}, backends, own=True, created=lanes)]
 
 
-def one(seq, what, fails):
-    if len(seq) != 1:
-        fails.append(f"{what}: {len(seq)} records, expected exactly 1")
-        return None
-    return seq[0]
+# ---------------------------------------------------------------------------------------------
+# Workload declarations. Each one names its tasks from its own evidence (init's markers, never a
+# constant TID), declares what they owe, and lets the generic verifiers check it. The result is
+# (fails, facts, owned), where `owned` is what the shell's retired-set sum may count for this image:
+# {nr: …} classes and the NR 29 extras.
+
+FD_OWNED = {"nrs": (6, 12, 16), "nr29_extra": 1, "nr29_refusals": 0}
 
 
-def fd(lines):
+def fd(src):
+    ev = evidence(src)
     fails, facts = [], {}
-    begin = one(user(lines, "VC1C_BEGIN"), "VC1C_BEGIN", fails)
-    second = one(user(lines, "VC1C_SECOND_RAMFS"), "VC1C_SECOND_RAMFS", fails)
-    seal = one(user(lines, "VC1C_FD_WITNESS_SEAL"), "VC1C_FD_WITNESS_SEAL", fails)
-    thread = one(user(lines, "VC1C_THREAD"), "VC1C_THREAD", fails)
-    tex = one(user(lines, "VC1C_THREAD_EXIT"), "VC1C_THREAD_EXIT", fails)
-    parent = one(user(lines, "VC1C_FORK_PARENT"), "VC1C_FORK_PARENT", fails)
-    cex = one(user(lines, "VC1C_CHILD_EXIT"), "VC1C_CHILD_EXIT", fails)
+    begin = one(ev.users("VC1C_BEGIN"), "VC1C_BEGIN", fails)
+    second = one(ev.users("VC1C_SECOND_RAMFS"), "VC1C_SECOND_RAMFS", fails)
+    seal = one(ev.users("VC1C_FD_WITNESS_SEAL"), "VC1C_FD_WITNESS_SEAL", fails)
+    thread = one(ev.users("VC1C_THREAD"), "VC1C_THREAD", fails)
+    tex = one(ev.users("VC1C_THREAD_EXIT"), "VC1C_THREAD_EXIT", fails)
+    parent = one(ev.users("VC1C_FORK_PARENT"), "VC1C_FORK_PARENT", fails)
+    cex = one(ev.users("VC1C_CHILD_EXIT"), "VC1C_CHILD_EXIT", fails)
     if None in (begin, second, seal, thread, tex, parent, cex):
-        return [f"WITNESS: {x}" for x in fails], facts
+        return [f"WITNESS: {x}" for x in fails], facts, FD_OWNED
     init = begin[0]
     tid_a, tid_b = begin[1].get("tid_a"), second[1].get("tid_b")
     t, c = thread[1].get("tid"), parent[1].get("child")
@@ -235,246 +280,24 @@ def fd(lines):
         fails.append(f"WITNESS: VC1C_CHILD_EXIT logged by tid {cex[0]}, not the fork child {c}")
     if len({init, tid_a, tid_b, t, c}) != 5:
         fails.append(f"WITNESS: the witness tasks are not distinct ({init}, {tid_a}, {tid_b}, {t}, {c})")
-
-    # SPAWN
-    oks = kernel(lines, "SPAWN_FROM_MO_OK ")
-    ram = sorted(o.get("spawned_tid") for o in oks if o.get("image_id") == "11")
-    if len(oks) != CORE_IMAGE_SPAWNS + 1:
-        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected {CORE_IMAGE_SPAWNS + 1} "
-                     f"(the core image's {CORE_IMAGE_SPAWNS} and the second ramfs)")
+    # SPAWN: the core chain (its image 11 is the ordinary ramfs A) and the second ramfs B.
+    n29 = C.spawns(ev, [(tid_b, "11", "the second ramfs")], fails, dispatches=False)
+    ram = sorted(o.get("spawned_tid") for o in ev.records("SPAWN_FROM_MO_OK ") if o.get("image_id") == "11")
     if ram != sorted([tid_a, tid_b]):
         fails.append(f"SPAWN: image-11 spawns {ram} are not the ordinary ramfs {tid_a} and the second ramfs {tid_b}")
-    init_ram = [f.get("child_tid") for _, f in user(lines, "INIT_RAMFS_SPAWN_OK")]
+    init_ram = [f.get("child_tid") for _, f in ev.users("INIT_RAMFS_SPAWN_OK")]
     if init_ram != [tid_a]:
         fails.append(f"SPAWN: INIT_RAMFS_SPAWN_OK {init_ram} is not the ordinary ramfs {tid_a}")
-
-    # FORK
-    d12 = [x for x in lines if x.startswith(DISPATCH + "nr=12 ")]
-    if len(d12) != 1 or not re.fullmatch(DISPATCH + r"nr=12 cpu=\d+ result=ok", d12[0].strip() if d12 else ""):
-        fails.append(f"FORK: NR 12 dispatches {d12}, expected exactly one `result=ok`")
-    fin = [x for x in lines if x.strip() == "RISCV_SPLIT_FINALIZE_OK nr=12 result=ok"]
-    if len(fin) != 1:
-        fails.append(f"FORK: {len(fin)} NR 12 finalizations, expected 1")
-    txn = kernel(lines, "FORK_TXN_COMMITTED ")
-    if [(x.get("parent_tid"), x.get("child_tid")) for x in txn] != [(init, c)]:
-        fails.append(f"FORK: committed forks {[(x.get('parent_tid'), x.get('child_tid')) for x in txn]}, "
-                     f"expected exactly init {init} forking the witness child {c}")
-
-    # EXIT
-    d16 = [x for x in lines if x.startswith(DISPATCH + "nr=16 ")]
-    outs = []
-    for x in d16:
-        m = re.fullmatch(DISPATCH + r"nr=16 cpu=(\d+) result=queue_advance_committed outgoing=(\d+) "
-                         r"captured=0 committed=0 a0=\d+", x.strip())
-        if not m:
-            fails.append(f"EXIT: NR 16 dispatch with another disposition: {x.strip()}")
-            continue
-        outs.append((m.group(2), m.group(1)))
-    if len(d16) != 2 or sorted(o for o, _ in outs) != sorted([t, c]):
-        fails.append(f"EXIT: NR 16 dispatches for {[o for o, _ in outs]} ({len(d16)} lines), expected "
-                     f"exactly the thread {t} and the fork child {c}")
-    for tid, cpu in outs:
-        if tid not in (t, c):
-            continue
-        sd = [x for x in kernel(lines, "EXIT_TASK_SYSCALL_DISPATCHED ") if x.get("tid") == tid]
-        lt = [x for x in kernel(lines, "EXIT_TASK_LIFECYCLE_TRANSITION ") if x.get("tid") == tid]
-        cr = [x for x in kernel(lines, "EXIT_TASK_CLAIM_RETIRED ") if x.get("tid") == tid]
-        df = [x for x in kernel(lines, "QUEUE_ADVANCING_DISPATCH_DEFERRED ")
-              if x.get("tid") == tid and x.get("reason") == "exit_current_task_switch_required"]
-        if len(sd) != 1 or (sd[0].get("nr"), sd[0].get("result")) != ("16", "ok"):
-            fails.append(f"EXIT: tid {tid}: {len(sd)} EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok")
-        if len(lt) != 1 or (lt[0].get("syscall_returns"), lt[0].get("result")) != ("0", "ok"):
-            fails.append(f"EXIT: tid {tid}: lifecycle transition {lt}")
-        if len(cr) != 1 or cr[0].get("code") != "0":
-            fails.append(f"EXIT: tid {tid}: exit claim {cr}, expected one with code=0")
-        if len(df) != 1 or df[0].get("cpu") != cpu:
-            fails.append(f"EXIT: tid {tid}: the exit switch was deferred on {[x.get('cpu') for x in df]}, "
-                         f"not once on the dispatch's CPU {cpu}")
-    n6 = fd_deliveries(lines, {init, t, c}, fails, (tid_a, tid_b))
-    facts.update(nr12=len(d12), nr16=len(d16), nr29_ok=len(oks), nr6=n6)
-    return fails, facts
-
-
-def vfs_lanes(lines, vfs_tid):
-    """VFS-RING1 recovery (twentieth and twenty-first commits): {lane tid: index of its thread
-    creation} for each VFS lane started on VFS's own production path
-    (crates/yarm-control-plane-servers/src/control_plane/vfs/lanes.rs `spawn_lane`: the starter
-    creates the thread, then logs `VFS_LANE_START lane=N tid=L ...` once the lane acknowledges).
-    - Lane 0 is started by the dispatcher: exactly one `SPAWN_THREAD_SPLIT_OK parent_tid=<dispatcher>
-      tid=L ... result=ok` and exactly one VFS_LANE_START lane=0 naming L, both the dispatcher's,
-      and only one such lane.
-    - Lane N >= 1 is started by lane 0 while it commits a mount (`start_lane_for`, from
-      `commit_mount` on lane 0): exactly one SPAWN_THREAD_SPLIT_OK parent_tid=<lane 0> tid=L
-      result=ok, exactly one VFS_LANE_START lane=N naming L and exactly one
-      `VFS_MOUNT_LANE ... lane=N`, all three lane 0's, each N once.
-    A thread with any other creation or start record is no lane."""
-    spawns, starts = {}, {}
-    for i, x in enumerate(lines):
-        if x.startswith("SPAWN_THREAD_SPLIT_OK "):
-            f = kv(x)
-            spawns.setdefault(f.get("tid"), []).append((f.get("parent_tid"), f.get("result"), i))
-    for t, f in user(lines, "VFS_LANE_START"):
-        starts.setdefault(f.get("tid"), []).append((t, f.get("lane")))
-
-    def started_by(tid, parent, lane_ok):
-        sp, st = spawns.get(tid, []), starts.get(tid, [])
-        if len(sp) != 1 or len(st) != 1 or sp[0][:2] != (parent, "ok") or st[0][0] != parent:
-            return None
-        return sp[0][2] if lane_ok(st[0][1]) and tid not in (vfs_tid, parent) else None
-    zero = {t: i for t in spawns if (i := started_by(t, vfs_tid, lambda n: n == "0")) is not None}
-    if len(zero) != 1:
-        return {}
-    lane0 = next(iter(zero))
-    mounted = [f.get("lane") for t, f in user(lines, "VFS_MOUNT_LANE") if t == lane0]
-    more = {}
-    for t in spawns:
-        i = started_by(t, lane0, lambda n: (n or "").isdigit() and n != "0" and not n.startswith("0")
-                       and mounted.count(n) == 1)
-        if i is not None:
-            more.setdefault(starts[t][0][1], []).append((t, i))
-    return {**zero, **{v[0][0]: v[0][1] for v in more.values() if len(v) == 1}}
-
-
-def fd_deliveries(lines, callers, fails, backends=()):
-    """VFS-RING1 recovery — the fd workload's NR 6 deliveries to VFS, each tied to its own call.
-
-    An ordinary NR 6 by the fd witness (init, its second thread or its fork child) reaches VFS's
-    dispatcher blocked in its receive on the other CPU whenever timing puts the caller there: the
-    kernel delivers it through the split deliver route, which prints one `IPCCALL_DELIVER_SPLIT_OK`
-    and one `nr=6 … result=post_work_committed finalized=1` dispatch. Zero or more of them are
-    owed, and each counts only when it is exactly that: the dispatch pairs, in order, with one
-    delivery record whose caller is one of `callers`, whose receiver is VFS's dispatcher
-    (`VFS_SRV_ENTRY`'s tid) and whose endpoint is one that dispatcher receives on; that record's
-    reply-cap executor ran exactly once for the delivery's own record incarnation
-    (`REPLY_CAP_RANK_SEAM_BEGIN waiter_tid reply_index reply_gen`), and every reply-cap executor in
-    the boot finished `result=ok`. Returns the count; any other NR 6 line fails.
-
-    VFS-RING1 recovery (twentieth and twenty-first commits): VFS forwards a client's request on one
-    of its lanes to the RAMFS backend that owns the path, and that call takes the same split deliver
-    route when the
-    backend is blocked in its receive on the other CPU (qual-4's W_fd: lane 0 to ramfs B). Such a
-    delivery counts only when its caller is a VFS lane started on VFS's own path (`vfs_lanes`: lane
-    0 by the dispatcher, a later lane by lane 0 during a mount commit, the creation before the
-    delivery), its receiver is one of the fd workload's two RAMFS `backends`, and its endpoint is
-    one that backend receives on and no other backend or VFS's dispatcher does (its own). It is then
-    held to every rule above: finalized dispatch in order, a distinct record incarnation, and
-    exactly one reply-cap execution for it. A client's delivery is still owed to VFS's dispatcher
-    only."""
-    d6 = [(i, x.strip()) for i, x in enumerate(lines) if x.startswith(DISPATCH + "nr=6 ")]
-    delivers = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
-    if not d6 and not delivers:
-        return 0
-    vfs = [t for t, _ in user(lines, "VFS_SRV_ENTRY")]
-    vfs_tid = vfs[0] if len(vfs) == 1 else None
-    if vfs_tid is None:
-        fails.append(f"DELIVER: {len(vfs)} VFS_SRV_ENTRY records, so VFS's dispatcher is not known")
-        return len(d6)
-    vfs_eps = {kv(x).get("endpoint") for x in lines
-               if x.startswith("D2_RECV_WAITER_PUBLISH ") and kv(x).get("tid") == vfs_tid}
-    lanes = vfs_lanes(lines, vfs_tid)
-    eps_of = {b: {kv(x).get("endpoint") for x in lines
-                  if x.startswith("D2_RECV_WAITER_PUBLISH ") and kv(x).get("tid") == b} for b in backends}
-    seams = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("REPLY_CAP_RANK_SEAM_BEGIN ")]
-    done_ok = sum(1 for x in lines if x.strip() == "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok")
-    failed = [x.strip() for x in lines if x.startswith("DISPATCH_POST_WORK_FAIL kind=blocked_waiter_reply_cap")]
-    for _, x in d6:
-        if not re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x):
-            fails.append(f"DELIVER: an NR 6 dispatch that is not a finalized delivery: {x}")
-    if len(d6) != len(delivers):
-        fails.append(f"DELIVER: {len(d6)} NR 6 dispatches for {len(delivers)} IPCCALL_DELIVER_SPLIT_OK, "
-                     f"expected exactly one per delivery")
-    records = []
-    for k, (di, d) in enumerate(delivers):
-        who = f"delivery {k} ({d.get('tid')} -> {d.get('waiter_tid')} on {d.get('endpoint')})"
-        if d.get("result") != "ok":
-            fails.append(f"DELIVER: {who} is not result=ok")
-        if d.get("tid") in lanes:
-            # A VFS lane forwarding to a RAMFS backend, on that backend's own endpoint.
-            w, ep = d.get("waiter_tid"), d.get("endpoint")
-            if w not in eps_of:
-                fails.append(f"DELIVER: {who}: the receiver is not one of the fd workload's RAMFS backends "
-                             f"{sorted(eps_of)}")
-            else:
-                others = vfs_eps.union(*[e for b, e in eps_of.items() if b != w])
-                if ep not in eps_of[w]:
-                    fails.append(f"DELIVER: {who}: the endpoint is not one its RAMFS backend {w} receives on "
-                                 f"{sorted(eps_of[w])}")
-                elif ep in others:
-                    fails.append(f"DELIVER: {who}: endpoint {ep} is also received on by another server, "
-                                 f"so it is not the backend's own")
-            if not lanes[d.get("tid")] < di:
-                fails.append(f"DELIVER: {who}: the lane's thread creation does not precede its delivery")
-        else:
-            if d.get("tid") not in callers:
-                fails.append(f"DELIVER: {who}: the caller is not the fd workload's {sorted(callers)}")
-            if d.get("waiter_tid") != vfs_tid:
-                fails.append(f"DELIVER: {who}: the receiver is not VFS's dispatcher {vfs_tid}")
-            if d.get("endpoint") not in vfs_eps:
-                fails.append(f"DELIVER: {who}: the endpoint is not one VFS's dispatcher receives on {sorted(vfs_eps)}")
-        if k < len(d6) and not di < d6[k][0]:
-            fails.append(f"DELIVER: {who} does not precede its NR 6 dispatch")
-        rec = (d.get("waiter_tid"), d.get("record_index"), d.get("record_generation"))
-        records.append(rec)
-        ran = [s for si, s in seams if si > di
-               and (s.get("waiter_tid"), s.get("reply_index"), s.get("reply_gen")) == rec]
-        if len(ran) != 1:
-            fails.append(f"DELIVER: {who}: {len(ran)} reply-cap executions for its record "
-                         f"{rec[1]}/{rec[2]}, expected exactly 1")
-    if len(set(records)) != len(records):
-        fails.append(f"DELIVER: delivery records {records} are not distinct: one call matched twice")
-    if failed or done_ok != len(seams):
-        fails.append(f"DELIVER: {len(seams)} reply-cap executions, {done_ok} finished ok, failures {failed}")
-    return len(d6)
-
-
-def fork_exit(lines, init, c, fails):
-    """The one fork child C of init: its NR 12 and its NR 16, each with their own records."""
-    d12 = [x for x in lines if x.startswith(DISPATCH + "nr=12 ")]
-    if len(d12) != 1 or not re.fullmatch(DISPATCH + r"nr=12 cpu=\d+ result=ok", d12[0].strip() if d12 else ""):
-        fails.append(f"FORK: NR 12 dispatches {d12}, expected exactly one `result=ok`")
-    fin = [x for x in lines if x.strip() == "RISCV_SPLIT_FINALIZE_OK nr=12 result=ok"]
-    if len(fin) != 1:
-        fails.append(f"FORK: {len(fin)} NR 12 finalizations, expected 1")
-    txn = kernel(lines, "FORK_TXN_COMMITTED ")
-    if [(x.get("parent_tid"), x.get("child_tid")) for x in txn] != [(init, c)]:
-        fails.append(f"FORK: committed forks {[(x.get('parent_tid'), x.get('child_tid')) for x in txn]}, "
-                     f"expected exactly init {init} forking the witness child {c}")
-    d16 = [x for x in lines if x.startswith(DISPATCH + "nr=16 ")]
-    outs = []
-    for x in d16:
-        m = re.fullmatch(DISPATCH + r"nr=16 cpu=(\d+) result=queue_advance_committed outgoing=(\d+) "
-                         r"captured=0 committed=0 a0=\d+", x.strip())
-        if not m:
-            fails.append(f"EXIT: NR 16 dispatch with another disposition: {x.strip()}")
-            continue
-        outs.append((m.group(2), m.group(1)))
-    if len(d16) != 1 or [o for o, _ in outs] != [c]:
-        fails.append(f"EXIT: NR 16 dispatches for {[o for o, _ in outs]} ({len(d16)} lines), expected "
-                     f"exactly the fork child {c}")
-    for tid, cpu in outs:
-        if tid == c:
-            exit_records(lines, tid, cpu, fails)
-    return len(d12), len(d16)
-
-
-def exit_records(lines, tid, cpu, fails, rule="EXIT"):
-    """The kernel's own records of task `tid`'s one NR 16, dispatched on `cpu`: exactly one
-    EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok, one lifecycle transition syscall_returns=0
-    result=ok, one exit claim with code=0, and one exit switch deferred on the dispatch's CPU."""
-    sd = [x for x in kernel(lines, "EXIT_TASK_SYSCALL_DISPATCHED ") if x.get("tid") == tid]
-    lt = [x for x in kernel(lines, "EXIT_TASK_LIFECYCLE_TRANSITION ") if x.get("tid") == tid]
-    cr = [x for x in kernel(lines, "EXIT_TASK_CLAIM_RETIRED ") if x.get("tid") == tid]
-    df = [x for x in kernel(lines, "QUEUE_ADVANCING_DISPATCH_DEFERRED ")
-          if x.get("tid") == tid and x.get("reason") == "exit_current_task_switch_required"]
-    if len(sd) != 1 or (sd[0].get("nr"), sd[0].get("result")) != ("16", "ok"):
-        fails.append(f"{rule}: tid {tid}: {len(sd)} EXIT_TASK_SYSCALL_DISPATCHED nr=16 result=ok")
-    if len(lt) != 1 or (lt[0].get("syscall_returns"), lt[0].get("result")) != ("0", "ok"):
-        fails.append(f"{rule}: tid {tid}: lifecycle transition {lt}")
-    if len(cr) != 1 or cr[0].get("code") != "0":
-        fails.append(f"{rule}: tid {tid}: exit claim {cr}, expected one with code=0")
-    if len(df) != 1 or df[0].get("cpu") != cpu:
-        fails.append(f"{rule}: tid {tid}: the exit switch was deferred on {[x.get('cpu') for x in df]}, "
-                     f"not once on the dispatch's CPU {cpu}")
+    n12 = C.forks(ev, [(init, c)], fails)
+    n16 = C.exits(ev, [t, c], fails)
+    # DELIVER: zero or more NR 6 deliveries (timing decides), each along a declared route; no park.
+    vfs_tid, lanes = vfs_topology(ev, fails, bool(ev.d("6") or ev.records("IPCCALL_DELIVER_SPLIT_OK ")))
+    routes = vfs_routes(vfs_tid, lanes, {init, t, c}, {tid_a, tid_b})
+    C.nr6_dispositions(ev, fails, parks_allowed=False)
+    n6 = C.deliveries(ev, routes, fails)
+    C.parks(ev, set(), set(), fails, rule="DELIVER")
+    facts.update(nr12=n12, nr16=n16, nr29_ok=n29, nr6=n6)
+    return fails, facts, FD_OWNED
 
 
 LIFE_LAUNCHES = 4          # success_1..3 and after: image 11 each
@@ -482,119 +305,103 @@ LIFE_FAILED = 5            # the failed handoffs: PM refuses image 14 once each
 NR29_REFUSED = "2"         # InvalidArgs: the fixture is not an ELF
 
 
-def life(lines):
+def life(src):
+    ev = evidence(src)
     fails, facts = [], {}
-    begin = one(user(lines, "VL1_BEGIN"), "VL1_BEGIN", fails)
-    done = one(user(lines, "VL1_WITNESS_DONE"), "VL1_WITNESS_DONE", fails)
-    wake = one(user(lines, "VL1_FORK_PARENT_WAKE"), "VL1_FORK_PARENT_WAKE", fails)
-    cex = one(user(lines, "VL1_CHILD_EXIT"), "VL1_CHILD_EXIT", fails)
+    begin = one(ev.users("VL1_BEGIN"), "VL1_BEGIN", fails)
+    done = one(ev.users("VL1_WITNESS_DONE"), "VL1_WITNESS_DONE", fails)
+    wake = one(ev.users("VL1_FORK_PARENT_WAKE"), "VL1_FORK_PARENT_WAKE", fails)
+    cex = one(ev.users("VL1_CHILD_EXIT"), "VL1_CHILD_EXIT", fails)
+    owned = {"nrs": (12, 16), "nr29_extra": LIFE_LAUNCHES + 1, "nr29_refusals": 1}
     if None in (begin, done, wake, cex):
-        return [f"WITNESS: {x}" for x in fails], facts
+        return [f"WITNESS: {x}" for x in fails], facts, owned
     init, c = begin[0], wake[1].get("child")
     facts.update(init=init, fork_child=c)
     if done[0] != init or done[1].get("driver_ok") != "1":
         fails.append(f"WITNESS: VL1_WITNESS_DONE {done} is not init's driver_ok=1")
     if wake[0] != init or cex[0] != c:
         fails.append(f"WITNESS: the fork parent {wake[0]} / child exit {cex[0]} are not init {init} / child {c}")
-    # SPAWN
-    oks = kernel(lines, "SPAWN_FROM_MO_OK ")
-    cycles = [f for t, f in user(lines, "VL1_CYCLE") if t == init and f.get("spawned") == "1"]
-    launched = sorted(f.get("tid") for f in cycles)
-    witness_ok = sorted(o.get("spawned_tid") for o in oks
-                        if o.get("image_id") == "11" and o.get("spawned_tid") in launched)
-    if len(oks) != CORE_IMAGE_SPAWNS + LIFE_LAUNCHES:
-        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected "
-                     f"{CORE_IMAGE_SPAWNS + LIFE_LAUNCHES} (the core image's {CORE_IMAGE_SPAWNS} and the witness's "
-                     f"{LIFE_LAUNCHES} launches)")
-    if len(launched) != LIFE_LAUNCHES or witness_ok != launched:
-        fails.append(f"SPAWN: the witness's launches {launched} are not each an image-11 NR 29 spawn ({witness_ok})")
-    d29 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=29 ")]
-    ok29 = [x for x in d29 if re.fullmatch(DISPATCH + r"nr=29 cpu=\d+ result=ok", x)]
-    err29 = [i for i, x in enumerate(lines) if x.startswith(DISPATCH + "nr=29 ") and "result=handled_err" in x]
-    if len(ok29) != CORE_IMAGE_SPAWNS + LIFE_LAUNCHES or len(err29) != 1 or len(d29) != len(ok29) + 1:
-        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} handled_err={len(err29)} total={len(d29)}, expected "
-                     f"{CORE_IMAGE_SPAWNS + LIFE_LAUNCHES} ok and exactly one refusal")
-    else:
+    # SPAWN: the core chain and the witness's four image-11 launches, each named by init's own
+    # VL1_CYCLE spawned=1; the ONE refused NR 29 is PM's image-14 use (below).
+    launched = sorted(f.get("tid") for t, f in ev.users("VL1_CYCLE") if t == init and f.get("spawned") == "1")
+    if len(launched) != LIFE_LAUNCHES or len(set(launched)) != LIFE_LAUNCHES:
+        fails.append(f"SPAWN: the witness's launches {launched} are not {LIFE_LAUNCHES} distinct tasks")
+    n29 = C.spawns(ev, [(t, "11", "the witness launch") for t in launched], fails, refusals=1)
+    d29 = ev.d_at("29")
+    err29 = [i for i, x in d29 if "result=handled_err" in x]
+    if len(err29) == 1:
         j = err29[0]
-        if not lines[j].strip().endswith(f"result=handled_err code={NR29_REFUSED}"):
-            fails.append(f"SPAWN: the NR 29 refusal is not InvalidArgs: {lines[j].strip()}")
-        use = [i for i, x in enumerate(lines) if "VL1_GRANT_USE " in x and "image_id=14 " in x]
-        exp = [i for i, x in enumerate(lines) if "msg=VL1_PM_SPAWN_REFUSED_EXPECTED " in x]
+        if not dict(d29)[j].endswith(f"result=handled_err code={NR29_REFUSED}"):
+            fails.append(f"SPAWN: the NR 29 refusal is not InvalidArgs: {dict(d29)[j]}")
+        use = [i for i, x in ev.found["VL1_GRANT_USE "] if "image_id=14 " in x]
+        exp = [i for i, _ in ev.found["msg=VL1_PM_SPAWN_REFUSED_EXPECTED "]]
         after = [i for i in exp if i > j]
         if len(exp) != LIFE_FAILED or len(use) != 1 or not after or not (use[0] < j < after[0]):
             fails.append(f"SPAWN: the NR 29 refusal (line {j}) is not PM's refused image-14 use "
                          f"(use {use}; PM's expected refusals {exp}, one per failed handoff "
                          f"expected: {LIFE_FAILED})")
-    n12, n16 = fork_exit(lines, init, c, fails)
-    facts.update(nr12=n12, nr16=n16, nr29_ok=len(oks), nr29_refused=len(err29))
-    return fails, facts
+    n12 = C.forks(ev, [(init, c)], fails)
+    n16 = C.exits(ev, [c], fails)
+    facts.update(nr12=n12, nr16=n16, nr29_ok=n29, nr29_refused=len(err29))
+    return fails, facts, owned
 
 
 ST1_REPLACEMENTS = (("ST1_BACKEND_REPLACE", "9"), ("ST1_CACHE_REPLACE", "8"))
 
 
-def st1(lines):
+def st1(src):
+    ev = evidence(src)
     fails, facts = [], {}
-    begin = one(user(lines, "ST1_BEGIN"), "ST1_BEGIN", fails)
-    done = one([r for r in user(lines, "ST1_WITNESS_DONE")], "ST1_WITNESS_DONE", fails)
-    owner = one(user(lines, "ST1_OWNER_EXIT"), "ST1_OWNER_EXIT", fails)
-    cex = one(user(lines, "ST1_CHILD_EXIT"), "ST1_CHILD_EXIT", fails)
-    reps = [one(user(lines, tag), tag, fails) for tag, _ in ST1_REPLACEMENTS]
+    owned = {"nrs": (6, 12, 16, 31), "nr29_extra": len(ST1_REPLACEMENTS), "nr29_refusals": 0}
+    begin = one(ev.users("ST1_BEGIN"), "ST1_BEGIN", fails)
+    done = one(ev.users("ST1_WITNESS_DONE"), "ST1_WITNESS_DONE", fails)
+    owner = one(ev.users("ST1_OWNER_EXIT"), "ST1_OWNER_EXIT", fails)
+    cex = one(ev.users("ST1_CHILD_EXIT"), "ST1_CHILD_EXIT", fails)
+    reps = [one(ev.users(tag), tag, fails) for tag, _ in ST1_REPLACEMENTS]
     if None in (begin, done, owner, cex) or None in reps:
-        return [f"WITNESS: {x}" for x in fails], facts
+        return [f"WITNESS: {x}" for x in fails], facts, owned
     init, c = begin[0], owner[1].get("child")
     facts.update(init=init, owner_child=c)
     if done[0] != init or done[1].get("ok") != "1":
         fails.append(f"WITNESS: ST1_WITNESS_DONE {done} is not init's ok=1")
     if owner[0] != init or cex[0] != c:
         fails.append(f"WITNESS: the owner parent {owner[0]} / child exit {cex[0]} are not init {init} / child {c}")
-    # SPAWN: the core five and the two replacements, each the image its step names.
-    oks = kernel(lines, "SPAWN_FROM_MO_OK ")
-    if len(oks) != CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS):
-        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected "
-                     f"{CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS)} (the core image's {CORE_IMAGE_SPAWNS} and the "
-                     f"witness's replacement block service and blkcache)")
+    # SPAWN: the core chain and the two replacements, each the image its step names, by init's step.
+    named = []
     for (tag, image), rec in zip(ST1_REPLACEMENTS, reps):
-        t = rec[1].get("new_tid")
-        if rec[0] != init or [o.get("image_id") for o in oks if o.get("spawned_tid") == t] != [image]:
-            fails.append(f"SPAWN: {tag} new_tid={t} is not one image-{image} NR 29 spawn by init's step")
-    d29 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=29 ")]
-    ok29 = [x for x in d29 if re.fullmatch(DISPATCH + r"nr=29 cpu=\d+ result=ok", x)]
-    if len(d29) != len(ok29) or len(ok29) != CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS):
-        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} total={len(d29)}, expected "
-                     f"{CORE_IMAGE_SPAWNS + len(ST1_REPLACEMENTS)}, all ok")
-    n12, n16 = fork_exit(lines, init, c, fails)
-    # NR 6: blkcache's one parked call, in the queue step.
-    bc = next((f.get("child_tid") for t, f in user(lines, "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN") if t == init), None)
-    d6 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=6 ")]
-    qb = next((i for i, x in enumerate(lines) if "msg=ST1_QUEUE_BEGIN " in x), None)
-    qe = next((i for i, x in enumerate(lines) if "msg=ST1_QUEUE " in x), None)
-    parks = [i for i, x in enumerate(lines) if x.startswith("IPCCALL_PARK_SPLIT_PUBLISHED ")]
-    bc_parks = [i for i in parks if kv(lines[i]).get("tid") == bc]
-    # NR 6 prints a split dispatch on two post-work routes, each tied to its own route record:
-    # `finalized=0` is a call parked on a full endpoint (IPCCALL_PARK_SPLIT_PUBLISHED; exactly one,
-    # blkcache's), `finalized=1` a call delivered to a receiver blocked on another CPU
-    # (IPCCALL_DELIVER_SPLIT_OK; timing decides whether any call takes it). No other NR 6 line.
-    parked6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=0", x)]
-    deliv6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x)]
-    delivers = [x for x in lines if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
-    if len(parked6) != 1 or len(parked6) + len(deliv6) != len(d6) or len(deliv6) != len(delivers):
-        fails.append(f"PARK: NR 6 dispatches {d6}: expected exactly blkcache's one parked call and one "
-                     f"`finalized=1` line per IPCCALL_DELIVER_SPLIT_OK ({len(delivers)})")
-    if len(parks) != 1 or len(bc_parks) != 1 or qb is None or qe is None or not (qb < bc_parks[0] < qe):
-        fails.append(f"PARK: parked calls at {parks} (blkcache {bc}: {bc_parks}) are not one park of blkcache "
-                     f"inside the queue step ({qb}..{qe})")
+        if rec[0] != init:
+            fails.append(f"SPAWN: {tag} is logged by {rec[0]}, not init {init}")
+        named.append((rec[1].get("new_tid"), image, tag))
+    n29 = C.spawns(ev, named, fails)
+    n12 = C.forks(ev, [(init, c)], fails)
+    n16 = C.exits(ev, [c], fails)
+    # NR 6: blkcache's one parked call inside the queue step (F18), and any call delivered to a
+    # receiver blocked on another CPU, each along a declared route of this storage stack.
+    bc = next((f.get("child_tid") for t, f in ev.users("INIT_BLKCACHE_SPAWN_V5_CALL_RETURN") if t == init), None)
+    new_blk, new_bc = reps[0][1].get("new_tid"), reps[1][1].get("new_tid")
+    blk = [o.get("spawned_tid") for o in ev.records("SPAWN_FROM_MO_OK ")
+           if o.get("image_id") == "9" and o.get("spawned_tid") != new_blk]
+    if bc is None or len(blk) != 1:
+        fails.append(f"PARK: blkcache {bc} or the core chain's block service {blk} is not known")
+    caches, blocks = {bc, new_bc} - {None}, set(blk) | {new_blk}
+    routes = [Route("client->blkcache", {init, c}, caches, own=True),
+              Route("blkcache->block", caches, blocks, own=True)]
+    qb = next((i for i, _ in ev.found["msg=ST1_QUEUE_BEGIN "]), None)
+    qe = next((i for i, _ in ev.found["msg=ST1_QUEUE "]), None)
+    C.nr6_dispositions(ev, fails, parks_allowed=True, rule="PARK")
+    ps = C.parks(ev, {bc}, blocks, fails, within=(qb, qe) if qb is not None and qe is not None else (0, -1),
+                 servers=caches)
+    if len(ps) != 1:
+        fails.append(f"PARK: {len(ps)} parked calls, expected exactly blkcache {bc}'s one, in the queue step")
+    n6 = C.deliveries(ev, routes, fails)
     # NR 31: PM's one reap of the owner child.
-    d31 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=31 ")]
-    fin31 = [x for x in lines if x.strip() == "RISCV_SPLIT_FINALIZE_OK nr=31 result=ok"]
-    reaps = [f for t, f in user(lines, "PM_ST1_REAP_EXITED_CHILD")]
-    if len(d31) != 1 or not re.fullmatch(DISPATCH + r"nr=31 cpu=\d+ result=ok", d31[0] if d31 else "") or len(fin31) != 1:
-        fails.append(f"REAP: NR 31 dispatches {d31} ({len(fin31)} finalized), expected exactly one `result=ok`")
+    n31 = C.reaps(ev, 1, fails)
+    reaps = [f for t, f in ev.users("PM_ST1_REAP_EXITED_CHILD")]
     if [(f.get("tid"), f.get("sender_tid"), f.get("status")) for f in reaps] != [(c, init, "0")]:
         fails.append(f"REAP: PM reaps {[(f.get('tid'), f.get('status')) for f in reaps]}, expected exactly the owner "
                      f"child {c} for init, status 0")
-    facts.update(nr12=n12, nr16=n16, nr29_ok=len(oks), nr6=len(d6), nr31=len(d31))
-    return fails, facts
+    facts.update(nr12=n12, nr16=n16, nr29_ok=n29, nr6=len(ev.d("6")), nr31=n31, delivered=n6)
+    return fails, facts, owned
 
 
 def settle_witness(binding):
@@ -638,15 +445,15 @@ def refuse_control(binding):
 SEAL_RE = re.compile(r"result=(ok|fail) fails=(\d+) b_tid=(\d+) a_tid=(\d+)")
 
 
-def seal_rule(lines, init, mount_b, refuse, fails):
+def seal_rule(ev, init, mount_b, refuse, fails):
     """VFS-RING1 recovery (nineteenth commit): init's one VP1_SEAL, well formed and consistent.
     Every image owes result=ok, except the refusal control, whose injected refusals reach the
     clients (`refuse_rule` requires them), so its seal may be result=fail."""
-    raw = [m for m in (re.search(r"USER_LOG tid=(\d+) msg=VP1_SEAL(?: (.*))?$", x) for x in lines) if m]
+    raw = ev.raw_users("VP1_SEAL")
     if len(raw) != 1:
         fails.append(f"WITNESS: VP1_SEAL: {len(raw)} records, expected exactly 1")
         return
-    t, body = raw[0].group(1), (raw[0].group(2) or "").strip()
+    t, body = raw[0][0], raw[0][1].strip()
     seal = SEAL_RE.fullmatch(body)
     if t != init:
         fails.append(f"WITNESS: VP1_SEAL logged by tid {t}, not init {init}")
@@ -665,21 +472,21 @@ def seal_rule(lines, init, mount_b, refuse, fails):
 FOUND = ("waiter_gone", "receiver_not_claimable", "receiver_blocked")
 
 
-def refuse_rule(lines, refuse, tasks, settle_t, vfs_eps, fails, facts):
+def refuse_rule(ev, refuse, tasks, settle_t, vfs_eps, fails, facts):
     """VFS-RING1 recovery (nineteenth commit): the refusal control's injected refusal, and only
     there. The control's kernel (`nc-nr6-waiter-refuse`, src/kernel/syscall_split.rs) answers an
     NR 6 whose receiver changed state with the pre-repair WouldBlock: one
     `IPCCALL_QUEUED_SPLIT_ORDERING tid=T endpoint=E reason=waiter_appeared found=F
     result=would_block`, then that call's `IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering
-    tid=T endpoint=E ... err=WouldBlock result=ok`; no other kernel prints either. On the control,
-    every such refusal pairs, per task and in order, with its ordering record, each is by one of
-    the benchmark's own `tasks`, and at least one is the settle thread's own call to an endpoint
-    VFS's dispatcher receives on, refused at found=receiver_not_claimable (the disputed
-    interleaving). A control boot without it never exercised the refusal. Any other image owes
-    none."""
-    orders = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_QUEUED_SPLIT_ORDERING ")]
-    refs = [(i, kv(x)) for i, x in enumerate(lines) if x.startswith("IPCCALL_QUEUED_SPLIT_REFUSED ")
-            and kv(x).get("reason") == "waiter_ordering"]
+    tid=T endpoint=E ... err=WouldBlock result=ok`; no other kernel prints either. On the control:
+    * every such refusal pairs, per task and in that task's program order, with its ordering
+      record;
+    * each is by one of the benchmark's own `tasks`;
+    * at least one is the settle thread's own call to an endpoint VFS's dispatcher receives on,
+      refused at found=receiver_not_claimable (the disputed interleaving).
+    A control boot without that refusal never exercised it. Any other image owes no such refusal."""
+    orders = ev.records_at("IPCCALL_QUEUED_SPLIT_ORDERING ")
+    refs = [(i, r) for i, r in ev.records_at("IPCCALL_QUEUED_SPLIT_REFUSED ") if r.get("reason") == "waiter_ordering"]
     if not refuse:
         if orders or refs:
             fails.append(f"REFUSE: {len(orders)} waiter_appeared ordering and {len(refs)} waiter_ordering "
@@ -699,7 +506,7 @@ def refuse_rule(lines, refuse, tasks, settle_t, vfs_eps, fails, facts):
             fails.append(f"REFUSE: tid {tid} is not one of the benchmark's tasks {sorted(tasks)}")
         for k, ((oi, o), (ri, r)) in enumerate(zip(os_, rs)):
             who = f"refusal {k} of tid {tid}"
-            nxt = os_[k + 1][0] if k + 1 < len(os_) else len(lines)
+            nxt = os_[k + 1][0] if k + 1 < len(os_) else ev.n
             if not oi < ri < nxt:
                 fails.append(f"REFUSE: {who} does not follow its own ordering record")
             if o.get("endpoint") != r.get("endpoint"):
@@ -718,14 +525,13 @@ def refuse_rule(lines, refuse, tasks, settle_t, vfs_eps, fails, facts):
                      f"dispatcher at found=receiver_not_claimable: the disputed interleaving was not exercised")
 
 
-def settle_exit(lines, init, taken, fails, facts):
+def settle_thread(ev, init, taken, fails, facts):
     """VFS-RING1 recovery (eighteenth commit): the claimed-receiver witness's second caller runs
     on a thread its client spawns (crates/yarm-fs-servers/src/fs/ramfs/settle_pair.rs), and that
     thread exits once. Its one NR 16 is owed only by an image verified as `nr6-settle-witness`, and
     only by the thread init names in its unique `VR1_SETTLE_PAIR_SECOND ... thread=T ... spawned=1`
-    (a TID is a boot's, never a constant), with the kernel's own exit records for T and code 0.
-    Returns [T] (the extra exit), or [] when it cannot be tied."""
-    rec = [f for t, f in user(lines, "VR1_SETTLE_PAIR_SECOND") if t == init]
+    (a TID is a boot's, never a constant). Returns [T], or [] when it cannot be tied."""
+    rec = [f for t, f in ev.users("VR1_SETTLE_PAIR_SECOND") if t == init]
     if len(rec) != 1:
         fails.append(f"SETTLE_EXIT: {len(rec)} VR1_SETTLE_PAIR_SECOND records by init, expected exactly 1")
         return []
@@ -738,106 +544,81 @@ def settle_exit(lines, init, taken, fails, facts):
         fails.append(f"SETTLE_EXIT: the settle thread {t} is also one of init's tasks {sorted(taken)}")
         return []
     facts["settle_thread"] = t
-    mine = []
-    for x in lines:
-        if x.startswith(DISPATCH + "nr=16 ") and kv(x).get("outgoing") == t:
-            m = re.fullmatch(DISPATCH + r"nr=16 cpu=(\d+) result=queue_advance_committed outgoing=(\d+) "
-                             r"captured=0 committed=0 a0=\d+", x.strip())
-            mine.append(m.group(1) if m else None)
-    if len(mine) != 1 or mine[0] is None:
-        fails.append(f"SETTLE_EXIT: the settle thread {t} has {len(mine)} NR 16 dispatches "
-                     f"(cpus {mine}), expected exactly one `queue_advance_committed ... captured=0 committed=0`")
-    else:
-        exit_records(lines, t, mine[0], fails, "SETTLE_EXIT")
     return [t]
 
 
-def perf(lines, settle=False, refuse=False):
+def perf(src, settle=False, refuse=False):
+    ev = evidence(src)
     fails, facts = [], {}
-    begin = one(user(lines, "VP1_BEGIN"), "VP1_BEGIN", fails)
-    seal = one(user(lines, "VP1_SEAL"), "VP1_SEAL", fails)
-    mb = one(user(lines, "VP1_MOUNT_B"), "VP1_MOUNT_B", fails)
-    clients = user(lines, "VP1_CLIENT")
+    begin = one(ev.users("VP1_BEGIN"), "VP1_BEGIN", fails)
+    seal = one(ev.users("VP1_SEAL"), "VP1_SEAL", fails)
+    mb = one(ev.users("VP1_MOUNT_B"), "VP1_MOUNT_B", fails)
+    clients = ev.users("VP1_CLIENT")
     if None in (begin, seal, mb):
-        return [f"WITNESS: {x}" for x in fails], facts
-    init = begin[0]
-    seal_rule(lines, init, mb[1].get("tid"), refuse, fails)
+        return [f"WITNESS: {x}" for x in fails], facts, {"nrs": (6, 12, 16), "nr29_extra": PERF_SPAWNS,
+                                                          "nr29_refusals": 0}
+    init, a_tid, b_tid = begin[0], begin[1].get("a_tid"), mb[1].get("tid")
+    seal_rule(ev, init, b_tid, refuse, fails)
     if mb[0] != init or mb[1].get("status") != "0":
         fails.append(f"WITNESS: VP1_MOUNT_B {mb} is not init's status=0")
-    tids = [mb[1].get("tid")] + [f.get("tid") for t, f in clients if t == init]
+    tids = [b_tid] + [f.get("tid") for t, f in clients if t == init]
     facts.update(init=init, spawned=",".join(str(x) for x in tids))
     if len(tids) != PERF_SPAWNS or len(set(tids)) != PERF_SPAWNS:
         fails.append(f"SPAWN: init named {tids}, expected mount B and three distinct clients")
-    # VFS-SESSION1: the clients init's witnesses start and let exit, and its full-queue repetitions.
-    exited = [f.get(k) for t, f in user(lines, "VS1_ABANDON") if t == init and f.get("mode") == "exit"
+    # VFS-SESSION1: the clients init's witnesses start and let exit; VFS-RING1: the queue-pair
+    # witness's owner-exit client and its one fork (a client forks; the child exits).
+    d_exit = [f.get("x_tid") for t, f in ev.users("VS1_D_EXIT") if t == init]
+    exited = [f.get(k) for t, f in ev.users("VS1_ABANDON") if t == init and f.get("mode") == "exit"
               for k in ("x_tid", "y_tid")]
-    exited += [f.get("x_tid") for t, f in user(lines, "VS1_D_EXIT") if t == init]
-    # VFS-RING1: the queue-pair witness's owner-exit client, and its one fork (a client forks; the
-    # child writes into the inherited ring and exits).
-    exited += [f.get("x_tid") for t, f in user(lines, "VR1_EXIT") if t == init]
-    ring_forks = user(lines, "VR1_FORK_PARENT")
-    full_reps = [f for t, f in user(lines, "VS1_FULL_D") if t == init and f.get("part") == "1"]
-    vfs = {t for t, _ in user(lines, "VFS_SRV_ENTRY")} | {f.get("tid") for _, f in user(lines, "VFS_LANE_START")}
+    exited += d_exit
+    exited += [f.get("x_tid") for t, f in ev.users("VR1_EXIT") if t == init]
     if None in exited or len(set(exited)) != len(exited) or set(exited) & set(tids):
         fails.append(f"SPAWN: init named exited clients {exited}, expected distinct new clients")
-    want = CORE_IMAGE_SPAWNS + PERF_SPAWNS + len(exited)
-    oks = kernel(lines, "SPAWN_FROM_MO_OK ")
-    if len(oks) != want:
-        fails.append(f"SPAWN: {len(oks)} successful NR 29 spawns, expected {want} (the core image's "
-                     f"{CORE_IMAGE_SPAWNS}, mount B, three clients and {len(exited)} exited clients)")
-    for t in tids + exited:
-        if [o.get("image_id") for o in oks if o.get("spawned_tid") == t] != ["11"]:
-            fails.append(f"SPAWN: {t} is not exactly one image-11 NR 29 spawn")
-    d29 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=29 ")]
-    ok29 = [x for x in d29 if re.fullmatch(DISPATCH + r"nr=29 cpu=\d+ result=ok", x)]
-    if len(d29) != len(ok29) or len(ok29) != want:
-        fails.append(f"SPAWN: NR 29 dispatches ok={len(ok29)} total={len(d29)}, expected {want}, all ok")
-    d6 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=6 ")]
-    deliv6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=1", x)]
-    park6 = [x for x in d6 if re.fullmatch(DISPATCH + r"nr=6 cpu=\d+ result=post_work_committed finalized=0", x)]
-    delivers = [x for x in lines if x.startswith("IPCCALL_DELIVER_SPLIT_OK ")]
-    parks = [kv(x) for x in lines if x.startswith("IPCCALL_PARK_SPLIT_PUBLISHED ")]
-    if len(deliv6) + len(park6) != len(d6) or len(deliv6) != len(delivers) or len(park6) != len(parks) \
-            or len(parks) != len(full_reps) or any(p.get("tid") not in vfs for p in parks):
-        fails.append(f"DELIVER: NR 6 dispatches {len(d6)} ({len(deliv6)} `finalized=1`, {len(park6)} "
-                     f"`finalized=0`) for {len(delivers)} IPCCALL_DELIVER_SPLIT_OK and parked calls by "
-                     f"{[p.get('tid') for p in parks]}: expected one `finalized=1` per delivery and one park by "
-                     f"a VFS thread {sorted(vfs)} per full-queue repetition ({len(full_reps)})")
+    owned = {"nrs": (6, 12, 16), "nr29_extra": PERF_SPAWNS + len(exited), "nr29_refusals": 0}
+    named = [(b_tid, "11", "mount B")] + [(t, "11", "client") for t in tids[1:]] + \
+            [(t, "11", "exited client") for t in exited]
+    n29 = C.spawns(ev, named, fails)
+    if [o.get("image_id") for o in ev.records("SPAWN_FROM_MO_OK ") if o.get("spawned_tid") == a_tid] != ["11"]:
+        fails.append(f"SPAWN: VP1_BEGIN a_tid={a_tid} is not the core chain's one image-11 ramfs")
+    # FORK: VFS-RING1's one fork, by the client that logged it, of the child it names.
+    ring_forks = ev.users("VR1_FORK_PARENT")
     fork_children = []
     if not ring_forks:
-        if any(x.startswith(DISPATCH + "nr=12 ") for x in lines):
-            fails.append("FORK/EXIT: an NR 12 dispatch in a benchmark boot, which never forks")
+        C.forks(ev, [], fails, rule="FORK/EXIT")
     else:
-        # VFS-RING1: exactly one fork, by the client that logged it, of the child it names.
         if len(ring_forks) != 1:
             fails.append(f"FORK: {len(ring_forks)} VR1_FORK_PARENT lines, expected 1")
-        parent, pf = ring_forks[0]
-        child = pf.get("child")
+        parent, child = ring_forks[0][0], ring_forks[0][1].get("child")
         if parent not in tids:
             fails.append(f"FORK: the forking task {parent} is not one of init's clients {tids}")
-        d12 = [x.strip() for x in lines if x.startswith(DISPATCH + "nr=12 ")]
-        if len(d12) != 1 or not re.fullmatch(DISPATCH + r"nr=12 cpu=\d+ result=ok", d12[0]):
-            fails.append(f"FORK: NR 12 dispatches {d12}, expected exactly one `result=ok`")
-        txn = kernel(lines, "FORK_TXN_COMMITTED ")
-        if [(x.get("parent_tid"), x.get("child_tid")) for x in txn] != [(parent, child)]:
-            fails.append(f"FORK: committed forks {[(x.get('parent_tid'), x.get('child_tid')) for x in txn]}, "
-                         f"expected exactly {parent} forking {child}")
+        C.forks(ev, [(parent, child)], fails)
         fork_children = [child]
-    settle_t = (settle_exit(lines, init, set(tids) | set(exited) | set(fork_children), fails, facts)
+    settle_t = (settle_thread(ev, init, set(tids) | set(exited) | set(fork_children), fails, facts)
                 if settle else [])
-    vfs_tid = [t for t, _ in user(lines, "VFS_SRV_ENTRY")]
-    vfs_eps = {kv(x).get("endpoint") for x in lines if x.startswith("D2_RECV_WAITER_PUBLISH ")
-               and len(vfs_tid) == 1 and kv(x).get("tid") == vfs_tid[0]}
-    refuse_rule(lines, refuse, {init} | set(tids) | set(exited) | set(fork_children) | set(settle_t),
+    # EXIT: one NR 16 per exited client, the fork child and (settle witness image) the settle thread.
+    C.exits(ev, exited + fork_children + settle_t, fails, rule="FORK/EXIT",
+            owner_rule={t: "SETTLE_EXIT" for t in settle_t})
+    # NR 6: deliveries along the VFS routes and the direct witness's own route (init, or a client
+    # VS1_D_EXIT names, calling mount B on its own endpoint); one park by a VFS thread on a backend's
+    # own endpoint per full-queue repetition (VS1_FULL_D part=1; NR 6 has no send timeout, F18).
+    vfs_tid, lanes = vfs_topology(ev, fails, bool(ev.d("6") or ev.records("IPCCALL_DELIVER_SPLIT_OK ")
+                                                   or ev.records("IPCCALL_PARK_SPLIT_PUBLISHED ")))
+    callers = {init} | set(tids[1:]) | set(exited) | set(fork_children) | set(settle_t)
+    routes = vfs_routes(vfs_tid, lanes, callers, {a_tid, b_tid})
+    routes.append(Route("direct->mount B", {init} | set(d_exit), {b_tid}, own=True))
+    C.nr6_dispositions(ev, fails, parks_allowed=True)
+    n6 = C.deliveries(ev, routes, fails)
+    full_reps = [f for t, f in ev.users("VS1_FULL_D") if t == init and f.get("part") == "1"]
+    ps = C.parks(ev, set(lanes) | ({vfs_tid} if vfs_tid else set()), {a_tid, b_tid}, fails, rule="DELIVER",
+                 servers={vfs_tid} - {None})
+    if len(ps) != len(full_reps):
+        fails.append(f"DELIVER: {len(ps)} parked calls for {len(full_reps)} full-queue repetitions, expected one each")
+    vfs_eps = ev.recv.get(vfs_tid, set()) if vfs_tid else set()
+    refuse_rule(ev, refuse, {init} | set(tids) | set(exited) | set(fork_children) | set(settle_t),
                 settle_t[0] if settle_t else None, vfs_eps, fails, facts)
-    out16 = sorted(kv(x).get("outgoing") for x in lines if x.startswith(DISPATCH + "nr=16 "))
-    if out16 != sorted(exited + fork_children + settle_t):
-        fails.append(f"FORK/EXIT: NR 16 dispatches by {out16}, expected exactly one by each exited client "
-                     f"{sorted(exited)}, fork child {fork_children}"
-                     + (f" and the settle thread {settle_t}" if settle else ""))
-    facts.update(nr29_ok=len(oks), nr6=len(d6), exited=",".join(exited) or "-", parks=len(parks),
+    facts.update(nr29_ok=n29, nr6=len(ev.d("6")), delivered=n6, exited=",".join(exited) or "-", parks=len(ps),
                  settle_witness=int(bool(settle)))
-    return fails, facts
+    return fails, facts, owned
 
 
 def mount_grader():
@@ -858,6 +639,41 @@ def mount(lines):
         kept.append("REGISTRATION: the ordinary VFS_MOUNT_REGISTER_RAMFS_OK appears in a mount-witness "
                     "image, whose init registers /ram only through the authorized path")
     return kept, facts
+
+
+# What each image's census owns beyond the generic retired set, for a workload whose obligations
+# need no log (`core`, `vfs-mount-witness`: nothing).
+STATIC = {"core": {"nrs": (), "nr29_extra": 0, "nr29_refusals": 0},
+          MOUNT: {"nrs": (), "nr29_extra": 0, "nr29_refusals": 0}}
+
+
+def census(path, workload, binding):
+    """RISCV-CENSUS2: the census's one call. Grades `workload`'s obligations on the log and prints
+    them, then prints `RISCV_WORKLOAD_CENSUS workload=W nr29_extra=N nr29_refusals=R nrs=a,b,…`:
+    the NR 29 dispatches the workload adds to the core chain's five (refusals included), and the
+    dispatch classes beyond the generic retired set that the shell may count for this image, each
+    already tied to its own task here. Exit 0, 1 when an obligation failed, 2 for a workload that
+    does not exist."""
+    if workload in STATIC:
+        own, rc = STATIC[workload], 0
+    elif workload in (FD, LIFE, ST1):
+        fails, facts, own = {FD: fd, LIFE: life, ST1: st1}[workload](path)
+        rc = report(workload, fails, facts)
+    elif workload == PERF:
+        settle, f = settle_witness(binding)
+        refuse, g = refuse_control(binding)
+        if settle is None or refuse is None:
+            own = {"nrs": (6, 12, 16), "nr29_extra": PERF_SPAWNS, "nr29_refusals": 0}
+            rc = report(PERF, f + g, {})
+        else:
+            fails, facts, own = perf(path, settle, refuse)
+            rc = report(PERF, fails, facts)
+    else:
+        print(f"[fail] RISCV-STRICT1: no obligations are declared for workload '{workload}'")
+        return 2
+    print(f"RISCV_WORKLOAD_CENSUS workload={workload} nr29_extra={own['nr29_extra']} "
+          f"nr29_refusals={own['nr29_refusals']} nrs={','.join(str(n) for n in own['nrs']) or 'none'}")
+    return rc
 
 
 def report(kind, fails, facts):
@@ -942,6 +758,8 @@ def _st1_synthetic():
     L = []
     for i, t in ((7, 10003), (8, 10004), (9, 10005), (11, 10006), (12, 10007)):
         L += [f"SPAWN_FROM_MO_OK image_id={i} spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok"]
+    L += ["D2_RECV_WAITER_PUBLISH endpoint=18 tid=10005 asid=5 recv_cap=4295032850",
+          "D2_RECV_WAITER_PUBLISH endpoint=15 tid=10004 asid=4 recv_cap=4295032849"]
     L += [u(1, "ST1_BEGIN blkcache_admin=1 virtio_admin=1"),
           "SPAWN_FROM_MO_OK image_id=9 spawned_tid=10008", f"{D}nr=29 cpu=1 result=ok",
           u(1, "ST1_BACKEND_REPLACE new_tid=10008 f_status=TimedOut replaced=1 admin=1 seeded=1 g_status=Ok "
@@ -973,13 +791,23 @@ def _st1_synthetic():
     return L
 
 
+def _exit_records(tid, cpu):
+    """The kernel's own records of `tid`'s one exit (code 0), deferred on `cpu`."""
+    return [f"EXIT_TASK_CLAIM_RETIRED tid={tid} asid=14 pid={tid} code=0 token=1 caller_records=0",
+            f"EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid={tid} asid=14 target=self result=ok",
+            f"EXIT_TASK_LIFECYCLE_TRANSITION tid={tid} asid=14 syscall_returns=0 result=ok",
+            f"QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid={tid} cpu={cpu}"]
+
+
 def _perf_synthetic():
     D = DISPATCH
     u = lambda tid, m: f"USER_LOG tid={tid} msg={m}"
     L = []
     for i, t in ((7, 10003), (8, 10004), (9, 10005), (11, 10006), (12, 10007)):
         L += [f"SPAWN_FROM_MO_OK image_id={i} spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok"]
-    L += [u(1, "VP1_BEGIN a_tid=10006 clients=3"),
+    L += [u(10002, "VFS_SRV_ENTRY"), "D2_RECV_WAITER_PUBLISH endpoint=4 tid=10002 asid=3 recv_cap=4295032836",
+          "D2_RECV_WAITER_PUBLISH endpoint=21 tid=10008 asid=9 recv_cap=4295032837",
+          u(1, "VP1_BEGIN a_tid=10006 clients=3"),
           "SPAWN_FROM_MO_OK image_id=11 spawned_tid=10008", f"{D}nr=29 cpu=1 result=ok",
           u(1, "VP1_MOUNT_B tid=10008 status=0 reason=reply")]
     for i, t in enumerate((10009, 10010, 10011)):
@@ -987,6 +815,8 @@ def _perf_synthetic():
               u(1, f"VP1_CLIENT idx={i} tid={t} send_cap=6555{i} setup_sent=1")]
     L += ["IPCCALL_DELIVER_SPLIT_OK tid=10009 endpoint=4 waiter_tid=10002 reply_cap=65563 record_index=1 "
           "record_generation=9 len=50 result=ok", f"{D}nr=6 cpu=0 result=post_work_committed finalized=1",
+          "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10002 reply_index=1 reply_gen=9",
+          "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok",
           u(1, "VP1_SEAL result=ok fails=0 b_tid=10008 a_tid=10006")]
     return L
 
@@ -1103,7 +933,7 @@ def self_test():
                "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok"]
     ln = good + lane_id + lane_dl
     expect(True, fd(ln), "a VFS lane's delivery to ramfs B on its own endpoint")
-    _, facts = fd(ln)
+    _, facts, _ = fd(ln)
     assert facts.get("nr6") == 1, facts
     to_a = [x.replace("endpoint=24 waiter_tid=10007", "endpoint=21 waiter_tid=10006")
              .replace("waiter_tid=10007 reply_index", "waiter_tid=10006 reply_index") for x in lane_dl]
@@ -1269,7 +1099,9 @@ def self_test():
         expect(False, st1(smut(fn)), why)
     dl = list(sg) + ["IPCCALL_DELIVER_SPLIT_OK tid=10010 endpoint=15 waiter_tid=10004 reply_cap=65563 record_index=1 "
                      "record_generation=339 len=50 result=ok",
-                     f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=1"]
+                     f"{DISPATCH}nr=6 cpu=1 result=post_work_committed finalized=1",
+                     "REPLY_CAP_RANK_SEAM_BEGIN waiter_tid=10004 reply_index=1 reply_gen=339",
+                     "DISPATCH_POST_WORK_DONE kind=blocked_waiter_reply_cap result=ok"]
     expect(True, st1(dl), "a call delivered to a waiter on another CPU, with its route record")
     expect(False, st1(lg), "a lifetime boot graded as a storage boot")
     expect(False, life(sg), "a storage boot graded as a lifetime boot")
@@ -1298,15 +1130,15 @@ def self_test():
         expect(False, perf(pmut(fn)), why)
     # VFS-SESSION1: three exited clients named by init, one park by a VFS lane per full-queue rep.
     D = DISPATCH
-    vs = list(pg[:-1]) + ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY",
-                          "USER_LOG tid=10002 msg=VFS_LANE_START lane=1 tid=10020 reply_ep=7 instance=3"]
+    vs = list(pg[:-1]) + ["SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10020 entry=0x1 stack=0x2 tls=0x3 result=ok",
+                          "USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10020 reply_ep=7 instance=0"]
     for rep in range(3):
         vs += [f"USER_LOG tid=1 msg=VS1_FULL_D rep={rep} part=1 flood_accepted=8 full=1 vfs_in_send=1",
                f"IPCCALL_PARK_SPLIT_PUBLISHED tid=10020 endpoint=21 endpoint_generation=1 reply_cap=9 "
                f"record_generation={rep} result=blocking_publication_pending",
                f"{D}nr=6 cpu=0 result=post_work_committed finalized=0"]
     for t in (10030, 10031, 10032):
-        vs += [f"SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok",
+        vs += [f"SPAWN_FROM_MO_OK image_id=11 spawned_tid={t}", f"{D}nr=29 cpu=0 result=ok"] + _exit_records(t, 0) + [
                f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing={t} captured=0 committed=0 a0=0"]
     vs += ["USER_LOG tid=1 msg=VS1_ABANDON round=exit mode=exit x_tid=10030 y_tid=10031 x_sent=1 y_sent=1",
            "USER_LOG tid=1 msg=VS1_D_EXIT x_tid=10032 open=0 reg=0 exit=0", pg[-1]]
@@ -1337,9 +1169,10 @@ def self_test():
     rg += ["SPAWN_FROM_MO_OK image_id=11 spawned_tid=10033", f"{D}nr=29 cpu=0 result=ok",
            "FORK_TXN_COMMITTED parent_tid=10011 child_tid=10040 parent_asid=5 child_asid=13 cpu=1 "
            "inherited_caps=12 wp_runs=9",
-           f"{D}nr=12 cpu=1 result=ok",
-           "USER_LOG tid=10011 msg=VR1_FORK_PARENT child=10040 err=0 head0=0",
-           f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10040 captured=0 committed=0 a0=0",
+           f"{D}nr=12 cpu=1 result=ok", "RISCV_SPLIT_FINALIZE_OK nr=12 result=ok",
+           "USER_LOG tid=10011 msg=VR1_FORK_PARENT child=10040 err=0 head0=0"] + _exit_records(10040, 0) + [
+           f"{D}nr=16 cpu=0 result=queue_advance_committed outgoing=10040 captured=0 committed=0 a0=0"] + \
+        _exit_records(10033, 1) + [
            f"{D}nr=16 cpu=1 result=queue_advance_committed outgoing=10033 captured=0 committed=0 a0=0",
            "USER_LOG tid=1 msg=VR1_EXIT x_tid=10033 setup=0 fill=0 unaccepted=4 exit=0", pg[-1]]
     expect(True, perf(rg), "VFS-RING1's exited client and its one client fork, each named")
@@ -1376,7 +1209,7 @@ def self_test():
     ]
     se = list(rg[:-1]) + settle_lines + [rg[-1]]
     expect(True, perf(se, settle=True), "the settle thread's one exit on the settle witness image")
-    f, facts = perf(se, settle=True)
+    f, facts, _ = perf(se, settle=True)
     assert facts.get("settle_thread") == T, facts
     expect(False, perf(se), "the same extra exit on an ordinary benchmark image")
     expect(False, perf(rg, settle=True), "a settle witness image without its settle thread")
@@ -1422,8 +1255,7 @@ def self_test():
     # VFS-RING1 recovery (nineteenth commit): the refusal control. Its injected refusal of the
     # settle thread's own call (found=receiver_not_claimable, on VFS's dispatcher endpoint) and a
     # client's, and the failed seal that is their consequence.
-    vfs_lines = ["USER_LOG tid=10002 msg=VFS_SRV_ENTRY",
-                 "D2_RECV_WAITER_PUBLISH endpoint=4 tid=10002 asid=3 recv_cap=4295032836"]
+    vfs_lines = ["D2_RECV_WAITER_PUBLISH endpoint=4 tid=10002 asid=3 recv_cap=4295032836"]
     ord_t = (f"IPCCALL_QUEUED_SPLIT_ORDERING tid={T} endpoint=4 reason=waiter_appeared "
              "found=receiver_not_claimable result=would_block")
     ref_t = (f"IPCCALL_QUEUED_SPLIT_REFUSED reason=waiter_ordering tid={T} endpoint=4 endpoint_generation=1 "
@@ -1434,7 +1266,7 @@ def self_test():
     rf = vfs_lines + list(se[:-1]) + [ord_t, "NR6_SETTLE_PROBE phase=release_detail", ref_t, ord_c, ref_c,
                                       fail_seal]
     expect(True, perf(rf, settle=True, refuse=True), "the refusal control's injected refusal and its failed seal")
-    f, facts = perf(rf, settle=True, refuse=True)
+    f, facts, _ = perf(rf, settle=True, refuse=True)
     assert (facts.get("refused"), facts.get("refused_disputed")) == (2, 1), facts
     expect(True, perf(rf[:-1] + [rg[-1]], settle=True, refuse=True),
            "the refusal control with its refusals and a seal of result=ok")
@@ -1504,20 +1336,22 @@ def main(argv):
             return 1
         print(f"RISCV_WORKLOAD profile={p}")
         return 0
+    if argv[:1] == ["census"] and len(argv) == 6 and argv[2] == "--workload" and argv[4] == "--binding":
+        return census(argv[1], argv[3], argv[5])
     if argv[:1] == ["fd"] and len(argv) == 2:
-        return report(FD, *fd(load(argv[1])))
+        return report(FD, *fd(argv[1])[:2])
     if argv[:1] == ["mount"] and len(argv) == 2:
         return report(MOUNT, *mount(load(argv[1])))
     if argv[:1] == ["life"] and len(argv) == 2:
-        return report(LIFE, *life(load(argv[1])))
+        return report(LIFE, *life(argv[1])[:2])
     if argv[:1] == ["st1"] and len(argv) == 2:
-        return report(ST1, *st1(load(argv[1])))
+        return report(ST1, *st1(argv[1])[:2])
     if argv[:1] == ["perf"] and len(argv) == 4 and argv[2] == "--binding":
         settle, f = settle_witness(argv[3])
         refuse, g = refuse_control(argv[3])
         if settle is None or refuse is None:
             return report(PERF, f + g, {})
-        return report(PERF, *perf(load(argv[1]), settle, refuse))
+        return report(PERF, *perf(argv[1], settle, refuse)[:2])
     print(__doc__)
     return 2
 
