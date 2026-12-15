@@ -41437,3 +41437,53 @@ production `call_backend` path. No archived fd boot contains one, so no verdict 
   workload.
 - Console-quiet boots remain census failures, exactly as in the baseline and in the earlier
   qualifications, which expected them. Their console suppresses the evidence the census needs.
+
+### SMP-PLACEMENT1 — where tasks run (audit only, from `4a5a5cc`)
+
+The audit is `doc/SMP_PLACEMENT_AUDIT.md`. Branch `wip/smp-placement1`; evidence
+`wip/smp-placement1-evidence` (`smp-placement1/`).
+
+**No behaviour change (§13.4).** The stage adds this record and the audit document. No kernel,
+runtime, scheduler, affinity, server, ABI, script or boot-path file changed; no boot ran.
+Source-scan coverage: `tools/source_scan.sh` lists every task-class producer and match,
+enqueue call site, AP-admission call, home writer, balanced-choice use, bootstrap-pin reference,
+CPU-ceiling constant, scheduler boot parameter, migration function and kernel-thread creation in
+`src/` and `crates/`. Every non-test row was classified in the audit's matrices.
+
+**Answer.** Every secondary CPU up to 8 is admitted for balanced placement on x86_64, AArch64
+and RISC-V (RISC-V: unless `yarm.ap_user_dispatch=1`). Production workloads barely use them:
+- NR 23 and NR 29 hard-code `TaskClass::SystemServer` (`syscall_split.rs:11306`, `:11474`),
+  and there is no production producer of `App` or `Driver`.
+- Every `SystemServer` main thread is homed on CPU 0 by two pins: `spawn_txn.rs:1061`, and
+  `exec_state.rs:4507-4513` (from `3a78a5ae`).
+- SC-CPU-2 then fixes that home for life.
+- Only NR 11 threads and NR 12 children reach `balanced_choice_and_note`.
+- Archived boots built from today's kernel source, on all three ports, show:
+  - every spawned process selected on CPU 0 only;
+  - one VFS lane on CPU 1;
+  - every spawn `class=SystemServer`.
+- The `nr6-settle-witness` boots are directed and were excluded.
+
+**Findings** SMP-F01…F15. The most important:
+- F01: the class is hard-coded.
+- F02: the CPU-0 pin, at two sites.
+- F03: privileges (realtime clock, session-alive, initramfs slices, cnode size) are keyed on the
+  same class, and NR 23 has no caller gate.
+- F12: the pin's May 2026 reason (init ran before supervisor and PM blocked in `recv()`) is
+  probably obsolete under today's parking NR 6, but is unverified.
+
+**Deliberate constraints:** no migration (SC-CPU-2; SCHED-LOCK2A/2B and RT-SCHED1B depend on
+it) and the 8-CPU ceiling.
+
+**Roadmap (not implemented):**
+- P1: a readiness test, then narrow the pin.
+- P2: separate privilege from class; add a spawn placement hint.
+- P3: placement and utilization telemetry; qualification at `-smp 2/4/8`.
+- P4: GP wake-time placement under a revised SC-CPU-2 for unbudgeted GP only.
+- P5: GP stealing, only if measured to be worth its cost.
+
+**Verification:**
+- Targeted hosted scheduler tests on `4a5a5cc`: 89 passed.
+- Archived-evidence sample: 18 boots from six evidence refs, streamed from git.
+- The hosted model of the exact balancer at 2/4/8/16/64 CPUs is labelled a projection.
+- The offline Q1 result is on the evidence branch.
