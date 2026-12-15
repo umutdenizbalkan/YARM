@@ -11,3 +11,6 @@ H2_hosted_lib rc=0 secs=193 free=18G
 preserve after: H2_hosted_lib rc=0 pushed=1 head=1e2739d
 === H3_integration [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1 (start 05:36:00)
 H3_integration rc=0 secs=251 free=17G
+preserve after: H3_integration rc=0 pushed=1 head=7ae329e
+=== H4_crate_user_rt [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib (start 05:40:13)
+H4_crate_user_rt rc=0 secs=1 free=17G
