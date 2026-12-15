@@ -101,3 +101,6 @@ H5_vs1_kernel_repairs rc=0 secs=1 free=17G
 preserve after: H5_vs1_kernel_repairs rc=0 pushed=1 head=02590e5
 === H5_vr1_f2_settlement [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 vr1_f2_ u9_ipc_residual2 stage199gc4_reply_cap_delivery_policy stage199d_delivery_projection_differential (start 05:44:28)
 H5_vr1_f2_settlement rc=0 secs=1 free=17G
+preserve after: H5_vr1_f2_settlement rc=0 pushed=1 head=f001c0f
+=== H5_f3_receive_claim [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 f3_ stage199a2b2d stage199gc4 u3_ordinary_cap_sender_wake (start 05:44:31)
+H5_f3_receive_claim rc=0 secs=1 free=17G
