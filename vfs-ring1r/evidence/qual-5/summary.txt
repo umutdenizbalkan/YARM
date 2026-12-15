@@ -107,3 +107,6 @@ H5_f3_receive_claim rc=0 secs=1 free=17G
 preserve after: H5_f3_receive_claim rc=0 pushed=1 head=64861c4
 === H5_settle_probe [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 nr6_settle_witness (start 05:44:33)
 H5_settle_probe rc=0 secs=0 free=17G
+preserve after: H5_settle_probe rc=0 pushed=1 head=19f80db
+=== H5_startup_query_evidence [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 startup_query_evidence terminal_ownership (start 05:44:35)
+H5_startup_query_evidence rc=0 secs=0 free=17G
