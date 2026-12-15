@@ -95,3 +95,6 @@ H5_test_aarch64_reply_grader rc=0 secs=17 free=17G
 preserve after: H5_test_aarch64_reply_grader rc=0 pushed=1 head=a58086b
 === H5_focused_guards [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 u6_ stage196a r04_consumer stage199d_runqueue_withdrawal reap stage29_whitelist syscall_abi (start 05:44:23)
 H5_focused_guards rc=0 secs=1 free=17G
+preserve after: H5_focused_guards rc=0 pushed=1 head=ba3c055
+=== H5_vs1_kernel_repairs [48b8a57cca74 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --lib -- --test-threads=1 vs1_k1 vs1_k2 cap_relinquish u3_ordinary_cap_sender_wake (start 05:44:26)
+H5_vs1_kernel_repairs rc=0 secs=1 free=17G
