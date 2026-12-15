@@ -41296,3 +41296,144 @@ and relaxes nothing.
   `RegBuf::adopt`.
 - VF1-F2 (storage-transport regio clients) and VF1-F3 (a READ in flight at the fork) stay as
   documented above. Both need the separate VM proposal.
+
+### RISCV-CENSUS2 — the RISC-V workload census, restructured (from `abe8963`; tested candidate `a8221de`)
+
+The RISC-V core smoke's workload census (`riscv64_split_census` and
+`scripts/riscv64-workload-obligations.py`, RISCV-STRICT1 and the VFS-RING1 recovery commits
+nineteen to twenty-one) had grown one rule at a time. Each past false rejection (A–E) was repaired
+in the workload that hit it. This stage makes the checker extensible and keeps or strengthens every
+defect it detects. Nothing in the kernel, runtime, scheduler, VFS, servers, syscall ABI, boot path,
+the D2 checker or any application grader changed. Branch `wip/riscv-census2`; evidence
+`wip/riscv-census2-evidence` (`riscv-census2/`).
+
+**Audit findings** (`AUDIT.md` on the evidence branch):
+- **Duplication.** The shell re-derived the perf image's NR 29 extras with its own `rg -c` over
+  `VS1_*`/`VR1_EXIT` markers by any task, while Python counted init's alone. Four copy-pasted
+  per-workload shell blocks remained, plus three NR 12 and four NR 16 implementations in Python.
+- **Totals that hide a wrong task.** perf (78 of the 120 boots) and storage checked their NR 6
+  deliveries by count only, with no caller, receiver, endpoint, record or reply check. A perf
+  park counted as a VFS thread's on a bare `VFS_LANE_START` marker, without the lane proof fd
+  used. perf's exits were not tied to their kernel exit records, and its fork to its
+  finalization.
+- **Topology.** fd admitted lane→backend calls but not the dispatcher's own `call_backend`
+  (27 such deliveries in the perf corpus). Each workload derived VFS's topology its own way.
+- **Evidence handling.** The whole log was loaded and copied, then rescanned once per rule (a
+  verbose perf boot peaked at 1.9 GB). Matching rules differed by record class (kept, and now
+  explicit).
+- **Kept as documented limits:** see Limits below.
+
+**Design:** three layers, no new dependency, no configuration language.
+1. **Evidence** (`scripts/riscv64_census.py` `Evidence`):
+   - One streaming pass, reading `.gz` directly. It keeps only census records, each with its
+     line index.
+   - The `D2_RECV_WAITER_PUBLISH` flood is reduced to per-task endpoint sets.
+   - The baseline's line rules are kept: universal newlines, a cut final line dropped (counted
+     as `truncated`), each record class with its own anchoring (mid-line matches are counted).
+2. **Generic lifecycle verifiers** (same file). Each one appends `RULE: …` failures and never
+   lets one record satisfy two obligations:
+   - `spawns`: every NR 29 spawn is accounted for once, the core chain's five images once each.
+   - `forks`: NR 12, finalization and `FORK_TXN_COMMITTED` per declared (parent, child).
+   - `exits`: every NR 16 is the one exit of a declared owner, with that task's own kernel exit
+     records.
+   - `deliveries`: every `IPCCALL_DELIVER_SPLIT_OK` is on a declared `Route` (callers →
+     receivers, on an endpoint the receiver receives on, optionally its own; a lane's creation
+     precedes its call). Its reply record (receiver, index, generation) is distinct and executes
+     exactly once after it.
+   - `parks`: parker, sole owner of the endpoint, distinct record, optional causal window.
+   - `reaps`, `nr6_dispositions` and `vfs_lanes` (the dispatcher → lane 0 → lane N proof).
+3. **Workload declarations** (the obligations script):
+   - Each of fd, life, st1 and perf names its tasks from init's own markers and declares their
+     routes. It returns `(fails, facts, owned)`. `owned` lists the dispatch classes beyond the
+     generic retired set that the image may retire, and its NR 29 extras and refusals.
+   - Topology is shared: `vfs_topology` and `vfs_routes` give the client→VFS route and the
+     VFS→backend route (dispatcher or proven lane → ramfs A/B or mount B, on the backend's own
+     endpoint).
+   - The smoke makes one call for every image, `census LOG --workload W --binding LINE`. It
+     prints the obligations and a `RISCV_WORKLOAD_CENSUS` line.
+   - The shell still counts every owned class independently (`rg -c`) and keeps the generic
+     retired-set sum. Its per-workload `case` blocks are gone.
+   - `census` refuses a workload that the verified binding does not derive, so a caller cannot
+     override it.
+
+**What is stricter now:**
+- perf and storage deliveries are tied to caller, receiver, endpoint ownership and reply-record
+  identity.
+- perf parks need a proven lane, or the dispatcher, on a backend's own endpoint.
+- perf exits need their kernel exit records, and perf's fork needs its finalization.
+- Every spawn must be accounted for.
+- The census refuses a conflicting or non-deriving binding.
+
+**What is admitted that was not:** dispatcher→backend calls in the fd workload. This is the
+production `call_backend` path. No archived fd boot contains one, so no verdict depends on it.
+
+**How to extend:**
+- **A workload:**
+  - Add its feature to `WORKLOADS`, so that `profile` derives it.
+  - Write a declaration `def w(src) -> (fails, facts, owned)` that names the workload's tasks
+    from its own markers and calls the generic verifiers.
+  - Add its branch in `census`, add its tags to `TAGS`, and add a fixture and Rust cases.
+  - The shell does not change.
+- **A route:** add a `Route(name, callers, receivers, own=…, created=…)` to the workload's route
+  list. Callers and receivers are task identities derived from the boot, never constant TIDs.
+  Add an accepting case and a wrong-caller/receiver/endpoint case to the self-test.
+- **An intentional refusal:**
+  - Gate it on the verified binding (as `refuse_control` does: exact feature set, both images).
+  - Require proof that it was injected (`refuse_rule`: each refusal pairs with its ordering
+    record, by a benchmark task, and at least one is the disputed interleaving).
+  - Reject the same evidence on every other image.
+  - Never let it excuse an unrelated lifecycle failure; the self-test's control cases cover this.
+
+**How to replay:** `scripts/riscv64-census-replay.sh [-j N] TREE JOBS OUT`.
+- `TREE` holds `scripts/` of the revision to grade (`git archive REV scripts | tar -x -C TREE`).
+- `JOBS` has `REF DIR` lines naming archived boots in this repository.
+- Each boot's log is streamed from git into a temporary file, for the shell's `rg`; the file is
+  deleted afterwards. The workload is derived from the boot's own `artifact-binding.txt`.
+- TREE's extracted census and registration functions grade the log.
+- `OUT/TABLE.tsv` gets one row per boot: the verdicts, rule attribution, seconds and peak RSS.
+
+**Qualification (Q1, offline, predeclared at evidence `926a58d`; result `2e094d6`): PASSED.**
+- Census tests: 40/40 (baseline 39).
+- Self-test: 257 cases (baseline 209). They include the adversarial set, each case required to
+  fail for its intended reason:
+  - right totals with a wrong syscall, caller, receiver, endpoint, record index or generation;
+  - duplicate deliveries, replies and exits; missing replies and exits; an unrelated exit;
+  - fabricated or wrongly created lanes;
+  - valid dispatcher→backend and lane→backend calls (accepted);
+  - interleaved clients and reordered independent records (accepted);
+  - a cut final line;
+  - malformed and conflicting bindings;
+  - refusal evidence where it is not owed; a control without its injected refusal; a control
+    with an unrelated defect.
+- Guards: only the nine census files changed, and every augmented fixture keeps its original
+  lines in order. The added lines are verbatim, re-selected from each fixture's recorded,
+  sha256-verified source boot.
+- Differential replay of 120 archived RISC-V boots against `abe8963`:
+  - the corpus is the 117 of qual-5 (`5c4350e`) and VFS-FORK1's three (`273af9f`);
+  - the baseline replay itself reproduces qual-5's 117 verdicts exactly;
+  - **0 verdict, 0 rule-attribution and 0 failure-count differences**;
+  - 68 pass and 52 fail on both sides;
+  - every negative control keeps its detection and its rules.
+- An exploratory run of the earlier `a60e89e` showed one rule-attribution difference, on
+  k2dev3 nc-f16-leak. That boot's witness had failed, and the early return under-declared init's
+  exited clients, adding a derived NR29_COUNT failure. `a8221de` declares them first, and the
+  self-test has a regression case for it.
+- Cost, as observations: the summed replay time fell from 1653 s to 1077 s. Peak RSS on the
+  largest verbose boot fell from 1.88 GB to 0.60 GB.
+
+**Limits (unchanged, now explicit):**
+- An NR 6 dispatch line carries no tid. Dispatch↔route-record attribution is a count plus a
+  prefix (Hall) condition, not one-to-one.
+- `DISPATCH_POST_WORK_DONE` carries no record identity, so "every reply-cap execution finished
+  ok" is an aggregate check.
+- Order is used only where it is causal or one task's program order:
+  - a lane's creation precedes its call;
+  - a reply executes after its delivery;
+  - a refusal follows its own ordering record;
+  - blkcache's park lies inside the queue step.
+  Cross-CPU print order never identifies a record.
+- The core census may still run without a binding line (it owes nothing beyond the generic set).
+  The smoke itself exits before the census when the binding does not verify or derives no
+  workload.
+- Console-quiet boots remain census failures, exactly as in the baseline and in the earlier
+  qualifications, which expected them. Their console suppresses the evidence the census needs.
