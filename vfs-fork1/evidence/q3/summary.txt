@@ -38,3 +38,6 @@ H2_kernel_fork_cow rc=0 secs=2 free=26G
 preserve after: H2_kernel_fork_cow rc=0 pushed=1 head=0d4bb27
 === H3_integration [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q --tests --no-fail-fast -- --test-threads=1 (start 13:20:02)
 H3_integration rc=0 secs=253 free=26G
+preserve after: H3_integration rc=0 pushed=1 head=d4acb56
+=== H4_user_rt_lib [1349a3d54f98 porcelain=0]: env -u CARGO_TARGET_DIR cargo test -q -p yarm-user-rt --lib (start 13:24:17)
+H4_user_rt_lib rc=0 secs=1 free=26G
