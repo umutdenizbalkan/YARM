@@ -1,0 +1,251 @@
+{
+ "id": "hist_st1_q5_W_st1_aarch64",
+ "commit": "09adf0cf",
+ "path": "storage-transport1/evidence/qual-5/W_st1_aarch64/boot.log.gz",
+ "blob": "1443939f20071f09b75c13fa633988b5855bb066",
+ "rc": 0,
+ "seal": {
+  "lines": 80515,
+  "final_line_prefix": "qemu-system-aarch64: terminating on signal 15 from pid 31066",
+  "init_idle_park_line": 78288,
+  "seal": {
+   "nr6_ok": "1",
+   "nr7_ok": "1",
+   "census_ok": "1",
+   "result": "ok"
+  },
+  "directions": {
+   "nr6": {
+    "status": "present",
+    "counters": {
+     "dir": "nr6",
+     "attempts": "436",
+     "completed": "436",
+     "failed": "0",
+     "preflight": "0",
+     "pre_txn": "0",
+     "fallback": "0",
+     "not_admitted": "0",
+     "transfer_cap": "0",
+     "arbitrated": "0",
+     "broad_entries": "0"
+    },
+    "ack": {
+     "dir": "nr6",
+     "reserve": "1041",
+     "commit": "1041",
+     "consume": "429",
+     "release": "600",
+     "rel_after_consume": "429",
+     "cancel": "0",
+     "live": "12",
+     "spent": "6",
+     "high_watermark": "12",
+     "capacity": "256"
+    },
+    "fuses": {
+     "dir": "nr6",
+     "capacity": "0",
+     "endpoint_live": "0",
+     "stale_generation": "0",
+     "foreign_waiter": "0",
+     "not_committed": "0",
+     "duplicate_consume": "0",
+     "duplicate_release": "0",
+     "spent_probes": "6"
+    },
+    "flags_printed": {
+     "terminals_balance": 1,
+     "eligibility_balances": 1,
+     "completed_positive": 1,
+     "no_confinement_decline": 1,
+     "no_fallback_after_terminal": 1,
+     "reserve_resolves": 1,
+     "no_orphaned_lease": 1,
+     "terminals_mutually_exclusive": 1,
+     "watermark_bounded": 1,
+     "fuses_clear": 1,
+     "no_broad_entry": 1
+    },
+    "flags_recomputed": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "recomputed_agrees": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "flags_result": "ok",
+    "first_failing_condition": null,
+    "lease_excess": 0,
+    "consume_minus_rel_after_consume": 0
+   },
+   "nr7": {
+    "status": "present",
+    "counters": {
+     "dir": "nr7",
+     "attempts": "436",
+     "completed": "431",
+     "failed": "0",
+     "preflight": "5",
+     "pre_txn": "0",
+     "fallback": "0",
+     "not_admitted": "0",
+     "transfer_cap": "0",
+     "arbitrated": "5",
+     "broad_entries": "0"
+    },
+    "ack": {
+     "dir": "nr7",
+     "reserve": "1041",
+     "commit": "1041",
+     "consume": "427",
+     "release": "602",
+     "rel_after_consume": "427",
+     "cancel": "0",
+     "live": "12",
+     "spent": "0",
+     "high_watermark": "12",
+     "capacity": "256"
+    },
+    "fuses": {
+     "dir": "nr7",
+     "capacity": "0",
+     "endpoint_live": "0",
+     "stale_generation": "0",
+     "foreign_waiter": "0",
+     "not_committed": "0",
+     "duplicate_consume": "0",
+     "duplicate_release": "0",
+     "spent_probes": "0"
+    },
+    "flags_printed": {
+     "terminals_balance": 1,
+     "eligibility_balances": 1,
+     "completed_positive": 1,
+     "no_confinement_decline": 1,
+     "no_fallback_after_terminal": 1,
+     "reserve_resolves": 1,
+     "no_orphaned_lease": 1,
+     "terminals_mutually_exclusive": 1,
+     "watermark_bounded": 1,
+     "fuses_clear": 1,
+     "no_broad_entry": 1
+    },
+    "flags_recomputed": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "recomputed_agrees": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "flags_result": "ok",
+    "first_failing_condition": null,
+    "lease_excess": 0,
+    "consume_minus_rel_after_consume": 0
+   }
+  },
+  "census": {
+   "nr6": {
+    "dir": "nr6",
+    "waiters_current": "12",
+    "waiters_high_watermark": "12",
+    "ack_capacity": "256",
+    "eligible": "12",
+    "live_leases": "12"
+   },
+   "nr7": {
+    "dir": "nr7",
+    "waiters_current": "12",
+    "waiters_high_watermark": "12",
+    "ack_capacity": "256",
+    "eligible": "12",
+    "live_leases": "12"
+   }
+  },
+  "bijection": {
+   "nr6": {
+    "dir": "nr6",
+    "waiters_without_lease": "0",
+    "leases_without_waiter": "0",
+    "identity_mismatch": "0",
+    "generation_mismatch": "0",
+    "duplicate_incarnation": "0",
+    "result": "ok"
+   },
+   "nr7": {
+    "dir": "nr7",
+    "waiters_without_lease": "0",
+    "leases_without_waiter": "0",
+    "identity_mismatch": "0",
+    "generation_mismatch": "0",
+    "duplicate_incarnation": "0",
+    "result": "ok"
+   }
+  },
+  "routes": {
+   "IPCCALL_QUEUED_SPLIT_OK": 6,
+   "TERMINAL_CLAIM resolution=commit settled=1 result=ok": 408,
+   "IPCCALL_DIRECT_SPLIT_OK": 429,
+   "CAP_SETTLED terminal_committed=1": 19,
+   "IPCREPLY_DIRECT_REFUSED_PRE_LOCK": 5,
+   "IPCREPLY_DIRECT_REFUSED_PRE_LOCK:edge": 5,
+   "U6_BLOCKING_SEND_COMMIT": 2,
+   "U6_BLOCKING_SEND_COMMITTED": 2,
+   "U6_BLOCKING_SEND_WRAPPER_BLOCKED": 2,
+   "IPCCALL_PARK_SPLIT_PUBLISHED": 1
+  },
+  "to_buffered_reasons": {},
+  "truncated_records": [],
+  "records_seen_more_than_once": {}
+ },
+ "binding": {
+  "arch": "aarch64",
+  "kernel_features": "storage-transport-witness",
+  "initramfs_features": "storage-transport-witness",
+  "source": "clean:9932b608ef7033e3e38cbc70af27d1a40a8b3719",
+  "kernel_sha256": "d8eac98776da673c44f9b5cd8f7bb4fa03fe9ddf07e3d89896184e752441a987",
+  "result": "ok"
+ },
+ "core_smoke_rc": "0",
+ "grades": {
+  "grade-storage.txt": "STORAGE_TRANSPORT_GRADE arch=aarch64 smp=2 result=ok failures=0"
+ }
+}

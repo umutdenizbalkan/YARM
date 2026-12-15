@@ -1,0 +1,10 @@
+Q1.1 PASS  direct_ack_store:rc=0:passed=17 direct_ipc_counters:rc=0:passed=7 direct_ack_census:rc=0:passed=11 terminal_ownership:rc=0:passed=31 direct_disposition:rc=0:passed=9 direct_eligibility:rc=0:passed=27
+Q1.2 PASS integration_rc=0 self_test_rc=0 D2_PUBLISH_RACE_CHECK_SELF_TEST result=ok synthetic=49 fixtures=4 cases=105
+Q1.3 PASS boots=37 results=37 problems=[]
+Q1.4a PASS failing_boots=9 problems=[]
+Q1.4b PASS failing_boots=4 problems=[]
+Q1.4c PASS fuse_failures=5 problems=[]
+Q1.5 PASS plain_fixtures=['aarch64.txt', 'riscv64.txt', 'x86_64.txt'] problems=[]
+Q1.6 PASS ACK_MODEL_EXPLORE runs=20000 orphan_runs=177 violations={'corrected': 0, 'excess_vs_restores': 0, 'orphan_without_release_before_restore': 0} result=ok
+Q1.7 PASS changed=[doc/IPC_SEAL_AUDIT.md doc/KERNEL_UNLOCKING.md ] untracked=[?? doc/YARM_BUGS_AND_LESSONS.md ?? doc/YARM_CHATGPT_RECONCILIATION.md ?? doc/YARM_DEVELOPMENT_HISTORY.md ?? doc/YARM_KERNEL_UNLOCK_HISTORY.md ?? doc/YARM_MASTER_CONTEXT_SEED.md ?? doc/YARM_RECOVERY_SOURCES.md ?? doc/YARM_STAGE_LEDGER.md ]
+Q1 secs=68 result=PASS

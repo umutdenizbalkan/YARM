@@ -1,0 +1,5 @@
+Q1.3 PASS boots=37 results=37 problems=[]
+Q1.4a PASS failing_boots=9 problems=[]
+Q1.4b PASS failing_boots=4 problems=[]
+Q1.4c PASS fuse_failures=5 problems=[]
+Q1.5 PASS plain_fixtures=['aarch64.txt', 'riscv64.txt', 'x86_64.txt'] problems=[]

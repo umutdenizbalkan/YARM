@@ -1,0 +1,260 @@
+{
+ "id": "q5_T_settle_riscv64",
+ "commit": "5c4350e",
+ "path": "vfs-ring1r/evidence/qual-5/T_settle_riscv64/boot.log.gz",
+ "blob": "bb0d6033f63ee52829662d3ef7ab96dc23bb2e79",
+ "rc": 0,
+ "seal": {
+  "lines": 4062213,
+  "final_line_prefix": "RISCV_S_MODE_TIMER_RESUME_IDLE tick=7817 runnable=0",
+  "init_idle_park_line": 4016849,
+  "seal": {
+   "nr6_ok": "0",
+   "nr7_ok": "1",
+   "census_ok": "1",
+   "result": "fail"
+  },
+  "directions": {
+   "nr6": {
+    "status": "present",
+    "counters": {
+     "dir": "nr6",
+     "attempts": "19821",
+     "completed": "19821",
+     "failed": "0",
+     "preflight": "0",
+     "pre_txn": "0",
+     "fallback": "0",
+     "not_admitted": "0",
+     "transfer_cap": "0",
+     "arbitrated": "0",
+     "broad_entries": "0"
+    },
+    "ack": {
+     "dir": "nr6",
+     "reserve": "73354",
+     "commit": "73354",
+     "consume": "18511",
+     "release": "55190",
+     "rel_after_consume": "18151",
+     "cancel": "0",
+     "live": "13",
+     "spent": "9",
+     "high_watermark": "18",
+     "capacity": "256"
+    },
+    "fuses": {
+     "dir": "nr6",
+     "capacity": "0",
+     "endpoint_live": "0",
+     "stale_generation": "0",
+     "foreign_waiter": "0",
+     "not_committed": "0",
+     "duplicate_consume": "0",
+     "duplicate_release": "0",
+     "spent_probes": "1308"
+    },
+    "flags_printed": {
+     "terminals_balance": 1,
+     "eligibility_balances": 1,
+     "completed_positive": 1,
+     "no_confinement_decline": 1,
+     "no_fallback_after_terminal": 1,
+     "reserve_resolves": 1,
+     "no_orphaned_lease": 0,
+     "terminals_mutually_exclusive": 1,
+     "watermark_bounded": 1,
+     "fuses_clear": 1,
+     "no_broad_entry": 1
+    },
+    "flags_recomputed": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": false,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "recomputed_agrees": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "flags_result": "fail",
+    "first_failing_condition": "no_orphaned_lease",
+    "lease_excess": 360,
+    "consume_minus_rel_after_consume": 360
+   },
+   "nr7": {
+    "status": "present",
+    "counters": {
+     "dir": "nr7",
+     "attempts": "19836",
+     "completed": "19802",
+     "failed": "15",
+     "preflight": "19",
+     "pre_txn": "0",
+     "fallback": "0",
+     "not_admitted": "0",
+     "transfer_cap": "0",
+     "arbitrated": "19",
+     "broad_entries": "0"
+    },
+    "ack": {
+     "dir": "nr7",
+     "reserve": "73354",
+     "commit": "73354",
+     "consume": "19764",
+     "release": "53577",
+     "rel_after_consume": "19764",
+     "cancel": "0",
+     "live": "13",
+     "spent": "5",
+     "high_watermark": "18",
+     "capacity": "256"
+    },
+    "fuses": {
+     "dir": "nr7",
+     "capacity": "0",
+     "endpoint_live": "0",
+     "stale_generation": "0",
+     "foreign_waiter": "0",
+     "not_committed": "0",
+     "duplicate_consume": "0",
+     "duplicate_release": "0",
+     "spent_probes": "0"
+    },
+    "flags_printed": {
+     "terminals_balance": 1,
+     "eligibility_balances": 1,
+     "completed_positive": 1,
+     "no_confinement_decline": 1,
+     "no_fallback_after_terminal": 1,
+     "reserve_resolves": 1,
+     "no_orphaned_lease": 1,
+     "terminals_mutually_exclusive": 1,
+     "watermark_bounded": 1,
+     "fuses_clear": 1,
+     "no_broad_entry": 1
+    },
+    "flags_recomputed": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "recomputed_agrees": {
+     "terminals_balance": true,
+     "eligibility_balances": null,
+     "completed_positive": true,
+     "no_confinement_decline": true,
+     "no_fallback_after_terminal": true,
+     "reserve_resolves": true,
+     "no_orphaned_lease": true,
+     "terminals_mutually_exclusive": null,
+     "watermark_bounded": true,
+     "fuses_clear": true,
+     "no_broad_entry": true
+    },
+    "flags_result": "ok",
+    "first_failing_condition": null,
+    "lease_excess": 0,
+    "consume_minus_rel_after_consume": 0
+   }
+  },
+  "census": {
+   "nr6": {
+    "dir": "nr6",
+    "waiters_current": "13",
+    "waiters_high_watermark": "18",
+    "ack_capacity": "256",
+    "eligible": "13",
+    "live_leases": "13"
+   },
+   "nr7": {
+    "dir": "nr7",
+    "waiters_current": "13",
+    "waiters_high_watermark": "18",
+    "ack_capacity": "256",
+    "eligible": "13",
+    "live_leases": "13"
+   }
+  },
+  "bijection": {
+   "nr6": {
+    "dir": "nr6",
+    "waiters_without_lease": "0",
+    "leases_without_waiter": "0",
+    "identity_mismatch": "0",
+    "generation_mismatch": "0",
+    "duplicate_incarnation": "0",
+    "result": "ok"
+   },
+   "nr7": {
+    "dir": "nr7",
+    "waiters_without_lease": "0",
+    "leases_without_waiter": "0",
+    "identity_mismatch": "0",
+    "generation_mismatch": "0",
+    "duplicate_incarnation": "0",
+    "result": "ok"
+   }
+  },
+  "routes": {
+   "KCONSOLE_MODE mode=verbose": 1,
+   "IPCCALL_QUEUED_SPLIT_OK": 1314,
+   "IPCREPLY_DIRECT_REFUSED_PRE_LOCK": 19,
+   "IPCREPLY_DIRECT_REFUSED_PRE_LOCK:edge": 19,
+   "IPCCALL_DIRECT_SPLIT_OK": 18151,
+   "TERMINAL_CLAIM resolution=commit settled=1 result=ok": 19703,
+   "CAP_SETTLED terminal_committed=1": 42,
+   "IPCCALL_QUEUED_SPLIT_SETTLED": 71,
+   "IPCCALL_DIRECT_TO_BUFFERED": 360,
+   "IPCCALL_DELIVER_SPLIT_OK": 353,
+   "IPCREPLY_SPLIT_REFUSED": 15,
+   "IPCCALL_DIRECT_RECEIVE_CLAIM_LOST": 7,
+   "U6_BLOCKING_SEND_COMMIT": 6,
+   "U6_BLOCKING_SEND_COMMITTED": 6,
+   "U6_BLOCKING_SEND_WRAPPER_BLOCKED": 6,
+   "IPCCALL_PARK_SPLIT_PUBLISHED": 3
+  },
+  "to_buffered_reasons": {
+   "Some(RecordFull)": 353,
+   "Some(WouldBlock)": 7
+  },
+  "truncated_records": [],
+  "records_seen_more_than_once": {}
+ },
+ "binding": {
+  "arch": "riscv64",
+  "kernel_features": "nr6-settle-witness,vfs-perf-witness",
+  "initramfs_features": "nr6-settle-witness,vfs-perf-witness",
+  "source": "clean:3d4c3d5486e75c1c248251558757c18bb7e9771d",
+  "kernel_sha256": "53457e2ecf96ee1d03c724f41ef8852a228f6d870c8cb0c68ab6a4b88045e8b8",
+  "result": "ok"
+ },
+ "core_smoke_rc": "0",
+ "grades": {
+  "grade-perf.txt": "VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose result=ok failures=0"
+ }
+}

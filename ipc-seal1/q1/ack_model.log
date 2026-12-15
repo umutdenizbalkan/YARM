@@ -1,0 +1,7 @@
+ACK_MODEL M1_direct_ok	excess=0	consume-rac=0	no_orphan=1	corrected=1	endpoint_live=0	live=0	state=Consumed	
+ACK_MODEL M2_recordfull_restore_then_queued_delivery	excess=1	consume-rac=1	no_orphan=0	corrected=1	endpoint_live=0	live=0	state=Released	
+ACK_MODEL M3_discard_server_gone	excess=0	consume-rac=0	no_orphan=1	corrected=1	endpoint_live=0	live=0	state=Consumed	
+ACK_MODEL M4_release_before_restore	excess=1	consume-rac=1	no_orphan=0	corrected=1	endpoint_live=1	live=0	state=Consumed	orphan_after_restore=1 consumed_recv_gen=1 current_recv_gen=2 payload_ptr=A current_buf=B stale_descriptor=1
+ACK_MODEL M5_restore_before_release	excess=1	consume-rac=1	no_orphan=0	corrected=1	endpoint_live=0	live=1	state=Committed	
+ACK_MODEL M6_removal_while_reserved	excess=0	consume-rac=0	no_orphan=1	corrected=1	endpoint_live=0	live=0	state=Vacant	not_committed=1
+ACK_MODEL_EXPLORE runs=20000 orphan_runs=177 violations={'corrected': 0, 'excess_vs_restores': 0, 'orphan_without_release_before_restore': 0} result=ok
