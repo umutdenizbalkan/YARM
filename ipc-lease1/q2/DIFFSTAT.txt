@@ -1,0 +1,27 @@
+ Cargo.toml                                         |    7 +
+ crates/yarm-control-plane-servers/Cargo.toml       |    2 +
+ .../src/control_plane/init/lease1_witness.rs       |  513 +++++++
+ .../src/control_plane/init/service.rs              |   56 +
+ crates/yarm-driver-servers/Cargo.toml              |    2 +
+ crates/yarm-fs-servers/Cargo.toml                  |    2 +
+ crates/yarm-user-rt/src/lib.rs                     |   62 +
+ .../fixtures/ipc-lease1-witness/pass-aarch64.txt   |   47 +
+ scripts/grade-ipc-lease1-witness.py                |  242 +++
+ scripts/qemu-ipc-lease1-witness-smoke.sh           |  114 ++
+ src/arch/aarch64/boot.rs                           |    4 +-
+ src/arch/riscv64/boot.rs                           |    4 +-
+ src/arch/x86_64/boot.rs                            |    4 +-
+ src/kernel/boot/ipc_state.rs                       |  103 +-
+ src/kernel/boot/mod.rs                             |  199 ++-
+ src/kernel/boot/tests.rs                           | 1610 +++++++++++++++++++-
+ src/kernel/boot_command_line.rs                    |   13 +
+ src/kernel/direct_ack_census.rs                    |   29 +
+ src/kernel/direct_ack_store.rs                     |  616 +++++++-
+ src/kernel/direct_ipc_counters.rs                  |    3 +-
+ src/kernel/ipc_lease1_witness.rs                   |  293 ++++
+ src/kernel/ipccall_direct.rs                       |   10 +
+ src/kernel/ipccall_direct_txn.rs                   |  243 ++-
+ src/kernel/mod.rs                                  |    3 +
+ src/kernel/syscall_split.rs                        |   39 +-
+ src/runtime.rs                                     |  118 +-
+ 26 files changed, 4222 insertions(+), 116 deletions(-)

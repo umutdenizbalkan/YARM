@@ -151,3 +151,62 @@ The runners are archived as `q2/phaseA.sh`, `q2/nc.sh`, `q2/phaseB.sh` and `nc/a
    and `arm` (B_core, S_core, T_settle, P2_verbose, witness), then lane `nc` (B6).
 
 Each step records `rc`, seconds, HEAD and porcelain in `summary.txt`.
+
+## Addendum 1 — seal acceptance against known accounting discrepancies (§11)
+
+Written at 2026-12-16T06:41:03Z, after the qualification lanes started and before any Phase B step was
+graded. At this time only `B_core_riscv64` had finished (a build, rc 0), and no boot had completed.
+The addendum adds acceptance rules and does not relax any rule above. It is pushed before any
+result is read.
+
+IPC-SF02 and IPC-SF03 are known accounting defects and are not repaired here. In any Phase B boot
+that prints the production seal, they are told apart from ownership failures as follows.
+
+**IPC-SF02: restores are missing from the lease identity.**
+- Let `d = reserve − (consume + release + cancel + live)` per store, from
+  `IPC_DIRECT_PRODUCTION_ACK_QUIESCENT`.
+- A successful restore re-arms a consumed publication. `consume` stays counted and `live` rises,
+  so each restore contributes −1. A `Consumed → Retired` retirement changes neither.
+- So `d ≤ 0` is the SF02 shape and is recorded, not counted as an ownership failure.
+- `d > 0` is a reservation that no terminal accounts for. That is an ownership failure, and it
+  fails the stage.
+
+**IPC-SF03: an NR 7 preflight refusal is charged to both preflight and failed.**
+- An NR 7 `terminals_balance` over-count equal to the boot's count of
+  `IPCREPLY_DIRECT_REFUSED_PRE_LOCK … reason=` lines is the SF03 shape, as in IPC-SEAL1 Q1.4b.
+- Any other NR 6 or NR 7 terminal imbalance is a new failure.
+
+**Fuses.**
+- Every nonzero `endpoint_live`, `duplicate_release`, `not_committed`, `stale_generation`,
+  `foreign_waiter`, `duplicate_consume` or crossed-terminal value in any Phase B boot is
+  investigated on its own, using the `IPC_DIRECT_ACK_RELEASE_ANOMALY` markers (endpoint, waiter,
+  receive generation, slot sequence). Each one gets a written disposition.
+- A fuse attributable to stale ownership fails the stage. That covers:
+  - any `endpoint_live` refusal;
+  - `committed_other_receive` or `spent_other_receive` on a receive that a direct transaction
+    still held;
+  - a consume of a publication whose receive had ended.
+- A fuse shown to be outside the ownership defect is recorded as an IPC-SF05 finding for the next
+  stage. It is never silently excused.
+- `endpoint_live=0` remains mandatory in the targeted witnesses (B5).
+
+**Census.** Where a seal prints waiter-census lines, the census must be exact. A
+`receive_mismatch` greater than 0 is an ownership failure.
+
+**Not required.** §13.3 optional-FS strict smoke does not apply. The diff's only init change is the
+cfg-gated witness dispatch, and production service spawn order, mounts and SpawnV5 are untouched.
+`git diff 3b26ef59 0e2bdbe7 --stat` is archived as `q2/DIFFSTAT.txt`.
+
+**Coverage map for §6 (A–O).**
+
+| Item | Tests |
+|---|---|
+| A, B, H | `lease1_normal_direct_request_and_reply_bind_to_their_receives` |
+| C, both orders | `lease1_retired_receive_ack_is_not_resurrected_by_a_delayed_restore`, `lease1_restore_before_the_removal_is_ended_by_the_removal`; store `lease1_release_after_consume_permanently_forbids_restore`, `lease1_restore_before_release_rearms_then_retires_exactly_once` |
+| D, K | `lease1_retryable_rollback_restores_the_live_receive_lease`, `lease1_post_waiter_claim_rollback_restores_the_live_receive_lease` |
+| E, F, G, byte level | `lease1_stale_inflight_descriptor_never_writes_or_claims_the_next_receive` (A 64 B / B 48 B, distinct metadata, `0xA5` sentinel page, whole-page guard, exactly-once, a later direct request), `lease1_stale_descriptor_cannot_claim_a_later_receive_into_the_same_buffers` |
+| I, J | store `lease1_stale_operations_never_touch_a_reused_slot` (slot and endpoint reuse); pre-existing `endpoint_generation_change_rejected`, `u9fw_a_replacement_incarnation_is_refused_with_nothing_written` |
+| L | `lease1_cancelled_receive_ack_is_retired_not_restored` |
+| M | pre-existing `payload_copy_fault_rolls_back`, `metadata_copy_fault_rolls_back` (the lease is restored for the still-blocked receive); `lease1_nr6_destination_not_the_receives_own_declines_untouched` |
+| N | `lease1_nr7_stale_inflight_descriptor_never_writes_or_claims_the_next_receive`, `lease1_nr7_stale_descriptor_cannot_claim_a_later_receive_into_the_same_buffers`, `lease1_nr7_destination_not_the_receives_own_declines_untouched` |
+| O | `lease1_census_binds_each_lease_to_its_receive`; store anomaly and marker tests |
