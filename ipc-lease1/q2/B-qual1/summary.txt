@@ -1,0 +1,32 @@
+=== B_core_riscv64 [0e2bdbe71dd3 porcelain=0]: scripts/build-qemu-riscv64-artifacts.sh (start 06:39:12)
+=== P2_verbose_strict_smp2_riscv64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/P2_verbose_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-verbose (start 06:39:31)
+B_core_riscv64 rc=0 secs=80
+=== S_core_strict_smp2_riscv64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-riscv64/yarm-riscv64.bin INITRAMFS_IMAGE=build-riscv64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_riscv64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_riscv64.smoke.log TIMEOUT_SECS=900 scripts/qemu-riscv64-core-smoke.sh (start 06:40:32)
+S_core_strict_smp2_riscv64 rc=0 secs=909
+=== T_settle_strict_smp2_riscv64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-settle (start 06:55:41)
+=== B_core_x86_64 [0e2bdbe71dd3 porcelain=0]: scripts/build-qemu-x86_64-artifacts.sh (start 06:55:54)
+=== B_core_aarch64 [0e2bdbe71dd3 porcelain=0]: scripts/build-qemu-aarch64-artifacts.sh (start 06:56:24)
+B_core_x86_64 rc=0 secs=190
+=== B1_smp1_x86_64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMP=1 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/B1_smp1_x86_64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/B1_smp1_x86_64.smoke.log ./scripts/qemu-x86_64-core-smoke.sh (start 06:59:04)
+B_core_aarch64 rc=0 secs=191
+=== S_core_strict_smp2_aarch64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-aarch64/yarm-aarch64.bin INITRAMFS_IMAGE=build-aarch64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_aarch64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_aarch64.smoke.log TIMEOUT_SECS=900 scripts/qemu-aarch64-core-smoke.sh (start 06:59:35)
+S_core_strict_smp2_aarch64 rc=0 secs=23
+=== T_settle_strict_smp2_aarch64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-settle (start 06:59:58)
+B1_smp1_x86_64 rc=0 secs=62
+=== S_core_strict_smp2_x86_64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-x86_64/kernel_boot.elf INITRAMFS_IMAGE=build-x86_64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_x86_64.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_x86_64.smoke.log TIMEOUT_SECS=900 scripts/qemu-x86_64-core-smoke.sh (start 07:00:06)
+S_core_strict_smp2_x86_64 rc=1 secs=0
+=== T_settle_strict_smp2_x86_64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-settle (start 07:00:06)
+T_settle_strict_smp2_x86_64 rc=0 secs=1199
+=== P2_verbose_strict_smp2_x86_64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/P2_verbose_x86_64 scripts/qemu-vfs-perf-smoke.sh x86_64 2 sync-verbose (start 07:20:05)
+T_settle_strict_smp2_aarch64 rc=1 secs=1607
+=== P2_verbose_strict_smp2_aarch64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/P2_verbose_aarch64 scripts/qemu-vfs-perf-smoke.sh aarch64 2 sync-verbose (start 07:26:45)
+### 2026-12-16T09:48:39Z container reclaimed ~07:32Z (uptime reset); lanes killed mid-run: T_settle riscv64, P2_verbose x86_64/aarch64/riscv64 (no verdict). Partial outputs moved to interrupted-0732/. Relaunching remaining steps (resume.sh).
+=== B_core_x86_64_timer_witness [0e2bdbe71dd3 porcelain=0]: env ARTIFACTS_STRICT=1 BOOTSTRAP_FEATURE_ARGS=--no-default-features --features timer-contract-witness scripts/build-qemu-x86_64-artifacts.sh (start 09:48:39)
+=== W_lease1_riscv64 [0e2bdbe71dd3 porcelain=0]: env LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/W_lease1_riscv64 scripts/qemu-ipc-lease1-witness-smoke.sh riscv64 2 (start 09:48:39)
+B_core_x86_64_timer_witness rc=0 secs=53
+=== S_core_strict_smp2_x86_64_r2 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 KERNEL_IMAGE=build-x86_64/kernel_boot.elf INITRAMFS_IMAGE=build-x86_64/initramfs-core.cpio QEMU_SMP=2 LOGFILE=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_x86_64_r2.boot.log SMOKE_LOG=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_x86_64_r2.smoke.log TIMEOUT_SECS=900 scripts/qemu-x86_64-core-smoke.sh (start 09:49:32)
+W_lease1_riscv64 rc=0 secs=311
+=== T_settle_strict_smp2_riscv64 [0e2bdbe71dd3 porcelain=0]: env QEMU_SMOKE_STRICT=1 TIMEOUT_SECS=14400 LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_riscv64 scripts/qemu-vfs-perf-smoke.sh riscv64 2 sync-settle (start 09:53:50)
+S_core_strict_smp2_x86_64_r2 rc=0 secs=903
+=== W_lease1_x86_64 [0e2bdbe71dd3 porcelain=0]: env LOGDIR=/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/W_lease1_x86_64 scripts/qemu-ipc-lease1-witness-smoke.sh x86_64 2 (start 10:04:35)
+### 2026-12-16T10:05:26Z C4 ownership failure found (endpoint_live fuse, T_settle x86_64: publication commit outside the IPC lock). Remaining C4 lanes stopped: T_settle riscv64 (killed mid-run, no verdict), P2_verbose x86/arm/riscv, W aarch64, live NC not run on C4. W_lease1_x86_64 allowed to finish (resume.sh parent killed).

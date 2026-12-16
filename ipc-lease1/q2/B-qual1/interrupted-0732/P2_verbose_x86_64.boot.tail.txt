@@ -1,0 +1,67 @@
+
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(813)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=404
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7fffff9ff000 payload_len=130 meta_ptr=0x7fffff9feeb0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=404 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=810 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=811 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=811 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+qemu-system-x86_64: terminating on signal 15 from pid 22129 (bash)

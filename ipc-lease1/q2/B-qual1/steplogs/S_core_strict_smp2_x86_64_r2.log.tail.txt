@@ -1,0 +1,483 @@
+parked=0 deadline_armed=0
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(1116)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=556
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7fffff9ff000 payload_len=130 meta_ptr=0x7fffff9feeb0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=556 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1113 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1114 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1114 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1115 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1115 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1116 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+U8_RECV_TIMEOUT_SETTLED arch=x86_64 tid=2 asid=2 wait_generation=556 deadline=1116 now=1116 broad_lock=0 result=ok
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=2
+TIMER_IDLE_ADVANCE_DEQUEUE_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_CURRENT_SET_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_RUNNING_OK incoming=2
+USER_CR3_PRE_IRET_CHECK tid=2 task_asid=2 task_cr3=0x0000000010055000 active_asid=2 active_cr3=0x0000000010055000 hw_cr3=0x0000000010055000
+USER_CR3_PRE_IRET_OK tid=2 hw_cr3=0x0000000010055000
+TIMER_IDLE_ADVANCE_FRAME_OK incoming=2
+TIMER_IDLE_ADVANCE_USER_RETURN_ARMED cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_DRAIN_DONE cpu=0 incoming=2 result=ok
+X86_IDLE_BOUNDARY_USER_RETURN cpu=0 rip=0x407b9b rsp=0x7fffff9feea0 cs=0x23 ss=0x1b rflags=0x206 result=ok
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+YARM_LOCK_SPLIT_RECV_TIMEOUT path=shared_bridge arch=x86_64
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(1117)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=557
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7fffff9ff000 payload_len=130 meta_ptr=0x7fffff9feeb0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=557 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1116 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1117 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+U8_RECV_TIMEOUT_SETTLED arch=x86_64 tid=2 asid=2 wait_generation=557 deadline=1117 now=1117 broad_lock=0 result=ok
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=2
+TIMER_IDLE_ADVANCE_DEQUEUE_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_CURRENT_SET_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_RUNNING_OK incoming=2
+USER_CR3_PRE_IRET_CHECK tid=2 task_asid=2 task_cr3=0x0000000010055000 active_asid=2 active_cr3=0x0000000010055000 hw_cr3=0x0000000010055000
+USER_CR3_PRE_IRET_OK tid=2 hw_cr3=0x0000000010055000
+TIMER_IDLE_ADVANCE_FRAME_OK incoming=2
+TIMER_IDLE_ADVANCE_USER_RETURN_ARMED cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_DRAIN_DONE cpu=0 incoming=2 result=ok
+X86_IDLE_BOUNDARY_USER_RETURN cpu=0 rip=0x407b9b rsp=0x7fffff9feea0 cs=0x23 ss=0x1b rflags=0x206 result=ok
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=1
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=278
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=278
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+YARM_LOCK_SPLIT_RECV_TIMEOUT path=shared_bridge arch=x86_64
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(1120)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=558
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7fffff9ff000 payload_len=130 meta_ptr=0x7fffff9feeb0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=558 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1117 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1118 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1118 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1119 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1119 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=1120 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=0
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+U8_RECV_TIMEOUT_SETTLED arch=x86_64 tid=2 asid=2 wait_generation=558 deadline=1120 now=1120 broad_lock=0 result=ok
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=2
+TIMER_IDLE_ADVANCE_DEQUEUE_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_CURRENT_SET_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_RUNNING_OK incoming=2
+USER_CR3_PRE_IRET_CHECK tid=2 task_asid=2 task_cr3=0x0000000010055000 active_asid=2 active_cr3=0x0000000010055000 hw_cr3=0x0000000010055000
+USER_CR3_PRE_IRET_OK tid=2 hw_cr3=0x0000000010055000
+TIMER_IDLE_ADVANCE_FRAME_OK incoming=2
+TIMER_IDLE_ADVANCE_USER_RETURN_ARMED cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_DRAIN_DONE cpu=0 incoming=2 result=ok
+X86_IDLE_BOUNDARY_USER_RETURN cpu=0 rip=0x407b9b rsp=0x7fffff9feea0 cs=0x23 ss=0x1b rflags=0x206 result=ok
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=0 x1=0 x2=0 x3=3
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=15 cpu=0 result=ok
+YARM_LOCK_SPLIT_RECV_TIMEOUT path=shared_bridge arch=x86_64
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(1121)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=559
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7fffff9ff000 payload_len=130 meta_ptr=0x7fffff9feeb0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=559 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+SCHED_ENTER_IDLE_HLT cpu=0
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=1 tick=1120 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=timer_idle_advance_committed
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+D6_LOCAL_DISPATCH_SEAM_CANDIDATE cpu=1
+D6_LOCAL_DISPATCH_SEAM_FALLBACK cpu=1
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=1 authenticated=1
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=1 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=1 incoming=none reason=idle settlement=kernel_idle
+SCHED_ENTER_IDLE_HLT cpu=1
+qemu-system-x86_64: terminating on signal 15 from pid 6011 (timeout)
+D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+[warn] PM/init IPC sequence absent (user_log! is a no-op in no_std; expected in hosted-dev)
+[ok] Stage2N: x86_64 installed shared trap state count=1
+[ok] Stage2N: x86_64 first shared trap count=1
+[ok] Stage2N: x86_64 fallback count=0
+[ok] L5B: x86_64 current-TID split-read mismatch count=0
+[ok] service entry count: INITRAMFS_SRV_ENTRY=1
+[ok] service entry count: BLKCACHE_SRV_READY=1
+[ok] service entry count: DEVFS_SRV_ENTRY=1
+[ok] service entry count: VFS_SRV_ENTRY=1
+[ok] service entry count: VIRTIO_BLK_SRV_READY=1
+[ok] service entry count: BLKCACHE_SRV_ENTRY=1
+[ok] service entry count: VIRTIO_BLK_SRV_ENTRY=1
+[ok] service entry count: DRIVER_MANAGER_READY=1
+[ok] service entry count: DRIVER_MANAGER_ENTRY=1
+[ok] Phase 3B: PM_ELF_ZC_DONE image_id=7 count=1 zc_pages>0
+[ok] Phase 3B: PM_ELF_ZC_DONE image_id=8 count=1 zc_pages>0
+[ok] Phase 3B: PM_ELF_ZC_DONE image_id=9 count=1 zc_pages>0
+[ok] Phase 3B: PM_ELF_ZC_FAIL count=0
+[ok] Phase 3B: PM_VFS_READ_BULK_DONE image_id=7 count=0 (ZC path active)
+[ok] Phase 3B: PM_VFS_READ_BULK_DONE image_id=8 count=0 (ZC path active)
+[ok] Phase 3B: PM_VFS_READ_BULK_DONE image_id=9 count=0 (ZC path active)
+[ok] Phase 3B: PM_VFS_READ_BULK_PHASE2A_BEGIN count=0
+[ok] Phase 3B summary: PM_ELF_ZC_DONE total=5 zc_pages>0 count=5
+[ok] strict smoke: 2241 serviced timer interrupts, all re-armed, tick 1 -> 1120
+[ok] strict smoke: timer contract witness began=1 tid=2 sealed=1 attributed=4 nonmonotonic=0 unarmed=0 seal_ok=1
+[ok] strict x86_64 smoke: timer IRQ + EOI + scheduler tick progression verified
+[info] FAT smoke marker count: INIT_FAT_SPAWN_BEGIN=0
+[info] FAT smoke marker count: INIT_FAT_SPAWN_SKIPPED=1
+[info] FAT smoke marker count: INIT_FAT_SPAWN_OK=0
+[info] FAT smoke marker count: PM_IMAGE_ID_10_FAT_SRV=0
+[info] FAT smoke marker count: FAT_CONFIG_FOUND=0
+[info] FAT smoke marker count: FAT_BLOCK_BACKEND_STARTUP_CAP=0
+[info] FAT smoke marker count: FAT_MOUNT_READY=0
+[info] FAT smoke marker count: FAT_MOUNT_FAILED=0
+[info] FAT smoke marker count: VFS_MOUNT_REGISTER_FAT_OK=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_BEGIN=1
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_SKIPPED=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_OK=1
+[info] RAMFS smoke marker count: PM_IMAGE_ID_11_RAMFS_SRV=1
+[info] RAMFS smoke marker count: RAMFS_CONFIG_FOUND=0
+[info] RAMFS smoke marker count: RAMFS_CONFIG_DEFAULT=1
+[info] RAMFS smoke marker count: RAMFS_MOUNT_READY=1
+[info] RAMFS smoke marker count: RAMFS_MOUNT_FAILED=0
+[info] RAMFS smoke marker count: VFS_MOUNT_REGISTER_RAMFS_OK=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_BEGIN=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_SKIPPED=0
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_OK=1
+[info] EXT4 smoke marker count: PM_IMAGE_ID_12_EXT4_SRV=1
+[info] EXT4 smoke marker count: EXT4_SRV_READY=2
+[ok] x86_64 core smoke: all 6 service entries present exactly once
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_RECV_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_SEND_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D6_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D3_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_INVARIANT_OK
+[ok] REMOVE-FALLBACKS: x86_64 -smp1 graduated seams are the only production path (no fallback)
+[info] SMP-LIVE: x86_64 -smp 2 acceptance checks
+[ok] SMP-LIVE: X86_SMP_UNLOCK audit verdict present
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ADMIT_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_GS_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_KERNEL_CR3_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_KERNEL_CR3_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_GDT_LOCAL_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_TSS_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_TIMER_DEFERRED
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_READY
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_CONTEXT_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_PREREQ_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_CR4_SYNC_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDT_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDT_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDT_VECTOR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IST_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_ENABLE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_SVR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_TPR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_ESR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_INTERRUPT_READY
+[ok] SMP-LIVE: AP admission marker present: X86_AP_INTERRUPT_SMOKE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_FIXED_SEND_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_FIXED_ICR_WRITTEN
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_FIXED_SEND_DONE
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_REMOTE_WAKE_SEND
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_REMOTE_WAKE_RECV
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_REMOTE_WAKE_ACK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_INTERRUPT_SMOKE_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_ENTER
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ADMIT_DONE
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_CREATE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_READY
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_ACTIVE
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_IDLE_POLL_PTR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ONLINE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ONLINE_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_IDLE_ENTER
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_IDLE_REENTER
+[ok] SMP-LIVE: AP admission marker present: D6_SMP_REMOTE_WAKE_OK
+[ok] SMP-LIVE: AP admission marker present: X86_SMP_AP_SCHED_ONLINE
+[ok] SMP-LIVE: AP admission marker present: X86_SMP_PLACEMENT_GATED
+[ok] SMP-LIVE: 183.6 marker present: X86_TLB_SHOOTDOWN_SEND
+[ok] SMP-LIVE: 183.6 marker present: X86_TLB_SHOOTDOWN_ACK
+[ok] SMP-LIVE: 183.6 marker present: X86_TLB_SHOOTDOWN_DONE
+[ok] SMP-LIVE: 183.6 marker present: COW_SMP_TLB_ACK_OK
+[ok] SMP-LIVE: 183.6 marker present: VM_UNMAP_SMP_TLB_ACK_OK
+[ok] SMP-LIVE: APs scheduler-online (wake-only at boot) + remote-wake proven under -smp 2
+[ok] SMP-LIVE: 1 secondaries admitted to production dispatch under -smp 2
+[ok] CROSS-ARCH-LIVE: x86_64 cross-arch-live markers present (mode=out_of_lock)
+[ok] U9-RX4: PM receives tid 2's query once, with a minted reply cap and receiver-visible framing
+[ok] U9-RX4: tid 2's query (record_index=0 record_generation=3) was carried by the direct NR 6 route
+[ok] U9-RX4: reply cap 196610 minted by the direct commit before the receive returned it
+[ok] U9-RX4: the direct route's cap is not materialized a second time by a receive
+[ok] U9-RX4: no caller alias exists to revoke on the direct route
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: PM's cap resolves exactly once
+[ok] U9-RX4: the reply resolves against the live one-shot object (the request's own record)
+[ok] U9-RX4: the replier side of the one-shot is revoked once
+[ok] U9-RX4: the blocked caller resumes exactly once (resume=1 legacy_wake=0)
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=690)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=1807)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=124)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: x86_64 queued-plain reply-cap + framing witness chain complete
+[info] U9-PF1-TERM: not armed (set TERMINAL_FAULT_ORACLE=1) -- the x86_64 terminal-fault witness runs in its own cell
+[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled
+[ok] x86_64 boot markers detected

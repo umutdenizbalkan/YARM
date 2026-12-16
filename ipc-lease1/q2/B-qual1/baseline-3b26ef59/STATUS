@@ -1,0 +1,3 @@
+BASE_T_settle_aarch64 rc=0 secs=849 head=3b26ef59630f
+BASE_T_settle_x86_64 rc=1 secs=877 head=3b26ef59630f
+DONE

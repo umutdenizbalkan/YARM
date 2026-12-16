@@ -1,0 +1,66 @@
+ reason=post_work_committed
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid=10002
+DISPATCH_POST_WORK_GLOBAL_DROPPED_OK kind=blocked_waiter_plain
+DISPATCH_POST_WORK_USER_COPY_OK kind=blocked_waiter_plain
+IPC_SEND_BOUNDARY_USER_COPY_OK waiter_tid=10002
+DISPATCH_POST_WORK_EXECUTE_OK kind=blocked_waiter_plain
+IPC_SEND_SPLIT_RECV_V2_CLEAR_WAITER receiver_tid=10002
+SCHED_WAKE_BEGIN tid=10002 old_status=Blocked(EndpointReceive(CapId(65536)))
+SCHED_WAKE_SET_RUNNABLE tid=10002 new_status=Runnable
+SCHED_WAKE_ENQUEUE tid=10002 cpu=0 queue_len=1 reason=pinned
+DISPATCH_POST_WORK_WAKE_OK kind=blocked_waiter_plain
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10002
+IPC_SEND_BOUNDARY_SPLIT_DONE result=ok waiter_tid=10002
+IPC_RECV_V2_META_BLOCKED_WAITER_OK tid=10002 len=40
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_SPLIT_TICK_OK cpu=1 tick=135214 preempt=0 rearm=1 current=10011
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+FUTEX_WAIT_SPLIT_BEGIN
+FUTEX_WAIT_SPLIT_BLOCK_PUBLISH_OK tid=10011 addr=4308076 priority=exact
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=futex_wait_switch_required tid=10011 cpu=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=1 reason=publication_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+RISCV_FUTEX_WAIT_DISPATCH_DRAIN_BEGIN cpu=1
+GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscv64 class=FutexWait
+RISCV_FUTEX_WAIT_DISPATCH_LOCK_DROPPED_OK cpu=1
+RISCV_FUTEX_WAIT_DISPATCH_REVERIFY_OK tid=10011
+QUEUE_ADVANCING_DISPATCH_DEQUEUE_OK cpu=1 tid=idle
+RISCV_FUTEX_WAIT_DISPATCH_NO_INCOMING cpu=1
+RISCV_FUTEX_WAIT_POST_LOCK_IDLE_BEGIN cpu=1
+RISCV_FUTEX_WAIT_POST_LOCK_IDLE_LOCK_DROPPED_OK cpu=1
+RISCV_FUTEX_WAIT_DISPATCH_DONE result=idle
+GLOBAL_LOCK_RETIRE_CLASS_DONE arch=riscv64 class=FutexWait result=ok
+RISCV_FUTEX_WAIT_POST_LOCK_IDLE_ENTERED cpu=1
+RISCV_TYPED_IDLE_OUTCOME result=ok reason=FutexWaitNoIncoming
+RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=6911
+RISCV_S_MODE_TIMER_ACCEPTED tick=6911 origin=supervisor sepc=0x802697fe spp=1 boundary=armed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=135215 observed_runnable=1 preempt=0 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+RISCV_BLOCKED_RETURN_PUBLISHED tid=2 code=9 stored_a0=9 stored_a1=0 stored_arg0=9 stored_arg1=0 result=ok
+U8_RECV_TIMEOUT_SETTLED arch=riscv64 tid=2 asid=2 wait_generation=33442 deadline=135215 now=135215 broad_lock=0 result=ok
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=10002
+TIMER_IDLE_ADVANCE_DEQUEUE_OK cpu=0 incoming=10002
+TIMER_IDLE_ADVANCE_CURRENT_SET_OK cpu=0 incoming=10002
+TIMER_IDLE_ADVANCE_RUNNING_OK incoming=10002
+TIMER_IDLE_ADVANCE_SATP_OK incoming=10002 asid=6
+TIMER_IDLE_ADVANCE_SFENCE_OK incoming=10002
+TIMER_IDLE_ADVANCE_FRAME_OK incoming=10002
+TIMER_IDLE_ADVANCE_SRET_ARMED incoming=10002
+TIMER_IDLE_ADVANCE_DRAIN_DONE cpu=0 incoming=10002 result=ok
+RISCV_S_MODE_TIMER_REARMED tick=6911 rearms=144284
+RISCV_S_MODE_TIMER_DISPATCH 

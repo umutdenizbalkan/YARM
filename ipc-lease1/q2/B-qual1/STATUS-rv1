@@ -1,0 +1,2 @@
+B_core_riscv64 rc=0 secs=80
+S_core_strict_smp2_riscv64 rc=0 secs=909

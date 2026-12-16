@@ -1,0 +1,56 @@
+ result=ok requester_tid=10002
+YARM_LOCK_SPLIT_IPC_RECV nr=2 phase=cap_plan result=ok endpoint_idx=10
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+YARM_SPLIT_RECV_PROBE step=outcome result=fallback
+IPC_RECV_ENTER tid=10002 cap=65536
+YARM_RECV_CORE_ADAPTER kind=legacy_full_path is_kernel_task=false
+IPC_RECV_AFTER_CAP_OK tid=10002 cap=65536 endpoint=Endpoint { index: 10, generation: 1 }
+SCHED_BLOCK tid=10002
+D2_RECV_WAITER_TASK_BLOCKED tid=10002 wait_gen=8983
+IPC_RECV_BLOCKED_STATE_SAVE tid=10002 cap=65536 payload_ptr=0x1c7fded8 payload_len=130 meta_ptr=0x1c7fe430 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=10 tid=10002 asid=6 recv_cap=65536
+D2_RECV_WAITER_PUBLISHED tid=10002
+IPC_RECV_BLOCK_REGISTER endpoint=10 tid=10002
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10002 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10002 endpoint=10 wait_gen=8983 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscv64 class=IpcReceiveBlocking
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=10002
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=switch incoming=Some(10013)
+D2_RECV_GENUINE_DISPATCH_DONE result=switch cpu=0 incoming=10013 count=55463
+GLOBAL_LOCK_RETIRE_CLASS_DONE arch=riscv64 class=IpcReceiveBlocking result=ok asid=14
+RISCV_STARTUP_ARGS tid=10013 entering=10002 a0=0 a1=455071342 a2=130 a3=455071472 a4=40 a5=0
+TIMER_SPLIT_TICK_OK cpu=0 tick=94469 preempt=0 rearm=1 current=10013
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+RISCV_BLOCKED_RETURN_PUBLISHED tid=2 code=9 stored_a0=9 stored_a1=0 stored_arg0=9 stored_arg1=0 result=ok
+U8_RECV_TIMEOUT_SETTLED arch=riscv64 tid=2 asid=2 wait_generation=25224 deadline=94469 now=94469 broad_lock=0 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=10013 server_tid=10002 endpoint=10 endpoint_generation=1 server_reply_cap=263323653 record_index=2 record_generation=8196 len=34 result=ok
+YARM_SPLIT_RECV_PROBE step=enter nr=2 cpu=0
+YARM_SPLIT_RECV_PROBE step=tid result=ok requester_tid=10013
+YARM_LOCK_SPLIT_IPC_RECV nr=2 phase=cap_plan result=ok endpoint_idx=32
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+YARM_SPLIT_RECV_PROBE step=outcome result=fallback
+IPC_RECV_ENTER tid=10013 cap=65536
+YARM_RECV_CORE_ADAPTER kind=legacy_full_path is_kernel_task=false
+IPC_RECV_AFTER_CAP_OK tid=10013 cap=65536 endpoint=Endpoint { index: 32, generation: 1 }
+SCHED_BLOCK tid=10013
+D2_RECV_WAITER_TASK_BLOCKED tid=10013 wait_gen=8199
+IPC_RECV_BLOCKED_STATE_SAVE tid=10013 cap=65536 payload_ptr=0x1b1fd66e payload_len=130 meta_ptr=0x1b1fd6f0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=32 tid=10013 asid=14 recv_cap=65536
+D2_RECV_WAITER_PUBLISHED tid=10013
+IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=10013 caller_asid=14 record_index=2 record_generation=8196 replier_tid=10002 blocked_recv_generation=8199 finite_deadline=0 deadline_reserved=0 result
+IPC_RECV_BLOCK_REGISTER endpoint=32 tid=10013
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=10013 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=10013 endpoint=32 wait_gen=8199 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10013 captured=1 committed=0 a0=65536
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 r

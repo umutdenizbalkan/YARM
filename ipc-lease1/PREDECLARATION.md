@@ -210,3 +210,49 @@ cfg-gated witness dispatch, and production service spawn order, mounts and Spawn
 | M | pre-existing `payload_copy_fault_rolls_back`, `metadata_copy_fault_rolls_back` (the lease is restored for the still-blocked receive); `lease1_nr6_destination_not_the_receives_own_declines_untouched` |
 | N | `lease1_nr7_stale_inflight_descriptor_never_writes_or_claims_the_next_receive`, `lease1_nr7_stale_descriptor_cannot_claim_a_later_receive_into_the_same_buffers`, `lease1_nr7_destination_not_the_receives_own_declines_untouched` |
 | O | `lease1_census_binds_each_lease_to_its_receive`; store anomaly and marker tests |
+
+## Addendum 2 — qual-2 on C5 `7aa2ea31` (written before any qual-2 step runs)
+
+qual-1 on C4 failed (`q2/B-qual1/DISPOSITIONS.md`):
+- D2 S6 on T_settle aarch64: a committed queued reply that the checker does not recognize. Not an
+  ownership failure.
+- An ownership failure on T_settle x86_64: `endpoint_live=1` in both stores. The publication's
+  verify and commit were not in one IPC-lock section.
+
+C5 repairs the second. Nothing above is relaxed. qual-2 re-runs the whole of Phase A, the hosted
+NCs and Phase B on C5.
+
+**Candidate.** C5 `7aa2ea3160176a41378f85197b347d0dabad1fda` = C4 plus the publication repair.
+- `git diff --stat 0e2bdbe7 7aa2ea31` touches `src/kernel/boot/mod.rs`, `boot/tests.rs`,
+  `direct_ack_store.rs`, `syscall_split.rs` and `runtime.rs` only.
+- The docs commit follows qualification. Phase A guards are re-run on it, and its diff must be
+  `doc/` only.
+
+**Phase A on C5.** A1–A9 as declared, in a clean detached worktree. A2's filter `lease1_` now
+selects 16 `ipc_lease1` tests and 7 store tests. All must pass.
+
+**Hosted NCs.** NC1–NC4 as declared, plus NC5. They run one at a time in one detached worktree at
+C5, which is reset between controls; `nc/apply2.py` applies them.
+
+| NC | Patch | Must fail |
+|---|---|---|
+| NC5 | C4's publication: verify in one IPC-lock section, commit after leaving it (both bodies) | `lease1_a_removal_cannot_land_between_the_publication_check_and_its_commit` on "no acknowledgement is claimable for a receive that no longer exists", and its NR 7 twin on "no reply acknowledgement is claimable for a receive that no longer exists" |
+
+**Phase B on C5.** B1–B6 with the same commands and rules. In addition:
+- The strict x86_64 core smoke runs on artifacts built with `timer-contract-witness` (the qual-1 D1
+  correction). B1 runs on the default build first.
+- Schedule, at most two boots at a time:
+  - lane `rv` (B_core, S_core, T_settle, P2_verbose, witness on riscv64) starts with Phase A;
+  - lane `xa` (x86_64: B_core, B1, the timer-witness build, S_core, T_settle, P2_verbose, witness;
+    then aarch64: B_core, S_core, T_settle, P2_verbose, witness; then the live NC1) starts when
+    Phase A and the hosted NCs finish.
+- A step with no verdict because of infrastructure (container reclaim, an exhausted disk allowance)
+  is re-run, and both attempts are recorded. A step with a verdict is never re-run to replace it.
+- Every Phase B boot is scanned with `q2/seal_scan.py`.
+  - `endpoint_live` must be 0 in every boot (Addendum 1).
+  - Every `not_committed`, `duplicate_release` and release-anomaly marker is listed with its class
+    and a written disposition.
+- If D2 S6 again reports a raced queued call answered by a committed queued reply, the step fails
+  and so does qual-2. The checker is not changed in this stage.
+
+**Acceptance.** Exactly as declared ("Acceptance (stage)" and Addendum 1), on C5.

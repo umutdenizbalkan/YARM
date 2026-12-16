@@ -1,0 +1,18 @@
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/B1_smp1_x86_64.boot.log dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/B1_smp1_x86_64.boot.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_riscv64.boot.log dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_riscv64.boot.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_aarch64.boot.log dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_aarch64.boot.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_x86_64_r2.boot.log dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '1'} census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/S_core_x86_64_r2.boot.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_x86_64/boot.norm.log dir=nr6 d=-1193 term_over=0 pre_lock_refusals=0 fuses={'endpoint_live': '1', 'not_committed': '1', 'spent_probes': '119'} census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_x86_64/boot.norm.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses={'endpoint_live': '1', 'not_committed': '1', 'duplicate_release': '1'} census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_x86_64/boot.norm.log anomaly_markers=reply:committed_other_receive=1,reply:duplicate_other_receive=1,reply:not_committed=1,request:committed_other_receive=1,request:not_committed=1
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_x86_64/boot.norm.log OWNERSHIP_FAIL nr6 endpoint_live=1
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_x86_64/boot.norm.log OWNERSHIP_FAIL nr7 endpoint_live=1
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_aarch64/boot.norm.log dir=nr6 d=-932 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '636'} census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/T_settle_aarch64/boot.norm.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/W_lease1_riscv64/boot.norm.log dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '1'} census_mismatch=0 bijection=ok
+/tmp/claude-0/s/237139476283/scratchpad/q2-out/B/W_lease1_riscv64/boot.norm.log dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+SEAL_SCAN boots=7 ownership_failures=2

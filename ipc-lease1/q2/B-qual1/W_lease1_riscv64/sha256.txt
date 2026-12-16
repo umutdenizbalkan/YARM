@@ -1,0 +1,3 @@
+8d0b1254705c194488e228b12787cf8150425f50173b01f867d5f581bb44190f  /tmp/claude-0/s/237139476283/scratchpad/q2-out/B/W_lease1_riscv64/boot.log
+edd926141807ed02232dff0ee04abf4f1df79c24a837c08f3999421de0dee56a  build-riscv64/yarm-riscv64.bin
+9d48e91727e7b0ef0da9e2f0ada88164b59565abe8ced7d9fadbe869b23d9ae1  build-riscv64/initramfs-core.cpio

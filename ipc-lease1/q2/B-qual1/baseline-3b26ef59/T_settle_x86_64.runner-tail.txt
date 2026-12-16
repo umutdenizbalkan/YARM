@@ -1,0 +1,5 @@
+  File "/tmp/claude-0/s/237139476283/scratchpad/q2/wtBASE/scripts/grade-vfs-perf.py", line 1782, in main
+    with open(a.samples_out, "w") as fh:
+         ~~~~^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 28] No space left on device
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-settle result=fail grade_rc=1

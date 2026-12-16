@@ -1,0 +1,3 @@
+B_core_aarch64 rc=0 secs=191
+S_core_strict_smp2_aarch64 rc=0 secs=23
+T_settle_strict_smp2_aarch64 rc=1 secs=1607

@@ -1,0 +1,1 @@
+D2_PUBLISH_RACE_CHECK verdict=ok races=4 split=4 broad=0 recovered=4 defects=0 unverified=0 lost_records=0

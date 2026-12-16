@@ -1,0 +1,4 @@
+B_core_x86_64 rc=0 secs=190
+B1_smp1_x86_64 rc=0 secs=62
+S_core_strict_smp2_x86_64 rc=1 secs=0
+T_settle_strict_smp2_x86_64 rc=0 secs=1199
