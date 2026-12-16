@@ -41541,3 +41541,120 @@ proposed; the checker is unchanged.
 **Verification.** Offline Q1 on the evidence branch: targeted hosted tests, the D2 checker
 test and self-test, the 37-boot extraction, the S6 controls, a transcribed store model and a
 scope guard.
+
+### IPC-LEASE1 — direct acknowledgement ownership across consecutive receives (from `3b26ef59`)
+
+Branch `wip/ipc-lease1`; evidence `wip/ipc-lease1-evidence` (`ipc-lease1/`). The contract is
+`doc/IPC.md`, "Acknowledgement ownership across consecutive receives (IPC-LEASE1)".
+
+**Root cause (IPC-SF01, NR 6 and NR 7).**
+- A waiter removal that found the acknowledgement `Consumed` changed nothing.
+- A losing direct transaction then restored that acknowledgement by sequence alone.
+- The old receive's publication came back to life. It refused the next receive's publication
+  (`endpoint_live`) and could be consumed by a later delivery with the old receive's descriptor.
+
+Q2 qual-1 found a second, pre-existing entrance to the same state:
+- each publication verified its live receive in one IPC-lock section and committed after leaving it;
+- a removal landing between the two met `Reserved` (`not_committed`) and ended nothing;
+- the commit then published a lease for an ended receive.
+
+**Invariant.** An acknowledgement belongs to one blocked receive: the waiter identity and its wait
+generation. A receive that has ended can never have its acknowledgement restored, consumed or
+committed. I1–I10 and the transition table are in `doc/IPC.md`.
+
+**Repair.**
+- C1 `3ec72987`: regression tests for the full IPC-SF01 chain, NR 6 and NR 7. They fail on the
+  baseline.
+- C2 `82682ab9`: `release` on `Consumed` retires the slot (`Consumed → Retired`). `restore`
+  accepts only `Consumed`, so it is refused in either race order. A holder's own claim defers the
+  retirement to its settlement (`release_holding`, `retire_consumed(seq)`). `live` is decremented
+  exactly once. A stale `seq` cannot touch a reused slot.
+- C3 `83d679e2`: acknowledgements, the census entry and the F3 claim carry `receive_generation`.
+  The destinations come from the claimed receive's own state, and the claim is held from before
+  the first receiver-visible write to settlement. There is no check-then-copy gap and no lock
+  across user copies.
+  - NR 6 declines to `WouldBlock`, and the request takes the queued lane.
+  - NR 7 declines to `WaiterLost` and keeps the reply record.
+  - Releases are classified (IPC-SF05) by observational counters with a bounded marker.
+- C4 `0e2bdbe7`: the default-off live witness (`ipc-lease1-witness`) and its grader.
+- C5 `7aa2ea31`: both publication bodies verify the live receive (identity and wait generation)
+  and commit inside one IPC-lock section, the lock every waiter removal holds. A removal either
+  precedes the section (the reservation is cancelled) or follows the commit (its release ends
+  the lease). C5 adds no lock acquisition: the commit moved into the existing verify section.
+- This makes true IPC-SEAL1's description of `not_committed` as "handled by design" (SF04), which
+  the split path had violated.
+- What did not change: no new global lock, no IPC serialization, no lock across user copies, no
+  scheduler, placement or ABI change, and no new unconditional console output.
+
+**Qualification Q2.**
+
+qual-1 on C4 **failed**, with two findings:
+- **T_settle aarch64, D2 S6.** A raced queued call was answered by a committed queued reply. S6
+  counts only direct terminal commits. This is a checker gap, not an ownership failure, and is
+  recorded for IPC-D2-SETTLE1. The checker was not changed.
+- **T_settle x86_64, `endpoint_live=1` in both stores.** This is the publication window
+  above, and it led to C5.
+
+The failed run stands (`q2/B-qual1/DISPOSITIONS.md`). Addendum 2 was pushed before qual-2.
+
+qual-2 on C5 **passed**, from 10:19:00Z to 12:48:12Z: **2 h 29 min 12 s**. The 20–90 min target
+was missed. riscv64 T_settle (50 min) and P2_verbose (79 min) ran in series on the critical lane.
+
+**Hosted.**
+- A1–A9 pass, apart from the predeclared pre-existing failures: lib
+  `bl5b4_riscv_terminal_fault_service_obligation::the_cell_derives_and_fails_by_name_rather_than_exempting`,
+  and control-plane `sup_l5b_crash_test_binary_and_staging_are_test_gated` and
+  `sup_l6b_runtime_handoff_markers_and_guardrails_are_wired`.
+- `ipc_lease1` 16/16; store `lease1_` 7/7.
+- Hosted NC1–NC5 each fail their intended assertion:
+  - NC1, release on Consumed does not retire: "a retired receive's acknowledgement is never
+    re-armed".
+  - NC2, the generation is ignored: "A's authority does not reach B, even into the same buffers".
+  - NC3, restore always refuses: `is_claimable`.
+  - NC4, restore ignores `seq`: `!s.restore(seq_old)`.
+  - NC5, C4's check-then-commit: "no acknowledgement is claimable for a receive that no longer
+    exists".
+
+**Live, three ports.**
+
+| | riscv64 | x86_64 | aarch64 |
+|---|---|---|---|
+| strict SMP2 core | pass | pass (SMP1 also pass) | pass |
+| T_settle | pass, D2 18 races | pass, D2 78 races | pass, D2 24 races |
+| P2_verbose | pass, D2 13 races | pass | pass |
+| W_lease1 witness | 4/4 cross-CPU windows | 4/4 | 4/4 |
+
+- In every window `a_state=retired`, `delayed_restore=refused`, B published with 0 refusals, and
+  the stale drain delivered nothing with B's lease intact.
+- Every boot has `endpoint_live=0`, no overwrite fuse, `reserve = commit + cancel`, census
+  `live_leases = waiters` with `receive_mismatch=0`, and D2 `ok` with `defects=0 unverified=0`.
+- The live NC1 (x86_64) fails as intended: `delayed_restore=rearmed` ×4, B refused,
+  `endpoint_live=4`.
+
+**Every anomaly has a written disposition** (`q2/B2/DISPOSITIONS.md`).
+- T_settle x86_64:
+  - `not_committed` ×3 and one `duplicate_other_receive`;
+  - all are removals meeting an in-flight publication, which then cancelled in its locked section;
+  - counters: NR 6 1 cancel, NR 7 3 cancels.
+- T_settle aarch64: one production restore was refused after retirement. This is the IPC-SF01
+  window, handled. It shows as `d = −1057` against 1058 hand-offs.
+- P2_verbose riscv64 announces two printk losses. No ownership counter is nonzero, so no
+  verdict depends on them.
+
+**Still open, not repaired here.**
+- IPC-SF02: restores are missing from the lease identity. The deficit `d` equals minus the
+  re-armed restores in every boot.
+- IPC-SF03: an NR 7 preflight refusal is double-charged.
+- D2 S6 does not recognize a committed queued reply (IPC-D2-SETTLE1).
+- IPC-SF05: a removal can reach a store before its own receive's reservation
+  (`duplicate_other_receive`). It is counted in `duplicate_release`, not suppressed.
+- IPC-LEASE1-N1: `rollback_direct_request_after_commit` cancels only a `Reserved` reply record.
+
+**Overhead.** T_settle aarch64, `3b26ef59` vs C5, both with a verbose console:
+- p50 statx 18.1 → 20.3 ms, read 19.5 → 19.9 ms, open 19.9 → 19.7 ms;
+- sweeps inline 5.31 → 5.15 ms, relay 16.3 → 15.9 ms.
+
+This is within host noise.
+
+**Erratum to IPC-SEAL1.** The corpus is 37 boots: 31 print the seal, 17 pass, 14 fail and 6 are
+missing. A note is added to `doc/IPC_SEAL_AUDIT.md`.

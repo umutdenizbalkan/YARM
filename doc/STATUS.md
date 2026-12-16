@@ -3175,6 +3175,13 @@ not installed here; both x86 cells pass (`timeout_wins=1 reply_wins=1 feature_of
    foundation is now consumed by exactly one caller — that reconciliation — and by no oracle,
    no RISC-V path and no link-1 work. See `doc/KERNEL_UNLOCK_AUDIT.md` §6.1.27.
 
+   > **Qualified by IPC-LEASE1 (2026-12-16).** "The ack lease is restored" holds only while the
+   > consuming receive is still live. If that receive's waiter was removed first, its release
+   > retires the `Consumed` slot, and the restore is refused permanently, in either race order.
+   > A publication now verifies its live receive and commits inside one IPC-lock section. Every
+   > acknowledgement operation is bound to the receive generation. See `doc/IPC.md`,
+   > "Acknowledgement ownership across consecutive receives (IPC-LEASE1)".
+
    **Three rejection-safety defects found in review of §6.1.27 are REPAIRED.**
    **(1) Membership detection moved before user-visible mutation.** The preflight had sat *after*
    NR6's record reservation, provisional reply-cap mint into the **server's own cnode**, and user

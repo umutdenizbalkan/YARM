@@ -5,6 +5,19 @@ checker or fixture was changed, and no boot ran. Evidence branch `wip/ipc-seal1-
 (`ipc-seal1/`): tools, model, controls, outputs, the Q1 predeclaration and result, and a SHA-256
 manifest. Archived boots were streamed from git and not copied.
 
+> **Erratum (IPC-LEASE1).** The counts below are corrected by a recount of `ipc-seal1/q1/sample.log`
+> and `TABLE.tsv` at `6b04fe28`: 37 boots, **31** printed seals (17 pass, **14** fail), **6**
+> missing. The text said 30 attested and 7 missing. Separately, Q1.3's "every recomputed `ok()`
+> condition equals the printed flag" does not cover two conditions:
+> - `eligibility_balances` needs `eligible` and `declined_ineligible_mode`, and the quiescent
+>   lines print neither.
+> - `terminals_mutually_exclusive` needs the crossed-terminal count, which the quiescent lines do
+>   not print.
+>
+> `seal_extract.py` took both from the printed flags. The verdicts and findings are unchanged, and
+> the evidence branch is untouched. Details: `wip/ipc-lease1-evidence`,
+> `ipc-lease1/seal1-erratum/ERRATUM.md`.
+
 ## 1. Executive summary
 
 The seal is not failing for one reason. In 37 archived boots across three ports it fails in

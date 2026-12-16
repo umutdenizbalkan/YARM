@@ -997,9 +997,11 @@ a new removal path gets it for free.
 
 **The two terminal edges are mutually exclusive.** `consume` refuses a `Released` slot
 (`AckConsume::AlreadyReleased`, counted as a crossed terminal) — which is what stops a delivery
-into a departed waiter's buffers. `release` on a `Consumed` slot reports `AlreadyConsumed` and
-retires nothing; that ordering is the ordinary trace of a successful direct delivery, counted
-separately as `release_after_consume`. A deterministic 200-run race pins that exactly one of the
+into a departed waiter's buffers. `release` on a `Consumed` slot reports `AlreadyConsumed`; that
+ordering is the ordinary trace of a successful direct delivery, counted separately as
+`release_after_consume`. Since IPC-LEASE1 that release also **retires** the consumed publication
+(`Consumed → Retired`), so it can never be restored. See "Acknowledgement ownership across
+consecutive receives" below. A deterministic 200-run race pins that exactly one of the
 two mutates, in either order.
 
 `release` takes the leaf admission guard, because it must be excluded against slot **recycling**:
@@ -1062,6 +1064,124 @@ of scope for this increment.
 Kernel log lines are capped at `PRB_MSG_MAX = 192` bytes and truncate silently, so the quiescent
 attestation is split into four lines per direction; the first version clipped its own verdict
 flags.
+
+#### Acknowledgement ownership across consecutive receives (IPC-LEASE1)
+
+**Defect (IPC-SF01, High).** A server blocked in receive A and its acknowledgement was published.
+Then:
+
+1. NR 6 consumed the acknowledgement at the trap gate.
+2. A competing NR 1 won receive A.
+3. NR 6 lost and decided to restore.
+4. The waiter removal found the slot `Consumed`, counted `releases_after_consume` and left the state
+   unchanged.
+5. NR 6 restored by sequence.
+6. The server blocked again in receive B.
+7. A's resurrected acknowledgement blocked B's publication.
+8. A later direct delivery could use A's descriptor for B.
+
+NR 7 had the same shape on the caller's reply receive. Live evidence:
+`vfs-ring1r/evidence/qual-4/T_settle_x86_64` (`5c4350e`), boot.log lines 436235–436562.
+
+**Invariants.**
+
+| | |
+|---|---|
+| I1 | An acknowledgement belongs to exactly one blocked receive: the waiter identity *and* its wait generation (`receive_generation`). |
+| I2 | Successive receives by one waiter are distinct operations. Each block takes a fresh wait generation. |
+| I3 | A receive that is removed, completed, cancelled or retired can never have its acknowledgement restored. |
+| I4 | Restore happens only for a retryable rollback of the same publication (`seq`), for the same receive, while that receive is still blocked. |
+| I5 | A stale operation (older `seq`, older endpoint generation, older receive) cannot retire, consume, restore or overwrite a newer publication. |
+| I6 | The transaction owns the exact receive (the F3 claim) before any receiver-visible write, and keeps it through the last write. |
+| I7 | A losing producer follows admission and rollback. Delivery is exactly-once, and the system makes progress. |
+| I8 | A receive that is still blocked stays serviceable: a declined direct transaction leaves its lease, or the queued lane, able to deliver. |
+| I9 | Reuse of a slot, endpoint index, TID or ASID is safe, because every check is generation-exact. |
+| I10 | Counters and markers are observational. No decision reads them. |
+
+**Store states and transitions** (`DirectAckStore`, one slot per endpoint index; word =
+`pack(slot generation, state)`; every edge is one compare-exchange of an observed word).
+
+| From | Edge | To | Linearization point |
+|---|---|---|---|
+| Vacant / Consumed / Released / Retired | `reserve` (block) | Reserved (new `seq`) | Reserve exchange. A `Reserved` or `Committed` slot refuses (`endpoint_live_refusals`): the overwrite fuse. |
+| Reserved | `commit` | Committed | Commit exchange, **inside the IPC-lock section** in which the publisher verifies that the endpoint's live waiter record is this identity **and** this receive |
+| Reserved | `cancel` | Vacant | Cancel exchange (`live -= 1`) |
+| Reserved | `release` (waiter removal) | Reserved, unchanged | Counted (`not_committed`). The removal holds the IPC lock, so it precedes the publisher's section; the verify then fails and the publisher cancels. |
+| Committed | `consume(endpoint, waiter)` (direct trap gate) | Consumed | Consume exchange |
+| Committed | `release` (waiter removal) | Released | Release exchange (`live -= 1`, exactly once) |
+| Consumed | `restore(seq)` (retryable rollback, same receive still blocked) | Committed | Restore exchange, which matches `seq` |
+| Consumed | `release` (waiter removal, not the holder's own claim) | **Retired** | Retire exchange (`releases_after_consume += 1`; `live` unchanged) |
+| Consumed | holder's own claim removes the waiter (`release_holding`) | Consumed | The retirement is deferred to the claim's settlement: `retire_consumed(seq)` on consume or cancel. On restore nothing happens, because the same receive is republished. |
+| Retired | `restore` | — refused | `restore` accepts only `Consumed` |
+| Released / Retired | `release` | unchanged | Counted (`duplicate_release` / `releases_after_consume`) |
+
+Both race orders of "restore vs removal" are covered:
+- **Removal first.** The slot is `Retired`, and the restore is refused.
+- **Restore first.** The slot is `Committed` again, and the removal releases it (`Released`, live
+  decremented once).
+
+Either way the old receive's publication ends, and B's `reserve` sees a spent slot.
+
+**Publication is one IPC-lock section.**
+- Both publication bodies (`publish_ipccall_direct_blocked_server_ack_with`,
+  `publish_ipcreply_direct_blocked_caller_ack_with`) reserve first, outside any lock.
+- They then verify the live receive **and** commit inside one section: the split route's
+  `with_endpoint_waiter_receive_split`, the broad arm's `with_ipc_state`. Every waiter removal, and
+  with it every lease release, holds that same lock.
+- A removal therefore either precedes the decision (the verify fails and the reservation is
+  cancelled) or follows the commit (its release ends the `Committed` lease).
+- Only lock-free store operations run inside the section.
+- Before this, the verify and the commit were two steps. A removal landing between them met
+  `Reserved` (`not_committed`, nothing to end), and the commit then published a lease for a receive
+  that had already ended. That lease refused the next receive's publication (`endpoint_live`).
+- Q2 qual-1 caught this live: T_settle x86_64 on C4, server 10002 receive 114, and server 10006
+  receive 2216. The window predates IPC-LEASE1.
+
+**Binding to the receive generation.**
+- `BlockedServerAck` / `BlockedCallerAck` carry `receive_generation`.
+- The census entry binds each live lease to its waiter's receive. `receive_mismatches` is part of
+  `ok()`.
+- NR 6 claims the server's receive (F3) at that generation.
+- NR 7 takes the same F3 claim on the caller's reply receive after reserving its reply record.
+- The claim holds the receive from before the first receiver-visible write until settlement. No
+  lock is held across the user copies, and there is no check-then-copy gap.
+- The destinations come from the claimed receive's own state (`DirectDestination::for_claimed_receive`).
+  They must equal the acknowledgement's descriptor, the payload must fit the receive's own bound,
+  and the metadata buffer must hold V2. Otherwise the transaction declines before any write:
+  - NR 6 returns `WouldBlock`, and the request takes the queued lane.
+  - NR 7 returns `WaiterLost`. The reply record is kept, because reply authority belongs to the
+    call, not to one receive.
+- A stale descriptor therefore cannot claim B, even when B uses the same buffers as A.
+
+**Releases** stay identity-keyed and authoritative: an endpoint has one waiter record, and its
+removal ends whatever that waiter's slot holds. The removal also passes its wait generation, so the
+store can classify (IPC-SF05) a release that met something other than its own live publication:
+
+- `committed_other_receive`
+- `spent_other_receive`
+- `duplicate_same_receive`
+- `duplicate_other_receive`
+- `not_committed`
+
+These are observational counters, with a bounded marker `IPC_DIRECT_ACK_RELEASE_ANOMALY` (8 per
+store per boot). `duplicate_release` and `not_committed` keep their meaning and are not suppressed.
+
+**Live witness** (default-off; witness images only):
+- Feature `ipc-lease1-witness`, knob `yarm.ipc_lease1_witness=1`, init slot-5 selector 19, runner
+  `scripts/qemu-ipc-lease1-witness-smoke.sh`, grader `scripts/grade-ipc-lease1-witness.py`.
+- Init's first three threads are homed: server and sender on CPU 1, caller on CPU 0.
+- The kernel holds the caller's NR 6 drain, bounded and lock-free, between the trap gate's
+  consumption and the drain.
+- While the drain is held:
+  - the sender's NR 1 wins receive A;
+  - the window replays the delayed restore, which must be refused because A is `Retired`;
+  - the server blocks in B, and B's publication must succeed (`endpoint_live_refusals=0`).
+- The stale drain must then deliver nothing and leave B's lease and wait intact. The request
+  arrives in B through the queued lane, and A's buffer bytes are unchanged.
+
+**Pre-existing, out of scope (IPC-LEASE1-N1).** `rollback_direct_request_after_commit` calls
+`cancel_direct_reply_record_split`, which cancels only a `Reserved` reply record. A record that has
+already become available is not cancelled on that rollback. This is recorded, not repaired here.
 
 ### 8.6.7 The structural capacity, the waiter census, and the production default
 
