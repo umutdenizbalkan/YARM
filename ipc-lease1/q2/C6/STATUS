@@ -1,0 +1,13 @@
+head=0f5a7991daab942858422f93e94c650907c53fb9 porcelain=0
+A5_d2_self_test rc=0 secs=0
+A6_check-current-contracts rc=0 secs=10
+A6_check-contract-doc-enforcement rc=0 secs=52
+A6_check-kernel-arch-boundary rc=0 secs=0
+A6_check-service-arch-boundary rc=0 secs=0
+A6_check-service-domain-ownership rc=0 secs=0
+A6_check-tid-allocation-policy rc=0 secs=1
+A6_check-proc-vfs-codec-freeze rc=0 secs=0
+A6_fmt rc=0 secs=4
+A8_grader_self_test rc=0 secs=0
+A2_lease1_hosted rc=0 secs=1
+DONE
