@@ -1,0 +1,29 @@
+PROBE A before=0 outcome=Err(RecordCommitFailed)
+PROBE A after_failure=1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(131073) }]
+IPC_DIRECT_ACK_RELEASE_ANOMALY store=reply class=duplicate_same_receive ep=0 egen=1 seq=1 slot_tid=2 slot_rgen=1 tid=2 rgen=1
+--
+PROBE A after_retry=2 retry_record=1/1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(131073) }, Rec { index: 1, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(196609) }]
+YARM_LOCK_ORDER_WARN current=vm previous=6
+--
+PROBE A reply=None after_reply=1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(131073) }]
+PROBE A allocatable=511 of 512
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+--
+PROBE B before=0 outcome=Err(EnqueueRejected(CpuOffline))
+PROBE B after_failure=1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(65537) }]
+YARM_LOCK_ORDER_WARN current=scheduler previous=2
+--
+PROBE B after_retry=2 retry_record=1/1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(65537) }, Rec { index: 1, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(131073) }]
+YARM_LOCK_ORDER_WARN current=vm previous=6
+--
+PROBE B reply=None after_reply=1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(65537) }]
+PROBE B allocatable=511 of 512
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+--
+PROBE C before=0 outcome=Err(EnqueueRejectedUnreconciled(RefusedCurrent))
+PROBE C after_failure=1 [Rec { index: 0, generation: 1, state: Available, caller: 1, responder: Some(2), server_cap: Some(65537) }]
+PROBE C server_status=Some(Runnable)
+ok
+--
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6891 filtered out; finished in 0.05s
+
