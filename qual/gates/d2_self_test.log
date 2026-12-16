@@ -1,0 +1,2 @@
+D2_PUBLISH_RACE_CHECK_SELF_TEST result=ok synthetic=81 fixtures=5 cases=177 s6_settle=32
+rc=0

@@ -1,0 +1,69 @@
+corpus rows=1441 unique_blobs=1144 replayed=1144 missing=0
+sha256 mismatches vs corpus.tsv: 0
+errors/crashes: 0
+verdict matrix (baseline -> candidate), unique blobs:
+      defect -> defect     75
+      defect -> ok         1
+          ok -> ok         1064
+  unverified -> unverified 4
+blobs with >=1 race: 97; races: 800
+candidate race terminals: {'(none)': 347, 'caller_exit': 12, 'queued_message_delivered': 329, 'reply_cap': 6, 'reply_direct': 105, 'reply_queued': 1}
+recovered races: baseline=452 candidate=453
+
+changed[verdict]: 1
+  blob 4a38417d6c61376f8ea3ae30332ac3ca8d7af1cb sha256 77e13abfaa529b433ea4c99fb66cff3bf533324350598a89e42055d4a078aa81 lines=8805167
+    wip/ipc-lease1-evidence:ipc-lease1/q2/B-qual1/T_settle_aarch64/boot.norm.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=42 split=42 broad=0 recovered=41 defects=1 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=ok races=42 split=42 broad=0 recovered=42 defects=0 unverified=0 lost_records=0
+    - S6: line 916787 tid=10006: record ('3', '261') owes a reply and none was committed
+
+changed[messages]: 1
+  blob 4a38417d6c61376f8ea3ae30332ac3ca8d7af1cb sha256 77e13abfaa529b433ea4c99fb66cff3bf533324350598a89e42055d4a078aa81 lines=8805167
+    wip/ipc-lease1-evidence:ipc-lease1/q2/B-qual1/T_settle_aarch64/boot.norm.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=42 split=42 broad=0 recovered=41 defects=1 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=ok races=42 split=42 broad=0 recovered=42 defects=0 unverified=0 lost_records=0
+    - S6: line 916787 tid=10006: record ('3', '261') owes a reply and none was committed
+
+changed[attribution]: 1
+  blob 4a38417d6c61376f8ea3ae30332ac3ca8d7af1cb sha256 77e13abfaa529b433ea4c99fb66cff3bf533324350598a89e42055d4a078aa81 lines=8805167
+    wip/ipc-lease1-evidence:ipc-lease1/q2/B-qual1/T_settle_aarch64/boot.norm.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=42 split=42 broad=0 recovered=41 defects=1 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=ok races=42 split=42 broad=0 recovered=42 defects=0 unverified=0 lost_records=0
+    race line 916787: baseline {'line': 916787, 'receiver': '10006', 'record': ['3', '261'], 'route': 'split', 'sender': '10008'} -> candidate {'commit_line': 916875, 'line': 916787, 'receiver': '10006', 'record': ['3', '261'], 'recovered': True, 'route': 'split', 'sender': '10008', 'terminal': 'reply_queued'}
+
+changed[wording_only]: 7
+  blob e7430e68700930ddb21a2a1767dd85a6e0db7d2e sha256 84dbce19f32a30509a6f86675e84ae47c3e0a449d74f14014ecacf9e8ce15fbb lines=6280990
+    wip/ipc-d2-rule1-evidence:ipc-d2-rule1/evidence/dev/dev3-x86_64/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=26 split=26 broad=0 recovered=0 defects=107 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=26 split=26 broad=0 recovered=0 defects=107 unverified=0 lost_records=0
+    defects=107 unverified=0; all differences are the ', routes [...]' suffix
+  blob c3d8aa66fa7fdd3da18669e8b92d5b9195ef7ed6 sha256 379be70cd75642d054fcd6bfa50d93fd44a627e70213af1d832ef5fdc35ac4fb lines=6284684
+    wip/ipc-d2-rule1-evidence:ipc-d2-rule1/evidence/qual-2/W_fd_strict_smp2_x86_64_b/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=52 split=52 broad=0 recovered=0 defects=210 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=52 split=52 broad=0 recovered=0 defects=210 unverified=0 lost_records=0
+    defects=210 unverified=0; all differences are the ', routes [...]' suffix
+  blob 5f3fd1f24e78876c3d951acea8d60fe1b182c23d sha256 fc1b75755cd0e9de2436371dad1e1194c3d549eedbaa93c36229a0add7a40075 lines=3834340
+    wip/storage-transport1-evidence:storage-transport1/evidence/dev/dev1-x86_64/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=25 split=25 broad=0 recovered=0 defects=103 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=25 split=25 broad=0 recovered=0 defects=103 unverified=0 lost_records=0
+    defects=103 unverified=0; all differences are the ', routes [...]' suffix
+  blob 17e18076dd65c9376f38ab313e76cfead68fbaab sha256 54ba414039f7170b77b8075e195b8a73d150f7b4327273e4b814bbd3398c3aa1 lines=2162252
+    wip/storage-transport1-evidence:storage-transport1/evidence/dev/dev5-x86_64-strict/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=26 split=26 broad=0 recovered=0 defects=107 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=26 split=26 broad=0 recovered=0 defects=107 unverified=0 lost_records=0
+    defects=107 unverified=0; all differences are the ', routes [...]' suffix
+  blob a2f1dfb690d8f6792af0d6fb0d3ab9a2c46fe1e8 sha256 e058fa794b808f910e80fe2fbacd2a5488a00905313bc76e929357b2ac899ef0 lines=2137173
+    wip/storage-transport1-evidence:storage-transport1/evidence/dev/devnc-nc-cache-echo-x86_64/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=26 split=26 broad=0 recovered=0 defects=107 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=26 split=26 broad=0 recovered=0 defects=107 unverified=0 lost_records=0
+    defects=107 unverified=0; all differences are the ', routes [...]' suffix
+  blob d83ec2d00f40d470761ca043e2829cacc6b2974c sha256 7cb1fc9a4b23822a9633aa4349c34e3c13e926caeb35c12aa449fcb3e02ce300 lines=6298352
+    wip/storage-transport1-evidence:storage-transport1/evidence/qual-3/W_fd_x86_64/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=52 split=52 broad=0 recovered=0 defects=210 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=52 split=52 broad=0 recovered=0 defects=210 unverified=0 lost_records=0
+    defects=210 unverified=0; all differences are the ', routes [...]' suffix
+  blob 69893a6d4bd085ce816cd3ab69b26b187770fac9 sha256 bc6369a9c61d6d9e5a9029e9311555505fc585c95b16d2066e1e1d6be7621e93 lines=6290934
+    wip/vfs-lifetime1-evidence:vfs-lifetime1/evidence/qual-4/W_fd_x86_64/smoke.log.gz
+    baseline : D2_PUBLISH_RACE_CHECK verdict=defect races=52 split=52 broad=0 recovered=0 defects=210 unverified=0 lost_records=0
+    candidate: D2_PUBLISH_RACE_CHECK verdict=defect races=52 split=52 broad=0 recovered=0 defects=210 unverified=0 lost_records=0
+    defects=210 unverified=0; all differences are the ', routes [...]' suffix

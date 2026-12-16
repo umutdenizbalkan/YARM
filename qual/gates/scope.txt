@@ -1,0 +1,6 @@
+doc/AI_AGENT_RULES.md
+doc/IPC.md
+scripts/check-d2-publish-race.py
+scripts/fixtures/README.md
+scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt
+tests/d2_publish_race_checker.rs
