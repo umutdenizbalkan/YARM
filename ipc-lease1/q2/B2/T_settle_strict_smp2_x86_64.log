@@ -1,0 +1,61 @@
+[vfs-perf] building x86_64 artifacts with vfs-perf-witness,nr6-settle-witness,timer-contract-witness
+[vfs-perf] booting QEMU -smp 2
+[vfs-perf] stopped qemu pid=2048 30s after VP1_SEAL at 2026-12-16T10:56:09Z
+VFS_PERF trace_mode=off console_mode=verbose lost_in_phases=0 (QEMU measurement; CLOCK_MONOTONIC ns)
+  statx n=1 samples=128 ops/s=17.1 bytes/s=0 p50=55217067 p99=105885899 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=316.5 user_log_lines/op=0.25 suppressed/op=0.0 console_lines/sample=356.1
+  statx n=3 samples=384 ops/s=21.9 bytes/s=0 p50=133912183 p99=212086231 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=258.1 user_log_lines/op=0.13 suppressed/op=0.0 console_lines/sample=290.3
+  read  n=1 samples=128 ops/s=20.2 bytes/s=1293 p50=49432003 p99=94509679 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=310.9 user_log_lines/op=1.16 suppressed/op=0.0 console_lines/sample=354.6
+  read  n=3 samples=384 ops/s=21.8 bytes/s=1395 p50=135183631 p99=208434058 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.929 console_lines/op=262.5 user_log_lines/op=1.13 suppressed/op=0.0 console_lines/sample=299.5
+  open  n=1 samples=128 ops/s=8.9 bytes/s=0 p50=53520574 p99=113892832 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=312.2 user_log_lines/op=0.68 suppressed/op=0.0 console_lines/sample=702.5
+  open  n=3 samples=384 ops/s=10.4 bytes/s=0 p50=137943495 p99=224645987 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.464 console_lines/op=258.6 user_log_lines/op=0.64 suppressed/op=0.0 console_lines/sample=581.9
+  cal   n=1 samples=128 ops/s=4382.9 bytes/s=0 p50=122489 p99=161745 vfs_nr15/op=0.000 nr6/op=0.000 nr7/op=0.000 nr21_session/op=0.000 nr21_liveness/op=0.000 console_lines/op=0.0 user_log_lines/op=0.00 suppressed/op=0.0 console_lines/sample=4.0
+  close n=1 samples=128 ops/s=8.9 bytes/s=0 p50=56051050 p99=99425186 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.000 console_lines/op=312.2 user_log_lines/op=0.68 suppressed/op=0.0 console_lines/sample=702.5
+  close n=3 samples=384 ops/s=10.4 bytes/s=0 p50=144905372 p99=215620478 vfs_nr15/op=0.000 nr6/op=1.000 nr7/op=1.000 nr21_session/op=1.000 nr21_liveness/op=0.464 console_lines/op=258.6 user_log_lines/op=0.64 suppressed/op=0.0 console_lines/sample=581.9
+  residual_by_source/op kernel=272.414 user:RAMFS_OPEN_OK=0.251 user:RAMFS_READ_OK=0.249 user:USER_RT_RECV_AFTER_SYSCALL=0.031 user:SUPERVISOR_CONTROL_POLL_EMPTY=0.016 user:SUPERVISOR_IDLE_WAIT_SELECT=0.016 user:SUPERVISOR_CONTROL_WAIT_BEGIN=0.016 user:SUPERVISOR_CONTROL_WAIT_DONE=0.016
+  block rep=0 b_after_release=0 b_wait=27408293 b_done-release=-288959853 unloaded=14329365
+  block rep=1 b_after_release=0 b_wait=20132537 b_done-release=-543731420 unloaded=16819851
+  block rep=2 b_after_release=0 b_wait=20301055 b_done-release=-656662591 unloaded=15309788
+  progress held rep=0 served_while_held=1 reached_b=1 watchdog=0 b_statx=17501325 b_open=43121876 release-b=8200138
+  progress held rep=1 served_while_held=1 reached_b=1 watchdog=0 b_statx=18751369 b_open=43916259 release-b=7835687
+  progress held rep=2 served_while_held=1 reached_b=1 watchdog=0 b_statx=17826540 b_open=43566664 release-b=7845753
+  progress full rep=0 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=31886886 b_open=71993132 stall_end-b=95642854865
+  progress full rep=1 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=94637943 b_open=229665363 stall_end-b=95721112208
+  progress full rep=2 served_while_full=1 reached_b=1 watchdog=0 flood_accepted=8 vfs_in_send=1 b_statx=18763909 b_open=39350708 stall_end-b=95697482280
+  direct rd_inline n=64 requests=1 payload_bytes=64 wrapper_copy=64 client_map_syscalls=0 lat_ns=7046291
+  direct wr_inline n=50 requests=1 payload_bytes=50 wrapper_copy=50 client_map_syscalls=0 lat_ns=6243181
+  direct rd_tail n=70 requests=1 payload_bytes=70 wrapper_copy=70 client_map_syscalls=0 lat_ns=6189518
+  direct rd_reg n=4000 requests=1 payload_bytes=0 wrapper_copy=0 client_map_syscalls=0 lat_ns=6824405
+  direct wr_reg n=3000 requests=1 payload_bytes=0 wrapper_copy=0 client_map_syscalls=0 lat_ns=8169186
+  direct rd_reg_eof n=7840 requests=1 payload_bytes=0 wrapper_copy=0 client_map_syscalls=0 lat_ns=6112283
+  direct backend d_inline_r=2 d_inline_w=1 d_reg_r=2 d_reg_w=1 d_window=14840 d_maps_steady=0 d_maps_reg=1
+  sweep relay           z=  103 samples=32 p50=20064086 p99=34567261 ops/s=16.7 bytes/s=1716 req/op=1.00 payload/op=206 copy/op=0 maps/op=0.00
+  sweep inline          z=  103 samples=32 p50=6873616 p99=8254489 ops/s=147.4 bytes/s=15182 req/op=1.00 payload/op=103 copy/op=103 maps/op=0.00
+  sweep reg_amortized   z=  103 samples=32 p50=5138343 p99=9806815 ops/s=169.1 bytes/s=17420 req/op=1.00 payload/op=0 copy/op=0 maps/op=0.00
+  sweep reg_unamortized z=  103 samples=32 p50=32503729 p99=39688505 ops/s=33.5 bytes/s=3450 req/op=1.00 payload/op=0 copy/op=0 maps/op=2.00
+  sweep inline          z=  104 samples=32 p50=6061143 p99=6282773 ops/s=161.6 bytes/s=16808 req/op=1.00 payload/op=104 copy/op=104 maps/op=0.00
+  sweep reg_amortized   z=  104 samples=32 p50=6087482 p99=6230232 ops/s=160.8 bytes/s=16722 req/op=1.00 payload/op=0 copy/op=0 maps/op=0.00
+  sweep reg_unamortized z=  104 samples=32 p50=27330352 p99=33208506 ops/s=38.1 bytes/s=3966 req/op=1.00 payload/op=0 copy/op=0 maps/op=2.00
+  sweep relay           z=  104 samples=32 p50=19734478 p99=27421437 ops/s=18.1 bytes/s=1877 req/op=1.00 payload/op=208 copy/op=0 maps/op=0.00
+  sweep reg_amortized   z=  105 samples=32 p50=4823636 p99=6432502 ops/s=197.0 bytes/s=20688 req/op=1.00 payload/op=0 copy/op=0 maps/op=0.00
+  sweep reg_unamortized z=  105 samples=32 p50=22458417 p99=33748937 ops/s=41.1 bytes/s=4317 req/op=1.00 payload/op=0 copy/op=0 maps/op=2.00
+  sweep relay           z=  105 samples=32 p50=46261104 p99=57967055 ops/s=10.9 bytes/s=1141 req/op=2.00 payload/op=210 copy/op=0 maps/op=0.00
+  sweep inline          z=  105 samples=32 p50=11986301 p99=17637862 ops/s=76.2 bytes/s=7997 req/op=2.00 payload/op=105 copy/op=105 maps/op=0.00
+  sweep reg_unamortized z=  512 samples=32 p50=34008846 p99=44534292 ops/s=30.5 bytes/s=15598 req/op=1.00 payload/op=0 copy/op=0 maps/op=2.00
+  sweep relay           z=  512 samples=32 p50=97047099 p99=116619466 ops/s=7.5 bytes/s=3838 req/op=5.00 payload/op=1024 copy/op=0 maps/op=0.00
+  sweep inline          z=  512 samples=32 p50=29233802 p99=37610071 ops/s=34.3 bytes/s=17577 req/op=5.00 payload/op=512 copy/op=512 maps/op=0.00
+  sweep reg_amortized   z=  512 samples=32 p50=6135084 p99=6341421 ops/s=162.0 bytes/s=82939 req/op=1.00 payload/op=0 copy/op=0 maps/op=0.00
+  sweep relay           z= 4096 samples=32 p50=806243883 p99=1112699527 ops/s=1.2 bytes/s=4761 req/op=40.00 payload/op=8192 copy/op=0 maps/op=0.00
+  sweep inline          z= 4096 samples=32 p50=269908542 p99=300603088 ops/s=3.8 bytes/s=15396 req/op=40.00 payload/op=4096 copy/op=4096 maps/op=0.00
+  sweep reg_amortized   z= 4096 samples=32 p50=6277625 p99=6767172 ops/s=155.8 bytes/s=638190 req/op=1.00 payload/op=0 copy/op=0 maps/op=0.00
+  sweep reg_unamortized z= 4096 samples=32 p50=27240418 p99=43670827 ops/s=36.1 bytes/s=147944 req/op=1.00 payload/op=0 copy/op=0 maps/op=2.00
+  sweep inline          z= 8192 samples=32 p50=527028017 p99=675945178 ops/s=1.9 bytes/s=15176 req/op=79.00 payload/op=8192 copy/op=8192 maps/op=0.00
+  sweep reg_amortized   z= 8192 samples=32 p50=8248406 p99=14903463 ops/s=113.0 bytes/s=925959 req/op=1.00 payload/op=0 copy/op=0 maps/op=0.00
+  sweep reg_unamortized z= 8192 samples=32 p50=37245406 p99=43959998 ops/s=26.9 bytes/s=220187 req/op=1.00 payload/op=0 copy/op=0 maps/op=2.00
+  sweep relay           z= 8192 samples=32 p50=1713540180 p99=2178034567 ops/s=0.6 bytes/s=4586 req/op=79.00 payload/op=16384 copy/op=0 maps/op=0.00
+  abandon abandon0 vfs_occupied=13 base=13 parked=0 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon1 vfs_occupied=13 base=13 parked=0 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon2 vfs_occupied=13 base=13 parked=0 dead_slots_freed=5 abandoned=5 sent=7 busy=2 other=0
+  abandon abandon_exit_before0 vfs_occupied=13 base=13 parked=0 dead_slots_freed=0 abandoned=0 
+  abandon abandon_exit0 vfs_occupied=13 base=13 parked=0 dead_slots_freed=2 abandoned=2 
+VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=verbose result=ok failures=0
+VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-settle result=ok

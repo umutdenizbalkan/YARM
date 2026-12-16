@@ -1,0 +1,12 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index 2a148f4d..d345baa0 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -1312,7 +1312,6 @@ impl DirectAckStore {
+             // recycled in between is never re-armed with a superseded publication.
+             let observed = slot.word();
+             if word_state(observed) == SLOT_CONSUMED
+-                && slot.seq.load(Ordering::Relaxed) == seq
+                 && slot
+                     .word
+                     .compare_exchange(

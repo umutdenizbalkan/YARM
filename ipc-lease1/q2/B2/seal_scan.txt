@@ -1,0 +1,32 @@
+B1_smp1_x86_64.boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+B1_smp1_x86_64.boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+S_core_aarch64.boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+S_core_aarch64.boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+S_core_riscv64.boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '1'} census_mismatch=0 bijection=ok
+S_core_riscv64.boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+S_core_x86_64.boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '1'} census_mismatch=0 bijection=ok
+S_core_x86_64.boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+N_live_NC1_x86_64/boot.norm.log.gz dir=nr6 d=-4 term_over=0 pre_lock_refusals=0 fuses={'endpoint_live': '4'} census_mismatch=0 bijection=ok
+N_live_NC1_x86_64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+N_live_NC1_x86_64/boot.norm.log.gz anomaly_markers=request:committed_other_receive=4
+N_live_NC1_x86_64/boot.norm.log.gz OWNERSHIP_FAIL nr6 endpoint_live=4
+P2_verbose_aarch64/boot.norm.log.gz dir=nr6 d=-3483 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '74'} census_mismatch=0 bijection=ok
+P2_verbose_aarch64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+P2_verbose_riscv64/boot.norm.log.gz dir=nr6 d=-3486 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '290'} census_mismatch=0 bijection=ok
+P2_verbose_riscv64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+P2_verbose_x86_64/boot.norm.log.gz dir=nr6 d=-3474 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '69'} census_mismatch=0 bijection=ok
+P2_verbose_x86_64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+T_settle_aarch64/boot.norm.log.gz dir=nr6 d=-1057 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '277'} census_mismatch=0 bijection=ok
+T_settle_aarch64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+T_settle_riscv64/boot.norm.log.gz dir=nr6 d=-469 term_over=0 pre_lock_refusals=0 fuses={'spent_probes': '1149'} census_mismatch=0 bijection=ok
+T_settle_riscv64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+T_settle_x86_64/boot.norm.log.gz dir=nr6 d=-1169 term_over=0 pre_lock_refusals=0 fuses={'not_committed': '1', 'spent_probes': '133'} census_mismatch=0 bijection=ok
+T_settle_x86_64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses={'not_committed': '2', 'duplicate_release': '1'} census_mismatch=0 bijection=ok
+T_settle_x86_64/boot.norm.log.gz anomaly_markers=reply:duplicate_other_receive=1,reply:not_committed=2,request:not_committed=1
+W_lease1_aarch64/boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+W_lease1_aarch64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+W_lease1_riscv64/boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+W_lease1_riscv64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+W_lease1_x86_64/boot.norm.log.gz dir=nr6 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+W_lease1_x86_64/boot.norm.log.gz dir=nr7 d=0 term_over=0 pre_lock_refusals=0 fuses=- census_mismatch=0 bijection=ok
+SEAL_SCAN boots=14 ownership_failures=1

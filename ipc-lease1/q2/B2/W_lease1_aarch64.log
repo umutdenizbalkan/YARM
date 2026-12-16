@@ -1,0 +1,4 @@
+[ipc-lease1-witness] building base aarch64 artifacts with ipc-lease1-witness
+[ipc-lease1-witness] rebuilding kernel_boot with aarch64-ipccall-direct-oracle,ipc-lease1-witness
+[ipc-lease1-witness] booting QEMU -smp 2 with yarm.ipc_lease1_witness=1
+IPC_LEASE1_WITNESS_VERDICT arch=aarch64 smp=2 rounds=4 s=10010 c=10011 t=10012 windows=4 cross_cpu_windows=4 b_retries=0,0,0,0 duplicate_release=0 not_committed=0 anomalies=committed_other=0;spent_other=0;dup_same=0;dup_other=0;not_committed=0;releases_after_consume=126 release_anomaly_markers=0 result=ok

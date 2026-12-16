@@ -1,0 +1,14 @@
+B_core_x86_64 rc=0 secs=18
+B1_smp1_x86_64 rc=0 secs=61
+B_core_x86_64_timer_witness rc=0 secs=20
+S_core_strict_smp2_x86_64 rc=0 secs=904
+T_settle_strict_smp2_x86_64 rc=0 secs=844
+P2_verbose_strict_smp2_x86_64 rc=0 secs=647
+W_lease1_x86_64 rc=0 secs=288
+B_core_aarch64 rc=0 secs=22
+S_core_strict_smp2_aarch64 rc=0 secs=11
+T_settle_strict_smp2_aarch64 rc=0 secs=822
+P2_verbose_strict_smp2_aarch64 rc=0 secs=683
+W_lease1_aarch64 rc=0 secs=60
+N_live_NC1_x86_64 rc=1 secs=325
+DONE

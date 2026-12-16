@@ -1,0 +1,3 @@
+a8f4d9ffe926fa858e23a4e8767d48f5d36ff1cfad6536b95bd008c21bd80326  /tmp/claude-0/s/237139476283/scratchpad/q2-out/B2/P2_verbose_x86_64/boot.log
+be264a59cf6ded551cf829770abfd2692ba9468198bd70e421197b40557714a5  build-x86_64/kernel_boot.elf
+2ddb622821d1e4789233793be54e1a6bd89f6a8e906ec3e0eea983891d902ad0  build-x86_64/initramfs-core.cpio

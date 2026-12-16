@@ -1,0 +1,6 @@
+B_core_riscv64 rc=0 secs=19
+S_core_strict_smp2_riscv64 rc=0 secs=905
+T_settle_strict_smp2_riscv64 rc=0 secs=3013
+P2_verbose_strict_smp2_riscv64 rc=0 secs=4722
+W_lease1_riscv64 rc=0 secs=275
+DONE

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index 2a148f4d..0a7c4734 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -1300,7 +1300,7 @@ impl DirectAckStore {
+     /// IPC-LEASE1: only `Consumed` is restorable. A `Retired` publication — its receive's waiter
+     /// was removed after the consumption — is refused, whatever the sequence: the receive is gone.
+     pub(crate) fn restore(&self, seq: u64) -> bool {
+-        if seq == 0 {
++        if seq == 0 || seq != 0 {
+             return false;
+         }
+         // IPC-LEASE1: the restorer has decided to re-arm and holds no lock; a removal or

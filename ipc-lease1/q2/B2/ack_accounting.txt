@@ -1,0 +1,42 @@
+B1_smp1_x86_64.boot.norm.log.gz nr6 reserve=133 commit=133 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+B1_smp1_x86_64.boot.norm.log.gz nr7 reserve=133 commit=133 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+B1_smp1_x86_64.boot.norm.log.gz anomalies=-
+S_core_aarch64.boot.norm.log.gz nr6 reserve=140 commit=140 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+S_core_aarch64.boot.norm.log.gz nr7 reserve=140 commit=140 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+S_core_aarch64.boot.norm.log.gz anomalies=-
+S_core_riscv64.boot.norm.log.gz nr6 reserve=200 commit=200 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=1 waiters=10 live_leases=10 receive_mismatch=0
+S_core_riscv64.boot.norm.log.gz nr7 reserve=200 commit=200 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+S_core_riscv64.boot.norm.log.gz anomalies=-
+S_core_x86_64.boot.norm.log.gz nr6 reserve=133 commit=133 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=1 waiters=10 live_leases=10 receive_mismatch=0
+S_core_x86_64.boot.norm.log.gz nr7 reserve=133 commit=133 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+S_core_x86_64.boot.norm.log.gz anomalies=-
+N_live_NC1_x86_64/boot.norm.log.gz nr6 reserve=154 commit=154 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=4 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+N_live_NC1_x86_64/boot.norm.log.gz nr7 reserve=158 commit=158 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+N_live_NC1_x86_64/boot.norm.log.gz anomalies={'request:committed_other_receive': 4}
+P2_verbose_aarch64/boot.norm.log.gz nr6 reserve=71416 commit=71416 cancel=0 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=74 waiters=14 live_leases=14 receive_mismatch=0
+P2_verbose_aarch64/boot.norm.log.gz nr7 reserve=71416 commit=71416 cancel=0 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=14 live_leases=14 receive_mismatch=0
+P2_verbose_aarch64/boot.norm.log.gz anomalies=-
+P2_verbose_riscv64/boot.norm.log.gz nr6 reserve=102219 commit=102219 cancel=0 reserve-commit-cancel=0 live=13 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=290 waiters=13 live_leases=13 receive_mismatch=0
+P2_verbose_riscv64/boot.norm.log.gz nr7 reserve=102219 commit=102219 cancel=0 reserve-commit-cancel=0 live=13 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=13 live_leases=13 receive_mismatch=0
+P2_verbose_riscv64/boot.norm.log.gz anomalies=-
+P2_verbose_x86_64/boot.norm.log.gz nr6 reserve=68704 commit=68704 cancel=0 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=69 waiters=14 live_leases=14 receive_mismatch=0
+P2_verbose_x86_64/boot.norm.log.gz nr7 reserve=68704 commit=68704 cancel=0 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=14 live_leases=14 receive_mismatch=0
+P2_verbose_x86_64/boot.norm.log.gz anomalies=-
+T_settle_aarch64/boot.norm.log.gz nr6 reserve=49902 commit=49902 cancel=0 reserve-commit-cancel=0 live=13 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=277 waiters=13 live_leases=13 receive_mismatch=0
+T_settle_aarch64/boot.norm.log.gz nr7 reserve=49902 commit=49902 cancel=0 reserve-commit-cancel=0 live=13 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=13 live_leases=13 receive_mismatch=0
+T_settle_aarch64/boot.norm.log.gz anomalies=-
+T_settle_riscv64/boot.norm.log.gz nr6 reserve=72334 commit=72334 cancel=0 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=1149 waiters=14 live_leases=14 receive_mismatch=0
+T_settle_riscv64/boot.norm.log.gz nr7 reserve=72334 commit=72334 cancel=0 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=14 live_leases=14 receive_mismatch=0
+T_settle_riscv64/boot.norm.log.gz anomalies=-
+T_settle_x86_64/boot.norm.log.gz nr6 reserve=45821 commit=45820 cancel=1 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=1 duplicate_release=0 duplicate_consume=0 spent_probes=133 waiters=14 live_leases=14 receive_mismatch=0
+T_settle_x86_64/boot.norm.log.gz nr7 reserve=45821 commit=45818 cancel=3 reserve-commit-cancel=0 live=14 endpoint_live=0 not_committed=2 duplicate_release=1 duplicate_consume=0 spent_probes=0 waiters=14 live_leases=14 receive_mismatch=0
+T_settle_x86_64/boot.norm.log.gz anomalies={'request:not_committed': 1, 'reply:duplicate_other_receive': 1, 'reply:not_committed': 2}
+W_lease1_aarch64/boot.norm.log.gz nr6 reserve=155 commit=155 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+W_lease1_aarch64/boot.norm.log.gz nr7 reserve=155 commit=155 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+W_lease1_aarch64/boot.norm.log.gz anomalies=-
+W_lease1_riscv64/boot.norm.log.gz nr6 reserve=233 commit=233 cancel=0 reserve-commit-cancel=0 live=9 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=9 live_leases=9 receive_mismatch=0
+W_lease1_riscv64/boot.norm.log.gz nr7 reserve=233 commit=233 cancel=0 reserve-commit-cancel=0 live=9 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=9 live_leases=9 receive_mismatch=0
+W_lease1_riscv64/boot.norm.log.gz anomalies=-
+W_lease1_x86_64/boot.norm.log.gz nr6 reserve=156 commit=156 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+W_lease1_x86_64/boot.norm.log.gz nr7 reserve=156 commit=156 cancel=0 reserve-commit-cancel=0 live=10 endpoint_live=0 not_committed=0 duplicate_release=0 duplicate_consume=0 spent_probes=0 waiters=10 live_leases=10 receive_mismatch=0
+W_lease1_x86_64/boot.norm.log.gz anomalies=-

@@ -1,0 +1,3 @@
+f338d11bc1f51affe8ba5ebba34939dd5b41761da1870423d790f17a2822c8d4  /tmp/claude-0/s/237139476283/scratchpad/q2-out/B2/P2_verbose_aarch64/boot.log
+463ad747ad50c476397ba2125e978dd1e91904cae59c3e68cdeb0f03d91ded64  build-aarch64/yarm-aarch64.bin
+ddcc403f5030175d942fcf3b96cb62e0725ba211a9798941b411a903589448fe  build-aarch64/initramfs-core.cpio
