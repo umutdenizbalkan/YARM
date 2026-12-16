@@ -313,12 +313,17 @@ impl SharedKernel {
     ///
     /// | # | published | undone by |
     /// |---|---|---|
-    /// | 11b | reverse link registered | `unregister_server_reply_link_split` (idempotent; a no-op if it was never registered) |
-    /// | 11 | record `Reserved → Available` | `cancel_direct_reply_record_split` |
+    /// | 11b | reverse link registered | `unregister_server_reply_link_split` (only when THIS transaction registered it) |
     /// | 6/7 | provisional server-local reply cap | `sr_revoke_split` |
+    /// | 11 | record `Reserved → Available` | `reclaim_undelivered_direct_reply_record_split` (IPC-ROLLBACK1) |
     /// | 10 | server `Blocked → Runnable` | `sr_uncommit_blocked_receiver_split` |
     /// | 4c | the receive claimed (F3) | `restore_claimed_receive_split` |
     /// | 9 | endpoint waiter claimed | `sr_restore_endpoint_waiter_split` |
+    ///
+    /// IPC-ROLLBACK1 — the record is retired by the exact-ownership reclaim, not by
+    /// `cancel_direct_reply_record_split`: after step (11) the record is `Available`, which the
+    /// generic cancel (a `Reserved`-only operation) silently left in place — one leaked slot per
+    /// failed publication, until the caller exited. See [`Self::reclaim_failed_publication_record`].
     ///
     /// Order matters twice. The record and cap go first, so no reply authority is reachable at
     /// any instant when the server could be scheduled — it cannot be, since it is never enqueued,
@@ -346,16 +351,24 @@ impl SharedKernel {
         claimed: Option<&crate::kernel::boot::ClaimedReceive>,
         server_recv_cap: Option<CapId>,
         server_reply_deadline: Option<crate::kernel::deadline_token::DeadlineTokenHandle>,
+        caller: crate::kernel::boot::ReceiverWaiterIdentity,
+        link_registered: bool,
         server_cnode: crate::kernel::capabilities::CNodeId,
         server_cap: CapId,
         reply_object: CapObject,
         idx: usize,
         rgen: u64,
     ) -> bool {
-        let _ =
-            self.unregister_server_reply_link_split(ack.server.tid.0, ack.server.asid, idx, rgen);
-        let _ = self.cancel_direct_reply_record_split(idx, rgen);
-        self.sr_revoke_split(server_cnode, server_cap, reply_object);
+        let _ = self.reclaim_failed_publication_record(
+            ack,
+            caller,
+            link_registered,
+            server_cnode,
+            server_cap,
+            reply_object,
+            idx,
+            rgen,
+        );
         let Some(recv_cap) = server_recv_cap else {
             let _ = self.retire_taken_reply_deadline_split(server_reply_deadline);
             // The wait reason was not captured, so the exact blocked state cannot be
@@ -390,6 +403,56 @@ impl SharedKernel {
             let _ = self.sr_cancel_endpoint_waiter_claim_split(claim);
             false
         }
+    }
+
+    /// IPC-ROLLBACK1 — settle the reply authority of a publication that committed its record
+    /// (step 11) and then failed before delivery, in this order:
+    ///
+    /// 1. the reverse link, only if THIS transaction registered it (11b). If the exact link is no
+    ///    longer there, a server-death teardown detached it and now owns the record: the record
+    ///    is left to that owner (`None`).
+    /// 2. the provisional server cap, so nothing resolves to the record any more;
+    /// 3. the record itself, through the exact-ownership reclaim, which re-validates — in the
+    ///    same rank-3 section that clears the slot — that no reply, terminal claimant, parked
+    ///    death or later incarnation has taken it.
+    ///
+    /// Every refusal is a typed outcome and a failure-only marker, never a silent leak: the
+    /// record then belongs to the owner the outcome names, which releases it.
+    #[allow(clippy::too_many_arguments)]
+    fn reclaim_failed_publication_record(
+        &self,
+        ack: &BlockedServerAck,
+        caller: crate::kernel::boot::ReceiverWaiterIdentity,
+        link_registered: bool,
+        server_cnode: crate::kernel::capabilities::CNodeId,
+        server_cap: CapId,
+        reply_object: CapObject,
+        idx: usize,
+        rgen: u64,
+    ) -> Option<crate::kernel::boot::UndeliveredRecordReclaim> {
+        let link_settled = !link_registered
+            || self.unregister_server_reply_link_split(
+                ack.server.tid.0,
+                ack.server.asid,
+                idx,
+                rgen,
+            );
+        self.sr_revoke_split(server_cnode, server_cap, reply_object);
+        let outcome = link_settled.then(|| {
+            self.reclaim_undelivered_direct_reply_record_split(
+                idx, rgen, caller, ack.server, server_cap,
+            )
+        });
+        if outcome != Some(crate::kernel::boot::UndeliveredRecordReclaim::Reclaimed) {
+            crate::yarm_log!(
+                "IPC_DIRECT_REQUEST_RECORD_RECLAIM_REFUSED server_tid={} record_index={} record_generation={} outcome={:?} result=left_to_owner",
+                ack.server.tid.0,
+                idx,
+                rgen,
+                outcome
+            );
+        }
+        outcome
     }
 
     /// Settle the acknowledgement lease after a PRE-waiter-claim failure: restore it
@@ -805,12 +868,16 @@ impl SharedKernel {
                     // and record but left the server Runnable-but-unqueued with its waiter
                     // removed.) The link registration failed, and unregistering is idempotent by
                     // construction, so the shared helper is safe here.
+                    // IPC-ROLLBACK1: the link was NOT registered, so it is not unregistered —
+                    // the link that is there belongs to another record.
                     let restored = self.rollback_direct_request_after_commit(
                         ack,
                         &claim,
                         claimed,
                         server_recv_cap,
                         server_reply_deadline,
+                        snapshot.caller,
+                        false,
                         server_cnode,
                         server_cap,
                         reply_object,
@@ -857,14 +924,19 @@ impl SharedKernel {
                         unreachable!("Enqueued was matched above")
                     };
                     if !outcome.rejection_is_runtime_recoverable() {
-                        let _ = self.unregister_server_reply_link_split(
-                            ack.server.tid.0,
-                            ack.server.asid,
+                        // IPC-ROLLBACK1: the receiver may be running and may already hold the
+                        // cap, so an NR 7 reply can be in flight. The exact reclaim leaves a
+                        // record such a reply reserved (or a terminal claimant took) to it.
+                        let _ = self.reclaim_failed_publication_record(
+                            ack,
+                            snapshot.caller,
+                            true,
+                            server_cnode,
+                            server_cap,
+                            reply_object,
                             idx,
                             rgen,
                         );
-                        let _ = self.cancel_direct_reply_record_split(idx, rgen);
-                        self.sr_revoke_split(server_cnode, server_cap, reply_object);
                         lease.discard();
                         // Stage 199D-WA3C2: fail-closed on the SERVER's placement is not a
                         // reason to leak the endpoint's ownership slot. Nothing is restored
@@ -894,6 +966,8 @@ impl SharedKernel {
                         claimed,
                         server_recv_cap,
                         server_reply_deadline,
+                        snapshot.caller,
+                        true,
                         server_cnode,
                         server_cap,
                         reply_object,

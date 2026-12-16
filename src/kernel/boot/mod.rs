@@ -68,12 +68,14 @@ mod ipc_state;
 pub(crate) use ipc_state::{
     BlockingSendProducerOutcome, DetachOutcome, DirectReplyTerminalClaim, ParkedDeathHandoff,
     ReplyAuthorityReclaim, ReplyAuthoritySlots, ReplyTimeoutDomains, ReplyWaitArm,
-    arm_reply_terminal_for_committed_block_locked, claim_direct_reply_terminal_locked,
-    claim_parked_server_death_on_arm_locked, classify_direct_reply_terminal_locked,
-    commit_queued_reply_locked, commit_reply_terminal_locked, complete_reply_timeout_over,
-    complete_server_death_over, enqueue_reply_into_endpoint_locked, log_parked_death_handoff,
-    publish_recv_waiter_locked, reclaim_reply_authority_with, release_reply_terminal_locked,
-    reserve_direct_reply_record_locked, take_claimable_server_death_locked,
+    UndeliveredRecordReclaim, arm_reply_terminal_for_committed_block_locked,
+    claim_direct_reply_terminal_locked, claim_parked_server_death_on_arm_locked,
+    classify_direct_reply_terminal_locked, commit_queued_reply_locked,
+    commit_reply_terminal_locked, complete_reply_timeout_over, complete_server_death_over,
+    enqueue_reply_into_endpoint_locked, log_parked_death_handoff, publish_recv_waiter_locked,
+    reclaim_reply_authority_with, reclaim_undelivered_direct_reply_record_locked,
+    release_reply_terminal_locked, reserve_direct_reply_record_locked,
+    take_claimable_server_death_locked,
 };
 pub(crate) mod cap_relinquish;
 pub(crate) mod cleared_current;

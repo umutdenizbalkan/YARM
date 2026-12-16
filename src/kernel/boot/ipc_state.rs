@@ -1694,6 +1694,98 @@ pub(crate) fn reserve_direct_reply_record_locked(
     Err(KernelError::CapabilityFull)
 }
 
+/// IPC-ROLLBACK1 — what [`reclaim_undelivered_direct_reply_record_locked`] found. Only
+/// `Reclaimed` freed the slot; every other outcome left it exactly as it was, because some other
+/// owner (or nobody's record at all) now stands where the publication's record stood.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UndeliveredRecordReclaim {
+    /// The exact undelivered record was retired (`Available → Cancelled → Vacant`).
+    Reclaimed,
+    /// The slot is empty or holds another incarnation: already released, or reused.
+    Gone,
+    /// The record is no longer `Available`: an NR 7 reply reserved or consumed it (or a terminal
+    /// path retired it into a state it now owns). The reply's owner releases it.
+    ClaimedByReply,
+    /// The record's terminal cell is armed for it, claimed, or completed: the caller's reply wait
+    /// (and the deadline, peer-death or caller-exit claimant it admits) owns it.
+    TerminalArmed,
+    /// A server death for this exact incarnation is parked on the slot; its drain owns it.
+    DeathParked,
+    /// The live incarnation names a different caller, replier or server capability. Never ours.
+    Foreign,
+}
+
+/// IPC-ROLLBACK1 — rank 3: retire the reply record of an NR 6 direct-request publication that
+/// committed it (`Reserved → Available`, step 11) and then failed before delivery (reverse link
+/// refused at 11b, or the final enqueue refused at 12).
+///
+/// `cancel_direct_reply_record_split` cannot do this: it retires only a `Reserved` record, and
+/// after step (11) `Reserved` means an NR 7 reply OWNS the record — so broadening it would destroy
+/// legitimate replies. Retiring by index alone would destroy a reused slot. Instead every
+/// condition under which the failed transaction is still the record's sole owner is checked, and
+/// the slot is cleared, in ONE rank-3 section, so no other actor can acquire the record between
+/// the validation and the reclamation:
+///
+/// * the slot holds the exact incarnation `(index, generation)` — a recycled slot is `Gone`;
+/// * it is still `Available` — an NR 7 reservation or consumption (`Reserved`/`Consumed`) is the
+///   reply's, never the rollback's;
+/// * it names this transaction's caller, replier and provisional server capability — never a
+///   different call sharing the slot index;
+/// * its terminal cell is `Open` and names no record — the caller has not armed a reply wait on
+///   it, so no reply, timeout, peer-death, caller-exit or endpoint-gone claimant can be holding
+///   or racing for it;
+/// * no server death for this incarnation is parked on the slot.
+///
+/// Nothing else is touched: the reverse link and the provisional cap are the caller's to settle
+/// (before this, so no authority still resolves to the record when it disappears), and the cell
+/// is left `Open`-naming-nothing, which is exactly the state allocation recycles from.
+pub(crate) fn reclaim_undelivered_direct_reply_record_locked(
+    ipc: &mut IpcSubsystem,
+    index: usize,
+    generation: u64,
+    caller: ReceiverWaiterIdentity,
+    replier: ReceiverWaiterIdentity,
+    server_cap: CapId,
+) -> UndeliveredRecordReclaim {
+    use UndeliveredRecordReclaim as R;
+    if ipc.reply_cap_generations.get(index).copied() != Some(generation) {
+        return R::Gone;
+    }
+    let Some(Some(record)) = ipc.reply_caps.get(index) else {
+        return R::Gone;
+    };
+    if record.reservation != super::ReplyRecordReservation::Available {
+        return R::ClaimedByReply;
+    }
+    if record.caller_tid != caller.tid
+        || record.caller_asid != caller.asid
+        || record.responder_tid != Some(replier.tid)
+        || record.replier_asid != Some(replier.asid)
+        || record.waiter_cap_id != Some(server_cap)
+    {
+        return R::Foreign;
+    }
+    if !ipc
+        .reply_terminal_ownership
+        .get(index)
+        .is_some_and(|cell| cell.is_open() && cell.names_no_record())
+    {
+        return R::TerminalArmed;
+    }
+    if ipc
+        .reply_death_unclaimed
+        .get(index)
+        .is_some_and(|p| p.is_some_and(|p| p.work.reply_record_generation == generation))
+    {
+        return R::DeathParked;
+    }
+    if let Some(Some(record)) = ipc.reply_caps.get_mut(index) {
+        record.reservation = super::ReplyRecordReservation::Cancelled;
+    }
+    ipc.reply_caps[index] = None;
+    R::Reclaimed
+}
+
 pub(crate) fn classify_direct_reply_terminal_locked(
     ipc: &IpcSubsystem,
     record_index: usize,

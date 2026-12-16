@@ -16533,6 +16533,25 @@ impl SharedKernel {
         })
     }
 
+    /// IPC-ROLLBACK1 — rank 3: retire the exact reply record an NR 6 publication committed and
+    /// then failed to deliver. Validation and reclamation are one `ipc_state_lock` section (see
+    /// [`crate::kernel::boot::reclaim_undelivered_direct_reply_record_locked`]); every outcome but
+    /// `Reclaimed` leaves the slot to the owner it names.
+    pub(crate) fn reclaim_undelivered_direct_reply_record_split(
+        &self,
+        index: usize,
+        generation: u64,
+        caller: crate::kernel::boot::ReceiverWaiterIdentity,
+        replier: crate::kernel::boot::ReceiverWaiterIdentity,
+        server_cap: CapId,
+    ) -> crate::kernel::boot::UndeliveredRecordReclaim {
+        self.with_ipc_split_mut(|ipc| {
+            crate::kernel::boot::reclaim_undelivered_direct_reply_record_locked(
+                ipc, index, generation, caller, replier, server_cap,
+            )
+        })
+    }
+
     // ── Stage 199A2B3: off-lock NR7 reply-record reservation seams (rank 3) ───────
     //
     // These operate the SAME single `reply_caps` slot lifecycle for the reply side
