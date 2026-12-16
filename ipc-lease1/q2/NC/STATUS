@@ -1,0 +1,10 @@
+NC1 direct_ack_store::tests::lease1_release_after_consume_permanently_forbids_restore rc=101
+NC1 ipc_lease1::lease1_retired_receive_ack_is_not_resurrected_by_a_delayed_restore rc=101
+NC1 ipc_lease1::lease1_cancelled_receive_ack_is_retired_not_restored rc=101
+NC2 ipc_lease1::lease1_stale_descriptor_cannot_claim_a_later_receive_into_the_same_buffers rc=101
+NC2 ipc_lease1::lease1_nr7_stale_descriptor_cannot_claim_a_later_receive_into_the_same_buffers rc=101
+NC3 ipc_lease1::lease1_retryable_rollback_restores_the_live_receive_lease rc=101
+NC3 ipc_lease1::lease1_post_waiter_claim_rollback_restores_the_live_receive_lease rc=101
+NC4 apply_failed
+DONE
+NC4(attempt2) direct_ack_store::tests::lease1_stale_operations_never_touch_a_reused_slot rc=101

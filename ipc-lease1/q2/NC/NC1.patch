@@ -1,0 +1,14 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index 5fa78ab3..53492db6 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -1198,7 +1198,8 @@ impl DirectAckStore {
+                     // described is gone. The holder's own claim defers it (see
+                     // `release_holding`). The count is unchanged in every branch — it is what a
+                     // release on a consumed slot has always counted.
+-                    if slot.waiter() == waiter
++                    if false
++                        && slot.waiter() == waiter
+                         && held_seq != Some(slot.seq.load(Ordering::Relaxed))
+                         && slot
+                             .word

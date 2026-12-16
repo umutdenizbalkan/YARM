@@ -32,9 +32,16 @@ elif nc == 'NC3':  # legitimate restore disabled
         if seq == 0 {''', '''    pub(crate) fn restore(&self, seq: u64) -> bool {
         if seq == 0 || seq != 0 {''')
 elif nc == 'NC4':  # restore ignores the publication sequence
-    edit(STORE, '''            if word_state(observed) == SLOT_CONSUMED
+    # anchored inside `restore` (retire_consumed has the same predicate and must stay exact)
+    edit(STORE, '''            // BL3c: the exchange is of the exact word whose sequence was matched, so a slot
+            // recycled in between is never re-armed with a superseded publication.
+            let observed = slot.word();
+            if word_state(observed) == SLOT_CONSUMED
                 && slot.seq.load(Ordering::Relaxed) == seq
-                && slot''', '''            if word_state(observed) == SLOT_CONSUMED
+                && slot''', '''            // BL3c: the exchange is of the exact word whose sequence was matched, so a slot
+            // recycled in between is never re-armed with a superseded publication.
+            let observed = slot.word();
+            if word_state(observed) == SLOT_CONSUMED
                 && slot''')
 else:
     sys.exit('unknown control')

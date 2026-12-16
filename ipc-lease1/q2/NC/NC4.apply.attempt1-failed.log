@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/tmp/claude-0/s/237139476283/scratchpad/nc/apply.py", line 35, in <module>
+    edit(STORE, '''            if word_state(observed) == SLOT_CONSUMED
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                && slot.seq.load(Ordering::Relaxed) == seq
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                && slot''', '''            if word_state(observed) == SLOT_CONSUMED
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                && slot''')
+                ^^^^^^^^^^^
+  File "/tmp/claude-0/s/237139476283/scratchpad/nc/apply.py", line 7, in edit
+    assert s.count(a) == 1, (nc, p, a[:60]); open(p, 'w').write(s.replace(a, b))
+           ^^^^^^^^^^^^^^^
+AssertionError: ('NC4', '/tmp/claude-0/s/237139476283/scratchpad/q2/wtNC4/src/kernel/direct_ack_store.rs', '            if word_state(observed) == SLOT_CONSUMED\n       ')

@@ -1,0 +1,30 @@
+diff --git a/src/kernel/boot/ipc_state.rs b/src/kernel/boot/ipc_state.rs
+index 80bff02c..a753b3da 100644
+--- a/src/kernel/boot/ipc_state.rs
++++ b/src/kernel/boot/ipc_state.rs
+@@ -5687,10 +5687,10 @@ impl KernelState {
+         // acknowledgement) names it, and a later receive by the same waiter is not it.
+         if record.receiver.tid.0 != expected_tid
+             || expected_asid.is_some_and(|asid| asid != record.receiver.asid)
+-            || expected_wait_generation.is_some_and(|g| g != record.wait_generation)
+         {
+             return None;
+         }
++        let _ = expected_wait_generation;
+         let tcb = tcbs.iter_mut().flatten().find(|t| {
+             t.tid == record.receiver.tid
+                 && t.asid.unwrap_or(crate::kernel::vm::Asid(0)) == record.receiver.asid
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 6c96fd83..3868cf1c 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -17641,7 +17641,8 @@ impl SharedKernel {
+         identity: crate::kernel::boot::ReceiverWaiterIdentity,
+         wait_generation: u64,
+     ) -> bool {
+-        self.endpoint_waiter_receive_split_read(eidx, egen) == Some((identity, wait_generation))
++        self.endpoint_waiter_receive_split_read(eidx, egen).map(|(i, _)| i) == Some(identity)
++            && wait_generation == wait_generation
+     }
+ 
+     pub(crate) fn endpoint_waiter_is_split_read(
