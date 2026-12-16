@@ -8,10 +8,11 @@ candidate's terminal and commit_line), plus whether anything differs.
 
 usage: replay.py REPO BASELINE.py CANDIDATE.py corpus.tsv OUT.jsonl [JOBS]
 """
-import gzip, hashlib, importlib.util, json, subprocess, sys
+import gzip, hashlib, importlib.util, json, re, subprocess, sys
 from multiprocessing import Pool
 
 REPO, BASE, CAND = sys.argv[1], sys.argv[2], sys.argv[3]
+ROUTES = re.compile(r", routes \[[^\]]*\]\)")
 
 
 def load(path, name):
@@ -48,9 +49,14 @@ def run(item):
             out[tag] = {"verdict": f"crash:{type(e).__name__}", "error": str(e)[:400]}
     b, c = out["baseline"], out["candidate"]
     strip = lambda r: [{k: v for k, v in e.items() if k not in ("terminal", "commit_line")} for e in r.get("races", [])]
+    # The candidate appends the routes of a duplicate commit to S6's "committed N times (lines
+    # [...])" message; that suffix is wording. Any other difference in a message is a finding.
+    norm = lambda r: [ROUTES.sub(")", m) for m in r.get("defects", []) + ["U|" + m for m in r.get("unverified", [])]]
+    raw = lambda r: r.get("defects", []) + ["U|" + m for m in r.get("unverified", [])]
     out["changed"] = {
         "verdict": b.get("verdict") != c.get("verdict"),
-        "messages": (b.get("defects"), b.get("unverified")) != (c.get("defects"), c.get("unverified")),
+        "messages": norm(b) != norm(c),
+        "wording_only": norm(b) == norm(c) and raw(b) != raw(c),
         "attribution": strip(b) != strip(c),
     }
     return out

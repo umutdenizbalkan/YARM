@@ -46,6 +46,10 @@ aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C8	defect	S6	('0', 
 aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C9 refused then committed (exactly one commit, the second line)	ok	-	-	ok	MATCH	
 riscv64-cap-reply.txt	unmodified fixture	ok	-	-	ok	MATCH	
 riscv64-cap-reply.txt	ds/scripts/fixtures/d2-publish-race/riscv64-cap-reply.txt: cap not committed	defect	S6	('1', '24')	defect	MATCH	S6: line 13 tid=10002: record ('1', '24') owes a reply and none was committed
+riscv64-cap-reply.txt	ds/scripts/fixtures/d2-publish-race/riscv64-cap-reply.txt: cap terminal_committed missing	unverified	U	('1', '24')	unverified	MATCH	U: line 13 tid=10002: record ('1', '24') has no readable commit; unreadable reply-terminal lines (lines [290]) cannot decide it
+riscv64-cap-reply.txt	ds/scripts/fixtures/d2-publish-race/riscv64-cap-reply.txt: cap terminal_committed malformed	unverified	U	('1', '24')	unverified	MATCH	U: line 13 tid=10002: record ('1', '24') has no readable commit; unreadable reply-terminal lines (lines [290]) cannot decide it
+riscv64-cap-reply.txt	ds/scripts/fixtures/d2-publish-race/riscv64-cap-reply.txt: cap committed, reporting failure	unverified	U	('1', '24')	unverified	MATCH	U: line 13 tid=10002: record ('1', '24') has no readable commit; unreadable reply-terminal lines (lines [290]) cannot decide it
+riscv64-cap-reply.txt	ds/scripts/fixtures/d2-publish-race/riscv64-cap-reply.txt: an uncommitted settle, then one committed (exactly one commit)	ok	-	-	ok	MATCH	
 riscv64.txt	unmodified fixture	ok	-	-	ok	MATCH	
 riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C1 settled=0	defect	S6	('1', '139')	defect	MATCH	S6: line 19 tid=10002: record ('1', '139') owes a reply; its commit was refused (settled=0, lines [303]) and none was committed
 riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C2 settled missing	unverified	U	('1', '139')	unverified	MATCH	U: line 19 tid=10002: record ('1', '139') has no readable commit; unreadable reply-terminal lines (lines [303]) cannot decide it
