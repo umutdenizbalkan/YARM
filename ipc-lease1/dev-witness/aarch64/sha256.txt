@@ -1,0 +1,3 @@
+6d3de98683f326f39cf7dd1a054e11452464715c68474391a20e614ad7e20943  /tmp/claude-0/s/237139476283/scratchpad/lease/../w-aarch64/boot.log
+f9bc006cdf71597433754abf2c44e48d52152bb0aa28edefbbffda016cc7aaa9  build-aarch64/yarm-aarch64.bin
+cf65224b8cd8a7d5cb01fe834f5b41d8f99cc1c02ea5d71f0c3bc11a8ad73ef9  build-aarch64/initramfs-core.cpio

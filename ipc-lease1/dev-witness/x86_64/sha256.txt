@@ -1,0 +1,3 @@
+5a4c69d925cb4fdc5f54e415515ace619240a40c53f40b89973d1a6afc281d34  /tmp/claude-0/s/237139476283/scratchpad/lease/../w-x86/boot.log
+5bb536b9031a572b726f3c9ec6b06a4b6352c70825ebc36647e6d375f30a2209  build-x86_64/kernel_boot.elf
+680dc72d305386d408bcc0cd6ade0cc084df1b6a91619e1df966d7fc37505723  build-x86_64/initramfs-core.cpio
