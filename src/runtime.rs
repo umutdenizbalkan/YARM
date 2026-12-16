@@ -24590,6 +24590,10 @@ impl SharedKernel {
 
     pub(crate) fn test_force_post_copy_membership(&self, tid: u64, affinity: Option<CpuId>) {
         use core::sync::atomic::Ordering;
+        // IPC-ROLLBACK1 — the window between the record commit (11) and the final enqueue (12),
+        // where a concurrently running receiver could already act on the publication. No lock is
+        // held here.
+        crate::kernel::direct_ack_store::race_hook::fire("post_commit_pre_enqueue");
         let mode = FORCE_POST_COPY_MEMBERSHIP.swap(0, Ordering::Relaxed);
         if mode == 0 {
             return;

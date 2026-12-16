@@ -228315,6 +228315,248 @@ mod ipc_lease1 {
             );
             every_free_slot_is_allocatable(&fx, "after the unreconciled rejection");
         }
+
+        /// (C, raced) The receiver ran and its NR 7 reply RESERVED the record between the commit
+        /// and the refused enqueue. The rollback must leave that record to the reply — the old
+        /// generic cancel (a `Reserved`-only operation) would have destroyed it.
+        #[test]
+        fn rollback1_c_a_reply_already_claimed_keeps_its_record() {
+            use core::sync::atomic::Ordering;
+            let fx = fixture();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            fx.k.with(|s| s.bring_up_cpu(CpuId(1))).expect("cpu1");
+            fx.k.with(|s| s.rehome_unplaced_task_for_test(SERVER, CpuId(1)))
+                .expect("rehome the server");
+            let before = records(&fx);
+            let (ack_a, seq_a) = nr6_claims_ack(&fx);
+            let claimed = Rc::new(Cell::new(None));
+            let out_claimed = claimed.clone();
+            let fxp = &fx as *const Fx;
+            let before_c = before.clone();
+            crate::kernel::direct_ack_store::race_hook::arm("post_commit_pre_enqueue", move || {
+                // SAFETY: fires synchronously inside the drain below, while `fx` lives.
+                let fx = unsafe { &*fxp };
+                let fresh: std::vec::Vec<Rec> = records(fx)
+                    .into_iter()
+                    .filter(|r| !before_c.contains(r))
+                    .collect();
+                assert_eq!(fresh.len(), 1);
+                let r = fresh[0];
+                assert_eq!(
+                    r.state,
+                    ReplyRecordReservation::Available,
+                    "committed at (11)"
+                );
+                assert!(
+                    fx.k.reserve_existing_reply_record_split(r.index, r.generation, fx.server),
+                    "the running receiver's reply reserves it"
+                );
+                out_claimed.set(Some(r));
+            });
+            crate::runtime::FORCE_POST_COPY_MEMBERSHIP.store(2, Ordering::Relaxed);
+            let out = nr6_drain(&fx, ack_a, seq_a, X_REQ);
+            crate::runtime::FORCE_POST_COPY_MEMBERSHIP.store(0, Ordering::Relaxed);
+            assert_eq!(
+                out,
+                Err(IpcCallDirectError::EnqueueRejectedUnreconciled(
+                    crate::kernel::scheduler::WithdrawOutcome::RefusedCurrent
+                ))
+            );
+            let r = claimed
+                .get()
+                .expect("the reply reserved the record in the window");
+            let now = records(&fx);
+            assert!(
+                now.contains(&Rec {
+                    state: ReplyRecordReservation::Reserved,
+                    ..r
+                }),
+                "the reply's reservation survives the rollback (found {now:?})"
+            );
+            assert_eq!(now.len(), before.len() + 1);
+            // The reply's owner settles it exactly once: consume, then release.
+            assert!(fx.k.consume_reply_record_split(r.index, r.generation));
+            fx.k.release_consumed_reply_record_split(r.index, r.generation);
+            assert_eq!(records(&fx), before);
+            every_free_slot_is_allocatable(&fx, "after the reply settled its record");
+        }
+
+        // ── the reclaim primitive, against every other owner ───────────────────────────────
+
+        /// A record as step (11) leaves it: reserved for this caller and server, bound to
+        /// `server_cap`, committed `Available`.
+        fn published(fx: &Fx, server_cap: u64) -> (usize, u64) {
+            let (idx, generation) =
+                fx.k.reserve_direct_reply_record_split(fx.caller, fx.server, fx.reply_endpoint)
+                    .expect("reserve");
+            fx.k.bind_direct_reply_record_server_cap_split(idx, generation, CapId(server_cap));
+            assert!(fx.k.commit_direct_reply_record_split(idx, generation));
+            (idx, generation)
+        }
+
+        fn reclaim(fx: &Fx, rec: (usize, u64), server_cap: u64) -> UndeliveredRecordReclaim {
+            fx.k.reclaim_undelivered_direct_reply_record_split(
+                rec.0,
+                rec.1,
+                fx.caller,
+                fx.server,
+                CapId(server_cap),
+            )
+        }
+
+        use crate::kernel::boot::UndeliveredRecordReclaim;
+
+        /// Exactly the undelivered record: never an unrelated live call, never by index alone,
+        /// never twice, never a later incarnation of the same slot.
+        #[test]
+        fn rollback1_reclaim_takes_only_the_exact_undelivered_record() {
+            let fx = fixture();
+            let p = published(&fx, 0x51);
+            let q = published(&fx, 0x52); // an unrelated live call, same caller and server
+            let live = records(&fx);
+            assert_eq!(
+                reclaim(&fx, q, 0x51),
+                UndeliveredRecordReclaim::Foreign,
+                "another call's record is never taken by this call's capability"
+            );
+            assert_eq!(
+                fx.k.reclaim_undelivered_direct_reply_record_split(
+                    p.0,
+                    p.1,
+                    fx.server,
+                    fx.server,
+                    CapId(0x51)
+                ),
+                UndeliveredRecordReclaim::Foreign,
+                "wrong caller"
+            );
+            assert_eq!(
+                fx.k.reclaim_undelivered_direct_reply_record_split(
+                    p.0,
+                    p.1,
+                    fx.caller,
+                    fx.caller,
+                    CapId(0x51)
+                ),
+                UndeliveredRecordReclaim::Foreign,
+                "wrong replier"
+            );
+            assert_eq!(
+                reclaim(&fx, (p.0, p.1 + 1), 0x51),
+                UndeliveredRecordReclaim::Gone,
+                "wrong generation"
+            );
+            assert_eq!(
+                records(&fx),
+                live,
+                "every refusal leaves the table untouched"
+            );
+            assert_eq!(reclaim(&fx, p, 0x51), UndeliveredRecordReclaim::Reclaimed);
+            let after: std::vec::Vec<Rec> =
+                live.iter().copied().filter(|r| r.index != p.0).collect();
+            assert_eq!(
+                records(&fx),
+                after,
+                "only p went; the unrelated call is intact"
+            );
+            // Repeated: the second reclaim of the same publication finds nothing.
+            assert_eq!(reclaim(&fx, p, 0x51), UndeliveredRecordReclaim::Gone);
+            // Delayed, after the slot was reused by a new call: the reuse is a later generation.
+            let r = published(&fx, 0x53);
+            assert_eq!(r.0, p.0, "the freed slot is reused");
+            assert_ne!(r.1, p.1);
+            assert_eq!(reclaim(&fx, p, 0x53), UndeliveredRecordReclaim::Gone);
+            assert_eq!(reclaim(&fx, p, 0x51), UndeliveredRecordReclaim::Gone);
+            assert!(
+                records(&fx).iter().any(|x| (x.index, x.generation, x.state)
+                    == (r.0, r.1, ReplyRecordReservation::Available)),
+                "the reused slot's live record survives a delayed rollback"
+            );
+        }
+
+        /// A reply that already claimed the record owns it, through every later state. This is
+        /// also why the generic cancel cannot simply be broadened: after the commit, `Reserved`
+        /// means the REPLY holds the record.
+        #[test]
+        fn rollback1_reclaim_never_takes_a_reply_already_claimed() {
+            let fx = fixture();
+            let p = published(&fx, 0x61);
+            assert!(fx.k.reserve_existing_reply_record_split(p.0, p.1, fx.server));
+            assert_eq!(
+                reclaim(&fx, p, 0x61),
+                UndeliveredRecordReclaim::ClaimedByReply
+            );
+            assert!(fx.k.consume_reply_record_split(p.0, p.1));
+            assert_eq!(
+                reclaim(&fx, p, 0x61),
+                UndeliveredRecordReclaim::ClaimedByReply
+            );
+            fx.k.release_consumed_reply_record_split(p.0, p.1);
+            assert_eq!(reclaim(&fx, p, 0x61), UndeliveredRecordReclaim::Gone);
+            // Negative control for the old cleanup: it never retires an `Available` record…
+            let q = published(&fx, 0x62);
+            assert!(!fx.k.cancel_direct_reply_record_split(q.0, q.1));
+            assert!(records(&fx).iter().any(|x| (x.index, x.generation) == q));
+            // …and broadened to `Reserved` it would destroy a reply's reservation.
+            assert!(fx.k.reserve_existing_reply_record_split(q.0, q.1, fx.server));
+            assert!(
+                fx.k.cancel_direct_reply_record_split(q.0, q.1),
+                "the generic cancel takes a reply-reserved record — never usable after (11)"
+            );
+        }
+
+        /// The caller's armed reply wait, and a server death parked for this incarnation, each
+        /// own the record; a death parked for an OLDER incarnation of the slot does not.
+        #[test]
+        fn rollback1_reclaim_never_takes_an_armed_or_parked_record() {
+            use crate::kernel::boot::{DeferredServerDeathCompletion, ParkedServerDeath};
+            let fx = fixture();
+            let p = published(&fx, 0x71);
+            fx.k.with_ipc_split_mut(|ipc| {
+                ipc.reply_terminal_ownership[p.0].arm(
+                    crate::kernel::terminal_ownership::TerminalIdentity {
+                        reply_record_index: p.0,
+                        reply_record_generation: p.1,
+                        caller_tid: fx.caller.tid,
+                        caller_asid: fx.caller.asid,
+                        replier_tid: fx.server.tid,
+                        replier_asid: fx.server.asid,
+                        reply_endpoint_index: fx.reply_eidx,
+                        reply_endpoint_generation: fx.reply_egen,
+                        blocked_recv_generation: 1,
+                        deadline_token_generation: None,
+                    },
+                )
+            });
+            assert_eq!(
+                reclaim(&fx, p, 0x71),
+                UndeliveredRecordReclaim::TerminalArmed
+            );
+            let park = |rec: (usize, u64), generation: u64| {
+                fx.k.with_ipc_split_mut(|ipc| {
+                    ipc.reply_death_unclaimed[rec.0] = Some(ParkedServerDeath {
+                        work: DeferredServerDeathCompletion {
+                            exiting_server: fx.server,
+                            reply_record_index: rec.0,
+                            reply_record_generation: generation,
+                        },
+                        claimable: false,
+                    })
+                })
+            };
+            let q = published(&fx, 0x72);
+            park(q, q.1);
+            assert_eq!(reclaim(&fx, q, 0x72), UndeliveredRecordReclaim::DeathParked);
+            park(q, q.1.wrapping_sub(1));
+            assert_eq!(
+                reclaim(&fx, q, 0x72),
+                UndeliveredRecordReclaim::Reclaimed,
+                "a stale park for an older incarnation owns nothing"
+            );
+            fx.k.with_ipc_split_mut(|ipc| ipc.reply_death_unclaimed[q.0] = None);
+            assert!(records(&fx).iter().any(|x| (x.index, x.generation) == p));
+        }
     }
 }
 
