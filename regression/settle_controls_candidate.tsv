@@ -1,0 +1,60 @@
+source	control	intended	rule	record	got	match	first_message
+synthetic	C1: a refused commit is no reply	defect	S6	('5', '60')	defect	MATCH	S6: line 13 tid=100: record ('5', '60') owes a reply; its commit was refused (settled=0, lines [18]) and none was committed
+synthetic	C2: settled missing	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	C3: settled malformed	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	C8: refused, result=fail	defect	S6	('5', '60')	defect	MATCH	S6: line 13 tid=100: record ('5', '60') owes a reply; its commit was refused (settled=0, lines [18]) and none was committed
+synthetic	C9: a refused attempt, then one genuine commit (the second line is the one commit)	ok	-	-	ok	MATCH	
+synthetic	contradictory: a settled commit reporting failure	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	a repeated settled field	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	a terminal that is not Reply	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	an unknown resolution	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	the replier missing	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') has no readable commit; unreadable reply-terminal lines (lines [18]) cannot decide it
+synthetic	a commit by another replier	defect	S6	('5', '60')	defect	MATCH	S6: line 13 tid=100: record ('5', '60') committed by replier 999 (direct, line 18); the record is bound to responder 100
+synthetic	a refused commit and a release: still no reply	defect	S6	('5', '60')	defect	MATCH	S6: line 13 tid=100: record ('5', '60') owes a reply; its commit was refused (settled=0, lines [18]) and none was committed
+synthetic	C4: released only	unverified	U	('5', '60')	unverified	MATCH	U: line 13 tid=100: record ('5', '60') released (lines [18]) and never committed
+synthetic	a line with an ambiguous record: maybe a second commit	unverified	U	('3', '50')	unverified	MATCH	U: line 5 tid=100: record ('3', '50') committed once (line 10), but unreadable reply-terminal lines (lines [19]) may be a second commit
+synthetic	a commit naming no generation is unattributable	unverified	U	('3', '50')	unverified	MATCH	U: line 5 tid=100: record ('3', '50') committed once (line 10), but unreadable reply-terminal lines (lines [19]) may be a second commit
+synthetic	call 1 answered by a queued reply	ok	-	-	ok	MATCH	
+synthetic	a queued reply that woke the caller	ok	-	-	ok	MATCH	
+synthetic	a queued reply to another generation	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') owes a reply and none was committed
+synthetic	a queued reply from another replier	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') committed by replier 201 (queued, line 10); the record is bound to responder 100
+synthetic	two queued commits	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') committed 2 times (lines [10, 11], routes ['queued', 'queued'])
+synthetic	mixed routes: direct and queued	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') committed 2 times (lines [10, 11], routes ['direct', 'queued'])
+synthetic	mixed routes: queued and capability	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') committed 2 times (lines [10, 11], routes ['queued', 'cap'])
+synthetic	interleaved identical calls: call 2's queued reply cannot answer call 1	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') owes a reply and none was committed
+synthetic	a queued marker contradicting itself	unverified	U	('3', '50')	unverified	MATCH	U: line 5 tid=100: record ('3', '50') has no readable commit; unreadable reply-terminal lines (lines [10]) cannot decide it
+synthetic	a queued marker without its replier	unverified	U	('3', '50')	unverified	MATCH	U: line 5 tid=100: record ('3', '50') has no readable commit; unreadable reply-terminal lines (lines [10]) cannot decide it
+synthetic	missing queued proof: only its effects	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') owes a reply and none was committed
+synthetic	an unrelated delivery	defect	S6	('3', '50')	defect	MATCH	S6: line 5 tid=100: record ('3', '50') owes a reply and none was committed
+synthetic	a lost queued commit in a lossy trace	unverified	S6	('3', '50')	unverified	MATCH	S6: line 6 tid=100: record ('3', '50') owes a reply and none was committed
+synthetic	a refused commit because the caller exited first	ok	-	-	ok	MATCH	
+synthetic	call 1 withdrawn (rollback) by its caller's exit	ok	-	-	ok	MATCH	
+synthetic	withdrawn, yet answered by a queued reply	defect	W	('3', '50')	defect	MATCH	W: line 5 tid=100: record ('3', '50') withdrawn, yet committed (lines [19])
+synthetic	withdrawn, with an unreadable terminal	unverified	U	('3', '50')	unverified	MATCH	U: line 5 tid=100: record ('3', '50') withdrawn; unreadable reply-terminal lines (lines [19]) cannot be excluded as commits
+aarch64-queued-reply.txt	unmodified fixture	ok	-	-	ok	MATCH	
+aarch64-queued-reply.txt	ds/scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt: a queued reply to another generation	defect	S6	('3', '261')	defect	MATCH	S6: line 8 tid=10006: record ('3', '261') owes a reply and none was committed
+aarch64-queued-reply.txt	ds/scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt: another replier	defect	S6	('3', '261')	defect	MATCH	S6: line 8 tid=10006: record ('3', '261') committed by replier 1 (queued, line 52); the record is bound to responder 10006
+aarch64-queued-reply.txt	ds/scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt: contradictory queued marker	unverified	U	('3', '261')	unverified	MATCH	U: line 8 tid=10006: record ('3', '261') has no readable commit; unreadable reply-terminal lines (lines [52]) cannot decide it
+aarch64-queued-reply.txt	ds/scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt: mixed-route duplicate	defect	S6	('3', '261')	defect	MATCH	S6: line 8 tid=10006: record ('3', '261') committed 2 times (lines [52, 53], routes ['queued', 'direct'])
+aarch64-queued-reply.txt	ds/scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt: woken does not matter	ok	-	-	ok	MATCH	
+aarch64-queued-reply.txt	ds/scripts/fixtures/d2-publish-race/aarch64-queued-reply.txt: queued proof removed	defect	S6	('3', '261')	defect	MATCH	S6: line 8 tid=10006: record ('3', '261') owes a reply and none was committed
+aarch64.txt	unmodified fixture	ok	-	-	ok	MATCH	
+aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C1 settled=0	defect	S6	('0', '149')	defect	MATCH	S6: line 25 tid=10002: record ('0', '149') owes a reply; its commit was refused (settled=0, lines [285]) and none was committed
+aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C2 settled missing	unverified	U	('0', '149')	unverified	MATCH	U: line 25 tid=10002: record ('0', '149') has no readable commit; unreadable reply-terminal lines (lines [285]) cannot decide it
+aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C3 settled malformed	unverified	U	('0', '149')	unverified	MATCH	U: line 25 tid=10002: record ('0', '149') has no readable commit; unreadable reply-terminal lines (lines [285]) cannot decide it
+aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C8	defect	S6	('0', '149')	defect	MATCH	S6: line 25 tid=10002: record ('0', '149') owes a reply; its commit was refused (settled=0, lines [285]) and none was committed
+aarch64.txt	ds/scripts/fixtures/d2-publish-race/aarch64.txt: C9 refused then committed (exactly one commit, the second line)	ok	-	-	ok	MATCH	
+riscv64-cap-reply.txt	unmodified fixture	ok	-	-	ok	MATCH	
+riscv64-cap-reply.txt	ds/scripts/fixtures/d2-publish-race/riscv64-cap-reply.txt: cap not committed	defect	S6	('1', '24')	defect	MATCH	S6: line 13 tid=10002: record ('1', '24') owes a reply and none was committed
+riscv64.txt	unmodified fixture	ok	-	-	ok	MATCH	
+riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C1 settled=0	defect	S6	('1', '139')	defect	MATCH	S6: line 19 tid=10002: record ('1', '139') owes a reply; its commit was refused (settled=0, lines [303]) and none was committed
+riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C2 settled missing	unverified	U	('1', '139')	unverified	MATCH	U: line 19 tid=10002: record ('1', '139') has no readable commit; unreadable reply-terminal lines (lines [303]) cannot decide it
+riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C3 settled malformed	unverified	U	('1', '139')	unverified	MATCH	U: line 19 tid=10002: record ('1', '139') has no readable commit; unreadable reply-terminal lines (lines [303]) cannot decide it
+riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C8	defect	S6	('1', '139')	defect	MATCH	S6: line 19 tid=10002: record ('1', '139') owes a reply; its commit was refused (settled=0, lines [303]) and none was committed
+riscv64.txt	ds/scripts/fixtures/d2-publish-race/riscv64.txt: C9 refused then committed (exactly one commit, the second line)	ok	-	-	ok	MATCH	
+x86_64.txt	unmodified fixture	ok	-	-	ok	MATCH	
+x86_64.txt	ds/scripts/fixtures/d2-publish-race/x86_64.txt: C1 settled=0	defect	S6	('0', '149')	defect	MATCH	S6: line 24 tid=10002: record ('0', '149') owes a reply; its commit was refused (settled=0, lines [167]) and none was committed
+x86_64.txt	ds/scripts/fixtures/d2-publish-race/x86_64.txt: C2 settled missing	unverified	U	('0', '149')	unverified	MATCH	U: line 24 tid=10002: record ('0', '149') has no readable commit; unreadable reply-terminal lines (lines [167]) cannot decide it
+x86_64.txt	ds/scripts/fixtures/d2-publish-race/x86_64.txt: C3 settled malformed	unverified	U	('0', '149')	unverified	MATCH	U: line 24 tid=10002: record ('0', '149') has no readable commit; unreadable reply-terminal lines (lines [167]) cannot decide it
+x86_64.txt	ds/scripts/fixtures/d2-publish-race/x86_64.txt: C8	defect	S6	('0', '149')	defect	MATCH	S6: line 24 tid=10002: record ('0', '149') owes a reply; its commit was refused (settled=0, lines [167]) and none was committed
+x86_64.txt	ds/scripts/fixtures/d2-publish-race/x86_64.txt: C9 refused then committed (exactly one commit, the second line)	ok	-	-	ok	MATCH	
