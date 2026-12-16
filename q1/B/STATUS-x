@@ -1,0 +1,8 @@
+B_core_x86_64 rc=0 secs=23
+B1_smp1_x86_64 rc=0 secs=61
+B_core_x86_64_timer_witness rc=0 secs=19
+S_core_strict_smp2_x86_64 rc=0 secs=904
+W_lease1_x86_64 rc=0 secs=281
+B_core_aarch64 rc=0 secs=17
+S_core_strict_smp2_aarch64 rc=0 secs=13
+DONE

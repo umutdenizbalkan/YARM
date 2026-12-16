@@ -1,0 +1,3 @@
+4c498594873873d24b71d8018551329a686468216ecf8ec1e1bbc922493e8676  /tmp/claude-0/s/237139476283/scratchpad/rbq-out/B/W_lease1_x86_64/boot.log
+1029d50a8f0bbffb26c0d81ee28e7f90fb3bfdd877b43e67e4fc9a45e9aa248e  build-x86_64/kernel_boot.elf
+c629c4b745924978df9ff88f55e7284de47d086521236ffcd55f24227125f2db  build-x86_64/initramfs-core.cpio
