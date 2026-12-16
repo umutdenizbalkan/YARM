@@ -532,6 +532,11 @@ varies `settled`.
   line is `settled=1`.
 - Q1-class only: no boot is needed.
 
+**Status (IPC-D2-SETTLE1).** The repair is implemented, together with the queued-reply route and
+bound-responder attribution. It qualified offline on `ed48b0ee`: the controls above now give C1
+and C8 defect, C2 and C3 unverified, and C9 ok. See `doc/KERNEL_UNLOCKING.md`, "IPC-D2-SETTLE1".
+This audit record is otherwise unchanged.
+
 ## 11. Findings
 
 Severity: High = can corrupt delivery or ownership; Medium = makes a production gate unusable or

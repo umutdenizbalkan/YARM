@@ -41727,3 +41727,81 @@ retries.
 - If a death teardown detached the link first, the record is left to that owner. That owner keeps
   it until the caller arms or exits, which is unchanged behavior and not exercised here.
 - The `exit_txn` and `server_reply_link` test filters match no tests.
+
+### IPC-D2-SETTLE1 — exactly one committed reply per raced call (from `d6ef864c`)
+
+Branch `wip/ipc-d2-settle1`; evidence `wip/ipc-d2-settle1-evidence`. The rule is
+`doc/AI_AGENT_RULES.md` §14.3, "Replies", which is checker rule S6. It has one checker,
+`scripts/check-d2-publish-race.py`, used by every core and optional-fs smoke and by the fd
+witness grader. This closes IPC-SF07 (`doc/IPC_SEAL_AUDIT.md` §10) and the IPC-LEASE1 qual-1
+AArch64 D2 rejection.
+
+**Root causes.**
+- **False acceptance (IPC-SF07).**
+  - S6 counted every `IPCREPLY_DIRECT_TERMINAL_CLAIM … resolution=commit` as a commit.
+    `resolution` is the producer's decision and `result=ok` is a constant. Only `settled`
+    reports whether the terminal CAS won.
+  - So a refused commit (`settled=0`), a missing or malformed `settled`, and
+    `settled=0 result=fail` were all accepted.
+  - A refused attempt followed by the real commit was rejected as "committed 2 times".
+- **False rejection (IPC-LEASE1 qual-1).**
+  - S6 knew only the direct and capability routes.
+  - A raced call answered by a queued reply was rejected as "none was committed". The reply
+    marker is `IPC_REPLY_QUEUED_SPLIT_OK`, printed only after `commit_queued_reply_locked` has, in
+    one IPC-lock section, validated the exact record, its bound replier and the live reply
+    endpoint, enqueued the reply and consumed the record.
+  - Example: AArch64 T_settle, race 916787, record 3/261. Its reply was committed at line 916875
+    on endpoint 22 (q=22/1/154), with `woken=0`.
+
+**Repair** (C1 `f5dcfabd`, C2 `ed48b0ee`; checker, fixture, hosted test and rule text only):
+- Every reply-terminal line is classified by the record's exact (index, generation).
+- Three markers are commits:
+  - `… terminal=Reply resolution=commit settled=1 result=ok`;
+  - `IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1 result=ok`;
+  - `IPC_REPLY_QUEUED_SPLIT_OK … result=ok`, whatever its `woken`.
+- Refused and released lines count zero.
+- The commit must come from the record's one bound responder.
+- Two commits, within or across routes, are a defect.
+- A missing, malformed, repeated or contradictory field, or a line naming no readable record, is
+  unverified. This applies to the capability settle too: C2 makes its `terminal_committed` a
+  readable 0 or 1.
+- Queue delivery, authority reclamation and wakeup are not commits.
+- Rule Q still uses the queued marker as an enqueue.
+- Caller exit, withdrawal, rollback, lossy logs, broad-route zero tolerance and fail-closed are
+  unchanged.
+- No exclusion is added.
+
+**Tests.**
+- The self-test keeps all 105 earlier cases. It now runs 177 cases on 5 fixtures, 32 of them
+  synthetic settle controls.
+- The new fixture `aarch64-queued-reply.txt` is a verbatim extract of the qual-1 race.
+- Each control asserts its rule and the affected record, and C9 also asserts the one commit line.
+- Against the baseline checker, 44 of the 63 settle controls fail, each for one of the two root
+  causes.
+- IPC-SEAL1's C0–C9 harness goes from 15 GAPs on dev to 0 on the candidate.
+
+**Qualification on `ed48b0ee`: PASSED**, offline, from 16:37:10Z to 16:54:04Z (**16 min 54 s**,
+including a superseded partial run of `f5dcfabd`). The corpus was all 1144 unique `.log`/`.log.gz`
+blobs on the ipc-d2-rule1, ipc-lease1, ipc-rollback1, storage-transport1 and vfs-lifetime1
+evidence branches. They were streamed through both checkers.
+- Exactly one verdict changed, as predeclared: the qual-1 AArch64 boot went from `defect` to `ok`
+  (race 916787 recovered, `reply_queued`).
+- Nothing else changed in verdict, finding or attribution. Seven whole-smoke logs differ only in
+  message wording.
+- The candidate did not crash on any blob.
+- Gates passed:
+  - the D2 self-test;
+  - the hosted checker test (3/3);
+  - `doc_fragmentation_guard`;
+  - the five lib tests that read the edited docs;
+  - fmt;
+  - the seven source/doc guards;
+  - the fd-witness grader self-test.
+
+**Coverage and limits.**
+- The corpus has no refused or released direct terminal: 648 777 settled commits and 0
+  `settled=0`. The false acceptance is therefore shown on mutated evidence only.
+- The queued route answers one raced call in the corpus.
+- The five IPC-ROLLBACK1 boots have no publish race, so they do not exercise S6.
+- IPC-SEAL1's harness cannot read a fixture whose enqueue prints after the race. It was run on
+  the four fixtures it was written for, and not modified.
