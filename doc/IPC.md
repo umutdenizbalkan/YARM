@@ -1182,6 +1182,63 @@ store per boot). `duplicate_release` and `not_committed` keep their meaning and 
 **Pre-existing, out of scope (IPC-LEASE1-N1).** `rollback_direct_request_after_commit` calls
 `cancel_direct_reply_record_split`, which cancels only a `Reserved` reply record. A record that has
 already become available is not cancelled on that rollback. This is recorded, not repaired here.
+*Closed by IPC-ROLLBACK1; see the next section.*
+
+#### Reply-record reclamation after a failed publication (IPC-ROLLBACK1)
+
+NR 6 commits its reply record `Reserved → Available` at step (11). It does this before it registers
+the server's reverse link (11b) and before the final enqueue (12). Three failures can follow the
+commit:
+
+| branch | result | server afterwards |
+|---|---|---|
+| reverse link refused at (11b) | `RecordCommitFailed` | restored `Blocked` with its waiter; lease re-armed |
+| recoverable enqueue refusal at (12) (`receiver_is_unplaced`) | `EnqueueRejected(error)` | restored `Blocked` with its waiter; lease re-armed |
+| unreconciled enqueue refusal at (12) (current, duplicated, vanished) | `EnqueueRejectedUnreconciled(membership)` | fail-closed: never forced back to `Blocked`; lease discarded; waiter claim cancelled |
+
+**Ownership.** Until the server can run, the transaction is the only holder of the record:
+- the record's only capability is the provisional server cap it minted;
+- the caller has no alias, and it cannot arm a reply wait while it is executing the call;
+- a death teardown reaches the record only through the reverse link;
+- a direct request has no reply timeout.
+
+Reply authority can pass to another actor at three points:
+- **an NR 7 reply** through the server cap, once the receiver runs. Of the failures above, only
+  the unreconciled branch lets it run, since there it may already be current;
+- **a server-death teardown** that detaches the reverse link after (11b);
+- **the caller's terminal cell**, once it is armed for the record, together with the reply,
+  deadline, peer-death, caller-exit and endpoint-gone claimants it admits.
+
+**Contract.** Each post-commit failure settles the record's authority in this order:
+
+1. The reverse link, but only if this transaction registered it. If that exact link is gone, a
+   death teardown owns the record and it is left to that teardown.
+2. The provisional server cap, so that nothing resolves to the record any more.
+3. The record itself, through `reclaim_undelivered_direct_reply_record_locked`. One
+   `ipc_state_lock` section both re-validates sole ownership and clears the slot. Sole ownership
+   means all of the following still hold:
+   - the incarnation is the exact `(index, generation)`;
+   - the state is still `Available`;
+   - the record names this caller, this replier and this server cap;
+   - the terminal cell is `Open` and names no record;
+   - no server death is parked for this incarnation.
+
+Any other state is a typed outcome: `Gone`, `ClaimedByReply`, `TerminalArmed`, `DeathParked` or
+`Foreign`. The slot is then left to the owner the outcome names, and the failure-only marker
+`IPC_DIRECT_REQUEST_RECORD_RECLAIM_REFUSED` is emitted.
+
+The generic `cancel_direct_reply_record_split` is deliberately not broadened. After the commit, a
+`Reserved` record means an NR 7 reply owns it, so cancelling it would destroy a legitimate reply.
+The pre-commit failure paths and the defensive commit failure are unchanged; their record is still
+`Reserved` and is still the transaction's to cancel.
+
+**Consequences.**
+- A recoverable failure leaves exactly the records that existed before the attempt.
+- One retry delivers, and exactly one reply follows.
+- Repeated failures never consume capacity. Before the repair, `MAX_REPLY_CAPS` such failures by
+  one caller exhausted the whole table (`RecordFull` on attempt 512).
+- The leaked record could also be captured by the caller's next reply-wait arming, which takes
+  the first `Available` record naming that caller and reply endpoint. That hazard is gone too.
 
 ### 8.6.7 The structural capacity, the waiter census, and the production default
 

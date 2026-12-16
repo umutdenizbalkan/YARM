@@ -41658,3 +41658,72 @@ This is within host noise.
 
 **Erratum to IPC-SEAL1.** The corpus is 37 boots: 31 print the seal, 17 pass, 14 fail and 6 are
 missing. A note is added to `doc/IPC_SEAL_AUDIT.md`.
+
+### IPC-ROLLBACK1 — the NR 6 reply record after a failed publication (from `0f5a7991`)
+
+Branch `wip/ipc-rollback1`; evidence `wip/ipc-rollback1-evidence`. The contract is `doc/IPC.md`,
+"Reply-record reclamation after a failed publication (IPC-ROLLBACK1)". This closes IPC-LEASE1-N1.
+
+**Root cause.**
+- NR 6 commits its reply record `Reserved → Available` at step (11), before the reverse link
+  (11b) and the final enqueue (12).
+- All three post-commit failures (link refused, recoverable enqueue refusal, unreconciled enqueue
+  refusal) cleaned up with `cancel_direct_reply_record_split`, which retires only `Reserved`.
+- The committed record stayed `Available`, with no link, no capability, no reply timeout and no
+  reachable owner. The caller's exit was the only reclaimer.
+- The precise ownership transition: the transaction is the record's sole owner from (5) until the
+  receiver can run. Then an NR 7 reply through the server cap, a death teardown through the
+  link, or the caller's armed terminal cell can take it.
+
+**Proof on the baseline** (C1 `465fc88e`, evidence `baseline/`). The real transaction was driven
+through each branch, with records compared by index, generation, state and count:
+
+| branch | before | after failure | after retry | after reply | allocatable |
+|---|---|---|---|---|---|
+| A link refused (forced: link occupied at the waiter claim) | 0 | 1 (Available) | 2 | 1 | 511/512 |
+| B recoverable `CpuOffline` (cfg(test) offline home) | 0 | 1 | 2 | 1 | 511/512 |
+| C unreconciled `RefusedCurrent` (cfg(test) membership injection) | 0 | 1 | — | — | — |
+
+Cumulative loss is demonstrated: one fixture's repeated recoverable failures returned
+`RecordFull` at attempt 512, with 512 live records.
+
+**Repair** (C2 `1ffb09bb`):
+- `reclaim_undelivered_direct_reply_record_locked` is a rank-3 owner. In one `ipc_state_lock`
+  section it validates the exact incarnation, `Available`, this caller, replier and server cap, a
+  cell that is `Open` and names no record, and no parked death for this incarnation. Then it
+  clears the slot.
+- Any other state is a typed refusal and is left to its owner, with the failure-only marker
+  `IPC_DIRECT_REQUEST_RECORD_RECLAIM_REFUSED`.
+- Both post-commit sites settle in order: link (only if registered by this transaction), cap,
+  record.
+- The generic cancel and the pre-commit paths are unchanged.
+- No new lock, no scan, no ABI change and no scheduler change.
+
+C3 `fe88e936` adds:
+- primitive tests: unrelated live call, wrong identity or generation, repeated and delayed
+  reclaim after slot reuse, reply reserved or consumed, armed cell, parked death;
+- a real-transaction test where the receiver's NR 7 reserves the record between the commit and
+  the unreconciled refusal (cfg(test) hook `post_commit_pre_enqueue`).
+
+**Controls.** NC1, the old cancel, fails A, B, B-repeat, C, C-raced and the LEASE1 post-waiter
+test (6). NC2, an index-only reclaim, fails C-raced and the three primitive tests (4).
+
+**Qualification Q1 on `fe88e936`: PASSED.** It ran 14:10:01Z → 14:40:51Z (**30 min 50 s**), with no
+retries.
+- Hosted: lib 6891 passed. The only failures are the three inherited ones (bl5b4 and two
+  control-plane tests), which fail identically on `0f5a7991`.
+- Live: x86_64 SMP1 core passed, strict SMP2 core passed on all three ports, and the x86_64
+  SMP2 IPC-LEASE1 witness passed (`result=ok`).
+- `RECLAIM_REFUSED` was 0 in every live boot.
+- D2, the census, the seals and the graders are unchanged.
+
+**Coverage and limits.**
+- No live boot reached a post-commit rollback branch: the rollback markers were 0, against 57–59
+  NR 6 successes per boot.
+- Every failure branch and every competing owner is exercised only by hosted tests with
+  deterministic forcing.
+- Reaching (A) in production needs a concurrent link registration for the same server between
+  the publication probe and (11b).
+- If a death teardown detached the link first, the record is left to that owner. That owner keeps
+  it until the caller arms or exits, which is unchanged behavior and not exercised here.
+- The `exit_txn` and `server_reply_link` test filters match no tests.
