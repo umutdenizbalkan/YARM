@@ -1,0 +1,37 @@
+fixture	control	observed	observed_rules	contract	gap
+aarch64.txt	C0_committed_settled	ok		ok	
+aarch64.txt	C1_commit_unsettled(settled=1->0)	ok		defect	GAP
+aarch64.txt	C2_settled_missing	ok		defect_or_unverified	GAP
+aarch64.txt	C3_settled_malformed(settled=x)	ok		defect_or_unverified	GAP
+aarch64.txt	C4_release_instead_of_commit	unverified	U	unverified	
+aarch64.txt	C5_duplicate_commit	defect	S6	defect	
+aarch64.txt	C6_wrong_record_generation	defect	S6	defect	
+aarch64.txt	C7_plain_and_cap_same_terminal	defect	S6	defect	
+aarch64.txt	C8_commit_unsettled_result_fail	ok		defect	GAP
+aarch64.txt	C9_unsettled_commit_plus_settled_commit	defect	S6	ok	GAP
+riscv64-cap-reply.txt	C0_committed_settled	ok		ok	
+riscv64-cap-reply.txt	C1c_cap_unsettled(terminal_committed=1->0)	defect	S6	defect	
+riscv64-cap-reply.txt	C2c_cap_field_missing	defect	S6	defect_or_unverified	
+riscv64-cap-reply.txt	C5c_duplicate_cap_settle	defect	S6	defect	
+riscv64-cap-reply.txt	C6c_wrong_record_generation	defect	S6	defect	
+riscv64-cap-reply.txt	C7c_plain_and_cap_same_terminal	defect	S6	defect	
+riscv64.txt	C0_committed_settled	ok		ok	
+riscv64.txt	C1_commit_unsettled(settled=1->0)	ok		defect	GAP
+riscv64.txt	C2_settled_missing	ok		defect_or_unverified	GAP
+riscv64.txt	C3_settled_malformed(settled=x)	ok		defect_or_unverified	GAP
+riscv64.txt	C4_release_instead_of_commit	unverified	U	unverified	
+riscv64.txt	C5_duplicate_commit	defect	S6	defect	
+riscv64.txt	C6_wrong_record_generation	defect	S6	defect	
+riscv64.txt	C7_plain_and_cap_same_terminal	defect	S6	defect	
+riscv64.txt	C8_commit_unsettled_result_fail	ok		defect	GAP
+riscv64.txt	C9_unsettled_commit_plus_settled_commit	defect	S6	ok	GAP
+x86_64.txt	C0_committed_settled	ok		ok	
+x86_64.txt	C1_commit_unsettled(settled=1->0)	ok		defect	GAP
+x86_64.txt	C2_settled_missing	ok		defect_or_unverified	GAP
+x86_64.txt	C3_settled_malformed(settled=x)	ok		defect_or_unverified	GAP
+x86_64.txt	C4_release_instead_of_commit	unverified	U	unverified	
+x86_64.txt	C5_duplicate_commit	defect	S6	defect	
+x86_64.txt	C6_wrong_record_generation	defect	S6	defect	
+x86_64.txt	C7_plain_and_cap_same_terminal	defect	S6	defect	
+x86_64.txt	C8_commit_unsettled_result_fail	ok		defect	GAP
+x86_64.txt	C9_unsettled_commit_plus_settled_commit	defect	S6	ok	GAP

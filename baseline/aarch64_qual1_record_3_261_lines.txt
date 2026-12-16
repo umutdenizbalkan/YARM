@@ -1,0 +1,8 @@
+916789:IPCCALL_QUEUED_SPLIT_OK tid=10008 endpoint=21 endpoint_generation=1 reply_cap=6225935 record_index=3 record_generation=261 len=38 result=ok
+916807:IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=3 reply_gen=261 responder_tid=10006 responder_asid=10 result=ok
+916809:IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=3 reply_gen=261 cap=50266115
+916811:YARM_D5_SPLIT_RECORD reply_index=3 reply_gen=261 cap=50266115
+916871:IPC_EP_ENQ q=22/1/154 sender=10006 kind=msg
+916873:IPC_REPLY_QUEUED_AUTHORITY_RECLAIMED record_index=3 record_generation=261 replier_tid=10006 replier_ok=1 caller_ok=1 result=ok
+916875:IPC_REPLY_QUEUED_SPLIT_OK record_index=3 record_generation=261 replier_tid=10006 endpoint=22 endpoint_generation=1 len=24 woken=0 result=ok
+917261:IPC_RECV_QUEUED_DELIVERED tid=10008 q=22/1/154 route=user_plain_v2
