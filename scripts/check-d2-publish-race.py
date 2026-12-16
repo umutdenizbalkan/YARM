@@ -53,12 +53,27 @@ THE RULE.
          receive names record (i, g); that record has exactly one `IPCCALL_QUEUED_SPLIT_OK`,
          naming E (index and generation), and exactly one `RESPONDER_BOUND` in the boot; and no
          other race is attributed to it;
-      S6 a queued CALL owes a reply: exactly one terminal commit for (i, g). A direct reply commits
-         its terminal in one of two places, both through `commit_direct_reply_terminal_split`:
-         a payload reply in the syscall (`IPCREPLY_DIRECT_TERMINAL_CLAIM … resolution=commit`), a
-         capability-bearing reply in the post-work settle once its copy is delivered
-         (`IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1`, DIRECT3-CAP-FINAL). Either counts
-         once; a settle with `terminal_committed=0` is no commit. The reply requirement applies
+      S6 a queued CALL owes a reply: exactly one committed reply for (i, g), by the record's bound
+         responder (the replier named by its one `RESPONDER_BOUND`). IPC-D2-SETTLE1: three
+         markers prove a commit, each for the exact (record_index, record_generation) it names:
+         * a payload direct reply, in the syscall: `IPCREPLY_DIRECT_TERMINAL_CLAIM … terminal=Reply
+           resolution=commit settled=1` — `resolution` is the decision, `settled` whether the
+           terminal CAS won; `resolution=commit settled=0` is a REFUSED commit and counts zero;
+           `resolution=release` counts zero;
+         * a capability-bearing direct reply, in its post-work settle once its copy is delivered:
+           `IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1` (DIRECT3-CAP-FINAL);
+           `terminal_committed=0` (or anything but 1) is no commit;
+         * a queued reply (the caller had not armed its reply wait):
+           `IPC_REPLY_QUEUED_SPLIT_OK`, printed only after `commit_queued_reply_locked` consumed
+           the exact record bound to that replier, under the IPC lock — whatever its `woken=`.
+           Its queue delivery (`IPC_EP_ENQ`, `IPC_RECV_QUEUED_DELIVERED`), the authority
+           reclamation and the wake are NOT commits.
+         Exactly one valid commit across all three routes passes; two are a defect (within or
+         across routes), and so is a commit naming another replier. A refused attempt followed by
+         one valid commit counts once. No valid commit: a refused commit is a defect, a release
+         alone is unverified. A terminal line for the record with a missing, malformed, repeated
+         or contradictory required field is unverified (it might be a second commit), never a
+         pass; so is any reply-terminal line that names no record. The reply requirement applies
          only to operations that owe one. STORAGE-TRANSPORT1: a call whose CALLER exited before
          any reply committed is terminated by that exit instead — the caller's
          `EXIT_TASK_CLAIM_RETIRED tid=C … caller_records=N` with N >= 1 retires its call record;
@@ -90,7 +105,7 @@ THE RULE.
         send or reply) was enqueued on E, and the delivery carries no queue identity (a trace from
         before Q's markers existed, or a route that does not print one);
       * the delivered q has no `IPC_EP_ENQ` (an enqueue the trace does not show);
-      * a call's only terminal evidence is not a commit;
+      * a call's only terminal evidence is a release, or a terminal line it cannot read (S6);
       * printk reported lost records (`PRINTK_RECORDS_LOST`), and an obligation is missing
         rather than contradicted.
 """
@@ -103,6 +118,65 @@ PAIR = re.compile(r"\bD2_RECV_WAITER_RACE_UNWIND tid=(\d+)\b")
 
 def kv(line):
     return dict(re.findall(r"(\w+)=([^\s]+)", line))
+
+
+def kv_strict(line):
+    """`kv`, plus the keys the line repeats (a repeated key is ambiguous evidence)."""
+    pairs = re.findall(r"(\w+)=([^\s]+)", line)
+    seen, dup = {}, set()
+    for k, v in pairs:
+        if k in seen:
+            dup.add(k)
+        seen[k] = v
+    return seen, dup
+
+
+# IPC-D2-SETTLE1 — the reply-terminal markers S6 reads, and the fields each must carry.
+TERM_REQUIRED = {
+    "IPCREPLY_DIRECT_TERMINAL_CLAIM": ("record_index", "record_generation", "replier_tid", "terminal",
+                                       "resolution", "settled", "result"),
+    "IPC_REPLY_DIRECT_CAP_SETTLED": ("record_index", "record_generation", "replier_tid",
+                                     "terminal_committed", "result"),
+    "IPC_REPLY_QUEUED_SPLIT_OK": ("record_index", "record_generation", "replier_tid", "result"),
+}
+ROUTE = {"IPCREPLY_DIRECT_TERMINAL_CLAIM": "direct", "IPC_REPLY_DIRECT_CAP_SETTLED": "cap",
+         "IPC_REPLY_QUEUED_SPLIT_OK": "queued"}
+
+
+def classify_terminal(s):
+    """One reply-terminal line → (record, route, status, replier), or None if it is not one.
+
+    status: commit | refused | release | none (a cap settle that did not commit) | malformed.
+    record is None when the line names no readable record (it cannot be attributed)."""
+    marker = next((m for m in TERM_REQUIRED if s.startswith(m + " ")), None)
+    if marker is None:
+        return None
+    d, dup = kv_strict(s)
+    rec = (d.get("record_index"), d.get("record_generation"))
+    if dup & {"record_index", "record_generation"} or not all(x and x.isdigit() for x in rec):
+        return (None, ROUTE[marker], "malformed", None)
+    replier = d.get("replier_tid")
+    bad = any(k not in d or k in dup for k in TERM_REQUIRED[marker]) or not (replier or "").isdigit()
+    if marker == "IPCREPLY_DIRECT_TERMINAL_CLAIM":
+        if bad or d["terminal"] != "Reply" or d["resolution"] not in ("commit", "release") \
+                or d["settled"] not in ("0", "1"):
+            return (rec, "direct", "malformed", replier)
+        if d["resolution"] == "release":
+            return (rec, "direct", "release", replier)
+        if d["settled"] == "0":
+            return (rec, "direct", "refused", replier)
+        # A settled commit reporting failure contradicts itself: the producer's result is constant.
+        return (rec, "direct", "commit" if d["result"] == "ok" else "malformed", replier)
+    if marker == "IPC_REPLY_DIRECT_CAP_SETTLED":
+        if dup or not (replier or "").isdigit():
+            return (rec, "cap", "malformed", replier)
+        # Only a committed settle counts (DIRECT3-CAP-FINAL); anything else is no commit.
+        if d.get("terminal_committed") != "1":
+            return (rec, "cap", "none", replier)
+        return (rec, "cap", "commit" if d.get("result") == "ok" else "malformed", replier)
+    if bad or d["result"] != "ok":
+        return (rec, "queued", "malformed", replier)
+    return (rec, "queued", "commit", replier)
 
 
 def norm(text):
@@ -144,8 +218,8 @@ def check_lines(lines):
     # ── identity tables (cross-CPU) ──
     enq = {}      # record -> list of (line, endpoint, endpoint_generation, sender)
     bound = {}    # record -> list of (line, responder)
-    commits = {}  # record -> list of lines
-    releases = {}
+    terms = {}    # record -> [(line, route, status, replier)]   (S6, IPC-D2-SETTLE1)
+    unattributed = []  # reply-terminal lines naming no readable record
     noreply_enq = {}  # endpoint -> lines (queued sends / replies: owe no reply)
     exits = {}        # tid -> [(line, caller_records)] (STORAGE-TRANSPORT1)
     rollbacks = {}    # record -> [(line, receiver_tid)]
@@ -176,19 +250,18 @@ def check_lines(lines):
         elif s.startswith("IPC_RECV_REPLY_CAP_RESPONDER_BOUND"):
             d = kv(s)
             bound.setdefault((d.get("reply_index"), d.get("reply_gen")), []).append((n, d.get("responder_tid")))
-        elif s.startswith("IPCREPLY_DIRECT_TERMINAL_CLAIM"):
-            d = kv(s)
-            key = (d.get("record_index"), d.get("record_generation"))
-            (commits if d.get("resolution") == "commit" else releases).setdefault(key, []).append(n)
-        elif s.startswith("IPC_REPLY_DIRECT_CAP_SETTLED"):
-            # VFS-LIFETIME1: a capability-bearing direct reply commits its terminal here, not in
-            # the syscall (S6). Only a committed settle counts.
-            d = kv(s)
-            if d.get("terminal_committed") == "1":
-                commits.setdefault((d.get("record_index"), d.get("record_generation")), []).append(n)
         elif s.startswith("IPC_SEND_SPLIT_DONE") and "result=enqueued" in s:
             noreply_enq.setdefault(kv(s).get("endpoint"), []).append(n)
-        elif s.startswith("IPC_REPLY_QUEUED_SPLIT_OK"):
+        t = classify_terminal(s)
+        if t is not None:
+            # S6: the payload direct claim, the capability settle (VFS-LIFETIME1) and the queued
+            # reply commit (IPC-D2-SETTLE1) — each for the exact record it names.
+            if t[0] is None:
+                unattributed.append(n)
+            else:
+                terms.setdefault(t[0], []).append((n, t[1], t[2], t[3]))
+        if s.startswith("IPC_REPLY_QUEUED_SPLIT_OK"):
+            # Q's separate role: a queued reply is a message on its endpoint that owes no reply.
             noreply_enq.setdefault(kv(s).get("endpoint"), []).append(n)
 
     # ── per-receiver program order ──
@@ -249,7 +322,7 @@ def check_lines(lines):
         pending_delivery = None
         for kind, n, s in own:
             if pending_delivery is not None and kind in ("entry", "wait", "race"):
-                _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases,
+                _close_delivery(rep, pending_delivery, None, enq, bound, terms, unattributed,
                                 noreply_enq, attributed, defect, exits, rollbacks, Q)
                 pending_delivery = None
             if kind == "entry":
@@ -321,7 +394,7 @@ def check_lines(lines):
                 if pending_delivery is not None:
                     d = kv(s)
                     _close_delivery(rep, pending_delivery, (d.get("reply_index"), d.get("reply_gen"), n),
-                                    enq, bound, commits, releases, noreply_enq, attributed, defect, exits,
+                                    enq, bound, terms, unattributed, noreply_enq, attributed, defect, exits,
                                     rollbacks, Q)
                     pending_delivery = None
             elif kind == "qroll":
@@ -329,7 +402,7 @@ def check_lines(lines):
                     pending_delivery.setdefault("rolled_back", []).append((kv(s).get("q"), n))
             elif kind == "qdeliv":
                 if pending_delivery is not None:
-                    _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases,
+                    _close_delivery(rep, pending_delivery, None, enq, bound, terms, unattributed,
                                     noreply_enq, attributed, defect, exits, rollbacks, Q,
                                     queued=(kv(s).get("q"), n))
                     pending_delivery = None
@@ -337,11 +410,11 @@ def check_lines(lines):
                 if pending_delivery is not None:
                     d = kv(s)
                     _close_delivery(rep, pending_delivery, (d.get("reply_index"), d.get("reply_gen"), n),
-                                    enq, bound, commits, releases, noreply_enq, attributed, defect, exits,
+                                    enq, bound, terms, unattributed, noreply_enq, attributed, defect, exits,
                                     rollbacks, Q, withdrawn=True)
                     pending_delivery = None
         if pending_delivery is not None:
-            _close_delivery(rep, pending_delivery, None, enq, bound, commits, releases, noreply_enq,
+            _close_delivery(rep, pending_delivery, None, enq, bound, terms, unattributed, noreply_enq,
                             attributed, defect, exits, rollbacks, Q)
         if race is not None:
             defect(f"S4: line {race['line']} tid={r}: race never settled", missing=True)
@@ -394,7 +467,7 @@ def _close_q(rep, ev, q, n, Q):
         ev["terminal"] = "queued_message_delivered"
 
 
-def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, attributed, defect,
+def _close_delivery(rep, ev, rec, enq, bound, terms, unattributed, noreply_enq, attributed, defect,
                     exits, rollbacks, Q, withdrawn=False, queued=None):
     r, ep = ev["receiver"], ev.get("endpoint")
     if rec is None and queued is not None:
@@ -441,11 +514,18 @@ def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, at
         rep.defects.append(f"S5: line {ev['line']} tid={r}: record {key} was queued on endpoint {e[0][1]}/{e[0][2]}, "
                            f"the receive was on {ep[0]}/{ep[1]}")
     ev["sender"] = e[0][3]
-    c = commits.get(key, [])
     retired = _caller_retired(exits, e[0][3])
+    # S6 (IPC-D2-SETTLE1): the record's reply terminals, by exact (index, generation).
+    t = terms.get(key, [])
+    lines_of = lambda st: [x[0] for x in t if x[2] == st]
+    malformed = lines_of("malformed")
     if withdrawn:
+        c = [x[0] for x in t if x[2] == "commit"]
         if c:
             rep.defects.append(f"W: line {ev['line']} tid={r}: record {key} withdrawn, yet committed (lines {c})")
+        elif malformed or unattributed:
+            rep.unverified.append(f"U: line {ev['line']} tid={r}: record {key} withdrawn; unreadable reply-terminal "
+                                  f"lines (lines {(malformed or unattributed)[:4]}) cannot be excluded as commits")
         elif len(retired) != 1:
             defect(f"W: line {ev['line']} tid={r}: record {key} withdrawn, but its caller {e[0][3]} retired "
                    f"{len(retired)} call record exits", missing=not retired)
@@ -453,21 +533,45 @@ def _close_delivery(rep, ev, rec, enq, bound, commits, releases, noreply_enq, at
             ev["recovered"] = True
             ev["terminal"] = "withdrawn_by_caller_exit"
         return
-    if len(c) > 1:
-        rep.defects.append(f"S6: line {ev['line']} tid={r}: record {key} committed {len(c)} times (lines {c})")
-    elif not c and len(retired) == 1:
+    # The commit must come from the record's bound responder (its one RESPONDER_BOUND).
+    responder = b[0][1] if len(b) == 1 else None
+    valid = [(x[0], x[1]) for x in t if x[2] == "commit" and (responder is None or x[3] == responder)]
+    foreign = [(x[0], x[1], x[3]) for x in t if x[2] == "commit" and responder is not None and x[3] != responder]
+    for n, route, who in foreign:
+        rep.defects.append(f"S6: line {ev['line']} tid={r}: record {key} committed by replier {who} ({route}, line "
+                           f"{n}); the record is bound to responder {responder}")
+    if len(valid) > 1:
+        rep.defects.append(f"S6: line {ev['line']} tid={r}: record {key} committed {len(valid)} times "
+                           f"(lines {[n for n, _ in valid]}, routes {[x for _, x in valid]})")
+        return
+    if foreign:
+        return
+    unreadable = malformed or unattributed
+    if valid:
+        if unreadable:
+            rep.unverified.append(f"U: line {ev['line']} tid={r}: record {key} committed once (line {valid[0][0]}), "
+                                  f"but unreadable reply-terminal lines (lines {unreadable[:4]}) may be a second commit")
+            return
+        ev["recovered"] = True
+        ev["terminal"] = f"reply_{valid[0][1]}"
+        ev["commit_line"] = valid[0][0]
+        return
+    if unreadable:
+        rep.unverified.append(f"U: line {ev['line']} tid={r}: record {key} has no readable commit; unreadable "
+                              f"reply-terminal lines (lines {unreadable[:4]}) cannot decide it")
+    elif len(retired) == 1:
         # STORAGE-TRANSPORT1: the caller exited before any reply committed; its exit retired the
-        # record (the replier's later reply is refused).
+        # record (the replier's later reply is refused — possibly as a refused commit).
         ev["recovered"] = True
         ev["terminal"] = "caller_exit"
-    elif not c:
-        if releases.get(key):
-            rep.unverified.append(f"U: line {ev['line']} tid={r}: record {key} released (lines {releases[key]}) and "
-                                  "never committed")
-        else:
-            defect(f"S6: line {ev['line']} tid={r}: record {key} owes a reply and none was committed", missing=True)
+    elif lines_of("refused"):
+        defect(f"S6: line {ev['line']} tid={r}: record {key} owes a reply; its commit was refused "
+               f"(settled=0, lines {lines_of('refused')}) and none was committed", missing=True)
+    elif lines_of("release"):
+        rep.unverified.append(f"U: line {ev['line']} tid={r}: record {key} released (lines {lines_of('release')}) and "
+                              "never committed")
     else:
-        ev["recovered"] = True
+        defect(f"S6: line {ev['line']} tid={r}: record {key} owes a reply and none was committed", missing=True)
 
 
 def summary(rep):
@@ -510,22 +614,136 @@ def _synthetic(two_on_same_endpoint=True):
 
 
 def is_commit(line):
-    """S6's two commit markers (see the rule)."""
-    return (line.startswith("IPCREPLY_DIRECT_TERMINAL_CLAIM") and "resolution=commit" in line) or \
-        (line.startswith("IPC_REPLY_DIRECT_CAP_SETTLED") and "terminal_committed=1" in line)
+    """S6's three commit markers (see the rule): a line that `classify_terminal` reads as a commit."""
+    t = classify_terminal(line.strip())
+    return t is not None and t[2] == "commit"
+
+
+def _sub(lines, i, a, b):
+    assert a in lines[i], (a, lines[i])
+    return lines[:i] + [lines[i].replace(a, b, 1)] + lines[i + 1:]
+
+
+def settle_controls(syn, expect):
+    """IPC-D2-SETTLE1 — S6 attribution on the synthetic two-call trace (calls 3/50 and 5/60, both
+    received by 100, interleaved across CPUs). Returns the number of cases."""
+    cases = []
+    j = lambda ls, p: next(i for i, x in enumerate(ls) if p(x))
+    c1 = j(syn, lambda x: "record_index=3 record_generation=50" in x and "TERMINAL_CLAIM" in x)
+    c2 = j(syn, lambda x: "record_index=5 record_generation=60" in x and "TERMINAL_CLAIM" in x)
+    R1, R2 = ("3", "50"), ("5", "60")
+    q1 = ("IPC_REPLY_QUEUED_SPLIT_OK record_index=3 record_generation=50 replier_tid=100 endpoint=8 "
+          "endpoint_generation=1 len=16 woken=0 result=ok")
+    ok = lambda ls, why, check=None: cases.append(expect(ls, "ok", None, why, check=check))
+    bad = lambda ls, v, rule, why, rec: cases.append(expect(ls, v, rule, why, rec))
+    # settled
+    bad(_sub(syn, c2, "settled=1", "settled=0"), "defect", "S6", "C1: a refused commit is no reply", R2)
+    bad(_sub(syn, c2, " settled=1", ""), "unverified", "U", "C2: settled missing", R2)
+    bad(_sub(syn, c2, "settled=1", "settled=x"), "unverified", "U", "C3: settled malformed", R2)
+    bad(_sub(syn, c2, "settled=1 result=ok", "settled=0 result=fail"), "defect", "S6", "C8: refused, result=fail", R2)
+    c9 = syn[:c2] + [syn[c2].replace("settled=1", "settled=0")] + syn[c2:]
+    ok(c9, "C9: a refused attempt, then one genuine commit (the second line is the one commit)",
+       check=lambda r: [e.get("commit_line") for e in r.events if e.get("record") == R2] == [c2 + 2])
+    bad(_sub(syn, c2, "settled=1 result=ok", "settled=1 result=fail"), "unverified", "U",
+        "contradictory: a settled commit reporting failure", R2)
+    bad(_sub(syn, c2, "settled=1", "settled=1 settled=0"), "unverified", "U", "a repeated settled field", R2)
+    bad(_sub(syn, c2, "terminal=Reply", "terminal=Timeout"), "unverified", "U", "a terminal that is not Reply", R2)
+    bad(_sub(syn, c2, "resolution=commit", "resolution=maybe"), "unverified", "U", "an unknown resolution", R2)
+    bad(_sub(syn, c2, "replier_tid=100 ", ""), "unverified", "U", "the replier missing", R2)
+    bad(_sub(syn, c2, "replier_tid=100", "replier_tid=999"), "defect", "S6", "a commit by another replier", R2)
+    bad(syn[:c2] + [syn[c2].replace("settled=1", "settled=0")] + syn[c2 + 1:] +
+        [syn[c2].replace("resolution=commit settled=1", "resolution=release settled=1")], "defect", "S6",
+        "a refused commit and a release: still no reply", R2)
+    bad(_sub(syn, c2, "resolution=commit", "resolution=release"), "unverified", "U", "C4: released only", R2)
+    bad(syn[:c2 + 1] + [syn[c2].replace("record_generation=60", "record_generation=60 record_generation=61")]
+        + syn[c2 + 1:], "unverified", "U", "a line with an ambiguous record: maybe a second commit", R1)
+    bad(syn + ["IPCREPLY_DIRECT_TERMINAL_CLAIM record_index=5 replier_tid=100 terminal=Reply resolution=commit "
+               "settled=1 result=ok"], "unverified", "U", "a commit naming no generation is unattributable", R1)
+    # the queued reply route
+    ok(syn[:c1] + [q1] + syn[c1 + 1:], "call 1 answered by a queued reply")
+    ok(syn[:c1] + [q1.replace("woken=0", "woken=201")] + syn[c1 + 1:], "a queued reply that woke the caller")
+    bad(syn[:c1] + [q1.replace("record_generation=50", "record_generation=51")] + syn[c1 + 1:], "defect", "S6",
+        "a queued reply to another generation", R1)
+    bad(syn[:c1] + [q1.replace("replier_tid=100", "replier_tid=201")] + syn[c1 + 1:], "defect", "S6",
+        "a queued reply from another replier", R1)
+    bad(syn[:c1] + [q1, q1] + syn[c1 + 1:], "defect", "S6", "two queued commits", R1)
+    bad(syn[:c1 + 1] + [q1] + syn[c1 + 1:], "defect", "S6", "mixed routes: direct and queued", R1)
+    cap1 = ("IPC_REPLY_DIRECT_CAP_SETTLED record_index=3 record_generation=50 replier_tid=100 caller_tid=201 "
+            "consumed=1 replier_revoked=1 caller_revoked=1 terminal_committed=1 result=ok")
+    bad(syn[:c1] + [q1, cap1] + syn[c1 + 1:], "defect", "S6", "mixed routes: queued and capability", R1)
+    bad(syn[:c1] + [q1.replace("record_index=3 record_generation=50", "record_index=5 record_generation=60")]
+        + syn[c1 + 1:], "defect", "S6", "interleaved identical calls: call 2's queued reply cannot answer call 1",
+        R1)
+    bad(syn[:c1] + [q1.replace("result=ok", "result=fail")] + syn[c1 + 1:], "unverified", "U",
+        "a queued marker contradicting itself", R1)
+    bad(syn[:c1] + [q1.replace("replier_tid=100 ", "")] + syn[c1 + 1:], "unverified", "U",
+        "a queued marker without its replier", R1)
+    # delivery, reclamation and wakeup alone prove nothing
+    proofs = ["IPC_EP_ENQ q=8/1/3 sender=100 kind=msg",
+              "IPC_REPLY_QUEUED_AUTHORITY_RECLAIMED record_index=3 record_generation=50 replier_tid=100 replier_ok=1 "
+              "caller_ok=1 result=ok", "IPC_RECV_QUEUED_DELIVERED tid=201 q=8/1/3 route=user_plain_v2",
+              "IPC_REPLY_QUEUED_WAKE_FAILED record_index=3 record_generation=50 caller_tid=201 err=x"]
+    bad(syn[:c1] + proofs + syn[c1 + 1:], "defect", "S6", "missing queued proof: only its effects", R1)
+    bad(syn[:c1] + proofs[2:3] + syn[c1 + 1:], "defect", "S6", "an unrelated delivery", R1)
+    # lossy, caller exit, rollback
+    lossy = ["PRINTK_RECORDS_LOST first_seq=5 count=2 total_dropped=2"] + syn[:c1] + syn[c1 + 1:]
+    bad(lossy, "unverified", "S6", "a lost queued commit in a lossy trace", R1)
+    exit1 = ("EXIT_TASK_CLAIM_RETIRED tid=201 asid=9 pid=201 code=0 token=1 caller_records=1 replier_records=0 "
+             "links=0 joiners=0 server_death=0")
+    ok(_sub(syn, c1, "settled=1", "settled=0") + [exit1], "a refused commit because the caller exited first")
+    b1 = j(syn, lambda x: "reply_index=3 reply_gen=50" in x)
+    rb1 = "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index=3 reply_gen=50 cap=11 reason=slot_empty receiver_tid=100"
+    wd = syn[:b1] + [rb1, exit1] + [x for x in syn[b1 + 1:] if x != syn[c1]]
+    ok(wd, "call 1 withdrawn (rollback) by its caller's exit")
+    bad(wd + [q1], "defect", "W", "withdrawn, yet answered by a queued reply", R1)
+    bad(wd + [q1.replace("result=ok", "result=x")], "unverified", "U", "withdrawn, with an unreadable terminal", R1)
+    return len(cases)
+
+
+def fixture_settle_controls(p, base, cm, rec, expect):
+    """IPC-D2-SETTLE1 — the S6 controls on a real fixture, by the route its call was answered on."""
+    line = base[cm]
+    sub = lambda a, b: _sub(base, cm, a, b)
+    if line.startswith("IPCREPLY_DIRECT_TERMINAL_CLAIM"):
+        expect(sub("settled=1", "settled=0"), "defect", "S6", f"{p}: C1 settled=0", rec)
+        expect(sub(" settled=1", ""), "unverified", "U", f"{p}: C2 settled missing", rec)
+        expect(sub("settled=1", "settled=x"), "unverified", "U", f"{p}: C3 settled malformed", rec)
+        expect(sub("settled=1 result=ok", "settled=0 result=fail"), "defect", "S6", f"{p}: C8", rec)
+        c9 = base[:cm] + [line.replace("settled=1", "settled=0")] + base[cm:]
+        expect(c9, "ok", None, f"{p}: C9 refused then committed (exactly one commit, the second line)",
+               check=lambda r: [e.get("commit_line") for e in r.events if e.get("record") == rec] == [cm + 2])
+    elif line.startswith("IPC_REPLY_QUEUED_SPLIT_OK"):
+        expect(sub(f"record_generation={rec[1]} ", f"record_generation={int(rec[1]) + 1} "), "defect", "S6",
+               f"{p}: a queued reply to another generation", rec)
+        who = kv(line)["replier_tid"]
+        expect(sub(f"replier_tid={who} ", "replier_tid=1 "), "defect", "S6", f"{p}: another replier", rec)
+        expect(sub(" result=ok", " result=fail"), "unverified", "U", f"{p}: contradictory queued marker", rec)
+        expect(base[:cm + 1] + [f"IPCREPLY_DIRECT_TERMINAL_CLAIM record_index={rec[0]} record_generation={rec[1]} "
+                                f"replier_tid={who} terminal=Reply resolution=commit settled=1 result=ok"]
+               + base[cm + 1:], "defect", "S6", f"{p}: mixed-route duplicate", rec)
+        expect(sub(" woken=0 ", " woken=7 "), "ok", None, f"{p}: woken does not matter")
+        # the queue delivery, reclamation and wake that remain without the marker prove nothing
+        expect(base[:cm] + base[cm + 1:], "defect", "S6", f"{p}: queued proof removed", rec)
+    else:
+        expect(sub("terminal_committed=1", "terminal_committed=0"), "defect", "S6", f"{p}: cap not committed", rec)
 
 
 def self_test(fixtures):
     count = 0
 
-    def expect(lines, verdict, rule, why):
+    def expect(lines, verdict, rule, why, rec=None, check=None):
+        """`rec`: the record the rule's message must name (IPC-D2-SETTLE1: the affected record);
+        `check`: a further predicate on the report (e.g. which line was counted as the commit)."""
         nonlocal count
         rep = check_lines(lines)
         got = rep.verdict()
         msgs = rep.defects if verdict == "defect" else rep.unverified
-        assert got == verdict and (rule is None or any(m.startswith(rule + ":") for m in msgs)), \
-            (why, got, rep.defects, rep.unverified)
+        hit = [m for m in msgs if rule is None or m.startswith(rule + ":")]
+        assert got == verdict and (rule is None or hit) and \
+            (rec is None or any(f"record {rec!r}" in m for m in hit)) and (check is None or check(rep)), \
+            (why, got, rep.defects, rep.unverified, rep.events)
         count += 1
+        return rep
 
     # (1) interleaved calls to one endpoint: each race's evidence is its own
     syn = _synthetic()
@@ -652,6 +870,8 @@ def self_test(fixtures):
     expect(lossyq, "unverified", "U", "Q: lossy trace without the delivery: unverified")
     expect(qr[:d1] + [qr[d1].replace("tid=100", "tid=101")] + qr[d1 + 1:], "unverified", "U",
            "Q: another receiver's delivery is not this race's")
+    # IPC-D2-SETTLE1 (S6): what counts as the call's one committed reply.
+    s6 = settle_controls(syn, expect)
     n_syn = count
 
     # (3) the 11 retained controls of the IPC-D2-PUBLISH1 prototype, on each archived fixture
@@ -662,7 +882,9 @@ def self_test(fixtures):
             (p, rep.defects, rep.unverified)
         race = next(i for i, x in enumerate(base) if x.startswith("D2_PUBLISH_RACE_UNWIND"))
         at = lambda pred, after=race: next(i for i in range(after, len(base)) if pred(base[i]))
-        enq = next(i for i in range(race, -1, -1) if base[i].startswith("IPCCALL_QUEUED_SPLIT_OK"))
+        # the queued call: the nearest before the publication, or (another CPU's print racing it) after it
+        enq = next(i for i in [*range(race, -1, -1), *range(race, len(base))]
+                   if base[i].startswith("IPCCALL_QUEUED_SPLIT_OK"))
         rec = (kv(base[enq])["record_index"], kv(base[enq])["record_generation"])
         bnd = at(lambda x: x.startswith("IPC_RECV_REPLY_CAP_RESPONDER_BOUND") and
                  f"reply_index={rec[0]} reply_gen={rec[1]} " in x)
@@ -702,9 +924,11 @@ def self_test(fixtures):
                f"{p}: duplicate publication sharing one recovery")
         cm = next(i for i, x in enumerate(base) if is_commit(x) and
                   f"record_index={rec[0]} record_generation={rec[1]} " in x)
-        expect(base[:cm + 1] + [base[cm]] + base[cm + 1:], "defect", "S6", f"{p}: duplicate terminal commit")
+        expect(base[:cm + 1] + [base[cm]] + base[cm + 1:], "defect", "S6", f"{p}: duplicate terminal commit", rec)
+        fixture_settle_controls(p, base, cm, rec, expect)
+    assert fixtures and count > n_syn, "the self-test needs its fixtures"
     print(f"D2_PUBLISH_RACE_CHECK_SELF_TEST result=ok synthetic={n_syn} fixtures={len(fixtures)} "
-          f"cases={count}")
+          f"cases={count} s6_settle={s6}")
 
 
 def main(argv):
@@ -726,7 +950,8 @@ def main(argv):
             for e in rep.events:
                 print(f"  race line={e['line']} tid={e.get('receiver')} route={e.get('route')} "
                       f"wait_gen={e.get('wait_gen')} record={e.get('record')} sender={e.get('sender')} "
-                      f"recovered={int(bool(e.get('recovered')))}")
+                      f"recovered={int(bool(e.get('recovered')))} terminal={e.get('terminal')}"
+                      + (f" commit_line={e['commit_line']}" if e.get("commit_line") else ""))
         for m in rep.defects:
             print("  DEFECT " + m)
         for m in rep.unverified:

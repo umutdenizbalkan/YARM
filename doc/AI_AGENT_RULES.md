@@ -1041,12 +1041,24 @@ acceptance table. Declaring without smoke is a hard violation of §13.
     - settle `queue_non_empty` / `restored`;
     - then deliver one record, linked across CPUs by its (index, generation): queued once on that
       endpoint as a CALL, and bound once in the boot.
-  - **Replies.** A call owes exactly one committed reply terminal. A payload reply commits in the
-    syscall (`IPCREPLY_DIRECT_TERMINAL_CLAIM … resolution=commit`). A capability-bearing reply
-    commits in its post-work settle, once its copy is delivered (`IPC_REPLY_DIRECT_CAP_SETTLED …
-    terminal_committed=1`). Both go through the same commit, and each counts once. The reply
-    requirement applies only to operations that owe one. A call whose caller exited before any
-    reply committed is terminated by that exit: the caller's `EXIT_TASK_CLAIM_RETIRED …
+  - **Replies.** A call owes exactly one committed reply terminal, identified by the record's
+    exact (index, generation) and made by the record's bound responder (its one
+    `IPC_RECV_REPLY_CAP_RESPONDER_BOUND`). Three markers are commits, and each counts once:
+    - a payload reply that commits in the syscall: `IPCREPLY_DIRECT_TERMINAL_CLAIM … terminal=Reply
+      resolution=commit settled=1 result=ok`;
+    - a capability-bearing reply that commits in its post-work settle, once its copy is delivered:
+      `IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1 result=ok`;
+    - a queued reply, which commits the record and enqueues the reply in one IPC-lock section:
+      `IPC_REPLY_QUEUED_SPLIT_OK … result=ok`, whatever its `woken` (IPC-D2-SETTLE1).
+
+    `result=ok` on the direct marker reports the syscall, not the terminal: `settled=0` is a
+    refused commit and counts zero, as does a release. A refused attempt followed by one commit
+    counts once. A queue delivery, authority reclamation or wakeup is never a commit. Two commits,
+    on one route or across routes, are a defect, and so is a commit by another replier. A
+    reply-terminal line that cannot be read (a missing, malformed, repeated or contradictory field,
+    or no readable record) never counts as a commit or as its absence: the call is unverified.
+    The reply requirement applies only to operations that owe one. A call whose caller exited
+    before any reply committed is terminated by that exit: the caller's `EXIT_TASK_CLAIM_RETIRED …
     caller_records` >= 1 retires the record, and the replier's later reply is refused
     (STORAGE-TRANSPORT1).
   - **Withdrawn calls** (STORAGE-TRANSPORT1). A raced call whose caller exited before the

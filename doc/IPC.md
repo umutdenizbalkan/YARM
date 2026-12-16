@@ -1957,7 +1957,9 @@ smoke and witness grader runs `scripts/check-d2-publish-race.py`:
   - one companion;
   - one exact, restored unwind settled `queue_non_empty`;
   - one delivery of a record queued on that endpoint;
-  - for a call, one committed reply.
+  - for a call, one committed reply, by the record's exact (index, generation) and from its bound
+    responder: a settled direct commit (`settled=1`; a refused `settled=0` counts zero), a
+    capability settle, or a queued reply (`IPC_REPLY_QUEUED_SPLIT_OK`) (IPC-D2-SETTLE1).
 - **The evidence.** Within the receiver, its own printk program order. Across CPUs, record
   identity only.
 - **Orphans, duplicates and fail-closed receives** are defects. A race the trace cannot attribute
