@@ -94,6 +94,9 @@ pub mod schedlock1_witness;
 // VR1-F2: the directed live interleaving for NR 6's queued-lane settlement (default-off; its
 #[cfg(any(test, feature = "nr6-settle-witness"))] // probe's state machine is hosted-tested)
 pub(crate) mod nr6_settle_witness;
+// IPC-LEASE1: the directed live acknowledgement-ownership witness (default-off).
+#[cfg(all(feature = "ipc-lease1-witness", not(feature = "hosted-dev")))]
+pub(crate) mod ipc_lease1_witness;
 pub mod ticket_lock;
 // SCHED-LOCK1-ORDER1: the witness's in-hold membership rule, a pure function of record order —
 // compiled with the witness and into the hosted tests, which pin its boundary deterministically.

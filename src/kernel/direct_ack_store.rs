@@ -1443,6 +1443,29 @@ impl DirectAckStore {
         ))
     }
 
+    /// IPC-LEASE1 — the state of publication `seq` in the slot serving `endpoint_index`, by name,
+    /// or `"superseded"` when the slot now holds another publication. Read-only and uncounted;
+    /// the live witness's evidence of what a removal left behind.
+    #[cfg_attr(not(feature = "ipc-lease1-witness"), allow(dead_code))]
+    pub(crate) fn publication_state(&self, endpoint_index: usize, seq: u64) -> &'static str {
+        let Some(slot) = self.slot_for(endpoint_index) else {
+            return "absent";
+        };
+        let word = slot.word();
+        if slot.seq.load(Ordering::Relaxed) != seq {
+            return "superseded";
+        }
+        match word_state(word) {
+            SLOT_VACANT => "vacant",
+            SLOT_RESERVED => "reserved",
+            SLOT_COMMITTED => "committed",
+            SLOT_CONSUMED => "consumed",
+            SLOT_RELEASED => "released",
+            SLOT_RETIRED => "retired",
+            _ => "unknown",
+        }
+    }
+
     /// Number of live slots that share an endpoint incarnation with another live slot.
     ///
     /// Structurally always 0 — one slot per endpoint index means an index cannot appear

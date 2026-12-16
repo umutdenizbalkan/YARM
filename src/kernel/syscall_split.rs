@@ -7925,7 +7925,36 @@ fn try_split_ipccall_direct_into_frame(
     // Stage 199D HARD-STOP B: the transaction outcome is CLASSIFIED, never discarded. The
     // mapping is pure and exhaustive (`crate::kernel::direct_disposition`) — no wildcard arm,
     // so a new error variant cannot silently inherit "success".
+    // IPC-LEASE1 (default-off witness): hold a witness request's window between the trap gate's
+    // consumption of the acknowledgement and the drain, then report what the drain did.
+    #[cfg(feature = "ipc-lease1-witness")]
+    let lease1_window = crate::kernel::ipc_lease1_witness::before_drain(
+        shared,
+        cpu,
+        &work.ack,
+        work.ack_seq,
+        tid,
+        &payload[..len],
+    );
     let outcome = shared.drain_direct_request_post_work(cpu, &work);
+    #[cfg(feature = "ipc-lease1-witness")]
+    {
+        if let Some(window) = lease1_window {
+            crate::kernel::ipc_lease1_witness::after_drain(
+                shared,
+                window,
+                &work.ack,
+                outcome.is_ok(),
+                &outcome.as_ref().err(),
+            );
+        }
+        crate::kernel::ipc_lease1_witness::after_done(
+            shared,
+            &work.ack,
+            outcome.is_ok(),
+            &payload[..len],
+        );
+    }
     let disposition = crate::kernel::direct_disposition::classify_direct_request_outcome(&outcome);
     // U9-IPC-RESIDUAL2 §2 — A PRISTINE TRANSACTION OUTCOME IS A LANE QUESTION, NOT A FALLBACK.
     //

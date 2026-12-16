@@ -53,6 +53,8 @@ timer5-idle-return-witness = []
 # IPC-DISPLACE1-ACCEPTANCE: accepted and inert here, so one `--features` argument reaches every package the
 # artifact build touches. Only yarm-control-plane-servers acts on it.
 ipc-displace1-witness = []
+# IPC-LEASE1: accepted and inert here (init's cell).
+ipc-lease1-witness = []
 # FUTEX-REQUEUE1: init's live compare-and-requeue cell (selector 18); inert elsewhere.
 futex-requeue-witness = []
 futex-requeue-race-witness = []

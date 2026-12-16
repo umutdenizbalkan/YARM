@@ -1,0 +1,47 @@
+YARM_IPC_LEASE1_WITNESS_SET enabled=true
+IPC_LEASE1_WITNESS_PLACE n=0 tid=10010 want=1 home=1 result=ok
+IPC_LEASE1_WITNESS_PLACE n=1 tid=10011 want=0 home=0 result=ok
+IPC_LEASE1_WITNESS_PLACE n=2 tid=10012 want=1 home=1 result=ok
+USER_LOG tid=1 msg=IPCL1_WITNESS_BEGIN req_cap=65539 rep_cap=65540 s_tid=10010 c_tid=10011 t_tid=10012 rounds=4
+IPC_LEASE1_WITNESS_WINDOW_OPEN window=1 cpu=0 caller=10011 ep=6 egen=1 server=10010 server_home=1 rgen_a=1 seq_a=145 payload_a=0x41f100 meta_a=0x41f400
+IPC_LEASE1_WITNESS_A_ENDED window=1 a_state=retired delayed_restore=refused polls=87458
+USER_LOG tid=10012 msg=IPCL1_WITNESS_T_SEND round=1 ok=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_A round=1 len=33 sender=10012 ok=1
+IPC_LEASE1_WITNESS_B_PUBLISHED window=1 rgen_b=2 seq_b=146 payload_b=0x41f800 meta_b=0x41fc00 endpoint_live_refusals=0 polls=78487
+IPC_LEASE1_WITNESS_STALE_RESULT window=1 delivered=0 outcome=Some(WouldBlock) seq_a_state=superseded seq_b=146 b_lease_intact=1 b_still_waiting=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_B round=1 len=23 opcode=0x4c31 sender=10011 retries=0 page_ok=1 ok=1
+USER_LOG tid=10011 msg=IPCL1_WITNESS_C_REPLY round=1 ok=1
+USER_LOG tid=1 msg=IPCL1_WITNESS_ROUND round=1 kind=stale done=1 ok=1
+IPC_LEASE1_WITNESS_WINDOW_OPEN window=2 cpu=0 caller=10011 ep=6 egen=1 server=10010 server_home=1 rgen_a=3 seq_a=149 payload_a=0x41f100 meta_a=0x41f400
+IPC_LEASE1_WITNESS_A_ENDED window=2 a_state=retired delayed_restore=refused polls=93565
+USER_LOG tid=10012 msg=IPCL1_WITNESS_T_SEND round=2 ok=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_A round=2 len=33 sender=10012 ok=1
+IPC_LEASE1_WITNESS_B_PUBLISHED window=2 rgen_b=4 seq_b=150 payload_b=0x41f800 meta_b=0x41fc00 endpoint_live_refusals=0 polls=71589
+IPC_LEASE1_WITNESS_STALE_RESULT window=2 delivered=0 outcome=Some(WouldBlock) seq_a_state=superseded seq_b=150 b_lease_intact=1 b_still_waiting=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_B round=2 len=23 opcode=0x4c31 sender=10011 retries=0 page_ok=1 ok=1
+USER_LOG tid=10011 msg=IPCL1_WITNESS_C_REPLY round=2 ok=1
+USER_LOG tid=1 msg=IPCL1_WITNESS_ROUND round=2 kind=stale done=1 ok=1
+IPC_LEASE1_WITNESS_WINDOW_OPEN window=3 cpu=0 caller=10011 ep=6 egen=1 server=10010 server_home=1 rgen_a=5 seq_a=152 payload_a=0x41f100 meta_a=0x41f400
+IPC_LEASE1_WITNESS_A_ENDED window=3 a_state=retired delayed_restore=refused polls=98122
+USER_LOG tid=10012 msg=IPCL1_WITNESS_T_SEND round=3 ok=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_A round=3 len=33 sender=10012 ok=1
+IPC_LEASE1_WITNESS_B_PUBLISHED window=3 rgen_b=6 seq_b=153 payload_b=0x41f800 meta_b=0x41fc00 endpoint_live_refusals=0 polls=67349
+IPC_LEASE1_WITNESS_STALE_RESULT window=3 delivered=0 outcome=Some(WouldBlock) seq_a_state=superseded seq_b=153 b_lease_intact=1 b_still_waiting=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_B round=3 len=23 opcode=0x4c31 sender=10011 retries=0 page_ok=1 ok=1
+USER_LOG tid=10011 msg=IPCL1_WITNESS_C_REPLY round=3 ok=1
+USER_LOG tid=1 msg=IPCL1_WITNESS_ROUND round=3 kind=stale done=1 ok=1
+IPC_LEASE1_WITNESS_WINDOW_OPEN window=4 cpu=0 caller=10011 ep=6 egen=1 server=10010 server_home=1 rgen_a=7 seq_a=155 payload_a=0x41f100 meta_a=0x41f400
+IPC_LEASE1_WITNESS_A_ENDED window=4 a_state=retired delayed_restore=refused polls=94994
+USER_LOG tid=10012 msg=IPCL1_WITNESS_T_SEND round=4 ok=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_A round=4 len=33 sender=10012 ok=1
+IPC_LEASE1_WITNESS_B_PUBLISHED window=4 rgen_b=8 seq_b=156 payload_b=0x41f800 meta_b=0x41fc00 endpoint_live_refusals=0 polls=69239
+IPC_LEASE1_WITNESS_STALE_RESULT window=4 delivered=0 outcome=Some(WouldBlock) seq_a_state=superseded seq_b=156 b_lease_intact=1 b_still_waiting=1
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_B round=4 len=23 opcode=0x4c31 sender=10011 retries=0 page_ok=1 ok=1
+USER_LOG tid=10011 msg=IPCL1_WITNESS_C_REPLY round=4 ok=1
+USER_LOG tid=1 msg=IPCL1_WITNESS_ROUND round=4 kind=stale done=1 ok=1
+IPC_LEASE1_WITNESS_SEAL delivered=1 ep=6 ep_live=0 endpoint_live=0 duplicate_release=0 not_committed=0 capacity=0 req_live=9 rep_live=9 census_req=ok census_rep=ok receive_mismatch=0
+IPC_LEASE1_WITNESS_ANOMALIES committed_other=0 spent_other=0 dup_same=0 dup_other=0 not_committed=0 releases_after_consume=126
+USER_LOG tid=10010 msg=IPCL1_WITNESS_S_B round=5 len=11 opcode=0x4c3f sender=10011 retries=0 page_ok=1 ok=1
+USER_LOG tid=10011 msg=IPCL1_WITNESS_C_REPLY round=5 ok=1
+USER_LOG tid=1 msg=IPCL1_WITNESS_ROUND round=5 kind=direct done=1 ok=1
+USER_LOG tid=1 msg=IPCL1_WITNESS_DONE rounds_ok=5 fails=0 b_retries=0 stray_req=0 stray_rep=0 result=ok

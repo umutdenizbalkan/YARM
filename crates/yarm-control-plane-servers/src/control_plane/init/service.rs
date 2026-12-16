@@ -2865,6 +2865,56 @@ mod x86_ipc_displace1 {
     }
 }
 
+/// IPC-LEASE1 — init's live acknowledgement-ownership cell (selector 19); see the module.
+#[cfg(all(not(feature = "hosted-dev"), feature = "ipc-lease1-witness"))]
+#[path = "lease1_witness.rs"]
+pub(super) mod lease1_witness;
+
+/// IPC-LEASE1 — x86_64 entry trampolines (see `x86_ipc_displace1`).
+#[cfg(all(
+    not(feature = "hosted-dev"),
+    feature = "ipc-lease1-witness",
+    target_arch = "x86_64"
+))]
+mod x86_ipc_lease1 {
+    #[unsafe(naked)]
+    pub(super) extern "C" fn server_entry() -> ! {
+        core::arch::naked_asm!("call {body}", "ud2", body = sym super::lease1_witness::server_body)
+    }
+    #[unsafe(naked)]
+    pub(super) extern "C" fn caller_entry() -> ! {
+        core::arch::naked_asm!("call {body}", "ud2", body = sym super::lease1_witness::caller_body)
+    }
+    #[unsafe(naked)]
+    pub(super) extern "C" fn sender_entry() -> ! {
+        core::arch::naked_asm!("call {body}", "ud2", body = sym super::lease1_witness::sender_body)
+    }
+}
+
+/// IPC-LEASE1 — resolve this architecture's child entries and run the cell.
+#[cfg(all(not(feature = "hosted-dev"), feature = "ipc-lease1-witness"))]
+fn run_ipc_lease1_witness() {
+    use lease1_witness as w;
+    #[cfg(target_arch = "x86_64")]
+    let entries = [
+        x86_ipc_lease1::server_entry as *const () as usize,
+        x86_ipc_lease1::caller_entry as *const () as usize,
+        x86_ipc_lease1::sender_entry as *const () as usize,
+    ];
+    #[cfg(not(target_arch = "x86_64"))]
+    let entries = [
+        w::server_body as *const () as usize,
+        w::caller_body as *const () as usize,
+        w::sender_body as *const () as usize,
+    ];
+    let child = |i: usize| w::Child {
+        entry: entries[i],
+        stack_top: (core::ptr::addr_of_mut!(w::STACKS) as usize + (i + 1) * 8192) & !0xF,
+        tls_base: core::ptr::addr_of_mut!(w::TLS) as usize + i * 256,
+    };
+    w::run_once([child(0), child(1), child(2)]);
+}
+
 /// IPC-DISPLACE1-ACCEPTANCE — resolve this architecture's child entries and run the witness.
 #[cfg(all(not(feature = "hosted-dev"), feature = "ipc-displace1-witness"))]
 fn run_ipc_displace1_witness(s_tid: u64) {
@@ -11480,6 +11530,12 @@ pub fn run() {
     #[cfg(all(not(feature = "hosted-dev"), feature = "ipc-displace1-witness"))]
     if ipc_displace1_witness::armed(ctx.supervisor_control_recv_ep) {
         run_ipc_displace1_witness(ctx.task_id);
+    }
+    // IPC-LEASE1: the live acknowledgement-ownership witness, selector 19. Mutually exclusive
+    // with every other slot-5 cell; compiled only with `ipc-lease1-witness`.
+    #[cfg(all(not(feature = "hosted-dev"), feature = "ipc-lease1-witness"))]
+    if lease1_witness::armed(ctx.supervisor_control_recv_ep) {
+        run_ipc_lease1_witness();
     }
     // FUTEX-REQUEUE1: the live compare-and-requeue witness, selector 18. Mutually exclusive with
     // every other slot-5 cell; compiled only with `futex-requeue-witness`.

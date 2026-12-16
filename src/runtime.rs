@@ -4373,6 +4373,9 @@ impl SharedKernel {
         // (4) rank 1, last: a failed enqueue undoes the exact incarnation, as the broad path does.
         #[cfg(feature = "nr6-settle-witness")] // VR1-F2: the witness role thread's home, CPU 1
         crate::kernel::nr6_settle_witness::place_thread(self, parent_tid, tid);
+        #[cfg(all(feature = "ipc-lease1-witness", not(feature = "hosted-dev")))]
+        // IPC-LEASE1 roles
+        crate::kernel::ipc_lease1_witness::place_thread(self, parent_tid, tid);
         match self.enqueue_task_split(cpu, tid) {
             Ok(_) => {
                 crate::yarm_log!(

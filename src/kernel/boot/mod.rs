@@ -9089,6 +9089,38 @@ pub fn ipc_displace1_witness_enabled() -> bool {
     IPC_DISPLACE1_WITNESS_ENABLED.load(core::sync::atomic::Ordering::Relaxed)
 }
 
+/// IPC-LEASE1 — the live acknowledgement-ownership witness selector (init startup slot 5), the
+/// next value after FUTEX-REQUEUE1's 18. It rides the direct-IpcCall oracle's provisioning (the
+/// request and reply endpoints in slots 13/14) in place of that oracle's own selector.
+pub const IPC_LEASE1_WITNESS_SELECTOR: u64 = 19;
+
+static IPC_LEASE1_WITNESS_ENABLED: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
+
+/// Arm the IPC-LEASE1 live witness (`yarm.ipc_lease1_witness=1`). Default OFF. Without the
+/// `ipc-lease1-witness` feature the knob is accepted and nothing acts on it.
+pub(crate) fn set_ipc_lease1_witness_enabled(enabled: bool) {
+    IPC_LEASE1_WITNESS_ENABLED.store(
+        enabled && cfg!(feature = "ipc-lease1-witness"),
+        core::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+/// Whether the IPC-LEASE1 live witness is armed (always false without its feature).
+pub fn ipc_lease1_witness_enabled() -> bool {
+    IPC_LEASE1_WITNESS_ENABLED.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+/// The slot-5 selector for the direct-IpcCall oracle's provisioning: the IPC-LEASE1 witness when
+/// it is armed, otherwise the oracle's own `oracle` selector.
+pub fn ipccall_direct_oracle_slot5(oracle: u64) -> u64 {
+    if ipc_lease1_witness_enabled() {
+        IPC_LEASE1_WITNESS_SELECTOR
+    } else {
+        oracle
+    }
+}
+
 /// FUTEX-REQUEUE1 — the LIVE compare-and-requeue witness selector, the next free value after
 /// IPC-DISPLACE1's 17. Init's cell (`futex-requeue-witness`) runs ten of its own threads through
 /// `yarm_user_rt::futex_sync`'s condition-variable broadcast: NR 17 wakes one and moves nine to

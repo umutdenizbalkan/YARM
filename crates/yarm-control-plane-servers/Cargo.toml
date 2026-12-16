@@ -73,6 +73,8 @@ timer5-idle-return-witness = []
 # `AddressSpace::MAX_MAPPINGS` on the provisioned oracle profiles, and this cell adds two child
 # stacks. Feature-off builds carry none of its literals and are byte-identical to a build without it.
 ipc-displace1-witness = []
+# IPC-LEASE1: init's live acknowledgement-ownership cell (selector 19).
+ipc-lease1-witness = []
 # FUTEX-REQUEUE1: init's live compare-and-requeue cell (selector 18); inert elsewhere.
 futex-requeue-witness = []
 futex-requeue-race-witness = []

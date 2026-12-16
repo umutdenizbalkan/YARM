@@ -1116,7 +1116,9 @@ pub fn bootstrap_first_user_task(
         if let Some(caps) =
             crate::kernel::boot::provision_init_ipccall_direct_oracle(kernel, RING3_INIT_SERVER_TID)
         {
-            init_args[5] = crate::kernel::boot::IPCCALL_DIRECT_ORACLE_SELECTOR;
+            init_args[5] = crate::kernel::boot::ipccall_direct_oracle_slot5(
+                crate::kernel::boot::IPCCALL_DIRECT_ORACLE_SELECTOR,
+            );
             init_args[13] = caps.request_ep_cap as u64;
             init_args[14] = caps.reply_ep_cap as u64;
             crate::yarm_log!(

@@ -788,6 +788,68 @@ pub mod syscall {
         }
     }
 
+    /// IPC-LEASE1 — what [`ipc_recv_v2_once_into`] delivered.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct RecvInto {
+        /// Bytes written at the start of the payload buffer.
+        pub payload_len: usize,
+        pub opcode: u16,
+        /// The reply capability, when the message carries one.
+        pub reply_cap: Option<u64>,
+        pub sender_tid: u64,
+    }
+
+    /// IPC-LEASE1 — ONE recv-v2 into CALLER-OWNED buffers: the payload into `payload`, the
+    /// 40-byte recv-v2 metadata into `meta`. Unlike [`ipc_recv_v2`] it is issued exactly once: a
+    /// blocking receive that the kernel ends without a delivery is returned as `WouldBlock`, and
+    /// the caller decides whether to receive again. For a witness that must see exactly where
+    /// each receive's bytes land, so the buffers are the caller's, never this frame's.
+    ///
+    /// # Safety
+    /// `ep_cap` must carry RECEIVE; the buffers must stay valid for the call.
+    pub unsafe fn ipc_recv_v2_once_into(
+        ep_cap: u64,
+        payload: &mut [u8],
+        meta: &mut [u8; 40],
+    ) -> core::result::Result<RecvInto, SyscallError> {
+        meta.fill(0);
+        meta[..8].copy_from_slice(&u64::MAX.to_le_bytes());
+        meta[16..24].copy_from_slice(&SYSCALL_NO_TRANSFER_CAP.to_le_bytes());
+        let args = [
+            ep_cap as usize,
+            payload.as_mut_ptr() as usize,
+            payload.len(),
+            meta.as_mut_ptr() as usize,
+            meta.len(),
+            SYSCALL_RECV_MAP_INTENT_DEFAULT,
+        ];
+        // SAFETY: Uses architecture syscall ABI to enter kernel; both buffers are writable.
+        let ret = unsafe { crate::arch::raw_syscall(SYSCALL_IPC_RECV_NR, args) };
+        let word = |at: usize| u64::from_le_bytes(meta[at..at + 8].try_into().unwrap_or([0; 8]));
+        #[cfg(target_arch = "x86_64")]
+        if ret.error != 0 {
+            return Err(decode_syscall_error(ret.error));
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "riscv64"))]
+        if ret.ret0 != 0 && word(0) == u64::MAX {
+            return Err(decode_syscall_error(ret.ret0));
+        }
+        let payload_len = u32::from_le_bytes([meta[12], meta[13], meta[14], meta[15]]) as usize;
+        if payload_len > payload.len() {
+            return Err(SyscallError::Internal);
+        }
+        let cap = word(16);
+        let flags = word(24) as usize;
+        Ok(RecvInto {
+            payload_len,
+            opcode: u16::from_le_bytes([meta[8], meta[9]]),
+            reply_cap: ((flags & SYSCALL_RECV_META_REPLY_CAP) != 0
+                && cap != SYSCALL_NO_TRANSFER_CAP)
+                .then_some(cap),
+            sender_tid: word(32),
+        })
+    }
+
     /// VS1-K1: whether a blocking receive that failed with `err` is to be issued again — only
     /// the kernel's "woken without a delivery" answer, `WouldBlock`.
     pub fn recv_again_after(err: SyscallError) -> bool {

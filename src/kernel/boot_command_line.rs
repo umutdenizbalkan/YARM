@@ -399,6 +399,11 @@ fn apply_boot_option_knobs(captured: &BootCommandLine) {
         crate::kernel::boot::set_ipc_displace1_witness_enabled(enabled);
         crate::yarm_log!("YARM_IPC_DISPLACE1_WITNESS_SET enabled={}", enabled);
     }
+    if let Some(enabled) = parsed.ipc_lease1_witness {
+        // IPC-LEASE1: arm the live acknowledgement-ownership witness. Default off.
+        crate::kernel::boot::set_ipc_lease1_witness_enabled(enabled);
+        crate::yarm_log!("YARM_IPC_LEASE1_WITNESS_SET enabled={}", enabled);
+    }
     if let Some(enabled) = parsed.futex_requeue_witness {
         // FUTEX-REQUEUE1: arm the live compare-and-requeue witness. Default off.
         crate::kernel::boot::set_futex_requeue_witness_enabled(enabled);
@@ -984,6 +989,11 @@ pub struct YarmBootOptions<'a> {
     /// second receiver must be refused `QueueFull` and restored while the first stays the waiter.
     /// No ordinary boot has two receivers on one endpoint. Architecture-neutral.
     pub ipc_displace1_witness: Option<bool>,
+    /// IPC-LEASE1: `yarm.ipc_lease1_witness=1` DEFAULT-OFF knob. With the direct-IpcCall oracle's
+    /// provisioning, arms init startup slot 5 (=19): a server's receive is won by a competing
+    /// delivery while an NR 6 request holds its acknowledgement, the server re-blocks in another
+    /// receive, and the stale request must not reach it. Needs the `ipc-lease1-witness` feature.
+    pub ipc_lease1_witness: Option<bool>,
     /// FUTEX-REQUEUE1: `yarm.futex_requeue_witness=1` DEFAULT-OFF knob. Arms init startup slot 5
     /// (=18): ten of init's threads wait on a condition variable and a broadcast requeues all but
     /// one of them onto the mutex. Architecture-neutral.
@@ -1353,6 +1363,9 @@ pub fn parse_yarm_boot_options(raw: &[u8]) -> YarmBootOptions<'_> {
         }
         if key == b"yarm.ipc_displace1_witness" {
             options.ipc_displace1_witness = parse_bool_knob(value);
+        }
+        if key == b"yarm.ipc_lease1_witness" {
+            options.ipc_lease1_witness = parse_bool_knob(value);
         }
         if key == b"yarm.futex_requeue_witness" {
             options.futex_requeue_witness = parse_bool_knob(value);
