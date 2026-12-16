@@ -226315,3 +226315,914 @@ mod f3_receive_claim {
         );
     }
 }
+
+/// IPC-LEASE1 — a direct-IPC acknowledgement belongs to exactly ONE blocked receive.
+///
+/// IPC-SF01 (`doc/IPC_SEAL_AUDIT.md` §9.1): an NR 6 drain consumed receive A's acknowledgement,
+/// lost the receive to a competing NR 1 delivery, and re-armed the acknowledgement after the
+/// competing delivery had already retired A's waiter. The server's next receive B could not
+/// publish its own acknowledgement, and a later direct request used A's descriptor for B.
+///
+/// Every case here drives the PRODUCTION owners: the server and caller block through the
+/// production trap (so the acknowledgements are the real published ones), the competing delivery
+/// is NR 1's split producer and its executor, and the direct requests and replies run through
+/// `drain_direct_request_post_work` / `drain_direct_reply_post_work`. Interleavings are forced
+/// with the store's hosted `race_hook` points, never with timing.
+///
+/// The receives use two DIFFERENT buffer sets in one page (A: 64-byte payload, B: 48-byte payload,
+/// separate metadata), the page starts filled with a sentinel, and every case compares the whole
+/// page: only the bytes a legitimate delivery owns may change.
+mod ipc_lease1 {
+    use super::*;
+    use crate::kernel::boot::{
+        QueuedRequestOutcome, ReceiverWaiterIdentity, WaiterAppearedSettlement as S,
+        WaiterAppearedState as F, ipccall_direct_ack, ipcreply_direct_ack,
+    };
+    use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
+    use crate::kernel::ipc::{Message, ThreadId};
+    use crate::kernel::ipccall_direct::{
+        BlockedCallerAck, BlockedServerAck, IpcCallDirectSnapshot, IpcReplyDirectSnapshot,
+    };
+    use crate::kernel::ipccall_direct_txn::{
+        DirectReplyPostWork, DirectRequestPostWork, IpcCallDirectError, IpcReplyDirectError,
+    };
+    use crate::kernel::scheduler::CpuId;
+    use crate::kernel::task::TaskStatus;
+    use crate::runtime::{BlockedWaiterDelivery, SharedKernel};
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    const CPU0: CpuId = CpuId(0);
+    const CALLER: u64 = 1;
+    const SERVER: u64 = 2;
+    const PLAIN_SENDER: u64 = 77;
+    const SERVER_PAGE: usize = 0x4000;
+    const SERVER_PAGE_PHYS: u64 = 0xB000;
+    const CALLER_PAGE: usize = 0x6000;
+    const CALLER_PAGE_PHYS: u64 = 0xC000;
+    const PAGE: usize = 4096;
+    const SENTINEL: u8 = 0xA5;
+
+    /// One recv-v2 destination set: payload pointer and bound, metadata pointer.
+    #[derive(Clone, Copy, Debug)]
+    struct Buf {
+        payload: usize,
+        len: usize,
+        meta: usize,
+    }
+    const SRV_A: Buf = Buf {
+        payload: SERVER_PAGE,
+        len: 64,
+        meta: SERVER_PAGE + 0x800,
+    };
+    const SRV_B: Buf = Buf {
+        payload: SERVER_PAGE + 0x200,
+        len: 48,
+        meta: SERVER_PAGE + 0xA00,
+    };
+    const CLR_A: Buf = Buf {
+        payload: CALLER_PAGE,
+        len: 64,
+        meta: CALLER_PAGE + 0x800,
+    };
+    const CLR_B: Buf = Buf {
+        payload: CALLER_PAGE + 0x200,
+        len: 48,
+        meta: CALLER_PAGE + 0xA00,
+    };
+
+    /// The stale request X (framed `[app_opcode_le(2)] ++ data`, as user-space `ipc_call` does).
+    const X_REQ: &[u8] = b"\x07\x06X-REQUEST-STALE-ACK-OF-A";
+    const X_APP: &[u8] = b"X-REQUEST-STALE-ACK-OF-A";
+    /// The later ordinary request Y.
+    const Y_REQ: &[u8] = b"\x09\x06Y-REQ-INTO-B";
+    const Y_APP: &[u8] = b"Y-REQ-INTO-B";
+    /// The competing NR 1 message: different bytes, different length.
+    const PLAIN: &[u8] = b"plain-nr1-into-receive-A-0001";
+    /// The stale NR 7 reply payload, and the reply the caller must actually receive.
+    const STALE_REPLY: &[u8] = b"STALE-REPLY-FOR-RECEIVE-A";
+
+    struct Fx {
+        k: SharedKernel,
+        caller: ReceiverWaiterIdentity,
+        server: ReceiverWaiterIdentity,
+        send_cap_t1: CapId,
+        reply_recv_cap_t1: CapId,
+        req_recv_t2: CapId,
+        eidx: usize,
+        egen: u64,
+        reply_eidx: usize,
+        reply_egen: u64,
+        reply_endpoint: CapObject,
+    }
+
+    fn map(s: &mut KernelState, aspace: CapId, va: usize, phys: u64) {
+        s.map_user_page(
+            aspace,
+            VirtAddr(va as u64),
+            Mapping {
+                phys: PhysAddr(phys),
+                flags: PageFlags::USER_RW,
+            },
+        )
+        .expect("map buffers");
+    }
+
+    /// Caller (task 1) holds the request endpoint's SEND and its own reply endpoint's RECEIVE;
+    /// the server (task 2) holds the request endpoint's RECEIVE. Both have one mapped page,
+    /// filled with the sentinel. Both acknowledgement stores start empty. Nobody is blocked yet.
+    /// The fixture drives receives through the broad trap, whose in-lock route defers the
+    /// queue-advancing dispatch to a per-CPU cell the hosted test never drains. That cell is
+    /// process-global, so it is cleared on entry and again on drop: a later test must never
+    /// inherit a deferral this module armed.
+    fn clear_global_dispatch_cells() {
+        for cpu in 0..crate::kernel::scheduler::MAX_CPUS {
+            let _ = crate::kernel::boot::d6_genuine_dispatch_clear_deferred(cpu);
+            crate::kernel::boot::d2_recv_dispatch_clear(cpu);
+            crate::kernel::boot::d2_send_dispatch_clear(cpu);
+            crate::kernel::boot::futex_wait_dispatch_clear(cpu);
+            crate::kernel::boot::yield_dispatch_clear(cpu);
+        }
+    }
+
+    impl Drop for Fx {
+        fn drop(&mut self) {
+            clear_global_dispatch_cells();
+            ipccall_direct_ack::reset();
+            ipcreply_direct_ack::reset();
+        }
+    }
+
+    fn fixture() -> Fx {
+        clear_global_dispatch_cells();
+        ipccall_direct_ack::reset();
+        ipcreply_direct_ack::reset();
+        let k = SharedKernel::new(Bootstrap::init().expect("init"));
+        let (caller_asid, server_asid, send_cap_t1, reply_recv_cap_t1, req_recv_t2) = k.with(|s| {
+            s.register_task(CALLER).expect("caller");
+            s.register_task(SERVER).expect("server");
+            let (asid1, aspace1) = s.create_user_address_space().expect("asid1");
+            let (asid2, aspace2) = s.create_user_address_space().expect("asid2");
+            s.bind_task_asid(CALLER, asid1).expect("bind1");
+            s.bind_task_asid(SERVER, asid2).expect("bind2");
+            map(s, aspace2, SERVER_PAGE, SERVER_PAGE_PHYS);
+            map(s, aspace1, CALLER_PAGE, CALLER_PAGE_PHYS);
+            s.copy_to_user(asid2, VirtAddr(SERVER_PAGE as u64), &[SENTINEL; PAGE])
+                .expect("fill server page");
+            s.copy_to_user(asid1, VirtAddr(CALLER_PAGE as u64), &[SENTINEL; PAGE])
+                .expect("fill caller page");
+            let (_req, req_send, req_recv) = s.create_endpoint(4).expect("req ep");
+            let send_cap_t1 = s
+                .grant_capability_task_to_task(0, req_send, CALLER)
+                .expect("send to caller");
+            let req_recv_t2 = s
+                .grant_capability_task_to_task(0, req_recv, SERVER)
+                .expect("recv to server");
+            let (_reply, _reply_send, reply_recv) = s.create_endpoint(4).expect("reply ep");
+            let reply_recv_cap_t1 = s
+                .grant_capability_task_to_task(0, reply_recv, CALLER)
+                .expect("reply recv to caller");
+            (asid1, asid2, send_cap_t1, reply_recv_cap_t1, req_recv_t2)
+        });
+        let (eidx, egen) = match k
+            .resolve_endpoint_send_cap_split_read(CALLER, send_cap_t1)
+            .expect("send endpoint")
+        {
+            CapObject::Endpoint { index, generation } => (index, generation),
+            other => panic!("not an endpoint: {other:?}"),
+        };
+        let reply_endpoint = k
+            .resolve_endpoint_recv_cap_split_read(CALLER, reply_recv_cap_t1)
+            .expect("reply endpoint")
+            .endpoint;
+        let CapObject::Endpoint {
+            index: reply_eidx,
+            generation: reply_egen,
+        } = reply_endpoint
+        else {
+            panic!("not an endpoint: {reply_endpoint:?}");
+        };
+        Fx {
+            k,
+            caller: ReceiverWaiterIdentity::new(ThreadId(CALLER), caller_asid),
+            server: ReceiverWaiterIdentity::new(ThreadId(SERVER), server_asid),
+            send_cap_t1,
+            reply_recv_cap_t1,
+            req_recv_t2,
+            eidx,
+            egen,
+            reply_eidx,
+            reply_egen,
+            reply_endpoint,
+        }
+    }
+
+    fn status(fx: &Fx, tid: u64) -> Option<TaskStatus> {
+        fx.k.with(|s| s.task_status(tid))
+    }
+
+    fn make_current(fx: &Fx, tid: u64) {
+        fx.k.with(|s| {
+            let _ = s.enqueue_current_cpu(tid);
+            for _ in 0..16 {
+                if s.current_tid() == Some(tid) {
+                    break;
+                }
+                if s.current_tid().is_some() {
+                    s.yield_current().expect("yield");
+                } else {
+                    s.dispatch_next_task().expect("dispatch");
+                }
+            }
+            assert_eq!(s.current_tid(), Some(tid), "task {tid} runs");
+        });
+    }
+
+    /// A recv-v2 receive through the production trap, into `buf`.
+    fn receive_on(fx: &Fx, tid: u64, cap: CapId, buf: Buf) -> TrapFrame {
+        make_current(fx, tid);
+        let mut f = TrapFrame::new(
+            crate::kernel::syscall::Syscall::IpcRecv as usize,
+            [cap.0 as usize, buf.payload, buf.len, buf.meta, 40, 0],
+        );
+        fx.k.with(|s| s.handle_trap(Trap::Syscall, Some(&mut f)))
+            .expect("recv trap");
+        f
+    }
+
+    /// The server's receive into `buf`; asserts it BLOCKED (nothing was pending).
+    fn server_blocks_in(fx: &Fx, buf: Buf) {
+        let f = receive_on(fx, SERVER, fx.req_recv_t2, buf);
+        assert_eq!(f.error_code(), None);
+        assert!(
+            matches!(status(fx, SERVER), Some(TaskStatus::Blocked(_))),
+            "the server is blocked in its receive"
+        );
+    }
+
+    /// The server's receive into `buf`; asserts it completed at once (a message was queued).
+    fn server_takes_queued_into(fx: &Fx, buf: Buf) {
+        let f = receive_on(fx, SERVER, fx.req_recv_t2, buf);
+        assert_eq!(f.error_code(), None);
+        assert!(
+            !matches!(status(fx, SERVER), Some(TaskStatus::Blocked(_))),
+            "the server's receive completed immediately"
+        );
+    }
+
+    fn read(fx: &Fx, asid: crate::kernel::vm::Asid, va: usize, len: usize) -> std::vec::Vec<u8> {
+        let mut out = std::vec::Vec::with_capacity(len);
+        let mut at = 0;
+        while at < len {
+            let n = (len - at).min(Message::MAX_PAYLOAD);
+            let chunk =
+                fx.k.with(|s| s.read_user_memory_for_asid(asid, va + at, n))
+                    .expect("read user memory");
+            out.extend_from_slice(&chunk[..n]);
+            at += n;
+        }
+        out
+    }
+
+    fn server_page(fx: &Fx) -> std::vec::Vec<u8> {
+        read(fx, fx.server.asid, SERVER_PAGE, PAGE)
+    }
+
+    fn caller_page(fx: &Fx) -> std::vec::Vec<u8> {
+        read(fx, fx.caller.asid, CALLER_PAGE, PAGE)
+    }
+
+    /// What a completed receive into `buf` delivered: (payload bytes, meta cap, sender).
+    fn delivered(
+        fx: &Fx,
+        asid: crate::kernel::vm::Asid,
+        buf: Buf,
+    ) -> (std::vec::Vec<u8>, u64, u64) {
+        let meta = read(fx, asid, buf.meta, 40);
+        let len = u32::from_le_bytes([meta[12], meta[13], meta[14], meta[15]]) as usize;
+        let cap = u64::from_le_bytes(meta[16..24].try_into().unwrap());
+        let sender = u64::from_le_bytes(meta[32..40].try_into().unwrap());
+        assert!(
+            len <= buf.len,
+            "the reported length fits the receive's own bound"
+        );
+        (read(fx, asid, buf.payload, len), cap, sender)
+    }
+
+    /// Byte-for-byte: `after` equals `before` outside `[start, start + len)` for every range,
+    /// in a page based at `base`.
+    fn only_changed(
+        before: &[u8],
+        after: &[u8],
+        base: usize,
+        ranges: &[(usize, usize)],
+        what: &str,
+    ) {
+        for (i, (b, a)) in before.iter().zip(after.iter()).enumerate() {
+            let va = base + i;
+            let owned = ranges
+                .iter()
+                .any(|(start, len)| va >= *start && va < *start + *len);
+            if !owned {
+                assert_eq!(a, b, "{what}: unauthorized change at {va:#x}");
+            }
+        }
+    }
+
+    /// The trap-entry drainer is live on CPU 0 for the duration (the split producers stash only
+    /// when it is), and the stash starts empty.
+    struct Drainer;
+    impl Drainer {
+        fn arm() -> Self {
+            let _ = unsafe { crate::kernel::boot::DISPATCH_POST_WORK_STASH[0].take() };
+            crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[0]
+                .store(true, core::sync::atomic::Ordering::Relaxed);
+            Self
+        }
+    }
+    impl Drop for Drainer {
+        fn drop(&mut self) {
+            crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[0]
+                .store(false, core::sync::atomic::Ordering::Relaxed);
+            let _ = unsafe { crate::kernel::boot::DISPATCH_POST_WORK_STASH[0].take() };
+        }
+    }
+
+    /// NR 1's split producer claims `tid`'s blocked receive on `eidx` for the plain message.
+    fn nr1_plain_claims(k: &SharedKernel, tid: u64, eidx: usize) -> BlockedWaiterDelivery {
+        let msg = Message::new(PLAIN_SENDER, PLAIN).expect("plain message");
+        k.produce_blocked_waiter_plain_delivery_outcome_split(tid, eidx, &msg)
+            .expect("producer")
+    }
+
+    /// NR 1's executor: completes the claimed receive, clears its waiter, wakes the receiver.
+    fn nr1_executor_runs(k: &SharedKernel) {
+        k.drain_dispatch_post_work(CPU0, None).expect("drain");
+    }
+
+    /// The NR 6 trap gate's claim of the published server acknowledgement.
+    fn nr6_claims_ack(fx: &Fx) -> (BlockedServerAck, u64) {
+        ipccall_direct_ack::claim(fx.eidx, fx.egen).expect("a published server acknowledgement")
+    }
+
+    /// NR 6's post-lock drain of one direct request built from `req`, for `(ack, seq)`.
+    fn nr6_drain(
+        fx: &Fx,
+        ack: BlockedServerAck,
+        seq: u64,
+        req: &[u8],
+    ) -> Result<crate::kernel::ipccall_direct_txn::IpcCallDirectSuccess, IpcCallDirectError> {
+        let snapshot =
+            IpcCallDirectSnapshot::build(fx.caller, fx.send_cap_t1, fx.reply_recv_cap_t1, req)
+                .expect("snapshot");
+        fx.k.drain_direct_request_post_work(
+            CPU0,
+            &DirectRequestPostWork {
+                snapshot,
+                ack,
+                ack_seq: seq,
+            },
+        )
+    }
+
+    /// NR 6's normal admission after a pristine direct decline — the queued lane's preparation
+    /// and publication through its production owners (see `f3_receive_claim::nr6_admit`).
+    fn nr6_admit(fx: &Fx, req: &[u8]) -> S {
+        let cnode = fx.k.task_cnode_split(CALLER).expect("cnode");
+        let (slot, generation) =
+            fx.k.reserve_reply_record_split(
+                ThreadId(CALLER),
+                fx.caller.asid,
+                fx.reply_endpoint,
+                None,
+                None,
+            )
+            .expect("record");
+        let reply_object = CapObject::Reply {
+            index: slot,
+            generation,
+        };
+        let cap =
+            fx.k.mint_capability_with_memory_ref_split(
+                cnode,
+                Capability::new(reply_object, CapRights::SEND),
+            )
+            .expect("mint");
+        assert!(fx.k.persist_reply_caller_cap_split(slot, generation, cap));
+        let stashed =
+            fx.k.stash_transfer_envelope_split(
+                ThreadId(CALLER),
+                cap,
+                CapObject::Endpoint {
+                    index: fx.eidx,
+                    generation: fx.egen,
+                },
+                None,
+                None,
+            )
+            .expect("stash");
+        let msg = crate::kernel::syscall::ipc_abi::frame_call_request_message(
+            CALLER,
+            req,
+            stashed.handle,
+        )
+        .expect("frame");
+        match fx
+            .k
+            .enqueue_request_if_no_waiter_split(fx.eidx, fx.egen, msg)
+        {
+            QueuedRequestOutcome::WaiterAppeared => {
+                fx.k.settle_request_after_waiter_appeared_split(fx.eidx, fx.egen, msg)
+            }
+            QueuedRequestOutcome::Enqueued => S::Enqueued {
+                found: F::WaiterGone,
+                woken: None,
+            },
+            other => panic!("unexpected publication {other:?}"),
+        }
+    }
+
+    fn live_records(fx: &Fx) -> usize {
+        fx.k.with(|s| {
+            (0..crate::kernel::boot::MAX_REPLY_CAPS)
+                .filter(|i| s.reply_cap_record_present(*i))
+                .count()
+        })
+    }
+
+    fn queued(fx: &Fx, eidx: usize) -> usize {
+        fx.k.with_ipc_split_mut(|ipc| {
+            ipc.endpoints
+                .get(eidx)
+                .and_then(Option::as_ref)
+                .map_or(0, |ep| crate::kernel::boot::kernel_ref(ep).queued())
+        })
+    }
+
+    /// The server answers `cap` through the production trap; the trap's error code.
+    fn server_replies(fx: &Fx, cap: u64, src: Buf, len: usize) -> Option<usize> {
+        make_current(fx, SERVER);
+        let mut f = TrapFrame::new(
+            crate::kernel::syscall::Syscall::IpcReply as usize,
+            [
+                cap as usize,
+                src.payload,
+                len,
+                0,
+                0,
+                crate::kernel::syscall::SYSCALL_NO_TRANSFER_CAP as usize,
+            ],
+        );
+        let _ = fx.k.with(|s| s.handle_trap(Trap::Syscall, Some(&mut f)));
+        f.error_code()
+    }
+
+    /// The caller's one reply: `cap` is answered once, a second answer is refused, and no reply
+    /// record survives.
+    fn exactly_one_reply(fx: &Fx, cap: u64, src: Buf) {
+        let before = queued(fx, fx.reply_eidx);
+        assert_eq!(
+            server_replies(fx, cap, src, 5),
+            None,
+            "the reply is accepted"
+        );
+        assert_eq!(
+            queued(fx, fx.reply_eidx),
+            before + 1,
+            "one reply reaches the caller"
+        );
+        assert!(
+            server_replies(fx, cap, src, 5).is_some(),
+            "a second reply is refused"
+        );
+        assert_eq!(queued(fx, fx.reply_eidx), before + 1, "and adds nothing");
+        assert_eq!(live_records(fx), 0, "no reply record survives the reply");
+    }
+
+    /// No live NR 6 lease for the request endpoint, and the store's occupancy is coherent.
+    fn server_store_holds_nothing_live(fx: &Fx) {
+        let store = ipccall_direct_ack::store();
+        assert!(
+            !ipccall_direct_ack::is_claimable(fx.eidx, fx.egen),
+            "no acknowledgement is claimable for a receive that no longer exists"
+        );
+        assert_eq!(store.live_pair_count(), store.live_pair_count_scan());
+        assert_eq!(store.live_pair_count(), 0, "no live lease survives");
+    }
+
+    /// The server is blocked in `buf` and the store holds exactly ITS fresh lease.
+    fn server_lease_is_fresh_for(fx: &Fx, buf: Buf, not_seq: u64) -> u64 {
+        let store = ipccall_direct_ack::store();
+        assert_eq!(
+            store.endpoint_live_refusal_count(),
+            0,
+            "the receive's own publication was never refused (no overwrite fuse)"
+        );
+        let seq = ipccall_direct_ack::commit_seq(fx.eidx, fx.egen);
+        assert_ne!(seq, 0, "the receive published its acknowledgement");
+        assert_ne!(seq, not_seq, "a fresh publication, not a resurrected one");
+        assert!(ipccall_direct_ack::is_claimable(fx.eidx, fx.egen));
+        let snap = ipccall_direct_ack::snapshot(fx.eidx, fx.egen).expect("snapshot");
+        assert_eq!(
+            snap.payload_user_ptr, buf.payload,
+            "names this receive's payload"
+        );
+        assert_eq!(snap.payload_user_len, buf.len);
+        assert_eq!(
+            snap.meta_user_ptr, buf.meta,
+            "names this receive's metadata"
+        );
+        assert_eq!(store.live_pair_count(), store.live_pair_count_scan());
+        let census = fx.k.direct_ack_lease_bijection(store, |_| true);
+        assert_eq!(census.leases_without_waiter, 0, "{census:?}");
+        assert_eq!(census.identity_mismatches, 0, "{census:?}");
+        assert_eq!(census.generation_mismatches, 0, "{census:?}");
+        seq
+    }
+
+    /// (C, E, F, H, I) — THE observed interleaving, in its harmful order: the NR 6 drain consumes
+    /// receive A's acknowledgement, NR 1 wins A, the drain's settle decides "restore", and NR 1's
+    /// executor retires A's waiter BEFORE the drain re-arms the acknowledgement. Nothing may
+    /// survive A: receive B publishes its own lease, and a later direct request lands exactly in
+    /// B's buffers.
+    #[test]
+    fn lease1_retired_receive_ack_is_not_resurrected_by_a_delayed_restore() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        server_blocks_in(&fx, SRV_A);
+        let (ack_a, seq_a) = nr6_claims_ack(&fx);
+        assert_eq!(ack_a.payload_user_ptr, SRV_A.payload);
+        // NR 1 wins receive A before the drain reaches its receive claim.
+        assert_eq!(
+            nr1_plain_claims(&fx.k, SERVER, fx.eidx),
+            BlockedWaiterDelivery::Produced
+        );
+        // NR 1's executor retires A's waiter in the drain's settle → re-arm window.
+        let k = &fx.k as *const SharedKernel;
+        crate::kernel::direct_ack_store::race_hook::arm("restore_entered", move || {
+            // SAFETY: the hook fires synchronously inside the drain below, while `fx` lives.
+            nr1_executor_runs(unsafe { &*k });
+        });
+        assert_eq!(
+            nr6_drain(&fx, ack_a, seq_a, X_REQ),
+            Err(IpcCallDirectError::WouldBlock),
+            "the drain lost the receive and declined before any mutation"
+        );
+        // A completed with exactly the plain message; nothing of X reached the server.
+        assert_eq!(status(&fx, SERVER), Some(TaskStatus::Runnable));
+        let (bytes, _cap, sender) = delivered(&fx, fx.server.asid, SRV_A);
+        assert_eq!(bytes, PLAIN);
+        assert_eq!(sender, PLAIN_SENDER);
+        // I3: A's acknowledgement did not survive A.
+        server_store_holds_nothing_live(&fx);
+        // X follows normal admission: the server is runnable, so it is queued.
+        assert!(matches!(nr6_admit(&fx, X_REQ), S::Enqueued { .. }));
+        let page_before_b = server_page(&fx);
+        server_takes_queued_into(&fx, SRV_B);
+        let (bytes, x_cap, sender) = delivered(&fx, fx.server.asid, SRV_B);
+        assert_eq!(
+            bytes, X_APP,
+            "X is delivered exactly once, into the receive that took it"
+        );
+        assert_eq!(sender, CALLER);
+        only_changed(
+            &page_before_b,
+            &server_page(&fx),
+            SERVER_PAGE,
+            &[(SRV_B.payload, X_APP.len()), (SRV_B.meta, 40)],
+            "X into B",
+        );
+        exactly_one_reply(&fx, x_cap, SRV_B);
+        // H: same endpoint, TID, ASID and incarnation, a new receive generation. B blocks and
+        // publishes ITS OWN lease — no overwrite fuse, a fresh sequence, B's destinations.
+        server_blocks_in(&fx, SRV_B);
+        server_lease_is_fresh_for(&fx, SRV_B, seq_a);
+        // A later ordinary direct request lands exactly in B.
+        let page = server_page(&fx);
+        let (ack_b, seq_b) = nr6_claims_ack(&fx);
+        let ok = nr6_drain(&fx, ack_b, seq_b, Y_REQ).expect("Y is delivered directly");
+        let (bytes, cap, sender) = delivered(&fx, fx.server.asid, SRV_B);
+        assert_eq!(bytes, Y_APP);
+        assert_eq!(cap, ok.server_reply_cap.0);
+        assert_eq!(sender, CALLER);
+        only_changed(
+            &page,
+            &server_page(&fx),
+            SERVER_PAGE,
+            &[(SRV_B.payload, Y_APP.len()), (SRV_B.meta, 40)],
+            "Y into B",
+        );
+        assert_eq!(
+            &server_page(&fx)[SRV_A.payload - SERVER_PAGE..][..PLAIN.len()],
+            PLAIN,
+            "A's payload buffer still holds exactly what A received"
+        );
+        exactly_one_reply(&fx, cap, SRV_B);
+    }
+
+    /// (G, H) — THE critical case: a transaction holding receive A's acknowledgement stalls; A
+    /// completes through NR 1; the server enters receive B with DIFFERENT buffers and publishes
+    /// B's lease; the stale transaction resumes. It must not copy into A's old destinations, must
+    /// not claim B with A's authority, and must not consume, restore or overwrite B's lease. Its
+    /// request is then admitted normally and delivered exactly once, into B.
+    #[test]
+    fn lease1_stale_inflight_descriptor_never_writes_or_claims_the_next_receive() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        server_blocks_in(&fx, SRV_A);
+        let (ack_a, seq_a) = nr6_claims_ack(&fx);
+        // A completes through NR 1 while X is stalled.
+        assert_eq!(
+            nr1_plain_claims(&fx.k, SERVER, fx.eidx),
+            BlockedWaiterDelivery::Produced
+        );
+        nr1_executor_runs(&fx.k);
+        let (bytes, _cap, _sender) = delivered(&fx, fx.server.asid, SRV_A);
+        assert_eq!(bytes, PLAIN);
+        // The server enters receive B, with different buffers, and publishes B's lease.
+        server_blocks_in(&fx, SRV_B);
+        let seq_b = server_lease_is_fresh_for(&fx, SRV_B, seq_a);
+        let server_before = server_page(&fx);
+        let caller_before = caller_page(&fx);
+        // X resumes with A's descriptor.
+        assert_eq!(
+            nr6_drain(&fx, ack_a, seq_a, X_REQ),
+            Err(IpcCallDirectError::WouldBlock),
+            "a stale descriptor declines before any receiver-visible mutation"
+        );
+        assert_eq!(
+            server_page(&fx),
+            server_before,
+            "not one byte of the server's page changed (A's and B's buffers, guards)"
+        );
+        assert_eq!(caller_page(&fx), caller_before);
+        assert!(
+            matches!(status(&fx, SERVER), Some(TaskStatus::Blocked(_))),
+            "B was not claimed or woken with A's authority"
+        );
+        assert_eq!(
+            live_records(&fx),
+            0,
+            "no reply record was reserved for the stale request"
+        );
+        assert_eq!(
+            ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
+            seq_b,
+            "B's lease is neither consumed, re-armed nor overwritten"
+        );
+        assert!(ipccall_direct_ack::is_claimable(fx.eidx, fx.egen));
+        // X's normal admission: B is a blocked recv-v2 receiver, so the settlement ends B's
+        // receive (WouldBlock) and queues X; the server's next receive into B takes it.
+        assert!(matches!(nr6_admit(&fx, X_REQ), S::Enqueued { .. }));
+        server_takes_queued_into(&fx, SRV_B);
+        let (bytes, x_cap, sender) = delivered(&fx, fx.server.asid, SRV_B);
+        assert_eq!(bytes, X_APP, "X is delivered exactly once, into B");
+        assert_eq!(sender, CALLER);
+        only_changed(
+            &server_before,
+            &server_page(&fx),
+            SERVER_PAGE,
+            &[(SRV_B.payload, X_APP.len()), (SRV_B.meta, 40)],
+            "X into B",
+        );
+        exactly_one_reply(&fx, x_cap, SRV_B);
+        // Nothing stale survives, and a later ordinary request succeeds directly.
+        server_blocks_in(&fx, SRV_B);
+        server_lease_is_fresh_for(&fx, SRV_B, seq_b);
+        let (ack, seq) = nr6_claims_ack(&fx);
+        let ok = nr6_drain(&fx, ack, seq, Y_REQ).expect("Y is delivered directly");
+        let (bytes, cap, _sender) = delivered(&fx, fx.server.asid, SRV_B);
+        assert_eq!(bytes, Y_APP);
+        assert_eq!(cap, ok.server_reply_cap.0);
+        exactly_one_reply(&fx, cap, SRV_B);
+    }
+
+    /// (D, K) — the LEGITIMATE restore: a retryable failure while the exact receive is still live
+    /// re-arms the SAME publication, and the receive stays serviceable by a direct request.
+    #[test]
+    fn lease1_retryable_rollback_restores_the_live_receive_lease() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        server_blocks_in(&fx, SRV_A);
+        let (ack_a, seq_a) = nr6_claims_ack(&fx);
+        // Exhaust the reply-record table: the transaction fails retryably after its receive claim.
+        let mut held = std::vec::Vec::new();
+        while let Ok(r) = fx.k.reserve_reply_record_split(
+            ThreadId(CALLER),
+            fx.caller.asid,
+            fx.reply_endpoint,
+            None,
+            None,
+        ) {
+            held.push(r);
+        }
+        let page = server_page(&fx);
+        assert_eq!(
+            nr6_drain(&fx, ack_a, seq_a, X_REQ),
+            Err(IpcCallDirectError::RecordFull)
+        );
+        for (slot, generation) in held {
+            assert!(fx.k.free_reserved_reply_record_split(slot, generation));
+        }
+        assert_eq!(server_page(&fx), page, "nothing was written");
+        assert!(matches!(status(&fx, SERVER), Some(TaskStatus::Blocked(_))));
+        assert_eq!(
+            ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
+            seq_a,
+            "the same publication is re-armed"
+        );
+        assert!(ipccall_direct_ack::is_claimable(fx.eidx, fx.egen));
+        // The receive stays serviceable: the retry delivers into A.
+        let (ack, seq) = nr6_claims_ack(&fx);
+        assert_eq!(seq, seq_a);
+        let ok = nr6_drain(&fx, ack, seq, X_REQ).expect("the retry is delivered");
+        let (bytes, cap, sender) = delivered(&fx, fx.server.asid, SRV_A);
+        assert_eq!(bytes, X_APP);
+        assert_eq!(cap, ok.server_reply_cap.0);
+        assert_eq!(sender, CALLER);
+        only_changed(
+            &page,
+            &server_page(&fx),
+            SERVER_PAGE,
+            &[(SRV_A.payload, X_APP.len()), (SRV_A.meta, 40)],
+            "retry into A",
+        );
+        exactly_one_reply(&fx, cap, SRV_A);
+    }
+
+    /// (D, K) — the legitimate restore AFTER the transaction claimed the exact waiter: the
+    /// reverse-link registration fails, the whole publication is rolled back and the waiter
+    /// republished as the same receive. That receive is still live, so its lease is re-armed —
+    /// and the retry is delivered.
+    #[test]
+    fn lease1_post_waiter_claim_rollback_restores_the_live_receive_lease() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        server_blocks_in(&fx, SRV_A);
+        let (ack_a, seq_a) = nr6_claims_ack(&fx);
+        // Occupy the server's single reverse link once the waiter is claimed, so step (11b) fails.
+        let (k, server) = (&fx.k as *const SharedKernel, fx.server);
+        let occupied = Rc::new(Cell::new(None));
+        let held = occupied.clone();
+        crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+            // SAFETY: the hook fires synchronously inside the drain below, while `fx` lives.
+            let k = unsafe { &*k };
+            let rec = (crate::kernel::boot::MAX_REPLY_CAPS - 1, 0x7777);
+            assert!(k.register_server_reply_link_split(server.tid.0, server.asid, rec.0, rec.1));
+            held.set(Some(rec));
+        });
+        let page = server_page(&fx);
+        assert_eq!(
+            nr6_drain(&fx, ack_a, seq_a, X_REQ),
+            Err(IpcCallDirectError::RecordCommitFailed)
+        );
+        let rec = occupied.get().expect("the link was occupied");
+        let _ =
+            fx.k.unregister_server_reply_link_split(server.tid.0, server.asid, rec.0, rec.1);
+        assert!(matches!(status(&fx, SERVER), Some(TaskStatus::Blocked(_))));
+        // The rolled-back attempt's record is NOT checked here: `cancel_direct_reply_record_split`
+        // only cancels a `Reserved` record, and this rollback runs after step (11) made it
+        // `Available` — a pre-existing reply-record leak recorded as IPC-LEASE1-N1 in
+        // `doc/KERNEL_UNLOCKING.md`, outside the acknowledgement-ownership scope.
+        let records_after_rollback = live_records(&fx);
+        assert_eq!(
+            ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
+            seq_a,
+            "the same publication is re-armed for the same, still-live receive"
+        );
+        assert!(ipccall_direct_ack::is_claimable(fx.eidx, fx.egen));
+        let (ack, seq) = nr6_claims_ack(&fx);
+        let ok = nr6_drain(&fx, ack, seq, X_REQ).expect("the retry is delivered");
+        let (bytes, cap, _sender) = delivered(&fx, fx.server.asid, SRV_A);
+        assert_eq!(bytes, X_APP);
+        assert_eq!(cap, ok.server_reply_cap.0);
+        // The rolled-back attempt may have written A's buffers (they are never observed); the
+        // delivered attempt overwrote them. Nothing outside A changed.
+        only_changed(
+            &page,
+            &server_page(&fx),
+            SERVER_PAGE,
+            &[(SRV_A.payload, SRV_A.len), (SRV_A.meta, 40)],
+            "rollback + retry into A",
+        );
+        assert_eq!(
+            live_records(&fx),
+            records_after_rollback + 1,
+            "the retry owns exactly one new record"
+        );
+        let before = queued(&fx, fx.reply_eidx);
+        assert_eq!(
+            server_replies(&fx, cap, SRV_A, 5),
+            None,
+            "the retry is answered"
+        );
+        assert_eq!(queued(&fx, fx.reply_eidx), before + 1, "once");
+        assert!(
+            server_replies(&fx, cap, SRV_A, 5).is_some(),
+            "and only once"
+        );
+        assert_eq!(live_records(&fx), records_after_rollback);
+    }
+
+    /// The caller blocks on its reply endpoint into `buf`, through the production trap.
+    fn caller_blocks_for_reply_in(fx: &Fx, buf: Buf) {
+        let f = receive_on(fx, CALLER, fx.reply_recv_cap_t1, buf);
+        assert_eq!(f.error_code(), None);
+        assert!(matches!(status(fx, CALLER), Some(TaskStatus::Blocked(_))));
+    }
+
+    /// (N) — the NR 7 twin of the stale in-flight descriptor. A replier holding the caller's
+    /// receive-A acknowledgement stalls; A completes through NR 1 on the reply endpoint; the
+    /// caller enters receive B with different buffers. The stale reply must not write A's or B's
+    /// buffers, must not claim B, and must leave B's lease and the reply record intact. The reply
+    /// is then delivered exactly once into B through the ordinary reply path.
+    #[test]
+    fn lease1_nr7_stale_inflight_descriptor_never_writes_or_claims_the_next_receive() {
+        let fx = fixture();
+        let _d = Drainer::arm();
+        // A direct request gives the server a reply capability for a record owed to the caller.
+        server_blocks_in(&fx, SRV_A);
+        let (ack, seq) = nr6_claims_ack(&fx);
+        let ok = nr6_drain(&fx, ack, seq, X_REQ).expect("the request is delivered");
+        let reply_cap = ok.server_reply_cap;
+        // The caller waits for its reply in receive A; the replier's trap gate claims A's lease.
+        caller_blocks_for_reply_in(&fx, CLR_A);
+        let (ack_a, seq_a): (BlockedCallerAck, u64) =
+            ipcreply_direct_ack::claim(fx.reply_eidx, fx.reply_egen)
+                .expect("the caller's published acknowledgement");
+        assert_eq!(ack_a.payload_user_ptr, CLR_A.payload);
+        // A completes through NR 1 on the reply endpoint while the replier is stalled.
+        assert_eq!(
+            nr1_plain_claims(&fx.k, CALLER, fx.reply_eidx),
+            BlockedWaiterDelivery::Produced
+        );
+        nr1_executor_runs(&fx.k);
+        let (bytes, _cap, sender) = delivered(&fx, fx.caller.asid, CLR_A);
+        assert_eq!(bytes, PLAIN);
+        assert_eq!(sender, PLAIN_SENDER);
+        // The caller enters receive B with different buffers and publishes B's lease.
+        caller_blocks_for_reply_in(&fx, CLR_B);
+        let store = ipcreply_direct_ack::store();
+        assert_eq!(store.endpoint_live_refusal_count(), 0);
+        let seq_b = ipcreply_direct_ack::commit_seq(fx.reply_eidx, fx.reply_egen);
+        assert!(seq_b != 0 && seq_b != seq_a);
+        let snap = ipcreply_direct_ack::snapshot(fx.reply_eidx, fx.reply_egen).expect("B");
+        assert_eq!(snap.payload_user_ptr, CLR_B.payload);
+        let caller_before = caller_page(&fx);
+        // The stale reply resumes with A's descriptor.
+        let snapshot =
+            IpcReplyDirectSnapshot::build(fx.server, reply_cap, STALE_REPLY).expect("snapshot");
+        let out = fx.k.drain_direct_reply_post_work(
+            CPU0,
+            &DirectReplyPostWork {
+                snapshot,
+                ack: ack_a,
+                ack_seq: seq_a,
+            },
+        );
+        assert!(
+            matches!(
+                out,
+                Err(IpcReplyDirectError::WouldBlock | IpcReplyDirectError::WaiterLost)
+            ),
+            "a stale descriptor declines before any receiver-visible mutation: {out:?}"
+        );
+        assert_eq!(
+            caller_page(&fx),
+            caller_before,
+            "not one byte of the caller's page changed (A's and B's buffers, guards)"
+        );
+        assert!(
+            matches!(status(&fx, CALLER), Some(TaskStatus::Blocked(_))),
+            "B was not claimed or woken with A's authority"
+        );
+        assert_eq!(
+            live_records(&fx),
+            1,
+            "the reply record is intact, still owed"
+        );
+        assert_eq!(
+            ipcreply_direct_ack::commit_seq(fx.reply_eidx, fx.reply_egen),
+            seq_b,
+            "B's lease is neither consumed, re-armed nor overwritten"
+        );
+        // The reply follows the ordinary path and lands exactly once, in B.
+        assert_eq!(server_replies(&fx, reply_cap.0, SRV_A, 5), None);
+        nr1_executor_runs(&fx.k);
+        if matches!(status(&fx, CALLER), Some(TaskStatus::Blocked(_))) {
+            panic!("the caller was not answered");
+        }
+        let (bytes, _cap, sender) = delivered(&fx, fx.caller.asid, CLR_B);
+        assert_eq!(bytes.len(), 5, "the reply into B");
+        assert_eq!(sender, SERVER);
+        only_changed(
+            &caller_before,
+            &caller_page(&fx),
+            CALLER_PAGE,
+            &[(CLR_B.payload, 5), (CLR_B.meta, 40)],
+            "reply into B",
+        );
+        assert_eq!(live_records(&fx), 0, "the record was answered exactly once");
+        assert!(server_replies(&fx, reply_cap.0, SRV_A, 5).is_some());
+    }
+}

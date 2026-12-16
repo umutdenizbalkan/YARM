@@ -17472,7 +17472,7 @@ impl SharedKernel {
         receiver: crate::kernel::boot::ReceiverWaiterIdentity,
         owner: crate::kernel::boot::waiter_ownership::WaiterOwner,
     ) -> Option<WaiterClaim> {
-        self.with_ipc_split_mut(|ipc| {
+        let claim = self.with_ipc_split_mut(|ipc| {
             // Stage 198E3B2B2: the slot must hold the COMPLETE identity (tid + ASID) — numeric TID
             // reuse with a different ASID is not our receiver and is never claimed/cleared.
             // Stage 199D-WA3C1: capture the exact record BEFORE removal so a restore can
@@ -17509,7 +17509,14 @@ impl SharedKernel {
             } else {
                 None
             }
-        })
+        });
+        // IPC-LEASE1 hosted interleaving point: the waiter is claimed, no lock is held and the
+        // claimant has not acted on its claim yet.
+        #[cfg(test)]
+        if claim.is_some() {
+            crate::kernel::direct_ack_store::race_hook::fire("waiter_claimed");
+        }
+        claim
     }
 
     /// Stage 199D-WA3C2 — settle a waiter claim as **delivered**: CONSUME, then RETIRE.

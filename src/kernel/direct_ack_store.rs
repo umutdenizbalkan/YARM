@@ -1007,6 +1007,10 @@ impl DirectAckStore {
         if seq == 0 {
             return false;
         }
+        // IPC-LEASE1: the restorer has decided to re-arm and holds no lock; a removal or
+        // re-block racing the restore lands here.
+        #[cfg(test)]
+        race_hook::fire("restore_entered");
         for slot in self.slots.iter() {
             // BL3c: the exchange is of the exact word whose sequence was matched, so a slot
             // recycled in between is never re-armed with a superseded publication.
@@ -1739,6 +1743,53 @@ mod tests {
     }
 
     /// Reset invalidates outstanding reservations and clears every identity.
+    /// IPC-LEASE1 (C) — waiter retirement after consumption is PERMANENT for restoration: the
+    /// receive the acknowledgement described is gone, so a delayed `restore` of its publication
+    /// must refuse, occupancy must not be charged back, and the endpoint's next receive must be
+    /// able to publish.
+    #[test]
+    fn lease1_release_after_consume_permanently_forbids_restore() {
+        let s = store();
+        let (e, w) = (ep(3, 1), waiter(10, 2));
+        let seq = s.commit(s.reserve(e, w).unwrap(), fields(e, w)).unwrap();
+        assert!(matches!(s.consume(e, Some(w)), AckConsume::Consumed(_, q) if q == seq));
+        assert_eq!(s.release(e, w), AckRelease::AlreadyConsumed);
+        assert_eq!(s.release_after_consume_count(), 1);
+        assert!(
+            !s.restore(seq),
+            "a retired receive's acknowledgement is never re-armed"
+        );
+        assert!(!s.is_claimable(e));
+        assert_eq!(s.live_pair_count(), 0);
+        assert_eq!(s.live_pair_count_scan(), 0);
+        // The next receive of the same waiter publishes normally.
+        let next = s.commit(s.reserve(e, w).unwrap(), fields(e, w)).unwrap();
+        assert_ne!(next, seq);
+        assert_eq!(s.endpoint_live_refusal_count(), 0);
+        assert!(
+            !s.restore(seq),
+            "and the old publication still cannot be re-armed"
+        );
+        assert_eq!(s.commit_seq(e), next);
+    }
+
+    /// IPC-LEASE1 (D) — the opposite order: a restore that lands while the receive is still
+    /// live re-arms it, and the later waiter retirement then ends the re-armed lease exactly once.
+    #[test]
+    fn lease1_restore_before_release_rearms_then_retires_exactly_once() {
+        let s = store();
+        let (e, w) = (ep(4, 1), waiter(11, 2));
+        let seq = s.commit(s.reserve(e, w).unwrap(), fields(e, w)).unwrap();
+        assert!(s.consume(e, Some(w)).ok().is_some());
+        assert!(s.restore(seq));
+        assert_eq!(s.live_pair_count(), 1);
+        assert_eq!(s.release(e, w), AckRelease::Released(seq));
+        assert_eq!(s.live_pair_count(), 0);
+        assert_eq!(s.live_pair_count_scan(), 0);
+        assert!(!s.restore(seq));
+        assert_eq!(s.release(e, w), AckRelease::AlreadyReleased);
+    }
+
     #[test]
     fn reset_clears_state_and_invalidates_tokens() {
         let s = store();
