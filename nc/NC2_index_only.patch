@@ -1,0 +1,15 @@
+--- ../rbev/ipc_state.repaired	2026-12-16 14:06:48.013791611 +0000
++++ src/kernel/boot/ipc_state.rs	2026-12-16 14:06:48.030596923 +0000
+@@ -1748,6 +1748,12 @@
+     server_cap: CapId,
+ ) -> UndeliveredRecordReclaim {
+     use UndeliveredRecordReclaim as R;
++    // NC2 (IPC-ROLLBACK1): reclaim by index alone.
++    let _ = (generation, caller, replier, server_cap);
++    if ipc.reply_caps.get(index).is_some_and(|r| r.is_some()) {
++        ipc.reply_caps[index] = None;
++        return R::Reclaimed;
++    }
+     if ipc.reply_cap_generations.get(index).copied() != Some(generation) {
+         return R::Gone;
+     }

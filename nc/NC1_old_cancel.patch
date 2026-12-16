@@ -1,0 +1,16 @@
+--- ../rbev/txn.repaired	2026-12-16 14:06:14.980178604 +0000
++++ src/kernel/ipccall_direct_txn.rs	2026-12-16 14:06:14.991936122 +0000
+@@ -439,9 +439,10 @@
+             );
+         self.sr_revoke_split(server_cnode, server_cap, reply_object);
+         let outcome = link_settled.then(|| {
+-            self.reclaim_undelivered_direct_reply_record_split(
+-                idx, rgen, caller, ack.server, server_cap,
+-            )
++            // NC (IPC-ROLLBACK1): the OLD cleanup, the generic Reserved-only cancel.
++            let _ = (caller, server_cap);
++            let _ = self.cancel_direct_reply_record_split(idx, rgen);
++            crate::kernel::boot::UndeliveredRecordReclaim::Reclaimed
+         });
+         if outcome != Some(crate::kernel::boot::UndeliveredRecordReclaim::Reclaimed) {
+             crate::yarm_log!(
