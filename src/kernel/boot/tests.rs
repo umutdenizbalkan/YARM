@@ -72323,7 +72323,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "a stale endpoint generation cannot be claimed"
@@ -72357,7 +72358,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "generation is part of the claim authority — a recreated endpoint is not our endpoint"
@@ -72387,7 +72389,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "a different waiter TID cannot be claimed"
@@ -72440,7 +72443,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), orig_asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "a same-numeric-TID / different-ASID replacement cannot be claimed by the original identity"
@@ -72467,7 +72471,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "a missing waiter cannot be claimed"
@@ -72488,7 +72493,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(7), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "wrong receiver → claim fails"
@@ -72507,7 +72513,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     endpoint_gen(&d) + 5,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "stale generation → no claim"
@@ -72532,6 +72539,7 @@ mod stage198e3b2b_drain_switch {
                 egen,
                 crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .expect("claim");
         assert_eq!(waiter(&d), None, "the claimed waiter is removed");
@@ -72541,7 +72549,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "the waiter cannot be claimed twice"
@@ -72562,6 +72571,7 @@ mod stage198e3b2b_drain_switch {
                 egen,
                 crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .expect("claim");
         d.shared.with(|k| {
@@ -72611,6 +72621,7 @@ mod stage198e3b2b_drain_switch {
                 egen,
                 crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .expect("claim");
         assert_eq!(waiter(&d), None, "claimed");
@@ -72652,6 +72663,7 @@ mod stage198e3b2b_drain_switch {
                 egen,
                 crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .expect("claim");
         // Case A: slot free → restore re-installs the claimed waiter (no live task stranded).
@@ -72757,7 +72769,8 @@ mod stage198e3b2b_drain_switch {
                     d.eidx,
                     egen,
                     crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(2), d.asid),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "the emptied waiter slot cannot be re-claimed"
@@ -73282,7 +73295,8 @@ mod stage198e3b2b2_waiter_identity {
                     eidx,
                     egen,
                     ident(2, 99),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "same numeric TID with a different ASID cannot be claimed"
@@ -73299,7 +73313,8 @@ mod stage198e3b2b2_waiter_identity {
                     eidx,
                     egen + 1,
                     ident(2, 7),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "a stale endpoint generation cannot be claimed"
@@ -73311,6 +73326,7 @@ mod stage198e3b2b2_waiter_identity {
                 egen,
                 ident(2, 7),
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .expect("exact identity claims");
         assert_eq!(claim.receiver, ident(2, 7));
@@ -73375,7 +73391,8 @@ mod stage198e3b2b2_waiter_identity {
                     eidx,
                     egen,
                     ident(2, 7),
-                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery
+                    crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                    None
                 )
                 .is_none(),
             "the stale original identity cannot claim the replacement waiter"
@@ -87302,6 +87319,7 @@ mod stage199a2d1_races {
             old_egen,
             ack.caller,
             crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+            None,
         );
         assert!(claim.is_none(), "stale-generation waiter claim rejected");
 
@@ -87331,6 +87349,7 @@ mod stage199a2d1_races {
                 },
                 crate::kernel::boot::waiter_ownership::WaiterOwner::DirectReply,
             ),
+            held_lease: None,
         };
         assert!(
             !fx.k.sr_restore_endpoint_waiter_split(&stale_claim),
@@ -87377,6 +87396,7 @@ mod stage199a2d1_races {
                 egen,
                 fx.server,
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .expect("server waiter claimed");
         assert_eq!(claim.receiver, fx.server);
@@ -87473,6 +87493,7 @@ mod stage199a2d1_races {
                             egen,
                             server,
                             crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                            None,
                         ) {
                             Some(_claim) => {
                                 cl.fetch_add(1, O::Relaxed);
@@ -96463,6 +96484,7 @@ mod stage200c_reply_timeout_transaction {
                 identity.reply_endpoint_generation,
                 caller(fx),
                 crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                None,
             )
             .is_some()
         {
@@ -97110,7 +97132,8 @@ mod stage200c_reply_timeout_transaction {
                                 if k.sr_claim_endpoint_waiter_split(
                                     identity.reply_endpoint_index,
                                     identity.reply_endpoint_generation,
-                                    caller_id, crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,)
+                                    caller_id, crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+                                    None,)
                                 .is_some()
                                 {
                                     if let ReceiverCommit::Committed(aff, _) =
@@ -111805,7 +111828,7 @@ mod stage199d_ack_lease_lifecycle {
         // Exactly one release helper, called from exactly the three removal primitives.
         assert_eq!(
             ipc_state
-                .matches("fn release_direct_ack_lease(&self, idx: usize")
+                .matches("fn release_direct_ack_lease(\n        &self,\n        idx: usize,")
                 .count(),
             1,
             "one centralized lease-release helper"
@@ -111829,6 +111852,7 @@ mod stage199d_ack_lease_lifecycle {
         for primitive in [
             "pub(crate) fn take_endpoint_waiter(&mut self, idx: usize)",
             "pub(crate) fn take_endpoint_waiter_record(",
+            "pub(crate) fn take_endpoint_waiter_holding(",
             "pub(crate) fn clear_endpoint_waiter_if_identity(",
             "pub(crate) fn clear_endpoint_waiters_for_identity(",
             "pub(crate) fn remove_endpoint_waiter_exact(",
@@ -111854,7 +111878,7 @@ mod stage199d_ack_lease_lifecycle {
             .expect("body bounded");
         for needed in [
             "self.endpoint_waiters[idx] = None;",
-            "self.release_direct_ack_lease(idx, record.receiver);",
+            "self.release_direct_ack_lease(idx, record.receiver, held);",
             "self.note_waiter_removed();",
         ] {
             assert!(
@@ -111864,7 +111888,7 @@ mod stage199d_ack_lease_lifecycle {
         }
         // The helper asks BOTH stores, at the live endpoint generation.
         let helper = ipc_state
-            .split("fn release_direct_ack_lease(&self, idx: usize")
+            .split("fn release_direct_ack_lease(\n        &self,\n        idx: usize,")
             .nth(1)
             .expect("helper present")
             .split("\n    }\n")
@@ -156673,7 +156697,13 @@ mod stage199d_wa3c2_ownership_wiring {
         });
         let shared = crate::runtime::SharedKernel::new(state);
         let claim = shared
-            .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::DirectRequest)
+            .sr_claim_endpoint_waiter_split(
+                eidx,
+                egen,
+                ident(1, 7),
+                WaiterOwner::DirectRequest,
+                None,
+            )
             .expect("the armed incarnation is claimable");
         shared.with(|state| {
             assert!(
@@ -156692,7 +156722,13 @@ mod stage199d_wa3c2_ownership_wiring {
         // THE EXCLUSIVITY: a second claim of the same incarnation is refused.
         assert!(
             shared
-                .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::DirectReply)
+                .sr_claim_endpoint_waiter_split(
+                    eidx,
+                    egen,
+                    ident(1, 7),
+                    WaiterOwner::DirectReply,
+                    None
+                )
                 .is_none(),
             "an incarnation another owner is driving is never claimed twice"
         );
@@ -156715,14 +156751,21 @@ mod stage199d_wa3c2_ownership_wiring {
                     eidx,
                     egen.wrapping_add(5),
                     ident(1, 7),
-                    WaiterOwner::DirectRequest
+                    WaiterOwner::DirectRequest,
+                    None
                 )
                 .is_none(),
             "a recycled endpoint generation is not this incarnation"
         );
         assert!(
             shared
-                .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 8), WaiterOwner::DirectRequest)
+                .sr_claim_endpoint_waiter_split(
+                    eidx,
+                    egen,
+                    ident(1, 8),
+                    WaiterOwner::DirectRequest,
+                    None
+                )
                 .is_none(),
             "a replacement task reusing the numeric TID is not this incarnation"
         );
@@ -156747,7 +156790,13 @@ mod stage199d_wa3c2_ownership_wiring {
         });
         let shared = crate::runtime::SharedKernel::new(state);
         let claim = shared
-            .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::DirectRequest)
+            .sr_claim_endpoint_waiter_split(
+                eidx,
+                egen,
+                ident(1, 7),
+                WaiterOwner::DirectRequest,
+                None,
+            )
             .expect("claim");
         let linked_before = crate::kernel::direct_ack_census::waiters_current();
         shared.with(|state| {
@@ -156810,7 +156859,13 @@ mod stage199d_wa3c2_ownership_wiring {
         });
         let shared = crate::runtime::SharedKernel::new(state);
         let claim = shared
-            .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::DirectRequest)
+            .sr_claim_endpoint_waiter_split(
+                eidx,
+                egen,
+                ident(1, 7),
+                WaiterOwner::DirectRequest,
+                None,
+            )
             .expect("claim");
         assert!(shared.sr_consume_endpoint_waiter_claim_split(&claim));
         shared.with(|state| {
@@ -156828,7 +156883,7 @@ mod stage199d_wa3c2_ownership_wiring {
         });
         let shared = crate::runtime::SharedKernel::new(state);
         let claim = shared
-            .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::DirectReply)
+            .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::DirectReply, None)
             .expect("claim");
         assert!(shared.sr_cancel_endpoint_waiter_claim_split(&claim));
         shared.with(|state| {
@@ -156851,7 +156906,13 @@ mod stage199d_wa3c2_ownership_wiring {
         });
         let shared = crate::runtime::SharedKernel::new(state);
         let claim = shared
-            .sr_claim_endpoint_waiter_split(eidx, egen, ident(1, 7), WaiterOwner::LegacyDelivery)
+            .sr_claim_endpoint_waiter_split(
+                eidx,
+                egen,
+                ident(1, 7),
+                WaiterOwner::LegacyDelivery,
+                None,
+            )
             .expect("claim");
         assert!(shared.sr_consume_endpoint_waiter_claim_split(&claim));
         assert!(
@@ -156937,7 +156998,7 @@ mod stage199d_wa3c2_ownership_wiring {
         assert_eq!(occupied(&state), 2);
         let shared = crate::runtime::SharedKernel::new(state);
         let claim = shared
-            .sr_claim_endpoint_waiter_split(e0, g0, ident(1, 7), WaiterOwner::DirectRequest)
+            .sr_claim_endpoint_waiter_split(e0, g0, ident(1, 7), WaiterOwner::DirectRequest, None)
             .expect("claim e0");
         shared.with(|state| {
             // e1 is untouched by e0's claim, and still publishable.
@@ -206576,6 +206637,7 @@ mod ipc_displace1 {
                 egen,
                 live.receiver,
                 crate::kernel::boot::waiter_ownership::WaiterOwner::DirectRequest,
+                None,
             )
             .expect("claim");
         shared.with(|state| {

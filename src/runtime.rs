@@ -17465,12 +17465,21 @@ impl SharedKernel {
     /// A refused ownership claim refuses the whole waiter claim, with the waiter table
     /// **untouched** — an incarnation another owner is already driving can never be claimed
     /// twice, so there is no duplicate terminal winner.
+    ///
+    /// IPC-LEASE1 — `held_lease` names the receive's consumed acknowledgement when the claimant
+    /// is a direct transaction that holds it. The claim removes the waiter as part of taking it,
+    /// but the transaction still owns the receive: it delivers it, abandons it, or republishes
+    /// the same waiter for a retry. So the removal DEFERS the held acknowledgement's
+    /// retirement, the claim carries it, and the settlement decides — CONSUME and CANCEL retire
+    /// it, RESTORE leaves it restorable for the same, still-live receive. Every other claimant
+    /// passes `None`, and its removal retires a consumed acknowledgement at once.
     pub(crate) fn sr_claim_endpoint_waiter_split(
         &self,
         eidx: usize,
         egen: u64,
         receiver: crate::kernel::boot::ReceiverWaiterIdentity,
         owner: crate::kernel::boot::waiter_ownership::WaiterOwner,
+        held_lease: Option<crate::kernel::boot::HeldDirectAckLease>,
     ) -> Option<WaiterClaim> {
         let claim = self.with_ipc_split_mut(|ipc| {
             // Stage 198E3B2B2: the slot must hold the COMPLETE identity (tid + ASID) — numeric TID
@@ -17498,13 +17507,17 @@ impl SharedKernel {
                         return None;
                     }
                 };
-                ipc.take_endpoint_waiter(eidx);
+                match held_lease {
+                    Some(held) => ipc.take_endpoint_waiter_holding(eidx, held),
+                    None => ipc.take_endpoint_waiter(eidx),
+                };
                 Some(WaiterClaim {
                     eidx,
                     generation: egen,
                     receiver,
                     wait_generation: record.wait_generation,
                     token,
+                    held_lease,
                 })
             } else {
                 None
@@ -17527,6 +17540,11 @@ impl SharedKernel {
     /// whether the slot is now free of this incarnation.
     pub(crate) fn sr_consume_endpoint_waiter_claim_split(&self, claim: &WaiterClaim) -> bool {
         self.with_ipc_split_mut(|ipc| {
+            // IPC-LEASE1: the claimed receive is delivered — its held acknowledgement is retired
+            // now, under the same rank-3 section, so no rollback can re-arm it.
+            if let Some(held) = claim.held_lease {
+                let _ = ipc.retire_held_direct_ack_lease(held);
+            }
             if let Err(err) = ipc.waiter_ownership_consume(claim.token) {
                 crate::yarm_log!(
                     "WA3C2_WAITER_CONSUME_FAILED endpoint={} tid={} error={:?}",
@@ -17548,6 +17566,11 @@ impl SharedKernel {
     /// the endpoint index stays wedged against every future receiver.
     pub(crate) fn sr_cancel_endpoint_waiter_claim_split(&self, claim: &WaiterClaim) -> bool {
         self.with_ipc_split_mut(|ipc| {
+            // IPC-LEASE1: the claimed receive is abandoned (not republished) — its held
+            // acknowledgement is retired with it.
+            if let Some(held) = claim.held_lease {
+                let _ = ipc.retire_held_direct_ack_lease(held);
+            }
             if let Err(err) = ipc.waiter_ownership_cancel(claim.token) {
                 crate::yarm_log!(
                     "WA3C2_WAITER_CANCEL_FAILED endpoint={} tid={} error={:?}",
@@ -19678,6 +19701,7 @@ impl SharedKernel {
             egen,
             receiver,
             crate::kernel::boot::waiter_ownership::WaiterOwner::LegacyDelivery,
+            None,
         )?;
         // Stage 199D: capture the wait reason before the commit clears it, so a refused
         // placement can restore the exact blocked state.
@@ -21239,6 +21263,10 @@ pub(crate) struct WaiterClaim {
     /// rollback that reinstates the waiter, CANCEL when the receiver vanished — or the endpoint
     /// index stays wedged, which is fail-closed but is a liveness bug.
     pub(crate) token: crate::kernel::boot::waiter_ownership::WaiterClaimToken,
+    /// IPC-LEASE1: the consumed acknowledgement the claiming transaction holds for this receive,
+    /// if any. Its retirement was deferred by the claim's removal and is completed by CONSUME or
+    /// CANCEL; RESTORE leaves it restorable. `None` for every non-direct claim.
+    pub(crate) held_lease: Option<crate::kernel::boot::HeldDirectAckLease>,
 }
 
 impl WaiterClaim {

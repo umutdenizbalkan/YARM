@@ -7623,6 +7623,29 @@ pub(crate) fn emit_ipcreply_direct_live_markers() {}
 /// Endpoint confinement and the NR6/NR7 proof gate are unchanged and still decide WHICH
 /// endpoints may use the off-lock path at all; this store no longer constrains how many
 /// pairs may be outstanding while they do.
+/// IPC-LEASE1 — which acknowledgement store a [`HeldDirectAckLease`] names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DirectAckStoreKind {
+    /// The blocked-SERVER store ([`ipccall_direct_ack`], NR 6).
+    Request,
+    /// The blocked-CALLER store ([`ipcreply_direct_ack`], NR 7).
+    Reply,
+}
+
+/// IPC-LEASE1 — the consumed acknowledgement a direct transaction holds while it claims the exact
+/// waiter it is delivering to.
+///
+/// Carried by the transaction's waiter claim so the claim's own waiter removal DEFERS the
+/// acknowledgement's retirement instead of ending it: the transaction still owns the receive and
+/// may put the waiter back for a retry, in which case the same publication must stay restorable.
+/// The claim's consume or cancel settlement retires it (`retire_consumed`); its restore does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct HeldDirectAckLease {
+    pub(crate) store: DirectAckStoreKind,
+    /// The publication sequence the transaction consumed.
+    pub(crate) seq: u64,
+}
+
 pub mod ipccall_direct_ack {
     use crate::kernel::boot::ReceiverWaiterIdentity;
     use crate::kernel::direct_ack_store::{
@@ -7798,8 +7821,30 @@ pub mod ipccall_direct_ack {
         )
     }
 
+    /// IPC-LEASE1 — the release performed by the waiter removal of the transaction that holds
+    /// publication `held_seq`: its own consumed acknowledgement is not retired here (see
+    /// `DirectAckStore::release_holding`). Called only from the same central removal helper.
+    pub fn release_holding(
+        endpoint_index: usize,
+        endpoint_generation: u64,
+        server: ReceiverWaiterIdentity,
+        held_seq: u64,
+    ) -> crate::kernel::direct_ack_store::AckRelease {
+        STORE.release_holding(
+            AckEndpoint::new(endpoint_index, endpoint_generation),
+            AckWaiter::new(server.tid.0, server.asid.0),
+            held_seq,
+        )
+    }
+
+    /// IPC-LEASE1 — the deferred retirement of a held publication, at its claim's settlement.
+    pub fn retire_consumed(seq: u64) -> bool {
+        STORE.retire_consumed(seq)
+    }
+
     /// Re-arm (restore) a consumed ack for a retryable rollback of the SAME publication
     /// (matching seq). A superseded publication cannot be restored — it stays consumed.
+    /// IPC-LEASE1: neither can a retired one — its receive's waiter is gone.
     pub fn restore(seq: u64) -> bool {
         STORE.restore(seq)
     }
@@ -8299,6 +8344,25 @@ pub mod ipcreply_direct_ack {
             AckEndpoint::new(endpoint_index, endpoint_generation),
             AckWaiter::new(caller.tid.0, caller.asid.0),
         )
+    }
+
+    /// IPC-LEASE1 — see the NR 6 twin.
+    pub fn release_holding(
+        endpoint_index: usize,
+        endpoint_generation: u64,
+        caller: ReceiverWaiterIdentity,
+        held_seq: u64,
+    ) -> crate::kernel::direct_ack_store::AckRelease {
+        STORE.release_holding(
+            AckEndpoint::new(endpoint_index, endpoint_generation),
+            AckWaiter::new(caller.tid.0, caller.asid.0),
+            held_seq,
+        )
+    }
+
+    /// IPC-LEASE1 — see the NR 6 twin.
+    pub fn retire_consumed(seq: u64) -> bool {
+        STORE.retire_consumed(seq)
     }
 
     /// Re-arm a consumed ack for a retryable rollback of the SAME publication.

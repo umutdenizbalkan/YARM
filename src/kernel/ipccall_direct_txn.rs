@@ -639,11 +639,18 @@ impl SharedKernel {
         // section — that is what stops a second receiver publishing into this endpoint while
         // steps (10)–(13) are still going to wake this exact server incarnation. It is the
         // exclusivity the x86_64 direct production default rests on.
+        // IPC-LEASE1: the claim carries the acknowledgement this transaction consumed, so its
+        // own waiter removal defers the retirement to the claim's settlement (see
+        // `sr_claim_endpoint_waiter_split`).
         let claim = match self.sr_claim_endpoint_waiter_split(
             ack.endpoint_index,
             ack.endpoint_generation,
             ack.server,
             crate::kernel::boot::waiter_ownership::WaiterOwner::DirectRequest,
+            Some(crate::kernel::boot::HeldDirectAckLease {
+                store: crate::kernel::boot::DirectAckStoreKind::Request,
+                seq: lease_commit_seq,
+            }),
         ) {
             Some(c) => c,
             None => {
@@ -1100,11 +1107,16 @@ impl SharedKernel {
         // same reason the request path holds its own — steps (6)–(8) are still going to wake
         // this exact caller incarnation, so no second receiver may publish into its reply
         // endpoint in the meantime.
+        // IPC-LEASE1: see the NR 6 twin.
         let claim = match self.sr_claim_endpoint_waiter_split(
             ack.endpoint_index,
             ack.endpoint_generation,
             ack.caller,
             crate::kernel::boot::waiter_ownership::WaiterOwner::DirectReply,
+            Some(crate::kernel::boot::HeldDirectAckLease {
+                store: crate::kernel::boot::DirectAckStoreKind::Reply,
+                seq: lease_commit_seq,
+            }),
         ) {
             Some(c) => c,
             None => {

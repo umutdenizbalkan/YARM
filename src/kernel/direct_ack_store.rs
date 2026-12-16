@@ -21,11 +21,16 @@
 //! Each slot runs a linear lifecycle:
 //!
 //! ```text
-//!   Vacant ──reserve──▶ Reserved ──commit──▶ Committed ──consume──▶ Consumed
-//!      ▲                   │                     │                     │
-//!      └──────cancel───────┘                     └───restore◀──────────┘
-//!      └──────────────────── reset / release ────────────────────┘
+//!   Vacant ──reserve──▶ Reserved ──commit──▶ Committed ──consume──▶ Consumed ──release──▶ Retired
+//!      ▲                   │                     │  ▲                  │
+//!      └──────cancel───────┘                     │  └────restore───────┘
+//!                                                └──release──▶ Released
 //! ```
+//!
+//! `Consumed`, `Released` and `Retired` are SPENT: the next reservation for the endpoint index
+//! takes the slot from any of them. IPC-LEASE1: `Retired` is the consumed acknowledgement whose
+//! receive has since been retired (its waiter removed). It is terminal for restoration — the
+//! receive the acknowledgement described no longer exists, so no rollback may re-arm it.
 //!
 //! * **reserve** takes exclusive ownership of a free slot for one
 //!   `(endpoint_index, endpoint_generation)` pair and one waiter incarnation
@@ -115,6 +120,21 @@ const SLOT_CONSUMED: u8 = 3;
 /// pair whose lease has already ended instead of silently delivering into a departed
 /// waiter's buffers.
 const SLOT_RELEASED: u8 = 4;
+/// IPC-LEASE1 — terminal, spent, CONSUMED, and its receive retired.
+///
+/// The direct edge consumed the acknowledgement (a transaction took it) and the waiter it was
+/// published for has since been removed. Before IPC-LEASE1 a release on a `Consumed` slot changed
+/// nothing, so a transaction that lost its receive to a competing delivery could still re-arm the
+/// acknowledgement with `restore(seq)` AFTER the competing delivery retired the waiter — the
+/// acknowledgement then outlived its receive, refused the next receive's publication, and handed
+/// the next direct request the old receive's destinations (IPC-SF01). The release now moves
+/// `Consumed → Retired` in one compare-exchange of the whole word, and `restore` accepts only
+/// `Consumed`, so the two orders resolve exactly: restore first re-arms a still-live receive and
+/// the release then retires it as `Released`; release first makes the restore refuse.
+///
+/// Counted exactly as a release on `Consumed` always was (`releases_after_consume`), so every
+/// counter keeps its meaning; only the restorability changes.
+const SLOT_RETIRED: u8 = 5;
 
 /// BL3c — a slot's lifecycle state and its reservation generation live in ONE word.
 ///
@@ -636,8 +656,8 @@ impl DirectAckStore {
     ///
     /// With one slot per endpoint index the whole decision is a single compare-exchange on
     /// that slot's state word — no lock, and no allocation policy to get wrong. The slot may
-    /// be taken from `Vacant` (never used) or from either SPENT terminal state,
-    /// `Consumed`/`Released` (this endpoint's previous lease, already resolved). It may not be
+    /// be taken from `Vacant` (never used) or from any SPENT terminal state,
+    /// `Consumed`/`Released`/`Retired` (this endpoint's previous lease, already resolved). It may not be
     /// taken from `Reserved` or `Committed`: that is a LIVE pair, and preserving it untouched
     /// is the fail-closed overwrite fuse.
     pub(crate) fn reserve(
@@ -834,7 +854,9 @@ impl DirectAckStore {
             //
             // What stays a fuse is unchanged: an ENTITLED consumer (`expect_waiter` is `Some`)
             // finding its lease spent, and a duplicate resolution of a committed pair below.
-            if expect_waiter.is_none() && (state == SLOT_CONSUMED || state == SLOT_RELEASED) {
+            if expect_waiter.is_none()
+                && (state == SLOT_CONSUMED || state == SLOT_RELEASED || state == SLOT_RETIRED)
+            {
                 self.spent_probes.fetch_add(1, Ordering::Relaxed);
                 return AckConsume::Spent;
             }
@@ -860,7 +882,9 @@ impl DirectAckStore {
                         .fetch_add(1, Ordering::Relaxed);
                     return AckConsume::NotCommitted;
                 }
-                SLOT_CONSUMED => {
+                // IPC-LEASE1: a `Retired` slot was consumed exactly like a `Consumed` one; a
+                // second entitled consumer of it is the same duplicate.
+                SLOT_CONSUMED | SLOT_RETIRED => {
                     self.duplicate_consume_rejections
                         .fetch_add(1, Ordering::Relaxed);
                     return AckConsume::AlreadyConsumed;
@@ -919,6 +943,65 @@ impl DirectAckStore {
     /// exactly as observed, so the retirement is exactly-once and of exactly the incarnation the
     /// release decided on, and every operation on the store stays lock-free.
     pub(crate) fn release(&self, endpoint: AckEndpoint, waiter: AckWaiter) -> AckRelease {
+        self.release_inner(endpoint, waiter, None)
+    }
+
+    /// IPC-LEASE1 — the waiter removal performed BY the transaction that holds this endpoint's
+    /// consumed acknowledgement (`held_seq`), as part of claiming the exact waiter it is
+    /// delivering to.
+    ///
+    /// That removal does not end the receive: the transaction owns the receive and will either
+    /// deliver it, give it up, or put the waiter back for a retry. So when the slot is exactly
+    /// the transaction's own `Consumed` publication, the retirement is DEFERRED to the claim's
+    /// settlement ([`Self::retire_consumed`] on consume/cancel; nothing on restore, which
+    /// re-publishes the same receive and leaves the acknowledgement restorable by its owner).
+    /// The removal is still counted exactly as before (`releases_after_consume`), so no counter
+    /// changes meaning. Any other slot state is an ordinary [`Self::release`].
+    pub(crate) fn release_holding(
+        &self,
+        endpoint: AckEndpoint,
+        waiter: AckWaiter,
+        held_seq: u64,
+    ) -> AckRelease {
+        self.release_inner(endpoint, waiter, Some(held_seq))
+    }
+
+    /// IPC-LEASE1 — the deferred retirement: `Consumed → Retired` for exactly publication `seq`.
+    ///
+    /// Called when a waiter claim that deferred its retirement ([`Self::release_holding`]) settles
+    /// as delivered or abandoned. Uncounted: the removal it completes was already counted. A slot
+    /// that has moved on — re-reserved for the endpoint's next receive, or re-armed — is left
+    /// exactly as found. Returns whether this call retired the publication.
+    pub(crate) fn retire_consumed(&self, seq: u64) -> bool {
+        if seq == 0 {
+            return false;
+        }
+        for slot in self.slots.iter() {
+            let observed = slot.word();
+            if word_state(observed) == SLOT_CONSUMED
+                && slot.seq.load(Ordering::Relaxed) == seq
+                && slot
+                    .word
+                    .compare_exchange(
+                        observed,
+                        pack(word_generation(observed), SLOT_RETIRED),
+                        Ordering::AcqRel,
+                        Ordering::Acquire,
+                    )
+                    .is_ok()
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn release_inner(
+        &self,
+        endpoint: AckEndpoint,
+        waiter: AckWaiter,
+        held_seq: Option<u64>,
+    ) -> AckRelease {
         let Some(slot) = self.slot_for(endpoint.index) else {
             return AckRelease::Absent;
         };
@@ -945,6 +1028,34 @@ impl DirectAckStore {
                 SLOT_CONSUMED => {
                     // The direct edge won. Expected — every successful direct delivery consumes
                     // the acknowledgement and then removes the waiter it delivered to.
+                    //
+                    // IPC-LEASE1: the removal now RETIRES the consumed acknowledgement for this
+                    // exact waiter (`Consumed → Retired`, one compare-exchange of the observed
+                    // word), so a later `restore` of the same publication refuses: the receive it
+                    // described is gone. The holder's own claim defers it (see
+                    // `release_holding`). The count is unchanged in every branch — it is what a
+                    // release on a consumed slot has always counted.
+                    if slot.waiter() == waiter
+                        && held_seq != Some(slot.seq.load(Ordering::Relaxed))
+                        && slot
+                            .word
+                            .compare_exchange(
+                                observed,
+                                pack(word_generation(observed), SLOT_RETIRED),
+                                Ordering::AcqRel,
+                                Ordering::Acquire,
+                            )
+                            .is_err()
+                    {
+                        // The word moved under us: re-decide against what the slot holds now.
+                        continue;
+                    }
+                    self.releases_after_consume.fetch_add(1, Ordering::Relaxed);
+                    return AckRelease::AlreadyConsumed;
+                }
+                SLOT_RETIRED => {
+                    // Already consumed and retired: counted as a release on a consumed slot
+                    // always was, and nothing is left to retire.
                     self.releases_after_consume.fetch_add(1, Ordering::Relaxed);
                     return AckRelease::AlreadyConsumed;
                 }
@@ -1003,6 +1114,9 @@ impl DirectAckStore {
     /// Matching is by publication sequence, so a superseded publication (the slot was
     /// released and re-used, or a newer commit assigned a fresh sequence) can never be
     /// restored — the stale acknowledgement stays consumed and is discarded.
+    ///
+    /// IPC-LEASE1: only `Consumed` is restorable. A `Retired` publication — its receive's waiter
+    /// was removed after the consumption — is refused, whatever the sequence: the receive is gone.
     pub(crate) fn restore(&self, seq: u64) -> bool {
         if seq == 0 {
             return false;
@@ -1043,7 +1157,7 @@ impl DirectAckStore {
             return None;
         }
         match slot.state() {
-            SLOT_COMMITTED | SLOT_CONSUMED => Some(slot.fields(endpoint.index)),
+            SLOT_COMMITTED | SLOT_CONSUMED | SLOT_RETIRED => Some(slot.fields(endpoint.index)),
             _ => None,
         }
     }
@@ -1067,7 +1181,7 @@ impl DirectAckStore {
             return 0;
         }
         match slot.state() {
-            SLOT_COMMITTED | SLOT_CONSUMED => slot.seq.load(Ordering::Relaxed),
+            SLOT_COMMITTED | SLOT_CONSUMED | SLOT_RETIRED => slot.seq.load(Ordering::Relaxed),
             _ => 0,
         }
     }
@@ -1221,7 +1335,8 @@ impl DirectAckStore {
         self.slots.iter().all(|slot| {
             // BL3c: a `Released` slot keeps the departed waiter's identity inertly (see
             // `release`), so it no longer retains that waiter in any sense that matters.
-            matches!(slot.state(), SLOT_VACANT | SLOT_RELEASED) || slot.waiter() != waiter
+            matches!(slot.state(), SLOT_VACANT | SLOT_RELEASED | SLOT_RETIRED)
+                || slot.waiter() != waiter
         })
     }
 

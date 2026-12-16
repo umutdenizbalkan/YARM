@@ -945,7 +945,7 @@ impl IpcSubsystem {
         // exactly as any other removal would. Without this a replaced waiter's lease would
         // outlive its waiter, which is the leak the central removal body exists to prevent.
         if let Some(old) = displaced {
-            self.release_direct_ack_lease(idx, old.receiver);
+            self.release_direct_ack_lease(idx, old.receiver, None);
         }
         self.endpoint_waiters[idx] = Some(record);
         // Stage 199D independent census: the waiter table's own publisher maintains the
@@ -998,14 +998,59 @@ impl IpcSubsystem {
     /// (a request endpoint) and blocked *callers* (a reply endpoint). Each release is exact in
     /// all four components — endpoint index, endpoint generation, waiter TID, waiter ASID — so
     /// the store that does not hold this pair mutates nothing and is not even counted.
-    fn release_direct_ack_lease(&self, idx: usize, waiter: ReceiverWaiterIdentity) {
+    ///
+    /// IPC-LEASE1 — `held` names the consumed acknowledgement of the direct transaction whose own
+    /// waiter claim is performing this removal. That store's release is the deferring
+    /// `release_holding`: the transaction still owns the receive, so its acknowledgement is
+    /// retired by the claim's settlement (see [`Self::retire_held_direct_ack_lease`]), never here.
+    /// Every other removal passes `None` and ends the lease exactly as before.
+    fn release_direct_ack_lease(
+        &self,
+        idx: usize,
+        waiter: ReceiverWaiterIdentity,
+        held: Option<crate::kernel::boot::HeldDirectAckLease>,
+    ) {
+        use crate::kernel::boot::DirectAckStoreKind;
         // The endpoint GENERATION is what makes the release safe against slot recycling: a
         // pair published for an earlier incarnation of this index must survive untouched.
         let Some(&generation) = self.endpoint_generations.get(idx) else {
             return;
         };
-        let _ = crate::kernel::boot::ipccall_direct_ack::release(idx, generation, waiter);
-        let _ = crate::kernel::boot::ipcreply_direct_ack::release(idx, generation, waiter);
+        let _ = match held {
+            Some(h) if h.store == DirectAckStoreKind::Request => {
+                crate::kernel::boot::ipccall_direct_ack::release_holding(
+                    idx, generation, waiter, h.seq,
+                )
+            }
+            _ => crate::kernel::boot::ipccall_direct_ack::release(idx, generation, waiter),
+        };
+        let _ = match held {
+            Some(h) if h.store == DirectAckStoreKind::Reply => {
+                crate::kernel::boot::ipcreply_direct_ack::release_holding(
+                    idx, generation, waiter, h.seq,
+                )
+            }
+            _ => crate::kernel::boot::ipcreply_direct_ack::release(idx, generation, waiter),
+        };
+    }
+
+    /// IPC-LEASE1 — the deferred half of a held lease: retire the transaction's consumed
+    /// acknowledgement once its waiter claim settles as delivered (consume) or abandoned (cancel).
+    /// A claim settled by restore never reaches here — the same receive is republished and its
+    /// acknowledgement stays restorable by its owner. Called only from those two settlements.
+    pub(crate) fn retire_held_direct_ack_lease(
+        &self,
+        held: crate::kernel::boot::HeldDirectAckLease,
+    ) -> bool {
+        use crate::kernel::boot::DirectAckStoreKind;
+        match held.store {
+            DirectAckStoreKind::Request => {
+                crate::kernel::boot::ipccall_direct_ack::retire_consumed(held.seq)
+            }
+            DirectAckStoreKind::Reply => {
+                crate::kernel::boot::ipcreply_direct_ack::retire_consumed(held.seq)
+            }
+        }
     }
 
     /// Report one endpoint receive-waiter removal to the independent census.
@@ -1027,10 +1072,14 @@ impl IpcSubsystem {
     ///
     /// `expected` is the exact record a caller already knows it is removing; `None` means
     /// "whatever is there". A mismatch removes nothing and reports `None`.
+    ///
+    /// `held` is `None` for every removal except a direct transaction's own waiter claim, which
+    /// names the acknowledgement it holds (IPC-LEASE1, see [`Self::release_direct_ack_lease`]).
     fn remove_endpoint_waiter_at(
         &mut self,
         idx: usize,
         expected: Option<EndpointWaiterRecord>,
+        held: Option<crate::kernel::boot::HeldDirectAckLease>,
     ) -> Option<EndpointWaiterRecord> {
         let record = self.endpoint_waiter_record(idx)?;
         if let Some(expected) = expected
@@ -1042,7 +1091,7 @@ impl IpcSubsystem {
         // The lease identity contract is `{endpoint index, endpoint generation, receiver}` and is
         // deliberately NOT re-keyed on `wait_generation`: WA3C1 changes the waiter record, not the
         // direct-ack contract.
-        self.release_direct_ack_lease(idx, record.receiver);
+        self.release_direct_ack_lease(idx, record.receiver, held);
         self.note_waiter_removed();
         // Stage 199D-WA3C2 — **the one place a departing incarnation is retired** in the
         // ownership table. Every removal family funnels here, so timeout, notification wake,
@@ -1066,12 +1115,13 @@ impl IpcSubsystem {
         idx: usize,
         record: EndpointWaiterRecord,
     ) -> bool {
-        self.remove_endpoint_waiter_at(idx, Some(record)).is_some()
+        self.remove_endpoint_waiter_at(idx, Some(record), None)
+            .is_some()
     }
 
     /// Unconditionally take (remove + return) the waiter at `idx`.
     pub(crate) fn take_endpoint_waiter(&mut self, idx: usize) -> Option<ReceiverWaiterIdentity> {
-        self.remove_endpoint_waiter_at(idx, None)
+        self.remove_endpoint_waiter_at(idx, None, None)
             .map(|r| r.receiver)
     }
 
@@ -1080,7 +1130,20 @@ impl IpcSubsystem {
         &mut self,
         idx: usize,
     ) -> Option<EndpointWaiterRecord> {
-        self.remove_endpoint_waiter_at(idx, None)
+        self.remove_endpoint_waiter_at(idx, None, None)
+    }
+
+    /// IPC-LEASE1 — take the waiter at `idx` on behalf of the direct transaction that holds
+    /// `held` (its consumed acknowledgement for this receive). Identical to
+    /// [`Self::take_endpoint_waiter`] except that the held acknowledgement's retirement is deferred
+    /// to the transaction's claim settlement.
+    pub(crate) fn take_endpoint_waiter_holding(
+        &mut self,
+        idx: usize,
+        held: crate::kernel::boot::HeldDirectAckLease,
+    ) -> Option<ReceiverWaiterIdentity> {
+        self.remove_endpoint_waiter_at(idx, None, Some(held))
+            .map(|r| r.receiver)
     }
 
     /// Clear the slot at `idx` iff it EXACTLY matches `identity` (full generation-bearing compare).
@@ -1100,7 +1163,8 @@ impl IpcSubsystem {
         if record.receiver != identity {
             return false;
         }
-        self.remove_endpoint_waiter_at(idx, Some(record)).is_some()
+        self.remove_endpoint_waiter_at(idx, Some(record), None)
+            .is_some()
     }
 
     /// Clear EVERY endpoint receive-waiter slot whose complete identity matches `identity`
@@ -1113,7 +1177,7 @@ impl IpcSubsystem {
                 continue;
             };
             if record.receiver == identity {
-                self.remove_endpoint_waiter_at(idx, Some(record));
+                self.remove_endpoint_waiter_at(idx, Some(record), None);
             }
         }
     }
