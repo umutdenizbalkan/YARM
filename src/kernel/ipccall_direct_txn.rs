@@ -26,6 +26,54 @@ use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
 use crate::kernel::ipccall_direct::{AckLease, BlockedServerAck, IpcCallDirectSnapshot};
 use crate::runtime::{ReceiverCommit, ReceiverEnqueue, SharedKernel};
 
+/// IPC-LEASE1 — where a direct delivery lands: the destination set of the receive the
+/// transaction OWNS, never an acknowledgement's copy of it on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct DirectDestination {
+    pub(crate) payload_ptr: usize,
+    pub(crate) meta_ptr: usize,
+}
+
+impl DirectDestination {
+    /// The claimed receive's destinations, iff the acknowledgement describes exactly that
+    /// receive's destination set and a delivery of `payload_len` bytes plus the recv-v2
+    /// metadata fits within its bounds. `None` is a decline before any mutation.
+    ///
+    /// `claimed` is `None` only in the `nc-f3-direct-unclaimed` negative control, which owns no
+    /// receive; it is bounded against the acknowledgement's own description.
+    pub(crate) fn for_claimed_receive(
+        claimed: Option<&crate::kernel::boot::ClaimedReceive>,
+        ack_payload_ptr: usize,
+        ack_payload_len: usize,
+        ack_meta_ptr: usize,
+        ack_meta_len: usize,
+        payload_len: usize,
+    ) -> Option<Self> {
+        let ack = (ack_payload_ptr, ack_payload_len, ack_meta_ptr, ack_meta_len);
+        let owned = claimed.map_or(ack, |c| {
+            (
+                c.state.payload_user_ptr,
+                c.state.payload_user_len,
+                c.state.meta_user_ptr,
+                c.state.meta_user_len,
+            )
+        });
+        let (payload_ptr, payload_bound, meta_ptr, meta_bound) = owned;
+        if owned != ack
+            || payload_ptr == 0
+            || meta_ptr == 0
+            || payload_len > payload_bound
+            || meta_bound < crate::kernel::syscall::IPC_RECV_META_V2_ENCODED_LEN
+        {
+            return None;
+        }
+        Some(Self {
+            payload_ptr,
+            meta_ptr,
+        })
+    }
+}
+
 /// Success payload of a committed direct request transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct IpcCallDirectSuccess {
@@ -233,12 +281,17 @@ impl SharedKernel {
     /// rolled-back acknowledgement lease may be RESTORED (retryable). Any drift
     /// (server exited / incarnation changed / endpoint generation changed / waiter now
     /// another identity or missing) makes it `false`, so the lease is discarded.
+    ///
+    /// IPC-LEASE1: "the exact original server" includes the exact RECEIVE. A server that is
+    /// blocked again in a LATER receive is not the receive this acknowledgement was published
+    /// for — that receive is gone — so its acknowledgement is discarded, never re-armed.
     fn direct_server_exact_still_blocked(&self, ack: &BlockedServerAck) -> bool {
         self.sr_prevalidate_blocked_receiver_split(ack.server.tid.0, ack.server.asid)
-            && self.endpoint_waiter_is_split_read(
+            && self.endpoint_waiter_receive_is_split_read(
                 ack.endpoint_index,
                 ack.endpoint_generation,
                 ack.server,
+                ack.receive_generation,
             )
             // Stage 199D: `Blocked` + an intact waiter is NOT sufficient. A task that is also
             // queued or current is in an inconsistent state, and re-arming an acknowledgement
@@ -469,11 +522,16 @@ impl SharedKernel {
         // queued lane), never a second delivery into the same buffers.
         #[cfg(not(feature = "nc-f3-direct-unclaimed"))]
         let claimed = {
+            // IPC-LEASE1: the claim names the acknowledgement's OWN receive. A server blocked again
+            // in a later receive is a different operation: the claim fails, nothing is written,
+            // and the request follows normal admission. Holding the claim is what keeps that
+            // receive this transaction's through every receiver-visible write below.
             let Some(claimed) = self.claim_endpoint_receive_split(
                 ack.endpoint_index,
                 Some(ack.endpoint_generation),
                 ack.server.tid.0,
                 Some(ack.server.asid),
+                Some(ack.receive_generation),
             ) else {
                 crate::yarm_log!(
                     "IPCCALL_DIRECT_RECEIVE_CLAIM_LOST server_tid={} endpoint={} result=admit",
@@ -532,6 +590,39 @@ impl SharedKernel {
         reply_endpoint: CapObject,
         claimed: Option<&crate::kernel::boot::ClaimedReceive>,
     ) -> Result<IpcCallDirectSuccess, IpcCallDirectError> {
+        // (4d) IPC-LEASE1 — the DESTINATIONS are the claimed receive's own. The receive state
+        // this route owns (F3) is the authority for where its delivery lands; the
+        // acknowledgement must describe exactly that receive, and the delivery must fit it.
+        // Checked here, before the first mutation, so a mismatch or an oversize delivery is a
+        // plain decline: the request follows normal admission, and the legacy delivery owns
+        // whatever an oversize message means to the receiver.
+        //
+        // HARD-STOP A (see (8)): what the server observes is the CANONICAL receiver-visible
+        // projection, so that is what is bounded.
+        let delivery = crate::kernel::syscall::ipc_recv_core::project_recv_delivery_parts(
+            crate::kernel::syscall::OPCODE_INLINE,
+            crate::kernel::ipc::Message::FLAG_REPLY_CAP,
+            snapshot.caller.tid.0,
+            snapshot.payload(),
+        );
+        let Some(dest) = DirectDestination::for_claimed_receive(
+            claimed,
+            ack.payload_user_ptr,
+            ack.payload_user_len,
+            ack.meta_user_ptr,
+            ack.meta_user_len,
+            delivery.app_payload.len(),
+        ) else {
+            crate::yarm_log!(
+                "IPCCALL_DIRECT_DESTINATION_REFUSED server_tid={} endpoint={} rgen={} result=admit",
+                ack.server.tid.0,
+                ack.endpoint_index,
+                ack.receive_generation
+            );
+            self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
+            return Err(IpcCallDirectError::WouldBlock);
+        };
+
         // (4b) Stage 200D-1: RESERVE reverse-link capacity BEFORE anything becomes
         // externally visible. The record slot below is `Reserved` (not invokable), but
         // failing the link registration only at step (11b) would mean the record had
@@ -598,17 +689,14 @@ impl SharedKernel {
         // off-lock delivery byte-identical to the legacy one: same opcode, same payload
         // bytes, same length, same meta words. Delivering the raw snapshot instead handed
         // the server opcode 0 and a payload shifted by two bytes.
-        let delivery = crate::kernel::syscall::ipc_recv_core::project_recv_delivery_parts(
-            crate::kernel::syscall::OPCODE_INLINE,
-            crate::kernel::ipc::Message::FLAG_REPLY_CAP,
-            snapshot.caller.tid.0,
-            snapshot.payload(),
-        );
+        //
+        // IPC-LEASE1: `delivery` was projected and bounded at (4d); `dest` is the claimed
+        // receive's own destination set.
         let server_asid_raw = ack.server.asid.0 as u64;
         if self
             .copy_slice_to_user_asid_split_write(
                 server_asid_raw,
-                ack.payload_user_ptr,
+                dest.payload_ptr,
                 delivery.app_payload,
             )
             .is_err()
@@ -624,7 +712,7 @@ impl SharedKernel {
         let meta =
             delivery.encode_blocked_waiter_meta(server_cap.0, delivery.reply_cap_recv_meta_flags());
         if self
-            .copy_slice_to_user_asid_split_write(server_asid_raw, ack.meta_user_ptr, &meta)
+            .copy_slice_to_user_asid_split_write(server_asid_raw, dest.meta_ptr, &meta)
             .is_err()
         {
             self.sr_revoke_split(server_cnode, server_cap, reply_object);
@@ -970,6 +1058,11 @@ impl SharedKernel {
     /// True iff the EXACT caller is still committed-blocked on its reply endpoint with
     /// the intact waiter identity + generation — the sole condition under which a
     /// caller-copy-fault rollback may restore usable reply authority + the ack.
+    ///
+    /// IPC-LEASE1: this is the predicate for the REPLY RECORD — the caller still waits for this
+    /// reply, in whichever receive it is blocked now — and it stays identity-keyed. The
+    /// acknowledgement lease belongs to ONE receive and is re-armed only under
+    /// [`Self::direct_caller_receive_still_blocked`].
     fn direct_caller_exact_still_blocked(&self, ack: &BlockedCallerAck) -> bool {
         self.sr_prevalidate_blocked_receiver_split(ack.caller.tid.0, ack.caller.asid)
             && self.endpoint_waiter_is_split_read(
@@ -984,6 +1077,18 @@ impl SharedKernel {
                 ack.caller.tid.0,
                 ack.caller_incarnation,
             ) == crate::runtime::HomeMembership::Absent
+    }
+
+    /// IPC-LEASE1 — the exact caller is still blocked in the exact RECEIVE this acknowledgement
+    /// was published for: the sole condition under which the acknowledgement may be re-armed.
+    fn direct_caller_receive_still_blocked(&self, ack: &BlockedCallerAck) -> bool {
+        self.direct_caller_exact_still_blocked(ack)
+            && self.endpoint_waiter_receive_is_split_read(
+                ack.endpoint_index,
+                ack.endpoint_generation,
+                ack.caller,
+                ack.receive_generation,
+            )
     }
 
     /// Run the composed off-lock NR7 direct reply transaction. `lease` must already be
@@ -1019,10 +1124,12 @@ impl SharedKernel {
             };
 
         // (2) require the exact caller reply-endpoint waiter (fast pre-check).
-        if !self.endpoint_waiter_is_split_read(
+        // IPC-LEASE1: blocked in the exact receive this acknowledgement was published for.
+        if !self.endpoint_waiter_receive_is_split_read(
             ack.endpoint_index,
             ack.endpoint_generation,
             ack.caller,
+            ack.receive_generation,
         ) {
             self.settle_reply_pre_reserve(ack, lease, lease_commit_seq);
             return Err(IpcReplyDirectError::WaiterLost);
@@ -1063,12 +1170,88 @@ impl SharedKernel {
             return Err(IpcReplyDirectError::ReservePreconditionFailed);
         }
 
+        // (3b) IPC-LEASE1 / F3 — CLAIM THE CALLER'S RECEIVE, the acknowledgement's own, before
+        // the first write into the caller. The record reservation above arbitrates WHICH reply
+        // answers the call; this claim makes the receive this route's for the whole delivery,
+        // exactly as NR 6 owns its server's. A caller blocked in a later receive, or a receive
+        // another delivery already owns, is not claimed: the reservation is settled and the
+        // reply declines with nothing written.
+        let Some(claimed) = self.claim_endpoint_receive_split(
+            ack.endpoint_index,
+            Some(ack.endpoint_generation),
+            ack.caller.tid.0,
+            Some(ack.caller.asid),
+            Some(ack.receive_generation),
+        ) else {
+            crate::yarm_log!(
+                "IPCREPLY_DIRECT_RECEIVE_CLAIM_LOST caller_tid={} endpoint={} rgen={} result=decline",
+                ack.caller.tid.0,
+                ack.endpoint_index,
+                ack.receive_generation
+            );
+            self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
+            return Err(IpcReplyDirectError::WaiterLost);
+        };
+        let result = self.ipc_reply_direct_txn_claimed(
+            snapshot,
+            ack,
+            lease,
+            lease_commit_seq,
+            idx,
+            rgen,
+            &claimed,
+        );
+        // F3 — an undelivered claim goes back, exactly and only while it is still that receive
+        // (see the NR 6 twin), and a message queued meanwhile is handed to it.
+        if result.is_err() {
+            let _ = self.restore_claimed_receive_split(&claimed);
+            if self.endpoint_has_queued_split_read(ack.endpoint_index) {
+                let _ = self
+                    .wake_waiter_for_endpoint_split(self.executing_cpu_split(), ack.endpoint_index);
+            }
+        }
+        result
+    }
+
+    /// The direct reply transaction from (4) on, for the caller receive this route has claimed
+    /// at the acknowledgement's receive generation.
+    #[allow(clippy::too_many_arguments)]
+    fn ipc_reply_direct_txn_claimed(
+        &self,
+        snapshot: &IpcReplyDirectSnapshot,
+        ack: &BlockedCallerAck,
+        lease: &mut AckLease,
+        lease_commit_seq: u64,
+        idx: usize,
+        rgen: u64,
+        claimed: &crate::kernel::boot::ClaimedReceive,
+    ) -> Result<IpcReplyDirectSuccess, IpcReplyDirectError> {
+        // (3c) IPC-LEASE1 — the destinations are the claimed receive's own, and the reply must
+        // fit them (see `DirectDestination`). A mismatch is a decline before any write.
+        let Some(dest) = DirectDestination::for_claimed_receive(
+            Some(claimed),
+            ack.payload_user_ptr,
+            ack.payload_user_len,
+            ack.meta_user_ptr,
+            ack.meta_user_len,
+            snapshot.payload().len(),
+        ) else {
+            crate::yarm_log!(
+                "IPCREPLY_DIRECT_DESTINATION_REFUSED caller_tid={} endpoint={} rgen={} result=decline",
+                ack.caller.tid.0,
+                ack.endpoint_index,
+                ack.receive_generation
+            );
+            self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
+            return Err(IpcReplyDirectError::WaiterLost);
+        };
+
         // (4) copy the owned reply payload + recv-v2 metadata to the caller OFF-LOCK.
         let caller_asid_raw = ack.caller.asid.0 as u64;
         if self
             .copy_slice_to_user_asid_split_write(
                 caller_asid_raw,
-                ack.payload_user_ptr,
+                dest.payload_ptr,
                 snapshot.payload(),
             )
             .is_err()
@@ -1086,7 +1269,7 @@ impl SharedKernel {
             snapshot.replier.tid.0,
         );
         if self
-            .copy_slice_to_user_asid_split_write(caller_asid_raw, ack.meta_user_ptr, &meta)
+            .copy_slice_to_user_asid_split_write(caller_asid_raw, dest.meta_ptr, &meta)
             .is_err()
         {
             self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
@@ -1266,14 +1449,21 @@ impl SharedKernel {
                     if caller_recv_cap.is_none() {
                         let _ = self.retire_taken_reply_deadline_split(caller_reply_deadline);
                     }
-                    let caller_restored = caller_recv_cap.is_some_and(|cap| {
+                    let caller_uncommitted = caller_recv_cap.is_some_and(|cap| {
                         self.sr_uncommit_blocked_receiver_split(
                             ack.caller.tid.0,
                             ack.caller.asid,
                             cap,
                             caller_reply_deadline,
                         )
-                    }) && self.sr_restore_endpoint_waiter_split(&claim);
+                    });
+                    // IPC-LEASE1 / F3 — the receive is `Blocked` again: return its claimed state
+                    // BEFORE its waiter is republished, exactly as the NR 6 rollback does.
+                    if caller_uncommitted {
+                        let _ = self.restore_claimed_receive_split(claimed);
+                    }
+                    let caller_restored =
+                        caller_uncommitted && self.sr_restore_endpoint_waiter_split(&claim);
                     // Stage 199D-WA3C2: a successful restore settled the claim itself. Every
                     // other shape leaves it live, so cancel + retire it.
                     if !caller_restored {
@@ -1357,7 +1547,8 @@ impl SharedKernel {
     /// Settle after a PRE-reservation failure (no record reserved): restore the ack
     /// only when the exact caller remains retryable, else discard.
     fn settle_reply_pre_reserve(&self, ack: &BlockedCallerAck, lease: &mut AckLease, seq: u64) {
-        if self.direct_caller_exact_still_blocked(ack) {
+        // IPC-LEASE1: the lease is re-armed only for its own, still-blocked receive.
+        if self.direct_caller_receive_still_blocked(ack) {
             let _ = lease.restore(seq);
         } else {
             lease.discard();
@@ -1376,11 +1567,19 @@ impl SharedKernel {
         lease: &mut AckLease,
         seq: u64,
     ) {
+        // IPC-LEASE1: two decisions, two predicates. The RECORD answers the call, and the call
+        // is still owed while the exact caller is blocked at all; the LEASE describes one
+        // receive and is re-armed only while the caller is still blocked in exactly it. A
+        // caller that moved on to a later receive keeps its reply authority and loses only
+        // the stale acknowledgement.
         if self.direct_caller_exact_still_blocked(ack) {
             let _ = self.release_reply_record_split(idx, rgen);
-            let _ = lease.restore(seq);
         } else {
             let _ = self.discard_reply_record_split(idx, rgen);
+        }
+        if self.direct_caller_receive_still_blocked(ack) {
+            let _ = lease.restore(seq);
+        } else {
             lease.discard();
         }
     }

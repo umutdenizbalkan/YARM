@@ -7646,6 +7646,33 @@ pub(crate) struct HeldDirectAckLease {
     pub(crate) seq: u64,
 }
 
+/// IPC-LEASE1 / IPC-SF05 — one bounded marker for a receive-bound release that met something
+/// other than its own receive's live publication. Rare-path only (never the ordinary release),
+/// and at most [`crate::kernel::direct_ack_store::RELEASE_ANOMALY_MARKERS`] per store per boot.
+pub(crate) fn report_direct_ack_release_anomaly(
+    store_name: &'static str,
+    store: &crate::kernel::direct_ack_store::DirectAckStore,
+    endpoint_index: usize,
+    endpoint_generation: u64,
+    anomaly: crate::kernel::direct_ack_store::ReleaseAnomaly,
+) {
+    if !store.take_anomaly_marker() {
+        return;
+    }
+    crate::yarm_log!(
+        "IPC_DIRECT_ACK_RELEASE_ANOMALY store={} class={} ep={} egen={} seq={} slot_tid={} slot_rgen={} tid={} rgen={}",
+        store_name,
+        anomaly.class.as_str(),
+        endpoint_index,
+        endpoint_generation,
+        anomaly.slot_seq,
+        anomaly.slot_waiter.tid,
+        anomaly.slot_receive_generation,
+        anomaly.release_waiter.tid,
+        anomaly.release_receive_generation
+    );
+}
+
 pub mod ipccall_direct_ack {
     use crate::kernel::boot::ReceiverWaiterIdentity;
     use crate::kernel::direct_ack_store::{
@@ -7680,6 +7707,7 @@ pub mod ipccall_direct_ack {
             meta_user_ptr: ack.meta_user_ptr,
             meta_user_len: ack.meta_user_len,
             waiter_stamp: ack.server_incarnation,
+            receive_generation: ack.receive_generation,
         }
     }
 
@@ -7697,6 +7725,7 @@ pub mod ipccall_direct_ack {
             meta_user_ptr: fields.meta_user_ptr,
             meta_user_len: fields.meta_user_len,
             server_incarnation: fields.waiter_stamp,
+            receive_generation: fields.receive_generation,
         }
     }
 
@@ -7821,20 +7850,35 @@ pub mod ipccall_direct_ack {
         )
     }
 
-    /// IPC-LEASE1 — the release performed by the waiter removal of the transaction that holds
-    /// publication `held_seq`: its own consumed acknowledgement is not retired here (see
-    /// `DirectAckStore::release_holding`). Called only from the same central removal helper.
-    pub fn release_holding(
+    /// IPC-LEASE1 — the release performed by a waiter REMOVAL: it names the exact receive it
+    /// ends (`receive_generation`) and, for a direct transaction's own claim, the publication it
+    /// holds (`held_seq`; that consumed acknowledgement is not retired here, see
+    /// `DirectAckStore::release_holding`). Transitions are exactly [`release`]'s. A release that
+    /// met something other than its receive's own live publication is reported by a bounded
+    /// marker (IPC-SF05 evidence). Called only from the central removal helper.
+    pub fn release_receive(
         endpoint_index: usize,
         endpoint_generation: u64,
         server: ReceiverWaiterIdentity,
-        held_seq: u64,
+        receive_generation: u64,
+        held_seq: Option<u64>,
     ) -> crate::kernel::direct_ack_store::AckRelease {
-        STORE.release_holding(
+        let (result, anomaly) = STORE.release_receive(
             AckEndpoint::new(endpoint_index, endpoint_generation),
             AckWaiter::new(server.tid.0, server.asid.0),
+            receive_generation,
             held_seq,
-        )
+        );
+        if let Some(anomaly) = anomaly {
+            crate::kernel::boot::report_direct_ack_release_anomaly(
+                "request",
+                &STORE,
+                endpoint_index,
+                endpoint_generation,
+                anomaly,
+            );
+        }
+        result
     }
 
     /// IPC-LEASE1 — the deferred retirement of a held publication, at its claim's settlement.
@@ -7929,15 +7973,18 @@ pub(crate) fn maybe_publish_ipccall_direct_blocked_server_ack(
     endpoint: crate::kernel::capabilities::CapObject,
     state: &crate::kernel::task::BlockedRecvState,
 ) {
+    let receiver_asid = kernel.task_asid(receiver_tid);
     let Some((index, generation, seq)) = publish_ipccall_direct_blocked_server_ack_with(
         receiver_tid,
-        kernel.task_asid(receiver_tid),
+        receiver_asid,
         // SCHED-LOCK2B: under the broad guard this receive has held since its trap, so the TCB
         // read is the receiving incarnation's own.
         kernel.task_incarnation(receiver_tid),
+        // IPC-LEASE1: likewise this receive's own wait generation.
+        receiver_asid.and_then(|asid| kernel.blocked_recv_generation_for(receiver_tid, asid)),
         endpoint,
         state,
-        |index| kernel.with_ipc_state(|ipc| ipc.endpoint_waiter_identity(index)),
+        |index| kernel.with_ipc_state(|ipc| ipc.endpoint_waiter_receive(index)),
     ) else {
         return;
     };
@@ -7970,9 +8017,10 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
     receiver_tid: u64,
     receiver_asid: Option<crate::kernel::vm::Asid>,
     receiver_stamp: u64,
+    receive_generation: Option<u64>,
     endpoint: crate::kernel::capabilities::CapObject,
     state: &crate::kernel::task::BlockedRecvState,
-    live_waiter: impl FnOnce(usize) -> Option<ReceiverWaiterIdentity>,
+    live_receive: impl FnOnce(usize) -> Option<(ReceiverWaiterIdentity, u64)>,
 ) -> Option<(usize, u64, u64)> {
     use crate::kernel::capabilities::CapObject;
     if !ipccall_direct_publication_enabled() {
@@ -8020,8 +8068,14 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
     // publication and require an EXACT match (else the record is not fully committed
     // for this endpoint — publish nothing). CANCEL returns the reserved slot to vacant
     // with no server identity readable: a rollback with no slot or waiter leak.
-    let waiter = live_waiter(index);
-    if waiter != Some(server) {
+    //
+    // IPC-LEASE1: the same read names the RECEIVE — the record's wait generation — and it must
+    // be this receive's own. An acknowledgement is published for exactly one blocked receive.
+    let Some(receive_generation) = receive_generation else {
+        ipccall_direct_ack::cancel(reservation);
+        return None;
+    };
+    if live_receive(index) != Some((server, receive_generation)) {
         ipccall_direct_ack::cancel(reservation);
         return None;
     }
@@ -8035,6 +8089,7 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
         meta_user_ptr: state.meta_user_ptr,
         meta_user_len: state.meta_user_len,
         server_incarnation: receiver_stamp,
+        receive_generation,
     };
     let seq = match ipccall_direct_ack::commit(reservation, ack) {
         Ok(seq) => seq,
@@ -8222,6 +8277,7 @@ pub mod ipcreply_direct_ack {
             meta_user_ptr: ack.meta_user_ptr,
             meta_user_len: ack.meta_user_len,
             waiter_stamp: ack.caller_incarnation,
+            receive_generation: ack.receive_generation,
         }
     }
 
@@ -8239,6 +8295,7 @@ pub mod ipcreply_direct_ack {
             meta_user_ptr: fields.meta_user_ptr,
             meta_user_len: fields.meta_user_len,
             caller_incarnation: fields.waiter_stamp,
+            receive_generation: fields.receive_generation,
         }
     }
 
@@ -8346,18 +8403,35 @@ pub mod ipcreply_direct_ack {
         )
     }
 
-    /// IPC-LEASE1 — see the NR 6 twin.
-    pub fn release_holding(
+    /// IPC-LEASE1 — the release performed by a waiter REMOVAL: it names the exact receive it
+    /// ends (`receive_generation`) and, for a direct transaction's own claim, the publication it
+    /// holds (`held_seq`; that consumed acknowledgement is not retired here, see
+    /// `DirectAckStore::release_holding`). Transitions are exactly [`release`]'s. A release that
+    /// met something other than its receive's own live publication is reported by a bounded
+    /// marker (IPC-SF05 evidence). Called only from the central removal helper.
+    pub fn release_receive(
         endpoint_index: usize,
         endpoint_generation: u64,
         caller: ReceiverWaiterIdentity,
-        held_seq: u64,
+        receive_generation: u64,
+        held_seq: Option<u64>,
     ) -> crate::kernel::direct_ack_store::AckRelease {
-        STORE.release_holding(
+        let (result, anomaly) = STORE.release_receive(
             AckEndpoint::new(endpoint_index, endpoint_generation),
             AckWaiter::new(caller.tid.0, caller.asid.0),
+            receive_generation,
             held_seq,
-        )
+        );
+        if let Some(anomaly) = anomaly {
+            crate::kernel::boot::report_direct_ack_release_anomaly(
+                "reply",
+                &STORE,
+                endpoint_index,
+                endpoint_generation,
+                anomaly,
+            );
+        }
+        result
     }
 
     /// IPC-LEASE1 — see the NR 6 twin.
@@ -8446,15 +8520,18 @@ pub(crate) fn maybe_publish_ipcreply_direct_blocked_caller_ack(
     endpoint: crate::kernel::capabilities::CapObject,
     state: &crate::kernel::task::BlockedRecvState,
 ) {
+    let receiver_asid = kernel.task_asid(receiver_tid);
     let Some((index, generation, seq)) = publish_ipcreply_direct_blocked_caller_ack_with(
         receiver_tid,
-        kernel.task_asid(receiver_tid),
+        receiver_asid,
         // SCHED-LOCK2B: under the broad guard this receive has held since its trap, so the TCB
         // read is the receiving incarnation's own.
         kernel.task_incarnation(receiver_tid),
+        // IPC-LEASE1: likewise this receive's own wait generation.
+        receiver_asid.and_then(|asid| kernel.blocked_recv_generation_for(receiver_tid, asid)),
         endpoint,
         state,
-        |index| kernel.with_ipc_state(|ipc| ipc.endpoint_waiter_identity(index)),
+        |index| kernel.with_ipc_state(|ipc| ipc.endpoint_waiter_receive(index)),
     ) else {
         return;
     };
@@ -8477,9 +8554,10 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
     receiver_tid: u64,
     receiver_asid: Option<crate::kernel::vm::Asid>,
     receiver_stamp: u64,
+    receive_generation: Option<u64>,
     endpoint: crate::kernel::capabilities::CapObject,
     state: &crate::kernel::task::BlockedRecvState,
-    live_waiter: impl FnOnce(usize) -> Option<ReceiverWaiterIdentity>,
+    live_receive: impl FnOnce(usize) -> Option<(ReceiverWaiterIdentity, u64)>,
 ) -> Option<(usize, u64, u64)> {
     use crate::kernel::capabilities::CapObject;
     if !ipccall_direct_publication_enabled() {
@@ -8519,8 +8597,12 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
         }
     };
     // Re-read the endpoint waiter identity under the IPC lock immediately before publish.
-    let waiter = live_waiter(index);
-    if waiter != Some(caller) {
+    // IPC-LEASE1: and bind the acknowledgement to this exact receive (see the NR6 twin).
+    let Some(receive_generation) = receive_generation else {
+        ipcreply_direct_ack::cancel(reservation);
+        return None;
+    };
+    if live_receive(index) != Some((caller, receive_generation)) {
         ipcreply_direct_ack::cancel(reservation);
         return None;
     }
@@ -8534,6 +8616,7 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
         meta_user_ptr: state.meta_user_ptr,
         meta_user_len: state.meta_user_len,
         caller_incarnation: receiver_stamp,
+        receive_generation,
     };
     let seq = match ipcreply_direct_ack::commit(reservation, ack) {
         Ok(seq) => seq,

@@ -95,6 +95,10 @@ pub(crate) struct LeaseBijection {
     pub(crate) generation_mismatches: usize,
     /// Two live leases claiming one endpoint incarnation.
     pub(crate) duplicate_endpoint_incarnations: usize,
+    /// IPC-LEASE1 — a lease and a waiter agree on the endpoint incarnation and the waiter
+    /// incarnation, but the lease was published for a DIFFERENT receive than the one the waiter
+    /// record is blocked in. Such a lease describes a receive that no longer exists.
+    pub(crate) receive_mismatches: usize,
 }
 
 impl LeaseBijection {
@@ -107,6 +111,7 @@ impl LeaseBijection {
             && self.identity_mismatches == 0
             && self.generation_mismatches == 0
             && self.duplicate_endpoint_incarnations == 0
+            && self.receive_mismatches == 0
     }
 }
 
@@ -119,6 +124,19 @@ pub(crate) struct CensusWaiter {
     pub(crate) asid: u16,
     /// Linked, fully committed recv-v2, on an admitted endpoint.
     pub(crate) eligible: bool,
+}
+
+/// IPC-LEASE1 — compare the receive an exactly matching lease was published for against the
+/// receive its waiter record is blocked in. Called only for a pair that already matched on
+/// endpoint and waiter incarnation (a pair that did not is counted by [`classify_slot`]).
+pub(crate) fn classify_receive(
+    waiter_wait_generation: u64,
+    lease_receive_generation: u64,
+    into: &mut LeaseBijection,
+) {
+    if waiter_wait_generation != lease_receive_generation {
+        into.receive_mismatches += 1;
+    }
 }
 
 /// Compare one endpoint index's waiter against the lease held for it.
@@ -254,6 +272,17 @@ mod tests {
         assert!(!b.ok());
         b.live_leases = 3;
         assert!(b.ok());
+    }
+
+    #[test]
+    fn a_lease_for_another_receive_of_the_same_waiter_fails() {
+        let mut b = LeaseBijection::default();
+        classify_slot(Some(waiter(true)), Some((7, 42, 2)), &mut b);
+        classify_receive(5, 5, &mut b);
+        assert!(b.ok());
+        classify_receive(6, 5, &mut b);
+        assert_eq!(b.receive_mismatches, 1);
+        assert!(!b.ok());
     }
 
     #[test]

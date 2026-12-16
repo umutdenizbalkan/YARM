@@ -4842,13 +4842,18 @@ fn try_split_blocking_ipc_recv_into_frame(
                 .endpoint_waiter_is_split_read(index, generation, waiter_identity)
                 .then_some(waiter_identity)
         };
+        // IPC-LEASE1: the acknowledgements are bound to THIS receive — the wait generation Phase
+        // B minted for it — and verified against the live record in one rank-3 read.
+        let live_receive =
+            |index: usize| shared.endpoint_waiter_receive_split_read(index, generation);
         let server_ack = crate::kernel::boot::publish_ipccall_direct_blocked_server_ack_with(
             tid,
             asid,
             entering_stamp,
+            Some(wait_generation),
             endpoint,
             &state,
-            live_waiter,
+            live_receive,
         );
         // U9-RECV-BLOCK1 §2 — the AUTHORITATIVE cross-CPU blocked-server marker, from the same
         // committed point and through the same body the broad arm now drives. This was the last
@@ -4893,9 +4898,10 @@ fn try_split_blocking_ipc_recv_into_frame(
             tid,
             asid,
             entering_stamp,
+            Some(wait_generation),
             endpoint,
             &state,
-            live_waiter,
+            live_receive,
         );
         // U9-RECV-BLOCK1 §2 — and the shared-region oracle's acknowledgement, from the SAME
         // committed point, through the same shared body the broad arm now drives. Until this

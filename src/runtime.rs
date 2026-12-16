@@ -14960,7 +14960,8 @@ impl SharedKernel {
         // F3: the take is THE receive claim — the exact receive this endpoint's waiter record
         // names, at its wait generation. Nothing to take means another delivery owns it (or it
         // ended): reported apart, having consumed nothing, so the sender admits normally.
-        let Some(claimed) = self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None)
+        let Some(claimed) =
+            self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None, None)
         else {
             return Ok(BlockedWaiterDelivery::ClaimLost);
         };
@@ -15085,7 +15086,8 @@ impl SharedKernel {
         // (2) rank 2 — the two waiter facts together; dispositions identical to the broad
         // producer's (see the plain producer for why the ASID miss consumes).
         // F3: the take is THE receive claim (see the plain producer).
-        let Some(claimed) = self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None)
+        let Some(claimed) =
+            self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None, None)
         else {
             return Ok(BlockedWaiterDelivery::ClaimLost);
         };
@@ -15386,7 +15388,8 @@ impl SharedKernel {
         // selects the final projection only.
         // F3: the take is THE receive claim (see the plain producer). A lost claim gives the
         // placement promise back, having consumed nothing else.
-        let Some(claimed) = self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None)
+        let Some(claimed) =
+            self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None, None)
         else {
             let _ = refuse(SyscallError::InvalidArgs);
             return Ok(BlockedWaiterDelivery::ClaimLost);
@@ -15553,7 +15556,7 @@ impl SharedKernel {
         Option<crate::kernel::vm::Asid>,
     )> {
         // F3: THE receive claim, exact to this endpoint's waiter record and its generation.
-        self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None)
+        self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None, None)
             .map(|c| (c.state, c.asid))
     }
 
@@ -17608,6 +17611,34 @@ impl SharedKernel {
                 .as_ref()
                 .map(|storage| kernel_ref(storage).mode())
         })
+    }
+
+    /// IPC-LEASE1 — the live receive at `eidx` (exact endpoint generation): the waiter identity
+    /// and the wait generation of the receive it is blocked in, from ONE rank-3 read.
+    pub(crate) fn endpoint_waiter_receive_split_read(
+        &self,
+        eidx: usize,
+        egen: u64,
+    ) -> Option<(crate::kernel::boot::ReceiverWaiterIdentity, u64)> {
+        self.with_ipc_split_mut(|ipc| {
+            if eidx < ipc.endpoint_waiters.len() && ipc.endpoint_generations[eidx] == egen {
+                ipc.endpoint_waiter_receive(eidx)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// IPC-LEASE1 — true iff the endpoint's live waiter is `identity` blocked in exactly the
+    /// receive `wait_generation` — the receive an acknowledgement was published for.
+    pub(crate) fn endpoint_waiter_receive_is_split_read(
+        &self,
+        eidx: usize,
+        egen: u64,
+        identity: crate::kernel::boot::ReceiverWaiterIdentity,
+        wait_generation: u64,
+    ) -> bool {
+        self.endpoint_waiter_receive_split_read(eidx, egen) == Some((identity, wait_generation))
     }
 
     pub(crate) fn endpoint_waiter_is_split_read(
@@ -20479,6 +20510,7 @@ impl SharedKernel {
         expected_generation: Option<u64>,
         expected_tid: u64,
         expected_asid: Option<crate::kernel::vm::Asid>,
+        expected_wait_generation: Option<u64>,
     ) -> Option<crate::kernel::boot::ClaimedReceive> {
         let claimed = self.with_task_tcbs_split_mut(|tcbs| {
             self.with_ipc_split_mut(|ipc| {
@@ -20489,6 +20521,7 @@ impl SharedKernel {
                     expected_generation,
                     expected_tid,
                     expected_asid,
+                    expected_wait_generation,
                 )
             })
         });
@@ -20729,15 +20762,23 @@ impl SharedKernel {
         store: &crate::kernel::direct_ack_store::DirectAckStore,
         endpoint_admitted: impl Fn(usize) -> bool,
     ) -> crate::kernel::direct_ack_census::LeaseBijection {
-        use crate::kernel::direct_ack_census::{CensusWaiter, LeaseBijection, classify_slot};
+        use crate::kernel::direct_ack_census::{
+            CensusWaiter, LeaseBijection, classify_receive, classify_slot,
+        };
         let slots = self.with_ipc_split_mut(|ipc| ipc.endpoint_waiters.len());
         let mut out = LeaseBijection::default();
         for idx in 0..slots {
             let entry = self.with_ipc_split_mut(|ipc| {
-                ipc.endpoint_waiter_record(idx)
-                    .map(|r| (r.tid().0, r.asid().0, ipc.endpoint_generations[idx]))
+                ipc.endpoint_waiter_record(idx).map(|r| {
+                    (
+                        r.tid().0,
+                        r.asid().0,
+                        ipc.endpoint_generations[idx],
+                        r.wait_generation,
+                    )
+                })
             });
-            let waiter = entry.map(|(tid, asid, generation)| CensusWaiter {
+            let waiter = entry.map(|(tid, asid, generation, _)| CensusWaiter {
                 endpoint_index: idx,
                 endpoint_generation: generation,
                 tid,
@@ -20749,10 +20790,21 @@ impl SharedKernel {
                 eligible: endpoint_admitted(idx)
                     && self.blocked_recv_v2_commit_is_complete_split_read(tid),
             });
-            let lease = store
-                .live_lease_at(idx)
-                .map(|(generation, w)| (generation, w.tid, w.asid));
+            let live = store.live_lease_receive_at(idx);
+            let lease = live.map(|(generation, w, _)| (generation, w.tid, w.asid));
             classify_slot(waiter, lease, &mut out);
+            // IPC-LEASE1: an eligible waiter whose lease matches it on endpoint and waiter
+            // incarnation must also be the receive the lease was published for. A lease still
+            // `Reserved` names no receive yet and is not compared.
+            if let (Some(w), Some((generation, lw, receive_generation)), Some(entry)) =
+                (waiter.filter(|w| w.eligible), live, entry)
+                && receive_generation != 0
+                && w.endpoint_generation == generation
+                && w.tid == lw.tid
+                && w.asid == lw.asid
+            {
+                classify_receive(entry.3, receive_generation, &mut out);
+            }
         }
         out.duplicate_endpoint_incarnations = store.duplicate_live_incarnations();
         out

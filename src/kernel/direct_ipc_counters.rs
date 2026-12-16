@@ -568,13 +568,14 @@ pub(crate) fn maybe_emit_quiescent_attestation(
 fn emit_census(which: &str, b: crate::kernel::direct_ack_census::LeaseBijection) -> bool {
     use crate::kernel::direct_ack_census as census;
     crate::yarm_log!(
-        "IPC_DIRECT_WAITER_CENSUS dir={} waiters_current={} waiters_high_watermark={} ack_capacity={} eligible={} live_leases={}",
+        "IPC_DIRECT_WAITER_CENSUS dir={} waiters_current={} waiters_high_watermark={} ack_capacity={} eligible={} live_leases={} receive_mismatch={}",
         which,
         census::waiters_current(),
         census::waiters_high_watermark(),
         crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY,
         b.eligible_waiters,
         b.live_leases,
+        b.receive_mismatches,
     );
     crate::yarm_log!(
         "IPC_DIRECT_WAITER_BIJECTION dir={} waiters_without_lease={} leases_without_waiter={} identity_mismatch={} generation_mismatch={} duplicate_incarnation={} result={}",

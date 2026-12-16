@@ -299,6 +299,12 @@ pub(crate) struct BlockedServerAck {
     /// enqueue are bound to it: the endpoint-waiter claim names `{tid, asid}` only, which a TID
     /// reused inside the same address space would satisfy.
     pub(crate) server_incarnation: u64,
+    /// IPC-LEASE1 — the wait generation of the ONE blocked receive this acknowledgement was
+    /// published for, read from the endpoint waiter record in the same acquisition that
+    /// verified the waiter. A transaction serves exactly that receive: it claims it at this
+    /// generation (F3) and writes only into the destinations that receive itself holds, so a
+    /// later receive by the same server is never served with this acknowledgement's authority.
+    pub(crate) receive_generation: u64,
 }
 
 impl BlockedServerAck {
@@ -343,6 +349,9 @@ pub(crate) struct BlockedCallerAck {
     pub(crate) meta_user_len: usize,
     /// SCHED-LOCK2B — the caller incarnation's stamp; see `BlockedServerAck::server_incarnation`.
     pub(crate) caller_incarnation: u64,
+    /// IPC-LEASE1 — the wait generation of the caller's ONE blocked reply receive this
+    /// acknowledgement was published for; see `BlockedServerAck::receive_generation`.
+    pub(crate) receive_generation: u64,
 }
 
 impl BlockedCallerAck {
@@ -591,6 +600,7 @@ mod tests {
             meta_user_ptr: 0x4000_1000,
             meta_user_len: 40,
             server_incarnation: 0,
+            receive_generation: 0,
         };
         assert!(ack.is_committed());
         assert_eq!(ack.waiter_claim_key(), (2, 9, ident(5, 3)));

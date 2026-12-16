@@ -81,7 +81,7 @@
 //! and is bounded by one pass over the fixed slot array. Commit, consume, cancel, restore and
 //! every reader stay entirely lock-free.
 
-use core::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 /// Number of simultaneously outstanding blocked-waiter pairs one store can hold.
 ///
@@ -249,6 +249,13 @@ pub(crate) struct AckFields {
     /// match, release and absence check stays keyed on `{tid, asid}`, and the consumer validates
     /// the stamp at each placement step it takes.
     pub(crate) waiter_stamp: u64,
+    /// IPC-LEASE1 — the wait generation of the ONE blocked receive this acknowledgement was
+    /// published for (its endpoint waiter record's `wait_generation`, read in the same
+    /// acquisition that verified the waiter). Payload like `waiter_stamp`: the store's
+    /// lifecycle stays keyed on `{tid, asid}`, and the consumer binds every receiver-visible
+    /// step to this exact receive — a later receive by the same waiter is a different
+    /// operation and is never served with this acknowledgement's authority or destinations.
+    pub(crate) receive_generation: u64,
 }
 
 /// Exclusive ownership of one reserved-but-not-yet-published slot.
@@ -394,6 +401,51 @@ pub(crate) enum AckRelease {
     AlreadyReleased,
 }
 
+/// IPC-LEASE1 / IPC-SF05 — what a RECEIVE-BOUND release (a waiter removal that names the wait
+/// generation of the receive it ends) met, when that was not simply the live publication of the
+/// same receive. Evidence only: no transition depends on the class, and the long-standing counters
+/// (`duplicate_release`, `not_committed`, `releases_after_consume`) count exactly what they always
+/// counted. The classes separate the shapes those counters merge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReleaseAnomalyClass {
+    /// A committed publication of the same waiter for a DIFFERENT receive. The removal still ends
+    /// it — the endpoint has one waiter record, so a removal is authoritative for whatever the
+    /// endpoint's slot holds for that waiter — but the publication outlived its receive.
+    CommittedOtherReceive,
+    /// A consumed or retired publication of the same waiter for a different receive.
+    SpentOtherReceive,
+    /// A second release of the SAME receive's publication: a genuine duplicate terminal.
+    DuplicateSameReceive,
+    /// A released publication of an EARLIER receive (or another waiter): this receive published
+    /// nothing of its own, and its removal met the endpoint's previous, already-spent slot.
+    DuplicateOtherReceive,
+    /// The slot was still reserved: the publisher's verify → commit window was open.
+    NotCommitted,
+}
+
+impl ReleaseAnomalyClass {
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::CommittedOtherReceive => "committed_other_receive",
+            Self::SpentOtherReceive => "spent_other_receive",
+            Self::DuplicateSameReceive => "duplicate_same_receive",
+            Self::DuplicateOtherReceive => "duplicate_other_receive",
+            Self::NotCommitted => "not_committed",
+        }
+    }
+}
+
+/// One classified release anomaly, with both sides' identities, for a bounded diagnostic marker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ReleaseAnomaly {
+    pub(crate) class: ReleaseAnomalyClass,
+    pub(crate) slot_seq: u64,
+    pub(crate) slot_waiter: AckWaiter,
+    pub(crate) slot_receive_generation: u64,
+    pub(crate) release_waiter: AckWaiter,
+    pub(crate) release_receive_generation: u64,
+}
+
 impl AckRelease {
     /// The retired publication sequence, when this call is the one that ended the lease.
     pub(crate) fn released_seq(self) -> Option<u64> {
@@ -436,6 +488,7 @@ struct AckSlot {
     meta_user_ptr: AtomicUsize,
     meta_user_len: AtomicUsize,
     waiter_stamp: AtomicU64,
+    receive_generation: AtomicU64,
 }
 
 impl AckSlot {
@@ -451,6 +504,7 @@ impl AckSlot {
             meta_user_ptr: AtomicUsize::new(0),
             meta_user_len: AtomicUsize::new(0),
             waiter_stamp: AtomicU64::new(0),
+            receive_generation: AtomicU64::new(0),
         }
     }
 
@@ -465,6 +519,7 @@ impl AckSlot {
         self.meta_user_ptr.store(0, Ordering::Relaxed);
         self.meta_user_len.store(0, Ordering::Relaxed);
         self.waiter_stamp.store(0, Ordering::Relaxed);
+        self.receive_generation.store(0, Ordering::Relaxed);
         self.seq.store(0, Ordering::Relaxed);
     }
 
@@ -506,6 +561,7 @@ impl AckSlot {
             meta_user_ptr: self.meta_user_ptr.load(Ordering::Relaxed),
             meta_user_len: self.meta_user_len.load(Ordering::Relaxed),
             waiter_stamp: self.waiter_stamp.load(Ordering::Relaxed),
+            receive_generation: self.receive_generation.load(Ordering::Relaxed),
         }
     }
 
@@ -565,7 +621,19 @@ pub(crate) struct DirectAckStore {
     /// bridge term that makes the reserve/terminal balance legible.
     releases_after_consume: AtomicU64,
     cancels: AtomicU64,
+    /// IPC-LEASE1 / IPC-SF05 — receive-bound release anomalies, one counter per
+    /// [`ReleaseAnomalyClass`] (in declaration order). Observational only.
+    release_anomalies: [AtomicU64; RELEASE_ANOMALY_CLASSES],
+    /// IPC-LEASE1 — how many release-anomaly markers this store may still print this boot.
+    /// The counters keep counting past it; the markers only name a few concrete instances.
+    anomaly_markers_left: AtomicU32,
 }
+
+/// Number of [`ReleaseAnomalyClass`] variants.
+pub(crate) const RELEASE_ANOMALY_CLASSES: usize = 5;
+
+/// IPC-LEASE1 — release-anomaly markers each store may print per boot.
+pub(crate) const RELEASE_ANOMALY_MARKERS: u32 = 8;
 
 impl DirectAckStore {
     pub(crate) const fn new() -> Self {
@@ -590,6 +658,8 @@ impl DirectAckStore {
             releases: AtomicU64::new(0),
             releases_after_consume: AtomicU64::new(0),
             cancels: AtomicU64::new(0),
+            release_anomalies: [const { AtomicU64::new(0) }; RELEASE_ANOMALY_CLASSES],
+            anomaly_markers_left: AtomicU32::new(RELEASE_ANOMALY_MARKERS),
         }
     }
 
@@ -621,6 +691,11 @@ impl DirectAckStore {
         self.releases.store(0, Ordering::Relaxed);
         self.releases_after_consume.store(0, Ordering::Relaxed);
         self.cancels.store(0, Ordering::Relaxed);
+        for counter in &self.release_anomalies {
+            counter.store(0, Ordering::Relaxed);
+        }
+        self.anomaly_markers_left
+            .store(RELEASE_ANOMALY_MARKERS, Ordering::Relaxed);
     }
 
     fn next_seq(&self) -> u64 {
@@ -708,6 +783,7 @@ impl DirectAckStore {
         slot.meta_user_ptr.store(0, Ordering::Relaxed);
         slot.meta_user_len.store(0, Ordering::Relaxed);
         slot.waiter_stamp.store(0, Ordering::Relaxed);
+        slot.receive_generation.store(0, Ordering::Relaxed);
         self.reserves.fetch_add(1, Ordering::Relaxed);
         // Occupancy is maintained incrementally rather than scanned: with one slot per
         // endpoint index a scan is O(table), and this runs on every blocking recv-v2 commit.
@@ -760,6 +836,8 @@ impl DirectAckStore {
             .store(fields.meta_user_len, Ordering::Relaxed);
         slot.waiter_stamp
             .store(fields.waiter_stamp, Ordering::Relaxed);
+        slot.receive_generation
+            .store(fields.receive_generation, Ordering::Relaxed);
         slot.seq.store(seq, Ordering::Relaxed);
         // Release: every field above is visible to any consumer that acquires this state. Only
         // the reservation's owner moves the word out of exactly this `Reserved` value.
@@ -943,7 +1021,7 @@ impl DirectAckStore {
     /// exactly as observed, so the retirement is exactly-once and of exactly the incarnation the
     /// release decided on, and every operation on the store stays lock-free.
     pub(crate) fn release(&self, endpoint: AckEndpoint, waiter: AckWaiter) -> AckRelease {
-        self.release_inner(endpoint, waiter, None)
+        self.release_inner(endpoint, waiter, None, None).0
     }
 
     /// IPC-LEASE1 — the waiter removal performed BY the transaction that holds this endpoint's
@@ -963,7 +1041,91 @@ impl DirectAckStore {
         waiter: AckWaiter,
         held_seq: u64,
     ) -> AckRelease {
-        self.release_inner(endpoint, waiter, Some(held_seq))
+        self.release_inner(endpoint, waiter, Some(held_seq), None).0
+    }
+
+    /// IPC-LEASE1 — the release performed by a waiter REMOVAL, which knows the exact receive it
+    /// ends (`receive_generation`, the removed record's wait generation) and, for a direct
+    /// transaction's own claim, the publication it holds (`held_seq`, see
+    /// [`Self::release_holding`]).
+    ///
+    /// Every transition is exactly [`Self::release`]'s / [`Self::release_holding`]'s: the
+    /// endpoint has one waiter record, so its removal is authoritative for whatever this
+    /// waiter's slot holds. What the receive generation adds is the evidence — when the slot
+    /// is not simply this receive's own live publication, the shape is classified and counted
+    /// ([`ReleaseAnomaly`]) for the caller to report.
+    pub(crate) fn release_receive(
+        &self,
+        endpoint: AckEndpoint,
+        waiter: AckWaiter,
+        receive_generation: u64,
+        held_seq: Option<u64>,
+    ) -> (AckRelease, Option<ReleaseAnomaly>) {
+        let (result, anomaly) =
+            self.release_inner(endpoint, waiter, held_seq, Some(receive_generation));
+        // Counted once, on the final decision: the classification inside the loop may be redone
+        // when an exchange loses and the slot is re-read.
+        if let Some(anomaly) = anomaly {
+            self.release_anomalies[anomaly.class as usize].fetch_add(1, Ordering::Relaxed);
+        }
+        (result, anomaly)
+    }
+
+    /// Take one release-anomaly marker from this boot's budget; `false` once it is spent.
+    pub(crate) fn take_anomaly_marker(&self) -> bool {
+        let mut left = self.anomaly_markers_left.load(Ordering::Relaxed);
+        while left > 0 {
+            match self.anomaly_markers_left.compare_exchange_weak(
+                left,
+                left - 1,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return true,
+                Err(now) => left = now,
+            }
+        }
+        false
+    }
+
+    /// Receive-bound release anomalies of `class` this boot.
+    pub(crate) fn release_anomaly_count(&self, class: ReleaseAnomalyClass) -> u64 {
+        self.release_anomalies[class as usize].load(Ordering::Acquire)
+    }
+
+    /// Classify without counting — see [`Self::release_receive`].
+    fn classify_release(
+        &self,
+        slot: &AckSlot,
+        state: u8,
+        waiter: AckWaiter,
+        receive_generation: Option<u64>,
+    ) -> Option<ReleaseAnomaly> {
+        let release_receive_generation = receive_generation?;
+        let slot_waiter = slot.waiter();
+        let slot_receive_generation = slot.receive_generation.load(Ordering::Relaxed);
+        let same_receive =
+            slot_waiter == waiter && slot_receive_generation == release_receive_generation;
+        let class = match state {
+            SLOT_COMMITTED if slot_waiter == waiter && !same_receive => {
+                ReleaseAnomalyClass::CommittedOtherReceive
+            }
+            SLOT_CONSUMED | SLOT_RETIRED if slot_waiter == waiter && !same_receive => {
+                ReleaseAnomalyClass::SpentOtherReceive
+            }
+            SLOT_RELEASED if same_receive => ReleaseAnomalyClass::DuplicateSameReceive,
+            SLOT_RELEASED => ReleaseAnomalyClass::DuplicateOtherReceive,
+            SLOT_RESERVED => ReleaseAnomalyClass::NotCommitted,
+            _ => return None,
+        };
+        Some(ReleaseAnomaly {
+            class,
+            slot_seq: slot.seq.load(Ordering::Relaxed),
+            slot_waiter,
+            slot_receive_generation,
+            release_waiter: waiter,
+            release_receive_generation,
+        })
     }
 
     /// IPC-LEASE1 — the deferred retirement: `Consumed → Retired` for exactly publication `seq`.
@@ -1001,9 +1163,10 @@ impl DirectAckStore {
         endpoint: AckEndpoint,
         waiter: AckWaiter,
         held_seq: Option<u64>,
-    ) -> AckRelease {
+        receive_generation: Option<u64>,
+    ) -> (AckRelease, Option<ReleaseAnomaly>) {
         let Some(slot) = self.slot_for(endpoint.index) else {
-            return AckRelease::Absent;
+            return (AckRelease::Absent, None);
         };
         // BL3c: one observed word, and an exchange of exactly that word — see `consume`. A stale
         // release can no longer retire a later incarnation of the same endpoint index.
@@ -1015,12 +1178,12 @@ impl DirectAckStore {
             // No pair for this endpoint: the ordinary case for the vast majority of waiter
             // removals. Deliberately uncounted — this runs on every endpoint waiter removal.
             if state == SLOT_VACANT {
-                return AckRelease::Absent;
+                return (AckRelease::Absent, None);
             }
             if slot.endpoint_generation.load(Ordering::Relaxed) != endpoint.generation {
                 self.stale_generation_rejections
                     .fetch_add(1, Ordering::Relaxed);
-                return AckRelease::StaleGeneration;
+                return (AckRelease::StaleGeneration, None);
             }
             // Terminal states are checked BEFORE the waiter compare: a spent lease is reported
             // as spent, never as a foreign one.
@@ -1051,18 +1214,21 @@ impl DirectAckStore {
                         continue;
                     }
                     self.releases_after_consume.fetch_add(1, Ordering::Relaxed);
-                    return AckRelease::AlreadyConsumed;
+                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
+                    return (AckRelease::AlreadyConsumed, anomaly);
                 }
                 SLOT_RETIRED => {
                     // Already consumed and retired: counted as a release on a consumed slot
                     // always was, and nothing is left to retire.
                     self.releases_after_consume.fetch_add(1, Ordering::Relaxed);
-                    return AckRelease::AlreadyConsumed;
+                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
+                    return (AckRelease::AlreadyConsumed, anomaly);
                 }
                 SLOT_RELEASED => {
                     self.duplicate_release_rejections
                         .fetch_add(1, Ordering::Relaxed);
-                    return AckRelease::AlreadyReleased;
+                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
+                    return (AckRelease::AlreadyReleased, anomaly);
                 }
                 SLOT_RESERVED => {
                     // The publisher still owns this slot and will commit or cancel it; its
@@ -1070,17 +1236,25 @@ impl DirectAckStore {
                     // that lands here makes that re-verify fail and the publisher cancels.
                     self.not_committed_rejections
                         .fetch_add(1, Ordering::Relaxed);
-                    return AckRelease::NotCommitted;
+                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
+                    return (AckRelease::NotCommitted, anomaly);
                 }
                 SLOT_COMMITTED => {}
-                _ => return AckRelease::Absent,
+                _ => return (AckRelease::Absent, None),
             }
             if slot.waiter() != waiter {
                 self.foreign_waiter_rejections
                     .fetch_add(1, Ordering::Relaxed);
-                return AckRelease::ForeignWaiter;
+                return (AckRelease::ForeignWaiter, None);
             }
             let seq = slot.seq.load(Ordering::Relaxed);
+            // Classified from the observed word's fields BEFORE the exchange: once it lands the
+            // slot may be re-reserved and restamped at once (BL3c).
+            let anomaly = if slot.word() == observed {
+                self.classify_release(slot, state, waiter, receive_generation)
+            } else {
+                None
+            };
             // Exactly-once, of exactly the incarnation observed: whichever CPU wins this exchange
             // ends the lease; a loser re-reads and reports what it finds.
             if slot
@@ -1103,7 +1277,7 @@ impl DirectAckStore {
                 // reservation overwrites every one of them.
                 self.releases.fetch_add(1, Ordering::Relaxed);
                 self.live.fetch_sub(1, Ordering::Relaxed);
-                return AckRelease::Released(seq);
+                return (AckRelease::Released(seq), anomaly);
             }
             // The word moved under us: re-decide against what the slot holds now.
         }
@@ -1248,6 +1422,16 @@ impl DirectAckStore {
     /// `None` when the slot is vacant or spent. Used by the independent waiter census to
     /// compare the store's leases against the authoritative endpoint receive-waiter table.
     pub(crate) fn live_lease_at(&self, endpoint_index: usize) -> Option<(u64, AckWaiter)> {
+        self.live_lease_receive_at(endpoint_index)
+            .map(|(generation, waiter, _)| (generation, waiter))
+    }
+
+    /// IPC-LEASE1 — [`Self::live_lease_at`] plus the receive generation the lease was published
+    /// for (0 while still `Reserved`: the publisher has not committed which receive it binds).
+    pub(crate) fn live_lease_receive_at(
+        &self,
+        endpoint_index: usize,
+    ) -> Option<(u64, AckWaiter, u64)> {
         let slot = self.slot_for(endpoint_index)?;
         if !slot.is_live() {
             return None;
@@ -1255,6 +1439,7 @@ impl DirectAckStore {
         Some((
             slot.endpoint_generation.load(Ordering::Relaxed),
             slot.waiter(),
+            slot.receive_generation.load(Ordering::Relaxed),
         ))
     }
 
@@ -1465,6 +1650,7 @@ mod tests {
             meta_user_ptr: 0x2000 + e.index,
             meta_user_len: 32,
             waiter_stamp: 0,
+            receive_generation: 0,
         }
     }
 
@@ -1903,6 +2089,205 @@ mod tests {
         assert_eq!(s.live_pair_count_scan(), 0);
         assert!(!s.restore(seq));
         assert_eq!(s.release(e, w), AckRelease::AlreadyReleased);
+    }
+
+    /// A publication bound to receive `receive_generation` of `w` on `e`.
+    fn bound(e: AckEndpoint, w: AckWaiter, receive_generation: u64) -> AckFields {
+        AckFields {
+            receive_generation,
+            ..fields(e, w)
+        }
+    }
+
+    /// IPC-LEASE1 — the receive generation travels with the publication: what was committed is
+    /// what a consumer receives, and a snapshot reports it.
+    #[test]
+    fn lease1_the_receive_generation_is_carried_end_to_end() {
+        let s = store();
+        let (e, w) = (ep(3, 1), waiter(10, 2));
+        let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 41)).unwrap();
+        assert_eq!(s.snapshot(e).map(|f| f.receive_generation), Some(41));
+        assert_eq!(s.live_lease_receive_at(3), Some((seq, w, 41)));
+        let (got, _) = s.consume(e, Some(w)).ok().expect("consume");
+        assert_eq!(got.receive_generation, 41);
+    }
+
+    /// IPC-LEASE1 / IPC-SF05 — the ordinary release of a receive's own publication is not an
+    /// anomaly, whether the lease was still committed or already consumed by the direct edge.
+    #[test]
+    fn lease1_own_receive_releases_are_not_anomalies() {
+        let s = store();
+        let (e, w) = (ep(3, 1), waiter(10, 2));
+        let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 7)).unwrap();
+        assert_eq!(
+            s.release_receive(e, w, 7, None),
+            (AckRelease::Released(seq), None)
+        );
+        let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 8)).unwrap();
+        assert!(s.consume(e, Some(w)).ok().is_some());
+        assert_eq!(
+            s.release_receive(e, w, 8, None),
+            (AckRelease::AlreadyConsumed, None)
+        );
+        assert!(!s.restore(seq), "and the removal retired it");
+        for class in [
+            ReleaseAnomalyClass::CommittedOtherReceive,
+            ReleaseAnomalyClass::SpentOtherReceive,
+            ReleaseAnomalyClass::DuplicateSameReceive,
+            ReleaseAnomalyClass::DuplicateOtherReceive,
+            ReleaseAnomalyClass::NotCommitted,
+        ] {
+            assert_eq!(s.release_anomaly_count(class), 0, "{}", class.as_str());
+        }
+        assert_eq!(s.live_pair_count(), 0);
+        assert_eq!(s.live_pair_count_scan(), 0);
+    }
+
+    /// IPC-LEASE1 / IPC-SF05 — each shape a receive-bound release can meet is classified and
+    /// counted once, and none of them changes the transition the release always made: the
+    /// classes are evidence, `duplicate_release` and `not_committed` keep counting, and `live`
+    /// is never decremented twice.
+    #[test]
+    fn lease1_release_anomalies_are_classified_without_changing_transitions() {
+        let s = store();
+        let (e, w) = (ep(5, 1), waiter(20, 3));
+        // A committed publication of ANOTHER receive of the same waiter.
+        let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 9)).unwrap();
+        let (result, anomaly) = s.release_receive(e, w, 8, None);
+        assert_eq!(result, AckRelease::Released(seq));
+        let anomaly = anomaly.expect("classified");
+        assert_eq!(anomaly.class, ReleaseAnomalyClass::CommittedOtherReceive);
+        assert_eq!(
+            (anomaly.slot_seq, anomaly.slot_receive_generation),
+            (seq, 9)
+        );
+        assert_eq!(anomaly.release_receive_generation, 8);
+        assert_eq!(s.live_pair_count(), 0);
+        // The same receive released twice; then a release naming another receive.
+        let (result, anomaly) = s.release_receive(e, w, 9, None);
+        assert_eq!(result, AckRelease::AlreadyReleased);
+        assert_eq!(
+            anomaly.map(|a| a.class),
+            Some(ReleaseAnomalyClass::DuplicateSameReceive)
+        );
+        let (result, anomaly) = s.release_receive(e, w, 10, None);
+        assert_eq!(result, AckRelease::AlreadyReleased);
+        assert_eq!(
+            anomaly.map(|a| a.class),
+            Some(ReleaseAnomalyClass::DuplicateOtherReceive)
+        );
+        assert_eq!(
+            s.duplicate_release_rejection_count(),
+            2,
+            "still counted as before"
+        );
+        assert_eq!(s.live_pair_count(), 0, "live is never decremented twice");
+        assert_eq!(s.live_pair_count_scan(), 0);
+        // A consumed publication met by a release naming another receive.
+        let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 11)).unwrap();
+        assert!(s.consume(e, Some(w)).ok().is_some());
+        let (result, anomaly) = s.release_receive(e, w, 12, None);
+        assert_eq!(result, AckRelease::AlreadyConsumed);
+        assert_eq!(
+            anomaly.map(|a| a.class),
+            Some(ReleaseAnomalyClass::SpentOtherReceive)
+        );
+        assert!(!s.restore(seq));
+        // A reservation not yet committed: the release refuses, the publisher keeps the slot.
+        let r = s.reserve(e, w).unwrap();
+        let (result, anomaly) = s.release_receive(e, w, 13, None);
+        assert_eq!(result, AckRelease::NotCommitted);
+        assert_eq!(
+            anomaly.map(|a| a.class),
+            Some(ReleaseAnomalyClass::NotCommitted)
+        );
+        assert_eq!(
+            s.not_committed_rejection_count(),
+            1,
+            "still counted as before"
+        );
+        assert_eq!(
+            s.live_pair_count(),
+            1,
+            "the reservation stays the publisher's"
+        );
+        assert!(s.cancel(r));
+        assert_eq!(s.live_pair_count(), 0);
+        for (class, n) in [
+            (ReleaseAnomalyClass::CommittedOtherReceive, 1),
+            (ReleaseAnomalyClass::SpentOtherReceive, 1),
+            (ReleaseAnomalyClass::DuplicateSameReceive, 1),
+            (ReleaseAnomalyClass::DuplicateOtherReceive, 1),
+            (ReleaseAnomalyClass::NotCommitted, 1),
+        ] {
+            assert_eq!(s.release_anomaly_count(class), n, "{}", class.as_str());
+        }
+        // A foreign waiter's release is neither an anomaly of this receive nor a transition.
+        let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 14)).unwrap();
+        assert_eq!(
+            s.release_receive(e, waiter(21, 3), 14, None),
+            (AckRelease::ForeignWaiter, None)
+        );
+        assert_eq!(s.commit_seq(e), seq);
+        assert_eq!(s.live_pair_count(), 1);
+    }
+
+    /// IPC-LEASE1 — the marker budget is bounded per boot and restored by a reset; the counters
+    /// are not.
+    #[test]
+    fn lease1_anomaly_markers_are_bounded() {
+        let s = store();
+        for _ in 0..RELEASE_ANOMALY_MARKERS {
+            assert!(s.take_anomaly_marker());
+        }
+        assert!(!s.take_anomaly_marker());
+        assert!(!s.take_anomaly_marker());
+        s.reset();
+        assert!(s.take_anomaly_marker());
+    }
+
+    /// IPC-LEASE1 (I, J) — slot and endpoint reuse. A publication of an earlier endpoint
+    /// incarnation, or an earlier publication of the same incarnation, can never consume,
+    /// restore, release or overwrite the slot's current publication.
+    #[test]
+    fn lease1_stale_operations_never_touch_a_reused_slot() {
+        let s = store();
+        let w = waiter(30, 4);
+        let old = ep(6, 1);
+        let seq_old = s
+            .commit(s.reserve(old, w).unwrap(), bound(old, w, 3))
+            .unwrap();
+        assert!(s.consume(old, Some(w)).ok().is_some());
+        assert_eq!(
+            s.release_receive(old, w, 3, None).0,
+            AckRelease::AlreadyConsumed
+        );
+        // The endpoint index is recycled: a new incarnation, the same waiter identity, a
+        // restarted receive generation.
+        let new = ep(6, 2);
+        let seq_new = s
+            .commit(s.reserve(new, w).unwrap(), bound(new, w, 3))
+            .unwrap();
+        assert!(!s.restore(seq_old), "the old publication is not re-armed");
+        assert_eq!(s.consume(old, Some(w)), AckConsume::StaleGeneration);
+        assert_eq!(
+            s.release_receive(old, w, 3, None).0,
+            AckRelease::StaleGeneration
+        );
+        assert_eq!(s.commit_seq(new), seq_new, "the new publication is intact");
+        assert!(s.is_claimable(new));
+        assert_eq!(s.live_pair_count(), 1);
+        // The same incarnation, a later publication: the earlier sequence cannot restore over it
+        // even once the later one is consumed.
+        assert!(s.consume(new, Some(w)).ok().is_some());
+        assert!(!s.restore(seq_old));
+        assert!(!s.is_claimable(new));
+        assert!(
+            s.restore(seq_new),
+            "only the slot's own publication is restorable"
+        );
+        assert_eq!(s.live_pair_count(), 1);
+        assert_eq!(s.live_pair_count_scan(), 1);
     }
 
     #[test]
