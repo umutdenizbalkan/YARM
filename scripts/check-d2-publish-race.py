@@ -62,7 +62,7 @@ THE RULE.
            `resolution=release` counts zero;
          * a capability-bearing direct reply, in its post-work settle once its copy is delivered:
            `IPC_REPLY_DIRECT_CAP_SETTLED … terminal_committed=1` (DIRECT3-CAP-FINAL);
-           `terminal_committed=0` (or anything but 1) is no commit;
+           `terminal_committed=0` is no commit (any other value is unreadable, below);
          * a queued reply (the caller had not armed its reply wait):
            `IPC_REPLY_QUEUED_SPLIT_OK`, printed only after `commit_queued_reply_locked` consumed
            the exact record bound to that replier, under the IPC lock — whatever its `woken=`.
@@ -168,12 +168,14 @@ def classify_terminal(s):
         # A settled commit reporting failure contradicts itself: the producer's result is constant.
         return (rec, "direct", "commit" if d["result"] == "ok" else "malformed", replier)
     if marker == "IPC_REPLY_DIRECT_CAP_SETTLED":
-        if dup or not (replier or "").isdigit():
+        # terminal_committed is the settle's u8: 1 committed, 0 did not. Anything else, or a
+        # missing or repeated field, is unreadable — never a commit, never its absence.
+        if bad or d["terminal_committed"] not in ("0", "1"):
             return (rec, "cap", "malformed", replier)
-        # Only a committed settle counts (DIRECT3-CAP-FINAL); anything else is no commit.
-        if d.get("terminal_committed") != "1":
+        # Only a committed settle counts (DIRECT3-CAP-FINAL).
+        if d["terminal_committed"] == "0":
             return (rec, "cap", "none", replier)
-        return (rec, "cap", "commit" if d.get("result") == "ok" else "malformed", replier)
+        return (rec, "cap", "commit" if d["result"] == "ok" else "malformed", replier)
     if bad or d["result"] != "ok":
         return (rec, "queued", "malformed", replier)
     return (rec, "queued", "commit", replier)
@@ -726,6 +728,13 @@ def fixture_settle_controls(p, base, cm, rec, expect):
         expect(base[:cm] + base[cm + 1:], "defect", "S6", f"{p}: queued proof removed", rec)
     else:
         expect(sub("terminal_committed=1", "terminal_committed=0"), "defect", "S6", f"{p}: cap not committed", rec)
+        expect(sub(" terminal_committed=1", ""), "unverified", "U", f"{p}: cap terminal_committed missing", rec)
+        expect(sub("terminal_committed=1", "terminal_committed=x"), "unverified", "U",
+               f"{p}: cap terminal_committed malformed", rec)
+        expect(sub(" result=ok", " result=fail"), "unverified", "U", f"{p}: cap committed, reporting failure", rec)
+        c9 = base[:cm] + [line.replace("terminal_committed=1", "terminal_committed=0")] + base[cm:]
+        expect(c9, "ok", None, f"{p}: an uncommitted settle, then one committed (exactly one commit)",
+               check=lambda r: [e.get("commit_line") for e in r.events if e.get("record") == rec] == [cm + 2])
 
 
 def self_test(fixtures):
