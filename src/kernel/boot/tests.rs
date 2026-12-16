@@ -227650,6 +227650,138 @@ mod ipc_lease1 {
         );
     }
 
+    /// A waiter removal on "another CPU", attempted at the instant a reservation is about to
+    /// commit: it lands there only if the IPC lock is free at that instant. Returns the probe's
+    /// record: `None` until it ran, then whether the removal landed inside the publication.
+    fn removal_at_commit(fx: &Fx, eidx: usize, skip_commits: usize) -> Rc<Cell<Option<bool>>> {
+        fn arm(kp: *const SharedKernel, eidx: usize, skip: usize, seen: Rc<Cell<Option<bool>>>) {
+            crate::kernel::direct_ack_store::race_hook::arm("commit_entered", move || {
+                if skip > 0 {
+                    return arm(kp, eidx, skip - 1, seen);
+                }
+                // SAFETY: the fixture outlives the receive trap this hook runs inside.
+                let k = unsafe { &*kp };
+                let landed = k
+                    .try_with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(eidx))
+                    .is_some();
+                seen.set(Some(landed));
+            });
+        }
+        let seen = Rc::new(Cell::new(None));
+        arm(&fx.k, eidx, skip_commits, seen.clone());
+        seen
+    }
+
+    /// (C, I1, I3) — the publication's own window. A blocked receive's acknowledgement is verified
+    /// against the live receive and committed; a removal of that receive (a competing delivery,
+    /// a timeout, a cancellation — any edge, on any CPU) must fall entirely before the decision or
+    /// entirely after the commit. Live (`T_settle`, x86_64), a queued call's settlement took the
+    /// waiter between the two: its release met the still-`Reserved` slot (`not_committed`), the
+    /// commit then published a lease for the ended receive, and the next receive's publication
+    /// was refused (`endpoint_live`). The removal is attempted here at the instant of the commit.
+    #[test]
+    fn lease1_a_removal_cannot_land_between_the_publication_check_and_its_commit() {
+        let fx = fixture();
+        let seen = removal_at_commit(&fx, fx.eidx, 0);
+        server_blocks_in(&fx, SRV_A);
+        let landed = seen.get().expect("the request store's commit was reached");
+        if !landed {
+            // The removal had to wait for the publisher's section; it runs now.
+            let removed =
+                fx.k.with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(fx.eidx));
+            assert_eq!(
+                removed,
+                Some(fx.server),
+                "the receive is removed after the commit"
+            );
+        }
+        server_store_holds_nothing_live(&fx);
+        assert!(
+            !ipcreply_direct_ack::is_claimable(fx.eidx, fx.egen),
+            "nor in the reply store: no lease outlives the receive it was published for"
+        );
+        let next = ipccall_direct_ack::reserve(fx.eidx, fx.egen, fx.server)
+            .expect("the endpoint's next receive publishes: no lease of the ended one refuses it");
+        assert!(ipccall_direct_ack::cancel(next));
+        assert_eq!(ipccall_direct_ack::store().endpoint_live_refusal_count(), 0);
+        assert!(
+            !landed,
+            "a waiter removal landed between the publication's live check and its commit"
+        );
+    }
+
+    /// (N, I1, I3) — the NR 7 twin: the caller blocked on its reply endpoint publishes into the
+    /// reply store (the second commit of that receive, after the request store's).
+    #[test]
+    fn lease1_nr7_a_removal_cannot_land_between_the_publication_check_and_its_commit() {
+        let fx = fixture();
+        let seen = removal_at_commit(&fx, fx.reply_eidx, 1);
+        let f = receive_on(&fx, CALLER, fx.reply_recv_cap_t1, CLR_A);
+        assert_eq!(f.error_code(), None);
+        let landed = seen.get().expect("the reply store's commit was reached");
+        if !landed {
+            let removed =
+                fx.k.with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(fx.reply_eidx));
+            assert_eq!(
+                removed,
+                Some(fx.caller),
+                "the receive is removed after the commit"
+            );
+        }
+        assert!(
+            !ipcreply_direct_ack::is_claimable(fx.reply_eidx, fx.reply_egen),
+            "no reply acknowledgement is claimable for a receive that no longer exists"
+        );
+        let store = ipcreply_direct_ack::store();
+        assert_eq!(store.live_pair_count(), store.live_pair_count_scan());
+        assert_eq!(store.live_pair_count(), 0, "no live lease survives");
+        let next = ipcreply_direct_ack::reserve(fx.reply_eidx, fx.reply_egen, fx.caller)
+            .expect("the caller's next receive publishes: no lease of the ended one refuses it");
+        assert!(ipcreply_direct_ack::cancel(next));
+        assert_eq!(store.endpoint_live_refusal_count(), 0);
+        assert!(
+            !landed,
+            "a waiter removal landed between the publication's live check and its commit"
+        );
+    }
+
+    /// (C) — and a removal that precedes the section: the check fails and the reservation is
+    /// cancelled. The release met the reservation in flight and is still counted and classified.
+    #[test]
+    fn lease1_a_removal_before_the_publication_cancels_it() {
+        let fx = fixture();
+        let store = ipccall_direct_ack::store();
+        let not_committed = store.not_committed_rejection_count();
+        let cancels = store.cancel_count();
+        let fx_eidx = fx.eidx;
+        let kp: *const SharedKernel = &fx.k;
+        let ran = Rc::new(Cell::new(false));
+        let r = ran.clone();
+        crate::kernel::direct_ack_store::race_hook::arm("reserve_won", move || {
+            // SAFETY: as `removal_at_commit`.
+            let k = unsafe { &*kp };
+            k.with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(fx_eidx));
+            r.set(true);
+        });
+        server_blocks_in(&fx, SRV_A);
+        assert!(
+            ran.get(),
+            "the removal ran while the reservation was in flight"
+        );
+        assert_eq!(
+            store.not_committed_rejection_count(),
+            not_committed + 1,
+            "the release met the reservation in flight and is counted"
+        );
+        assert_eq!(store.cancel_count(), cancels + 1, "the publisher cancelled");
+        assert_eq!(
+            ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
+            0,
+            "nothing published"
+        );
+        server_store_holds_nothing_live(&fx);
+    }
+
     /// (O) — the census binds every lease to the RECEIVE its waiter is blocked in, not only to
     /// the waiter's identity: a record that names another receive of the same waiter is counted.
     #[test]

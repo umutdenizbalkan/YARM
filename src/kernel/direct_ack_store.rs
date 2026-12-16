@@ -791,6 +791,9 @@ impl DirectAckStore {
         let live = self.live.fetch_add(1, Ordering::Relaxed) + 1;
         self.occupancy_high_watermark
             .fetch_max(live, Ordering::Relaxed);
+        // IPC-LEASE1: the reservation is stamped and in flight; its publisher has not decided yet.
+        #[cfg(test)]
+        race_hook::fire("reserve_won");
         Ok(AckReservation {
             slot: endpoint.index,
             slot_generation,
@@ -824,6 +827,9 @@ impl DirectAckStore {
         if !self.reservation_owns(&reservation) {
             return Err(AckCommitError::Stale(reservation));
         }
+        // IPC-LEASE1: the instant before the publication becomes visible.
+        #[cfg(test)]
+        race_hook::fire("commit_entered");
         let slot = &self.slots[reservation.slot];
         let seq = self.next_seq();
         slot.payload_user_ptr
@@ -1231,9 +1237,11 @@ impl DirectAckStore {
                     return (AckRelease::AlreadyReleased, anomaly);
                 }
                 SLOT_RESERVED => {
-                    // The publisher still owns this slot and will commit or cancel it; its
-                    // commit re-verifies the waiter identity under the IPC lock, so a removal
-                    // that lands here makes that re-verify fail and the publisher cancels.
+                    // The publisher still owns this slot and will commit or cancel it. It verifies
+                    // the live receive and commits inside ONE IPC-lock section (IPC-LEASE1), and
+                    // this removal holds the same lock, so a removal that lands here precedes that
+                    // section: the verify fails and the publisher cancels. Nothing is released,
+                    // and the release is still counted and classified (`not_committed`).
                     self.not_committed_rejections
                         .fetch_add(1, Ordering::Relaxed);
                     let anomaly = self.classify_release(slot, state, waiter, receive_generation);

@@ -4843,9 +4843,12 @@ fn try_split_blocking_ipc_recv_into_frame(
                 .then_some(waiter_identity)
         };
         // IPC-LEASE1: the acknowledgements are bound to THIS receive — the wait generation Phase
-        // B minted for it — and verified against the live record in one rank-3 read.
+        // B minted for it — verified against the live record and committed in ONE rank-3
+        // section, the one every waiter removal runs in.
         let live_receive =
-            |index: usize| shared.endpoint_waiter_receive_split_read(index, generation);
+            |index: usize, decide: &mut dyn FnMut(crate::kernel::boot::LiveReceive)| {
+                shared.with_endpoint_waiter_receive_split(index, generation, decide)
+            };
         let server_ack = crate::kernel::boot::publish_ipccall_direct_blocked_server_ack_with(
             tid,
             asid,

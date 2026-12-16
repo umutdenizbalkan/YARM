@@ -17632,6 +17632,43 @@ impl SharedKernel {
         })
     }
 
+    /// IPC-LEASE1 — run `decide` on the live receive at `eidx` (exact endpoint generation) INSIDE
+    /// one rank-3 section. Every waiter removal — and with it every acknowledgement release — runs
+    /// under the same lock, so a publication that verifies and commits in `decide` is ordered
+    /// entirely before or entirely after any removal of the receive it names. `decide` must only
+    /// touch the lock-free acknowledgement stores.
+    pub(crate) fn with_endpoint_waiter_receive_split(
+        &self,
+        eidx: usize,
+        egen: u64,
+        decide: &mut dyn FnMut(crate::kernel::boot::LiveReceive),
+    ) {
+        self.with_ipc_split_mut(|ipc| {
+            let live =
+                if eidx < ipc.endpoint_waiters.len() && ipc.endpoint_generations[eidx] == egen {
+                    ipc.endpoint_waiter_receive(eidx)
+                } else {
+                    None
+                };
+            decide(live)
+        })
+    }
+
+    /// IPC-LEASE1 — test only: run `f` under the rank-3 IPC lock if it is free right now, else
+    /// return `None` (a removal on another CPU would have to wait for the holder).
+    #[cfg(test)]
+    pub(crate) fn try_with_ipc_split_mut<R>(
+        &self,
+        f: impl FnOnce(&mut crate::kernel::boot::IpcSubsystem) -> R,
+    ) -> Option<R> {
+        // SAFETY: as `with_ipc_split_mut`.
+        let (ipc_lock, ipc) = unsafe { KernelState::ipc_split_mut_ptrs_from_raw(self.state_ptr()) };
+        let ipc_lock = unsafe { &*ipc_lock };
+        let _guard = ipc_lock.try_lock()?;
+        let ipc = unsafe { &mut *ipc };
+        Some(f(kernel_mut(ipc)))
+    }
+
     /// IPC-LEASE1 — true iff the endpoint's live waiter is `identity` blocked in exactly the
     /// receive `wait_generation` — the receive an acknowledgement was published for.
     pub(crate) fn endpoint_waiter_receive_is_split_read(

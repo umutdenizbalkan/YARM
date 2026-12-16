@@ -7984,7 +7984,7 @@ pub(crate) fn maybe_publish_ipccall_direct_blocked_server_ack(
         receiver_asid.and_then(|asid| kernel.blocked_recv_generation_for(receiver_tid, asid)),
         endpoint,
         state,
-        |index| kernel.with_ipc_state(|ipc| ipc.endpoint_waiter_receive(index)),
+        |index, decide| kernel.with_ipc_state(|ipc| decide(ipc.endpoint_waiter_receive(index))),
     ) else {
         return;
     };
@@ -8001,6 +8001,11 @@ pub(crate) fn maybe_publish_ipccall_direct_blocked_server_ack(
     maybe_emit_ipccall_direct_smp_server_blocked(kernel, receiver_tid, index, generation, seq);
     let _ = (index, generation, seq);
 }
+
+/// IPC-LEASE1 — the live receive at an endpoint index: the waiter identity and the wait
+/// generation of the receive it is blocked in, or `None`. A publication body is handed it INSIDE
+/// the IPC-lock section that every waiter removal runs in, and decides and commits there.
+pub(crate) type LiveReceive = Option<(ReceiverWaiterIdentity, u64)>;
 
 /// Stage 199D-WA3C2 — **the ONE NR6 acknowledgement publication body**, shared by the broad
 /// blocked-recv arm above and the off-lock split blocking-IpcRecv route.
@@ -8020,7 +8025,7 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
     receive_generation: Option<u64>,
     endpoint: crate::kernel::capabilities::CapObject,
     state: &crate::kernel::task::BlockedRecvState,
-    live_receive: impl FnOnce(usize) -> Option<(ReceiverWaiterIdentity, u64)>,
+    under_live_receive: impl FnOnce(usize, &mut dyn FnMut(LiveReceive)),
 ) -> Option<(usize, u64, u64)> {
     use crate::kernel::capabilities::CapObject;
     if !ipccall_direct_publication_enabled() {
@@ -8075,10 +8080,6 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
         ipccall_direct_ack::cancel(reservation);
         return None;
     };
-    if live_receive(index) != Some((server, receive_generation)) {
-        ipccall_direct_ack::cancel(reservation);
-        return None;
-    }
     let ack = crate::kernel::ipccall_direct::BlockedServerAck {
         server,
         endpoint_index: index,
@@ -8091,13 +8092,36 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
         server_incarnation: receiver_stamp,
         receive_generation,
     };
-    let seq = match ipccall_direct_ack::commit(reservation, ack) {
-        Ok(seq) => seq,
-        Err(reservation) => {
+    // IPC-LEASE1: verify AND commit inside ONE IPC-lock section — the section every waiter removal
+    // runs in, and with it every lease release. A check in one section and a commit after it
+    // left a window: a removal landing between the two met the still-`Reserved` slot (counted
+    // `not_committed`, nothing to release), and the commit then published an acknowledgement
+    // for a receive that had already ended. It outlived its receive and refused the next
+    // receive's publication (`endpoint_live`). In one section, a removal either precedes the
+    // decision (the check fails and the reservation is cancelled) or follows the commit (its
+    // release finds `Committed` and ends the lease).
+    let mut reservation = Some(reservation);
+    let mut published = None;
+    under_live_receive(index, &mut |live| {
+        let Some(reservation) = reservation.take() else {
+            return;
+        };
+        if live != Some((server, receive_generation)) {
             ipccall_direct_ack::cancel(reservation);
-            return None;
+            return;
         }
-    };
+        match ipccall_direct_ack::commit(reservation, ack) {
+            Ok(seq) => published = Some(seq),
+            Err(reservation) => {
+                ipccall_direct_ack::cancel(reservation);
+            }
+        }
+    });
+    // A section that never ran the decision leaves the reservation unresolved: cancel it.
+    if let Some(reservation) = reservation.take() {
+        ipccall_direct_ack::cancel(reservation);
+    }
+    let seq = published?;
     Some((index, generation, seq))
 }
 
@@ -8531,7 +8555,7 @@ pub(crate) fn maybe_publish_ipcreply_direct_blocked_caller_ack(
         receiver_asid.and_then(|asid| kernel.blocked_recv_generation_for(receiver_tid, asid)),
         endpoint,
         state,
-        |index| kernel.with_ipc_state(|ipc| ipc.endpoint_waiter_receive(index)),
+        |index, decide| kernel.with_ipc_state(|ipc| decide(ipc.endpoint_waiter_receive(index))),
     ) else {
         return;
     };
@@ -8557,7 +8581,7 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
     receive_generation: Option<u64>,
     endpoint: crate::kernel::capabilities::CapObject,
     state: &crate::kernel::task::BlockedRecvState,
-    live_receive: impl FnOnce(usize) -> Option<(ReceiverWaiterIdentity, u64)>,
+    under_live_receive: impl FnOnce(usize, &mut dyn FnMut(LiveReceive)),
 ) -> Option<(usize, u64, u64)> {
     use crate::kernel::capabilities::CapObject;
     if !ipccall_direct_publication_enabled() {
@@ -8602,10 +8626,6 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
         ipcreply_direct_ack::cancel(reservation);
         return None;
     };
-    if live_receive(index) != Some((caller, receive_generation)) {
-        ipcreply_direct_ack::cancel(reservation);
-        return None;
-    }
     let ack = crate::kernel::ipccall_direct::BlockedCallerAck {
         caller,
         endpoint_index: index,
@@ -8618,13 +8638,28 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
         caller_incarnation: receiver_stamp,
         receive_generation,
     };
-    let seq = match ipcreply_direct_ack::commit(reservation, ack) {
-        Ok(seq) => seq,
-        Err(reservation) => {
+    // IPC-LEASE1: verify AND commit inside one IPC-lock section (see the NR6 twin).
+    let mut reservation = Some(reservation);
+    let mut published = None;
+    under_live_receive(index, &mut |live| {
+        let Some(reservation) = reservation.take() else {
+            return;
+        };
+        if live != Some((caller, receive_generation)) {
             ipcreply_direct_ack::cancel(reservation);
-            return None;
+            return;
         }
-    };
+        match ipcreply_direct_ack::commit(reservation, ack) {
+            Ok(seq) => published = Some(seq),
+            Err(reservation) => {
+                ipcreply_direct_ack::cancel(reservation);
+            }
+        }
+    });
+    if let Some(reservation) = reservation.take() {
+        ipcreply_direct_ack::cancel(reservation);
+    }
+    let seq = published?;
     Some((index, generation, seq))
 }
 
