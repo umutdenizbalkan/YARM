@@ -227212,6 +227212,9 @@ mod ipc_lease1 {
         let fx = fixture();
         let _d = Drainer::arm();
         server_blocks_in(&fx, SRV_A);
+        // IPC-ROLLBACK1 — the baseline is taken BEFORE the attempt, so the rolled-back record
+        // cannot hide inside it.
+        let records_before = live_records(&fx);
         let (ack_a, seq_a) = nr6_claims_ack(&fx);
         // Occupy the server's single reverse link once the waiter is claimed, so step (11b) fails.
         let (k, server) = (&fx.k as *const SharedKernel, fx.server);
@@ -227230,14 +227233,20 @@ mod ipc_lease1 {
             Err(IpcCallDirectError::RecordCommitFailed)
         );
         let rec = occupied.get().expect("the link was occupied");
-        let _ =
-            fx.k.unregister_server_reply_link_split(server.tid.0, server.asid, rec.0, rec.1);
+        // The unrelated link survives the rollback; only then is the obstruction removed.
+        assert!(
+            fx.k.unregister_server_reply_link_split(server.tid.0, server.asid, rec.0, rec.1),
+            "the pre-existing link was not touched by the rollback"
+        );
         assert!(matches!(status(&fx, SERVER), Some(TaskStatus::Blocked(_))));
-        // The rolled-back attempt's record is NOT checked here: `cancel_direct_reply_record_split`
-        // only cancels a `Reserved` record, and this rollback runs after step (11) made it
-        // `Available` — a pre-existing reply-record leak recorded as IPC-LEASE1-N1 in
-        // `doc/KERNEL_UNLOCKING.md`, outside the acknowledgement-ownership scope.
-        let records_after_rollback = live_records(&fx);
+        // IPC-ROLLBACK1 (closes IPC-LEASE1-N1) — the rolled-back attempt's record, already
+        // `Available` when step (11b) failed, is reclaimed by the rollback.
+        assert_eq!(
+            live_records(&fx),
+            records_before,
+            "the rolled-back attempt holds no record"
+        );
+        let records_after_rollback = records_before;
         assert_eq!(
             ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
             seq_a,
@@ -227941,6 +227950,371 @@ mod ipc_lease1 {
             server_replies(&fx, reply_cap.0, SRV_A, 5).is_some(),
             "answered once"
         );
+    }
+
+    /// IPC-ROLLBACK1 — an NR 6 direct request that fails AFTER step (11) made its reply record
+    /// `Available` must give back that exact record. Each test drives the real transaction
+    /// (`drain_direct_request_post_work`) through one failure branch, chosen by a deterministic
+    /// fixture condition, and compares the live reply records — identity, generation, state and
+    /// count — before the attempt, immediately after the failure, after the retry and after the
+    /// reply. Capacity is checked by allocating every free slot again, not by counting.
+    mod rollback1 {
+        use super::*;
+        use crate::kernel::boot::{MAX_REPLY_CAPS, ReplyRecordReservation};
+
+        /// One live reply record, as the slot holds it.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        struct Rec {
+            index: usize,
+            generation: u64,
+            state: ReplyRecordReservation,
+            caller: u64,
+            responder: Option<u64>,
+            server_cap: Option<u64>,
+        }
+
+        fn records(fx: &Fx) -> std::vec::Vec<Rec> {
+            fx.k.with_ipc_split_mut(|ipc| {
+                (0..MAX_REPLY_CAPS)
+                    .filter_map(|i| {
+                        ipc.reply_caps[i].as_ref().map(|r| Rec {
+                            index: i,
+                            generation: ipc.reply_cap_generations[i],
+                            state: r.reservation,
+                            caller: r.caller_tid.0,
+                            responder: r.responder_tid.map(|t| t.0),
+                            server_cap: r.waiter_cap_id.map(|c| c.0),
+                        })
+                    })
+                    .collect()
+            })
+        }
+
+        /// Every free slot can be allocated again: the free count is exactly
+        /// `MAX_REPLY_CAPS - live`. Slots keep advanced generations; that is not a loss.
+        fn every_free_slot_is_allocatable(fx: &Fx, what: &str) {
+            let live = records(fx).len();
+            let mut held = std::vec::Vec::new();
+            while let Ok(r) = fx.k.reserve_reply_record_split(
+                ThreadId(CALLER),
+                fx.caller.asid,
+                fx.reply_endpoint,
+                None,
+                None,
+            ) {
+                held.push(r);
+            }
+            let got = held.len();
+            for (slot, generation) in held {
+                assert!(fx.k.free_reserved_reply_record_split(slot, generation));
+            }
+            assert_eq!(
+                got + live,
+                MAX_REPLY_CAPS,
+                "{what}: every slot not held by a live record can be allocated"
+            );
+        }
+
+        fn server_link(fx: &Fx) -> Option<(usize, u64)> {
+            fx.k.with_task_tcbs_split_mut(|tcbs| {
+                tcbs.iter()
+                    .flatten()
+                    .find(|t| t.tid.0 == SERVER)
+                    .and_then(|t| t.server_reply_link)
+                    .map(|l| (l.reply_record_index, l.reply_record_generation))
+            })
+        }
+
+        fn server_cnode_occupancy(fx: &Fx) -> usize {
+            fx.k.with(|s| {
+                s.cnode_occupied_slots(s.task_cnode(SERVER).expect("cnode"))
+                    .unwrap_or(0)
+            })
+        }
+
+        /// The attempt's own record, captured at the waiter claim: the one `Reserved` record for
+        /// this caller and server that did not exist before the attempt.
+        fn capture_attempt_record(
+            fx: &Fx,
+            before: &[Rec],
+            also: impl FnOnce() + 'static,
+        ) -> Rc<Cell<Option<Rec>>> {
+            let seen = Rc::new(Cell::new(None));
+            let out = seen.clone();
+            let fxp = fx as *const Fx;
+            let before = before.to_vec();
+            crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+                // SAFETY: the hook fires synchronously inside the drain, while `fx` lives.
+                let fx = unsafe { &*fxp };
+                let fresh: std::vec::Vec<Rec> = records(fx)
+                    .into_iter()
+                    .filter(|r| !before.contains(r))
+                    .collect();
+                assert_eq!(fresh.len(), 1, "the attempt reserved exactly one record");
+                let r = fresh[0];
+                assert_eq!(r.state, ReplyRecordReservation::Reserved);
+                assert_eq!((r.caller, r.responder), (CALLER, Some(SERVER)));
+                assert!(
+                    r.server_cap.is_some(),
+                    "the provisional server cap is bound"
+                );
+                out.set(Some(r));
+                also();
+            });
+            seen
+        }
+
+        fn the_attempts_record_is_gone(fx: &Fx, before: &[Rec], attempt: Rec, what: &str) {
+            let now = records(fx);
+            assert!(
+                !now.iter()
+                    .any(|r| r.index == attempt.index && r.generation == attempt.generation),
+                "{what}: the rolled-back attempt's record {}/{} is reclaimed (found {now:?})",
+                attempt.index,
+                attempt.generation
+            );
+            assert_eq!(
+                now, before,
+                "{what}: the live records are exactly those before the attempt"
+            );
+        }
+
+        /// (A) Reverse-link registration fails at step (11b), after the record became
+        /// `Available`. Forced: the test occupies the server's single link once the waiter is
+        /// claimed. In production the probe before publication makes this a narrow race.
+        #[test]
+        fn rollback1_a_link_failure_reclaims_the_exact_record() {
+            let fx = fixture();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            let before = records(&fx);
+            let occ_before = server_cnode_occupancy(&fx);
+            let (ack_a, seq_a) = nr6_claims_ack(&fx);
+            let (k, server) = (&fx.k as *const SharedKernel, fx.server);
+            let obstruction = (MAX_REPLY_CAPS - 1, 0x7777);
+            let attempt = capture_attempt_record(&fx, &before, move || {
+                // SAFETY: as above.
+                let k = unsafe { &*k };
+                assert!(k.register_server_reply_link_split(
+                    server.tid.0,
+                    server.asid,
+                    obstruction.0,
+                    obstruction.1
+                ));
+            });
+            assert_eq!(
+                nr6_drain(&fx, ack_a, seq_a, X_REQ),
+                Err(IpcCallDirectError::RecordCommitFailed)
+            );
+            let attempt = attempt.get().expect("the attempt reached its waiter claim");
+            // The intended branch: only the link failure rolls the WHOLE publication back after
+            // the commit (the defensive commit failure leaves the server unrestored).
+            assert!(matches!(status(&fx, SERVER), Some(TaskStatus::Blocked(_))));
+            assert_eq!(
+                ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
+                seq_a,
+                "the receive's lease is re-armed for the retry"
+            );
+            // Immediately after the failure.
+            the_attempts_record_is_gone(&fx, &before, attempt, "after the link failure");
+            assert_eq!(
+                server_cnode_occupancy(&fx),
+                occ_before,
+                "the provisional server cap is revoked"
+            );
+            assert_eq!(
+                server_link(&fx),
+                Some(obstruction),
+                "the unrelated pre-existing link is untouched by the rollback"
+            );
+            assert!(fx.k.unregister_server_reply_link_split(
+                server.tid.0,
+                server.asid,
+                obstruction.0,
+                obstruction.1
+            ));
+            every_free_slot_is_allocatable(&fx, "after the link failure");
+            // One retry, delivered exactly once.
+            let (ack, seq) = nr6_claims_ack(&fx);
+            assert_eq!(seq, seq_a);
+            let ok = nr6_drain(&fx, ack, seq, X_REQ).expect("the retry is delivered");
+            let (bytes, cap, _sender) = delivered(&fx, fx.server.asid, SRV_A);
+            assert_eq!(bytes, X_APP);
+            let now = records(&fx);
+            assert_eq!(now.len(), before.len() + 1, "the retry owns one record");
+            assert!(now.iter().any(|r| r.index == ok.record_index
+                && r.generation == ok.record_generation
+                && r.state == ReplyRecordReservation::Available));
+            assert_eq!(
+                server_link(&fx),
+                Some((ok.record_index, ok.record_generation))
+            );
+            exactly_one_reply(&fx, cap, SRV_A);
+            assert_eq!(records(&fx), before, "after the reply");
+            every_free_slot_is_allocatable(&fx, "after the reply");
+        }
+
+        /// Pin `SERVER` to CPU 1, present but never brought online, so the final enqueue is
+        /// refused `CpuOffline` — one of the reasons that never touch a queue (production:
+        /// an offline home, or the stale-incarnation home refusal, which reports the same).
+        fn pin_server_offline(fx: &Fx) {
+            fx.k.with(|s| s.rehome_unplaced_task_for_test(SERVER, CpuId(1)))
+                .expect("rehome an unplaced server");
+        }
+
+        fn pin_server_home(fx: &Fx) {
+            fx.k.with(|s| s.rehome_unplaced_task_for_test(SERVER, CPU0))
+                .expect("rehome back");
+        }
+
+        /// (B) A RECOVERABLE enqueue rejection after the record became `Available` and the
+        /// reverse link was registered.
+        #[test]
+        fn rollback1_b_recoverable_enqueue_rejection_reclaims_the_exact_record() {
+            let fx = fixture();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            let recv_cap =
+                fx.k.blocked_recv_cap_split_read(SERVER, fx.server.asid)
+                    .expect("the server's recv cap");
+            let before = records(&fx);
+            let occ_before = server_cnode_occupancy(&fx);
+            let (ack_a, seq_a) = nr6_claims_ack(&fx);
+            pin_server_offline(&fx);
+            let attempt = capture_attempt_record(&fx, &before, || {});
+            assert_eq!(
+                nr6_drain(&fx, ack_a, seq_a, X_REQ),
+                Err(IpcCallDirectError::EnqueueRejected(
+                    crate::kernel::scheduler::SchedulerError::CpuOffline
+                )),
+                "the recoverable branch, carrying the scheduler's own reason"
+            );
+            let attempt = attempt.get().expect("the attempt reached its waiter claim");
+            the_attempts_record_is_gone(&fx, &before, attempt, "after the recoverable rejection");
+            assert_eq!(server_cnode_occupancy(&fx), occ_before, "cap revoked");
+            assert_eq!(
+                server_link(&fx),
+                None,
+                "the attempt's reverse link is closed"
+            );
+            fx.k.with(|s| {
+                assert_eq!(
+                    s.task_status(SERVER),
+                    Some(TaskStatus::Blocked(
+                        crate::kernel::task::WaitReason::EndpointReceive(recv_cap)
+                    )),
+                    "Blocked on the exact original receive"
+                );
+                assert!(
+                    !s.task_present_in_any_runqueue(SERVER),
+                    "no scheduler membership"
+                );
+            });
+            assert!(
+                fx.k.endpoint_waiter_is_split_read(fx.eidx, fx.egen, fx.server),
+                "the exact waiter is restored"
+            );
+            assert_eq!(ipccall_direct_ack::commit_seq(fx.eidx, fx.egen), seq_a);
+            assert!(
+                ipccall_direct_ack::is_claimable(fx.eidx, fx.egen),
+                "lease re-armed"
+            );
+            every_free_slot_is_allocatable(&fx, "after the recoverable rejection");
+            // One retry once the home is placeable again; exactly one reply.
+            pin_server_home(&fx);
+            let (ack, seq) = nr6_claims_ack(&fx);
+            let ok = nr6_drain(&fx, ack, seq, X_REQ).expect("the retry is delivered");
+            let (bytes, cap, _sender) = delivered(&fx, fx.server.asid, SRV_A);
+            assert_eq!(bytes, X_APP);
+            assert_eq!(cap, ok.server_reply_cap.0);
+            assert_eq!(records(&fx).len(), before.len() + 1);
+            exactly_one_reply(&fx, cap, SRV_A);
+            assert_eq!(records(&fx), before, "after the reply");
+            every_free_slot_is_allocatable(&fx, "after the reply");
+        }
+
+        /// (B, repeated) Recoverable failures beyond the table's capacity, in one fixture. Each
+        /// must stay the same recoverable rejection; none may degrade to `RecordFull`.
+        #[test]
+        fn rollback1_b_repeated_recoverable_failures_never_consume_capacity() {
+            let fx = fixture();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            let before = records(&fx);
+            pin_server_offline(&fx);
+            for i in 0..MAX_REPLY_CAPS + 8 {
+                let (ack, seq) = nr6_claims_ack(&fx);
+                let out = nr6_drain(&fx, ack, seq, X_REQ);
+                assert_eq!(
+                    out,
+                    Err(IpcCallDirectError::EnqueueRejected(
+                        crate::kernel::scheduler::SchedulerError::CpuOffline
+                    )),
+                    "attempt {i}: still the recoverable rejection ({} live records)",
+                    records(&fx).len()
+                );
+            }
+            // Checked after the loop, so a leak shows as the cumulative exhaustion above.
+            assert_eq!(records(&fx), before, "no rolled-back record survives");
+            every_free_slot_is_allocatable(&fx, "after the repeated rejections");
+            pin_server_home(&fx);
+            let (ack, seq) = nr6_claims_ack(&fx);
+            let ok = nr6_drain(&fx, ack, seq, X_REQ).expect("the retry is delivered");
+            let (bytes, cap, _sender) = delivered(&fx, fx.server.asid, SRV_A);
+            assert_eq!(bytes, X_APP);
+            assert_eq!(cap, ok.server_reply_cap.0);
+            exactly_one_reply(&fx, cap, SRV_A);
+            assert_eq!(records(&fx), before);
+        }
+
+        /// (C) An UNRECONCILED enqueue rejection: the server became current between the commit
+        /// and the enqueue (forced by the hosted membership injection; on SMP a concurrent
+        /// placement). The publication may have been observed, so nothing is restored and the
+        /// server is never forced back to `Blocked` — but the record is still reclaimed.
+        #[test]
+        fn rollback1_c_unreconciled_rejection_reclaims_and_fails_closed() {
+            use core::sync::atomic::Ordering;
+            let fx = fixture();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            // The server's home is a second, ONLINE CPU with nothing current, so the injected
+            // membership is dispatched there: the receiver is running before the final enqueue.
+            fx.k.with(|s| s.bring_up_cpu(CpuId(1))).expect("cpu1");
+            fx.k.with(|s| s.rehome_unplaced_task_for_test(SERVER, CpuId(1)))
+                .expect("rehome the server");
+            let before = records(&fx);
+            let occ_before = server_cnode_occupancy(&fx);
+            let (ack_a, seq_a) = nr6_claims_ack(&fx);
+            let attempt = capture_attempt_record(&fx, &before, || {});
+            crate::runtime::FORCE_POST_COPY_MEMBERSHIP.store(2, Ordering::Relaxed);
+            let out = nr6_drain(&fx, ack_a, seq_a, X_REQ);
+            crate::runtime::FORCE_POST_COPY_MEMBERSHIP.store(0, Ordering::Relaxed);
+            assert_eq!(
+                out,
+                Err(IpcCallDirectError::EnqueueRejectedUnreconciled(
+                    crate::kernel::scheduler::WithdrawOutcome::RefusedCurrent
+                )),
+                "the fail-closed branch"
+            );
+            let attempt = attempt.get().expect("the attempt reached its waiter claim");
+            the_attempts_record_is_gone(&fx, &before, attempt, "after the unreconciled rejection");
+            assert_eq!(server_cnode_occupancy(&fx), occ_before, "cap revoked");
+            assert_eq!(server_link(&fx), None, "the reverse link is closed");
+            assert!(
+                !matches!(status(&fx, SERVER), Some(TaskStatus::Blocked(_))),
+                "a possibly running receiver is never forced back to Blocked"
+            );
+            assert!(
+                !fx.k
+                    .endpoint_waiter_is_split_read(fx.eidx, fx.egen, fx.server),
+                "no restoration is claimed"
+            );
+            assert!(
+                !ipccall_direct_ack::is_claimable(fx.eidx, fx.egen),
+                "the acknowledgement is discarded"
+            );
+            every_free_slot_is_allocatable(&fx, "after the unreconciled rejection");
+        }
     }
 }
 
