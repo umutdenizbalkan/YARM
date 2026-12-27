@@ -1,0 +1,520 @@
+un `cargo fix --lib -p yarm-user-rt` to apply 12 suggestions)
+   Compiling yarm-driver-servers v0.1.0 (/home/user/q/lane2/crates/yarm-driver-servers)
+    Finished `aarch64-none` profile [optimized] target(s) in 1.21s
+ARTIFACT_CARGO_OUTPUT bin=blkcache_srv path=/home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/blkcache_srv fresh=0 sha256=0084ab95fdf6eda80bea95ff02b87130c8ab297414cca9d25511a207cc66db06
+[info] building yarm-driver-servers/virtio_blk_srv for targets/aarch64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:8:13
+  |
+8 |     let mut x0 = args[0];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:9:13
+  |
+9 |     let mut x1 = args[1];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:10:13
+   |
+10 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:11:13
+   |
+11 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:12:13
+   |
+12 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:13:13
+   |
+13 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:63:13
+   |
+63 |     let mut x0 = args[0];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:64:13
+   |
+64 |     let mut x1 = args[1];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:65:13
+   |
+65 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:66:13
+   |
+66 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:67:13
+   |
+67 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:68:13
+   |
+68 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: `yarm-user-rt` (lib) generated 13 warnings (run `cargo fix --lib -p yarm-user-rt` to apply 12 suggestions)
+   Compiling yarm-driver-servers v0.1.0 (/home/user/q/lane2/crates/yarm-driver-servers)
+    Finished `aarch64-none` profile [optimized] target(s) in 0.48s
+ARTIFACT_CARGO_OUTPUT bin=virtio_blk_srv path=/home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/virtio_blk_srv fresh=0 sha256=96ed111f445a27523be9cba2b6be414dde3d6c382f797659155d2861f0d2e614
+[info] building yarm-fs-servers/ramfs_srv for targets/aarch64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:8:13
+  |
+8 |     let mut x0 = args[0];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:9:13
+  |
+9 |     let mut x1 = args[1];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:10:13
+   |
+10 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:11:13
+   |
+11 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:12:13
+   |
+12 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:13:13
+   |
+13 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:63:13
+   |
+63 |     let mut x0 = args[0];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:64:13
+   |
+64 |     let mut x1 = args[1];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:65:13
+   |
+65 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:66:13
+   |
+66 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:67:13
+   |
+67 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:68:13
+   |
+68 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: `yarm-user-rt` (lib) generated 13 warnings (run `cargo fix --lib -p yarm-user-rt` to apply 12 suggestions)
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `aarch64-none` profile [optimized] target(s) in 0.78s
+ARTIFACT_CARGO_OUTPUT bin=ramfs_srv path=/home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/ramfs_srv fresh=0 sha256=905bf5756a9e55d98b811011dd0be627b61bfd3e07bff6b99520e4130ed11a24
+[info] building yarm-fs-servers/fat_srv for targets/aarch64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:8:13
+  |
+8 |     let mut x0 = args[0];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:9:13
+  |
+9 |     let mut x1 = args[1];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:10:13
+   |
+10 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:11:13
+   |
+11 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:12:13
+   |
+12 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:13:13
+   |
+13 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:63:13
+   |
+63 |     let mut x0 = args[0];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:64:13
+   |
+64 |     let mut x1 = args[1];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:65:13
+   |
+65 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:66:13
+   |
+66 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:67:13
+   |
+67 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:68:13
+   |
+68 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: `yarm-user-rt` (lib) generated 13 warnings (run `cargo fix --lib -p yarm-user-rt` to apply 12 suggestions)
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `aarch64-none` profile [optimized] target(s) in 0.80s
+ARTIFACT_CARGO_OUTPUT bin=fat_srv path=/home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/fat_srv fresh=0 sha256=fa0d4f8e45f7c70bcc89cf2a0d44e1957f64f7eca611daa4d934c4bd21e42fac
+[info] building yarm-fs-servers/ext4_srv for targets/aarch64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:8:13
+  |
+8 |     let mut x0 = args[0];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+ --> crates/yarm-user-rt/src/arch/aarch64.rs:9:13
+  |
+9 |     let mut x1 = args[1];
+  |         ----^^
+  |         |
+  |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:10:13
+   |
+10 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:11:13
+   |
+11 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:12:13
+   |
+12 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:13:13
+   |
+13 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:63:13
+   |
+63 |     let mut x0 = args[0];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:64:13
+   |
+64 |     let mut x1 = args[1];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:65:13
+   |
+65 |     let mut x2 = args[2];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:66:13
+   |
+66 |     let mut x3 = args[3];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:67:13
+   |
+67 |     let mut x4 = args[4];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+  --> crates/yarm-user-rt/src/arch/aarch64.rs:68:13
+   |
+68 |     let mut x5 = args[5];
+   |         ----^^
+   |         |
+   |         help: remove this `mut`
+
+warning: `yarm-user-rt` (lib) generated 13 warnings (run `cargo fix --lib -p yarm-user-rt` to apply 12 suggestions)
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `aarch64-none` profile [optimized] target(s) in 0.55s
+ARTIFACT_CARGO_OUTPUT bin=ext4_srv path=/home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/ext4_srv fresh=0 sha256=3e3c8190c7fb37929598625a1a9a60dd9689ee65fd5b2cbed9bcfdb6a892899c
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] server ELF has executable/writable PT_LOAD page overlap: /home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/init_server
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] aux server ELF has executable/writable PT_LOAD page overlap: /home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/process_manager
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] supervisor ELF has executable/writable PT_LOAD page overlap: /home/user/q/lane2/target/aarch64-yarm-user-none/aarch64-none/supervisor
+[ok] staged initramfs server ELF as /sbin/initramfs_srv
+[ok] staged devfs server ELF as /sbin/devfs_srv
+[ok] staged vfs server ELF as /sbin/vfs_server
+[ok] staged blkcache server ELF as /sbin/blkcache_srv
+[ok] staged virtio blk server ELF as /sbin/virtio_blk_srv
+[ok] staged driver manager ELF as /sbin/driver_manager
+[ok] staged ramfs server ELF as /sbin/ramfs_srv
+[ok] staged fat server ELF as /sbin/fat_srv
+[ok] staged ext4 server ELF as /sbin/ext4_srv
+[info] CRASH_TEST_IMAGE_GATED: supervisor restart test disabled; not staging /sbin/crash_test_srv
+[ok] staged VFS read fixture: build-aarch64/rootfs/etc/vfs-fixture (300 bytes)
+[ok] all required initramfs stage paths present and fresh
+[info] packing initramfs with mandatory 4096-byte alignment for every ELF
+[initramfs-pack] ALIGN_PROOF path=/init data_offset=4096 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/blkcache_srv data_offset=188416 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/devfs_srv data_offset=266240 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/driver_manager data_offset=327680 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ext4_srv data_offset=372736 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/fat_srv data_offset=430080 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/init_server data_offset=532480 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/initramfs_srv data_offset=716800 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/process_manager data_offset=798720 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ramfs_srv data_offset=880640 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/supervisor data_offset=983040 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/vfs_server data_offset=1060864 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/virtio_blk_srv data_offset=1265664 alignment_mod=0 aligned=true
+[initramfs-pack] [ok] packed 20 entries, archive size=1314632 bytes
+[ok] aligned initramfs archive created: /home/user/q/lane2/build-aarch64/initramfs-core.cpio
+[integrity] kernel marker contract satisfied (aarch64): required present, forbidden absent
+NOFP_CHECK arch=aarch64 image_sha256=457f5a02286b35f9eb965bb843fe844091007fcdd149c5762fc51a89c8aa9253 features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace toolchain="087137af9877bea8fb2762d1d50d3930e220acb5 1.103.0-nightly" disassembler="Ubuntu LLVM version 18.1.3" disassembler_path="/usr/bin/llvm-objdump" failures=0 ordinary_fp=0 obligations=- result=pass
+[ok] ARTIFACT-PUBLISH: aarch64 kernel yarm-aarch64.elf + yarm-aarch64.bin published with provenance (default_features=0 features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace)
+[integrity] fresh: kernel binary image mtime=1798376171 > build-start=1798376133 (build-aarch64/yarm-aarch64.bin)
+[integrity] fresh: initramfs image mtime=1798376171 > build-start=1798376133 (/home/user/q/lane2/build-aarch64/initramfs-core.cpio)
+[ok] ARTIFACT-RECORD aarch64: kernel yarm-aarch64.bin features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace nofp=pass; initramfs initramfs-core.cpio features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace
+ARTIFACT_BINDING arch=aarch64 kernel=build-aarch64/yarm-aarch64.bin kernel_sha256=ebe650d56f07a928108998e455892966a58b4d702a9b57b581d313df9c0cadb4 kernel_features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace kernel_resolved_features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace kernel_nofp=pass kernel_cargo=/home/user/q/lane2/target/aarch64-yarm-none/aarch64-none/kernel_boot:fresh=0 initramfs=/home/user/q/lane2/build-aarch64/initramfs-core.cpio initramfs_sha256=b771fd1cb8ba4f7632b85d75bfe00b83d637fc0ccd83e2d3aac411a2781920e8 initramfs_features=cap-gen-witness,vfs-correct-witness,vfs-fd-witness,vfs-request-trace initramfs_compile_env=none source=clean:1c83de228feb68b4a4f9e36cad3e69673afd0b5a required=none result=ok
+ARTIFACT_BUILD_INTEGRITY arch=aarch64 stale_artifact_acceptance=0 failed_build_rejected=1 result=ok
+[ok] initramfs image: /home/user/q/lane2/build-aarch64/initramfs-core.cpio
+[ok] kernel image: build-aarch64/yarm-aarch64.elf
+[ok] kernel binary image: build-aarch64/yarm-aarch64.bin

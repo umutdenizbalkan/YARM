@@ -1,0 +1,5 @@
+D2_PUBLISH_RACE_CHECK verdict=ok races=4 split=4 broad=0 recovered=4 defects=0 unverified=0 lost_records=0
+  race line=145563 tid=10002 route=split wait_gen=283 record=('0', '142') sender=10010 recovered=1 terminal=reply_direct commit_line=146691
+  race line=156227 tid=10002 route=split wait_gen=301 record=('0', '151') sender=10011 recovered=1 terminal=reply_direct commit_line=157327
+  race line=157457 tid=10002 route=split wait_gen=303 record=('0', '152') sender=10011 recovered=1 terminal=reply_direct commit_line=158459
+  race line=158589 tid=10002 route=split wait_gen=305 record=('0', '153') sender=10011 recovered=1 terminal=reply_direct commit_line=158909
