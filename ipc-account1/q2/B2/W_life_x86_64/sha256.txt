@@ -1,0 +1,4 @@
+0dc5f3ab4ec1b7b193af5d6b15c9e0becfafb3fc4918027d7120146b5cdc4fca  /home/user/q/outB2/W_life_x86_64/boot.log
+056fc5ce89d29aa21ac2aeea76630b43898c13d81a0f808701ac052f58127f36  build-x86_64/kernel_boot.elf
+860c97d738bbf0da3cfdb9da644f4e23b3d04f21b9f1e77ca29936dd5428277e  build-x86_64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
