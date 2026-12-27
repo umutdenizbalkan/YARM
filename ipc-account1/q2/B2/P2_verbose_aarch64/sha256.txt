@@ -1,0 +1,3 @@
+ce0456bd24a3942dc119231eded1daf99920fe330a0ccbd42ac2d7d51c1b0890  /home/user/q/outB2/P2_verbose_aarch64/boot.log
+4a6964f10efa641d026c5d6a01780002a4b87713e9466a1800958964f5184f9e  build-aarch64/yarm-aarch64.bin
+307b2302ffb10c078c46d868a5ebcebfdb6ab0902388abf0e8d1a9b00fa9cc5d  build-aarch64/initramfs-core.cpio
