@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/search.sh"
 
 bad=0
 
@@ -19,35 +20,35 @@ if [[ "$bad" -ne 0 ]]; then
   exit 1
 fi
 
-if ! rg -n "pull_request:" "$compat" >/dev/null; then
+if ! search "pull_request:" "$compat"; then
   echo "[fail] compat-gates workflow must run on pull_request"
   bad=1
 fi
-if ! rg -n "core-profile:" "$compat" >/dev/null; then
+if ! search "core-profile:" "$compat"; then
   echo "[fail] compat-gates workflow must include core-profile job"
   bad=1
 fi
-if ! rg -n "posix-compat-profile:" "$compat" >/dev/null; then
+if ! search "posix-compat-profile:" "$compat"; then
   echo "[fail] compat-gates workflow must include posix-compat-profile job"
   bad=1
 fi
-if ! rg -n "phase5-boundary-gates:" "$compat" >/dev/null; then
+if ! search "phase5-boundary-gates:" "$compat"; then
   echo "[fail] compat-gates workflow must include phase5-boundary-gates job"
   bad=1
 fi
-if ! rg -n "tid-allocation-policy-gates:" "$compat" >/dev/null; then
+if ! search "tid-allocation-policy-gates:" "$compat"; then
   echo "[fail] compat-gates workflow must include tid-allocation-policy-gates job"
   bad=1
 fi
 
-if ! rg -n "pull_request:" "$smoke" >/dev/null; then
+if ! search "pull_request:" "$smoke"; then
   echo "[fail] core-qemu-smoke workflow must run on pull_request"
   bad=1
 fi
 
 smoke_jobs=0
 for job in x86_64-core-smoke aarch64-core-smoke riscv64-core-smoke; do
-  if rg -n "^  ${job}:" "$smoke" >/dev/null; then
+  if search "^  ${job}:" "$smoke"; then
     smoke_jobs=$((smoke_jobs + 1))
   fi
 done
@@ -59,5 +60,9 @@ fi
 if [[ "$bad" -ne 0 ]]; then
   exit 1
 fi
+
+# CI-RESTORE1: and no job may pass without checking anything (missing tool, empty test selection,
+# failure hidden by a pipe).
+python3 -I "$(dirname "${BASH_SOURCE[0]}")/ci/check-workflows.py"
 
 echo "[ok] CI workflow enforcement checks passed"

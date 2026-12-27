@@ -1,0 +1,8 @@
+# CI-RESTORE1: the root package's ignored tests, `<target> <test>`. The profile jobs fail if a test
+# is ignored that is not here, or is here and no longer ignored. Do not add to it to get green.
+#
+# A cost measurement, run by hand: it prints numbers and asserts nothing.
+lib kernel::kthread::tests::plain_lock_cost
+# Two real-stub trap dispatches that overflow the hosted stack; QEMU boots exercise the real path.
+lib arch::x86_64::descriptor_tables::tests::real_stub_frame_dispatch_path_advances_timer_tick
+lib arch::x86_64::descriptor_tables::tests::real_stub_frame_syscall_path_reports_decode_error

@@ -219,8 +219,9 @@ dereferenced:
 
 Guarded by `kernel::boot::tests::parallel_state_isolation` (3 tests).
 
-**Single-threaded is still required, for a different reason.** A parallel run now completes
-but produces **58–71 logical assertion failures**, varying per run. The kernel test corpus
+**One process still cannot run tests concurrently, for a different reason.** Such a run now
+completes but produces dozens of logical assertion failures, varying per run (58–71 when this was
+written; 26–47 at CI-RESTORE1, the same tests passing serially and alone). The kernel test corpus
 shares process-global mutable state — per-CPU statics, one-shot latches, proof knobs,
 `server_dies_counters`, reply-timeout stores, deferred-death slots, shared-region
 transaction tables, ack slots — so concurrent tests observe each other's machine.
@@ -228,16 +229,22 @@ transaction tables, ack slots — so concurrent tests observe each other's machi
 **Canonical hosted invocations:**
 
 ```
-cargo test --lib   -- --test-threads=1     # 3729 passed, 0 failed
-cargo test --tests -- --test-threads=1     # 3729 lib + 146 integration, 0 failed
+# CI: every test alone in its own process, several processes at a time, all targets + doctests
+python3 -I scripts/ci/verified-tests.py suite --package yarm --ignored-list scripts/ci/ignored-tests.txt
+python3 -I scripts/ci/verified-tests.py suite --package yarm --features posix-compat --ignored-list scripts/ci/ignored-tests.txt
+# one process, one test at a time
+cargo test --lib   -- --test-threads=1
+cargo test --tests -- --test-threads=1
 ```
 
 Consequences that must be respected:
 
-* Any claim of the form "hosted-proven" means *single-threaded* hosted-proven. Say so.
-* The CI step `cargo test -q` in `.github/workflows/compat-gates.yml` inherits the default
-  parallel harness. It no longer crashes, but it will report logical failures until the
-  shared-state contention is removed. Pin it to `--test-threads=1` or fix the contention.
+* Any claim of the form "hosted-proven" means proven with no other test in the machine: serial, or
+  one process per test. Say which. Threads a test starts itself still run concurrently.
+* **CI-RESTORE1:** the two profile jobs in `.github/workflows/compat-gates.yml` use the process-per-test
+  runner. The kernel is a process-wide singleton, so a process is the smallest scope that owns all
+  of its state through set-up, use and teardown. Plain parallel `cargo test` is not a verdict.
+  A process per test cannot see one test disturbing a later one; the serial form still can.
 * This contention is **test-infrastructure debt, not canonical Stage 205C work.** 205C is a
   long-running torture of the *running kernel*; what fails here is the hosted corpus sharing
   process-global fixtures with itself. Removing it is a prerequisite for using the hosted
@@ -296,7 +303,7 @@ this failure mode as a runner/oracle defect, not a kernel defect.**
 
 | Rule | Key point |
 |------|-----------|
-| H1. Single-threaded hosted | `cargo test` **must** use `--test-threads=1`. The parallel memory corruption is fixed; 58–71 logical shared-state failures remain — test-infrastructure debt, not Stage 205C |
+| H1. One test per process at a time | Hosted tests run serially (`--test-threads=1`) or one process per test (`scripts/ci/verified-tests.py`, as CI does). The parallel memory corruption is fixed; logical shared-state failures remain in a plain parallel run — test-infrastructure debt, not Stage 205C |
 | H2. No hosted off-lock copy | `hosted-dev` disables the split user-copy; off-lock payload claims are unprovable hosted |
 | L1. Live cells | clean boot + full ordered sequence + distinct boot nonce; never a green seal for unachieved work |
 | L2. Arch-specific bounds | live-oracle loop bounds must be sized per architecture |

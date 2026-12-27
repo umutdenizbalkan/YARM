@@ -389,12 +389,14 @@ fn final_image_checker_self_test_passes() {
     assert!(text.contains("mismatches=0 result=ok"), "{text}");
 }
 
-/// BUILD-GATES1 §2: every CI job that runs the checker — through its fixtures (`cargo test`) or
-/// through a kernel build — first provisions and explicitly selects the supported disassemblers,
+/// BUILD-GATES1 §2: every CI job that runs the checker — through its fixtures (the hosted suites,
+/// `scripts/ci/verified-tests.py suite --package yarm`) or through a kernel build — first
+/// provisions and explicitly selects the supported disassemblers,
 /// on a pinned runner image, before any step that needs them.
 #[test]
 fn every_ci_job_that_runs_the_checker_provisions_its_tools() {
     const PROVISION: &str = "run: scripts/ci/provision-nofp-tools.sh";
+    const SUITE: &str = "scripts/ci/verified-tests.py suite --package yarm ";
     let mut seen = 0;
     for wf in [
         include_str!("../.github/workflows/compat-gates.yml"),
@@ -416,9 +418,8 @@ fn every_ci_job_that_runs_the_checker_provisions_its_tools() {
         for (header, job) in &jobs {
             let job = job.as_str();
             let builds = job.contains("scripts/build-qemu-");
-            let fixtures = job.contains("run: cargo test -q\n")
-                || job.contains("run: cargo test -q --features")
-                || job.contains("--test kernel_nofp_cli");
+            // CI-RESTORE1: any run of the root package's tests, by the runner or by cargo directly.
+            let fixtures = job.contains(SUITE) || job.contains("run: cargo test");
             if !(builds || fixtures) {
                 continue;
             }
@@ -426,15 +427,11 @@ fn every_ci_job_that_runs_the_checker_provisions_its_tools() {
             let at = job
                 .find(PROVISION)
                 .unwrap_or_else(|| panic!("job {header} runs the checker without provisioning"));
-            let first_use = [
-                "scripts/build-qemu-",
-                "run: cargo test",
-                "--test kernel_nofp_cli",
-            ]
-            .iter()
-            .filter_map(|n| job.find(n))
-            .min()
-            .unwrap();
+            let first_use = ["scripts/build-qemu-", "run: cargo test", SUITE]
+                .iter()
+                .filter_map(|n| job.find(n))
+                .min()
+                .unwrap();
             assert!(at < first_use, "job {header} provisions after first use");
             assert!(
                 job.contains("runs-on: ubuntu-24.04"),

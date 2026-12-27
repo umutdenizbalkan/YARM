@@ -12,25 +12,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce compat + smoke workflow invariants
         run: scripts/check-ci-workflow-enforcement.sh
+      - name: the gates' own controls (violations, missing tools and targets, empty selections)
+        run: python3 -I scripts/ci/test-ci-guards.py
 
   arch-boundary-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce kernel/arch constant boundary
         run: scripts/check-kernel-arch-boundary.sh
-
 
   service-boundary-check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce kernel/services split and service bin boundaries
         run: scripts/check-service-arch-boundary.sh
-
-
 
   service-domain-ownership-check:
     runs-on: ubuntu-latest
@@ -44,6 +49,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce fs runtime-entrypoint parity + bins buildability
         run: scripts/phase5-boundary-gates.sh --fs-runtime-entrypoint
 
@@ -52,6 +59,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce driver runtime-entrypoint parity + bins buildability
         run: scripts/phase5-boundary-gates.sh --driver-runtime-entrypoint
 
@@ -60,6 +69,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce network runtime-entrypoint parity + bins buildability
         run: scripts/phase5-boundary-gates.sh --network-runtime-entrypoint
 
@@ -68,6 +79,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce ui runtime-entrypoint parity + bins buildability
         run: scripts/phase5-boundary-gates.sh --ui-runtime-entrypoint
 
@@ -76,6 +89,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: phase5 crate-graph + server dependency + compile boundary gates
         run: scripts/phase5-boundary-gates.sh
 
@@ -91,9 +106,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: enforce roadmap readiness invariants
         run: scripts/check-roadmap-readiness.sh
-
 
   phase2-driver-gates:
     runs-on: ubuntu-latest
@@ -103,22 +119,13 @@ jobs:
       - name: phase2 delegation + fault + transfer-cap ABI deterministic gates
         run: scripts/phase2-driver-gates.sh
 
-
   phase3-network-gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: phase3 deterministic networking gates
-        run: |
-          cargo test -q kernel::syscall::tests::transfer_send_without_waiter_returns_would_block
-          cargo test -q services::network::netmgr::service::tests::netmgr_tracks_link_state_events
-          cargo test -q services::network::tcpip::service::tests::tcpip_deterministic_packet_path
-          cargo test -q services::network::dns::service::tests::dns_timeout_retry_is_reproducible
-          cargo test -q services::network::dhcp::service::tests::dhcp_lease_accounting_is_deterministic
-          cargo test -q services::network::socket::service::tests::socket_adapter_roundtrip_is_accounted
-          cargo test -q services::network::sim::tests::deterministic_network_bootstrap_flow_is_stable
-          cargo test -q services::network::sim::tests::link_flap_dhcp_rebind_and_socket_recovery_is_deterministic
+        run: scripts/phase3-network-gates.sh
 
   phase4-ui-gates:
     runs-on: ubuntu-latest
@@ -128,23 +135,23 @@ jobs:
       - name: phase4 display/input deterministic gates (workspace authoritative)
         run: scripts/phase4-ui-gates.sh
 
-
   phase4-ui-smoke-marker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: ensure boot marker appears in ui display run output
-        run: |
-          cargo run -q -p yarm-ui-servers --bin display_srv | tee /tmp/display_srv.log
-          rg -n "\[ui\] boot-to-shell marker" /tmp/display_srv.log
-
+        run: scripts/phase4-ui-smoke-marker.sh
 
   phase3-4-strict-runtime-gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: provision and verify ripgrep
+        run: scripts/ci/provision-ripgrep.sh
       - name: phase3 recovery + ui marker combined gate (workspace authoritative)
         run: scripts/phase3-4-strict-runtime-gate.sh
 
@@ -153,13 +160,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: deterministic mount fallback telemetry simulation gate
-        run: cargo test -q kernel::sim::tests::deterministic_mount_fallback_telemetry_is_reported
-      - name: mount failure matrix (no fallback + fallback)
-        run: |
-          cargo test -q kernel::sim::tests::mount_failure_matrix_without_fallback_fails_all_fail_points
-          cargo test -q kernel::sim::tests::mount_failure_matrix_with_fallback_recovers
-
+      - name: mount fallback telemetry + failure matrix (no fallback + fallback)
+        run: scripts/mount-failure-matrix-gate.sh
 
   storage-contract-fast-lane:
     runs-on: ubuntu-latest
@@ -167,12 +169,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: storage contract conformance (fast lane)
-        run: |
-          cargo test -q services::drivers::virtio_blk::device::tests::request_golden_vector_stable
-          cargo test -q services::drivers::virtio_blk::device::tests::response_golden_vector_stable
-          cargo test -q services::fs::ext4::fs::framing_tests::ext4_request_frame_golden_vector_matches_contract
-          cargo test -q services::fs::ext4::fs::framing_tests::ext4_response_frame_golden_vector_matches_contract
-          cargo test -q services::fs::fat::fs::tests::bpb_parsing_reads_core_fields
+        run: scripts/storage-contract-fast-lane.sh
 
   # BUILD-GATES1 §2: the KERNEL-NOFP1 checker's fixtures, the artifact-provenance controls and the
   # AArch64 reply-grader corpus, on explicitly provisioned and selected disassemblers. A missing or
@@ -185,8 +182,20 @@ jobs:
       - name: Provision and select the no-FP checker's disassemblers (BUILD-GATES1)
         run: scripts/ci/provision-nofp-tools.sh
       - name: no-FP checker fixtures, provenance controls, reply-grader corpus
-        run: cargo test -q --test kernel_nofp_cli --test kernel_nofp_scope --test artifact_binding_scope --test aarch64_reply_grader
+        run: python3 -I scripts/ci/verified-tests.py suite --package yarm --target test:kernel_nofp_cli --target test:kernel_nofp_scope --target test:artifact_binding_scope --target test:aarch64_reply_grader
 
+  # CI-RESTORE1: the control-plane crate's unit tests and source guards. Its manifest sets
+  # `test = false` on the library, so no plain `cargo test` ever runs them; they are named here.
+  control-plane-hosted-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: control-plane unit tests and source guards
+        run: python3 -I scripts/ci/verified-tests.py suite --package yarm-control-plane-servers --target lib
+
+  # CI-RESTORE1: both profiles run every test of the root package (library, integration tests and
+  # doctests), each test in its own process, and account for each one.
   core-profile:
     runs-on: ubuntu-24.04
     steps:
@@ -195,7 +204,7 @@ jobs:
       - name: Provision and select the no-FP checker's disassemblers (BUILD-GATES1)
         run: scripts/ci/provision-nofp-tools.sh
       - name: core profile tests
-        run: cargo test -q
+        run: python3 -I scripts/ci/verified-tests.py suite --package yarm --ignored-list scripts/ci/ignored-tests.txt
 
   posix-compat-profile:
     runs-on: ubuntu-24.04
@@ -205,4 +214,4 @@ jobs:
       - name: Provision and select the no-FP checker's disassemblers (BUILD-GATES1)
         run: scripts/ci/provision-nofp-tools.sh
       - name: posix-compat profile tests
-        run: cargo test -q --features posix-compat
+        run: python3 -I scripts/ci/verified-tests.py suite --package yarm --features posix-compat --ignored-list scripts/ci/ignored-tests.txt
