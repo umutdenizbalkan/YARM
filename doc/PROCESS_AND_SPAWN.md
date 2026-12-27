@@ -527,15 +527,17 @@ Live history of the server-runtime / POSIX / VFS refactor lives in
 
 ### Domain ownership rules (gated by `scripts/check-service-domain-ownership.sh`)
 
-- `network` must not depend on `fs` internals.
-- `ui` must not depend on `fs` / `network` internals.
-- `control_plane` must not depend on `fs` / `network` / `ui` /
-  `compatibility` internals (with documented exceptions for
-  `vfs/service.rs` and `init/service.rs`).
-- `compatibility` must not depend on `fs` / `network` / `ui` internals
-  (with documented exception for `posix_compat/sysdeps/service_hooks.rs`).
-- `fs` must not depend on `network` / `ui` internals.
-- `network` must not depend on `ui` internals.
+The gate (`scripts/check-service-domain-ownership.py`) reads the extracted crates
+(`crates/yarm-<domain>-servers`): their manifests, and every Rust source with comments and strings
+removed, through groups, aliases, re-exports, `#[path]` and `include!`.
+
+- `network` and `ui` depend on no other server domain; `fs` on none; `compatibility` on none.
+- `control_plane` may use `fs` only in the VFS and init shims, and `drivers` may use `fs` only in
+  two places: the shared re-export `src/drivers/regio.rs` → `common::regio` (the registered-region
+  table ramfs and the block drivers both use), and `src/bin/console_driver.rs` → `run_devfs` (that binary is devfs's
+  entry point under its boot name). The exact files and paths are the script's `ALLOWED` table, each
+  with its reason; an exception that is no longer used fails too.
+- No crate outside the server crates depends on one.
 
 ---
 
