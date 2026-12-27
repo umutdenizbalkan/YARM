@@ -198532,6 +198532,8 @@ mod bl2a_riscv_illegal_instruction_is_the_tasks_fault {
 // BL5b-4: the RISC-V terminal-fault cell derives its obligation from init's own spawn calls instead
 // of exempting every required marker (the x86_64 cell has done so since BL5b).
 mod bl5b4_riscv_terminal_fault_service_obligation {
+    use std::{format, string::String, string::ToString, vec::Vec};
+
     const SMOKE: &str = include_str!("../../../scripts/qemu-riscv64-core-smoke.sh");
 
     fn list(name: &str) -> alloc::vec::Vec<&'static str> {
@@ -198581,11 +198583,152 @@ mod bl5b4_riscv_terminal_fault_service_obligation {
         assert!(SMOKE.contains("SpawnV5 call(s) in the terminal-fault cell"));
         assert!(SMOKE.contains("service-chain marker WITHOUT a spawn in the terminal-fault cell"));
         assert!(SMOKE.contains("rv_nr23_owed=0; rv_nr29_owed=0"));
-        // RISCV-STRICT1: the ordinary image still owes three and five; only the bound fd-witness
-        // image owes one more NR 29 (its second ramfs).
+        // RISCV-STRICT1 / RISCV-CENSUS2: the ordinary image still owes three and five, plus the NR 29
+        // dispatches the bound workload's declaration adds. The number is read from that
+        // declaration, never from a table in the shell.
         assert!(SMOKE.contains("rv_nr23_owed=3; rv_nr29_owed=$((5 + rv_workload_nr29))"));
-        assert!(SMOKE.contains("core|vfs-mount-witness) rv_workload_nr29=0 ;;"));
-        assert!(SMOKE.contains("vfs-fd-witness) rv_workload_nr29=1 ;;"));
+        assert!(SMOKE.contains(
+            "rv_workload_nr29=$(sed -n 's/.* nr29_extra=\\([0-9]*\\) .*/\\1/p' <<<\"$rv_census_decl\")"
+        ));
+        assert!(
+            !SMOKE.contains(") rv_workload_nr29="),
+            "no shell case arm sets it"
+        );
+        assert!(SMOKE.contains("RISCV_WORKLOAD=\"${rv_workload_out##*profile=}\""));
+    }
+
+    /// Run `script` under the smoke's own shell options with `log` as `$LOGFILE`.
+    fn smoke_shell(name: &str, script: &str, log: &str) -> (bool, String) {
+        let path = std::env::temp_dir().join(format!("yarm-bl5b4-{}-{name}", std::process::id()));
+        std::fs::write(&path, log).expect("log");
+        let out = std::process::Command::new("bash")
+            .args(["-c", &format!("set -euo pipefail\n{script}")])
+            .env("LOGFILE", &path)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("bash");
+        let _ = std::fs::remove_file(&path);
+        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr);
+        (out.status.success(), text)
+    }
+
+    /// The terminal-fault cell owes no service chain only when the log proves init's one fault, with
+    /// no spawn before it. This runs the smoke's own derivation block.
+    #[test]
+    fn only_one_proven_fault_of_init_without_a_spawn_waives_the_chain() {
+        let block = SMOKE
+            .split("\nriscv_service_chain_owed=1\n")
+            .nth(1)
+            .and_then(|t| t.split("\nrv_is_service_chain() {").next())
+            .expect("the derivation block");
+        let fault = "TERMINAL_FAULT_ORACLE_BEGIN arch=riscv64 init_tid=1 addr=0x0 access=read\n";
+        let spawn = "INIT_SPAWN_V5_CALL_BEGIN image_id=7\n";
+        for (n, (cell, log, owed, failures)) in [
+            (1, fault.to_string(), 0, 0),
+            (1, "YARM_BOOT_OK\n".to_string(), 1, 1), // the fault never happened
+            (1, format!("{fault}{fault}"), 1, 1),    // or happened twice
+            (1, fault.replace("init_tid=1 ", "init_tid=12 "), 1, 1), // or is not init's
+            (1, fault.replace("riscv64", "aarch64"), 1, 1),
+            (1, format!("{fault}{spawn}"), 1, 1), // init had already started the chain
+            (0, fault.to_string(), 1, 0),         // an ordinary boot waives nothing
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let script = format!(
+                "TERMINAL_FAULT_ORACLE={cell}\nfailures=0\nriscv_service_chain_owed=1\n{block}\n\
+                 echo \"RESULT owed=$riscv_service_chain_owed failures=$failures\""
+            );
+            let (ok, text) = smoke_shell(&format!("tf{n}"), &script, &log);
+            assert!(
+                ok && text.contains(&format!("RESULT owed={owed} failures={failures}")),
+                "case {n}: {text}"
+            );
+        }
+    }
+
+    /// What each bound image owes, from the obligations program itself on archived boots: the fd
+    /// witness exactly one NR 29 more than the core and mount images, and only when that spawn is
+    /// really there and really its own.
+    #[test]
+    fn the_extra_spawn_is_owed_by_the_bound_fd_image_and_tied_to_its_task() {
+        const CORE: &str = include_str!("../../../scripts/fixtures/riscv-workload/core.txt");
+        const FD: &str = include_str!("../../../scripts/fixtures/riscv-workload/fd-witness.txt");
+        const MOUNT: &str =
+            include_str!("../../../scripts/fixtures/riscv-workload/mount-witness.txt");
+        let census = |name: &str, log: &str, workload: &str, features: &str| {
+            smoke_shell(
+                name,
+                &format!(
+                    "python3 -I scripts/riscv64-workload-obligations.py census \"$LOGFILE\" \
+                     --workload {workload} --binding 'ARTIFACT_BINDING arch=riscv64 \
+                     kernel_features={features} initramfs_features={features} result=ok'"
+                ),
+                log,
+            )
+        };
+        for (name, log, workload, features, extra) in [
+            ("core", CORE, "core", "none", 0),
+            ("mount", MOUNT, "vfs-mount-witness", "vfs-mount-witness", 0),
+            ("fd", FD, "vfs-fd-witness", "vfs-fd-witness", 1),
+        ] {
+            let (ok, text) = census(name, log, workload, features);
+            assert!(
+                ok && text.contains(&format!(
+                    "RISCV_WORKLOAD_CENSUS workload={workload} nr29_extra={extra} "
+                )),
+                "{name}: {text}"
+            );
+        }
+        // The binding is the authority, not the caller.
+        let (ok, text) = census("fd-unbound", FD, "vfs-fd-witness", "none");
+        assert!(!ok && text.contains("[fail]"), "{text}");
+
+        let second = FD
+            .lines()
+            .find(|l| l.contains("VC1C_SECOND_RAMFS "))
+            .and_then(|l| l.split("tid_b=").nth(1))
+            .and_then(|l| l.split_whitespace().next())
+            .expect("the witness names its second ramfs");
+        let its_spawn = |l: &&str| {
+            l.contains("SPAWN_FROM_MO_OK")
+                && l.split_whitespace()
+                    .any(|w| w == format!("spawned_tid={second}"))
+        };
+        assert_eq!(
+            FD.lines().filter(its_spawn).count(),
+            1,
+            "one spawn of tid {second}"
+        );
+        let missing: Vec<&str> = FD.lines().filter(|l| !its_spawn(l)).collect();
+        let (ok, text) = census(
+            "fd-missing",
+            &missing.join("\n"),
+            "vfs-fd-witness",
+            "vfs-fd-witness",
+        );
+        assert!(!ok && text.contains("[fail]"), "a missing spawn: {text}");
+        let other: Vec<String> = FD
+            .lines()
+            .map(|l| {
+                if its_spawn(&l) {
+                    l.replace(&format!("spawned_tid={second}"), "spawned_tid=9999")
+                } else {
+                    l.to_string()
+                }
+            })
+            .collect();
+        let (ok, text) = census(
+            "fd-other",
+            &other.join("\n"),
+            "vfs-fd-witness",
+            "vfs-fd-witness",
+        );
+        assert!(
+            !ok && text.contains("[fail]"),
+            "another task's spawn: {text}"
+        );
     }
 }
 

@@ -2747,39 +2747,189 @@ mod tests {
         }
     }
 
+    /// The text of one top-level item: from `head` to the first line that is only `}`.
+    fn item<'a>(src: &'a str, head: &str) -> &'a str {
+        assert_eq!(src.matches(head).count(), 1, "one `{head}`");
+        let tail = &src[src.find(head).expect("counted")..];
+        &tail[..tail.find("\n}\n").expect("the item is closed") + 2]
+    }
+
+    /// `src` without its `//` comments, so prose about a retired route is not the route.
+    fn code_only(src: &str) -> alloc::string::String {
+        src.lines()
+            .map(|l| l.split("//").next().unwrap_or(""))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// First position of each needle after the previous one; the first that is out of order.
+    fn out_of_order<'n>(src: &str, needles: &[&'n str]) -> Option<&'n str> {
+        let mut at = 0;
+        for n in needles {
+            match src[at..].find(n) {
+                Some(p) => at += p + n.len(),
+                None => return Some(*n),
+            }
+        }
+        None
+    }
+
     #[test]
     fn sup_l5b_crash_test_binary_and_staging_are_test_gated() {
         let cargo_toml = include_str!("../../Cargo.toml");
-        let crash_srv = include_str!("../bin/crash_test_srv.rs");
-        let common_script = include_str!("../../../../scripts/lib/build-qemu-artifacts-common.sh");
+        let crash_bin = include_str!("../bin/crash_test_srv.rs");
+        let crash_srv = include_str!("crash_test.rs");
+        let lib_src = include_str!("../lib.rs");
         let init_src = include_str!("init/service.rs");
+        let pm_src = include_str!("process_manager/service.rs");
+        let supervisor_src = include_str!("supervisor/service.rs");
 
+        // The binary is entry glue: bin -> run_crash_test_srv -> control_plane::crash_test::run.
         assert!(cargo_toml.contains("name = \"crash_test_srv\""));
-        for marker in &[
-            "CRASH_TEST_SRV_ENTRY",
-            "CRASH_TEST_SRV_READY",
-            "CRASH_TEST_SRV_DELAY_BEGIN",
-            "CRASH_TEST_SRV_DELAY_DONE",
-            "CRASH_TEST_SRV_FAULT_NOW",
-            "CRASH_TEST_DELAY_YIELDS",
+        assert!(
+            item(crash_bin, "pub extern \"C\" fn yarm_user_entry()")
+                .contains("yarm_control_plane_servers::run_crash_test_srv()")
+        );
+        assert!(lib_src.contains(
+            "#[cfg(not(feature = \"hosted-dev\"))]\npub fn run_crash_test_srv() -> ! {\n    control_plane::crash_test::run()\n}"
+        ));
+
+        // The service: healthy markers, the delay, then the deterministic fault, in that order.
+        let start = item(crash_srv, "pub fn emit_start_markers()");
+        assert_eq!(
+            out_of_order(
+                start,
+                &[
+                    "startup_context()",
+                    "CRASH_TEST_SRV_ENTRY",
+                    "CRASH_TEST_SRV_READY"
+                ]
+            ),
+            None
+        );
+        let delay = item(crash_srv, "pub fn wait_for_test_delay()");
+        assert_eq!(
+            out_of_order(
+                delay,
+                &[
+                    "CRASH_TEST_SRV_DELAY_BEGIN",
+                    "for _ in 0..CRASH_TEST_DELAY_YIELDS",
+                    "yield_now()",
+                    "CRASH_TEST_SRV_DELAY_DONE",
+                ]
+            ),
+            None
+        );
+        let run = item(crash_srv, "pub fn run() -> !");
+        assert_eq!(
+            out_of_order(
+                run,
+                &[
+                    "emit_start_markers();",
+                    "wait_for_test_delay();",
+                    "CRASH_TEST_SRV_FAULT_NOW",
+                    "write_volatile(core::ptr::null_mut::<u64>()",
+                ]
+            ),
+            None
+        );
+        // No hosted build has the faulting body.
+        assert!(crash_srv.contains("#[cfg(not(feature = \"hosted-dev\"))]\npub fn run() -> !"));
+
+        // Production cannot activate it: each server's gate is a build-time variable that must be
+        // exactly "1", and nothing else turns the gate on.
+        for (name, src) in [
+            ("init", init_src),
+            ("pm", pm_src),
+            ("supervisor", supervisor_src),
         ] {
             assert!(
-                crash_srv.contains(marker),
-                "crash_test_srv must contain {marker}"
+                item(
+                    src,
+                    "fn supervisor_restart_test_build_gate_enabled() -> bool"
+                )
+                .ends_with(
+                    "{\n    option_env!(\"YARM_SUPERVISOR_RESTART_TEST\") == Some(\"1\")\n        \
+                     || option_env!(\"SUPERVISOR_RESTART_TEST\") == Some(\"1\")\n}"
+                ),
+                "{name}: the gate is the build variable alone"
             );
         }
-        assert!(crash_srv.contains("startup_context()"));
-        assert!(crash_srv.contains("yield_now()"));
-        assert!(crash_srv.contains("write_volatile"));
-        assert!(common_script.contains("common_supervisor_restart_test_enabled"));
-        assert!(common_script.contains("YARM_SUPERVISOR_RESTART_TEST"));
-        assert!(common_script.contains("/sbin/crash_test_srv"));
-        assert!(common_script.contains("CRASH_TEST_IMAGE_ID_ASSIGNED image_id=13"));
-        assert!(common_script.contains("CRASH_TEST_IMAGE_GATED"));
+        assert!(
+            option_env!("YARM_SUPERVISOR_RESTART_TEST").is_none()
+                && option_env!("SUPERVISOR_RESTART_TEST").is_none(),
+            "this suite must be built like production, with the restart test unset"
+        );
         assert!(
             !init_src.contains("crash_test_srv"),
             "normal service-core init must not stage or start crash_test_srv"
         );
+    }
+
+    /// Production cannot stage it: the artifact library's own staging function, run by bash. The
+    /// ELF exists every time; only the explicit gate copies it into the initramfs root.
+    #[test]
+    fn sup_l5b_only_the_explicit_gate_stages_the_crash_test_binary() {
+        extern crate std;
+        use std::{env, format, fs, process};
+        const LIBRARY: &str =
+            include_str!("../../../../scripts/lib/build-qemu-artifacts-common.sh");
+        assert_eq!(
+            LIBRARY
+                .matches("\"$ROOTFS_DIR/sbin/crash_test_srv\"")
+                .count(),
+            2,
+            "cp and chmod in one function are the only writes of the staged binary"
+        );
+        let functions = format!(
+            "{}\n{}",
+            item(LIBRARY, "common_supervisor_restart_test_enabled() {"),
+            item(LIBRARY, "common_stage_crash_test_server_elf() {")
+        );
+        let dir = env::temp_dir().join(format!("yarm-sup-l5b-{}", process::id()));
+        for (n, (set, staged)) in [
+            ("", false),
+            ("YARM_SUPERVISOR_RESTART_TEST=0", false),
+            ("YARM_SUPERVISOR_RESTART_TEST=true", false),
+            // The primary name wins over the short one.
+            (
+                "YARM_SUPERVISOR_RESTART_TEST=0 SUPERVISOR_RESTART_TEST=1",
+                false,
+            ),
+            ("YARM_SUPERVISOR_RESTART_TEST=1", true),
+            ("SUPERVISOR_RESTART_TEST=1", true),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let root = dir.join(format!("{n}"));
+            fs::create_dir_all(root.join("sbin")).expect("root");
+            let elf = root.join("elf");
+            fs::copy(env::current_exe().expect("exe"), &elf).expect("an ELF");
+            let script = format!(
+                "set -euo pipefail\n{functions}\nunset YARM_SUPERVISOR_RESTART_TEST SUPERVISOR_RESTART_TEST\n\
+                 {}\nROOTFS_DIR=$1 CRASH_TEST_SERVER_ELF=$2 common_stage_crash_test_server_elf",
+                set.replace(' ', "\n")
+            );
+            let out = process::Command::new("bash")
+                .args(["-c", &script, "stage"])
+                .args([&root, &elf])
+                .output()
+                .expect("bash");
+            let text = std::string::String::from_utf8_lossy(&out.stdout).into_owned();
+            assert!(out.status.success(), "{set}: {text}");
+            assert_eq!(
+                root.join("sbin/crash_test_srv").exists(),
+                staged,
+                "{set}: {text}"
+            );
+            assert_eq!(
+                text.contains("CRASH_TEST_IMAGE_ID_ASSIGNED image_id=13"),
+                staged
+            );
+            assert_eq!(text.contains("CRASH_TEST_IMAGE_GATED"), !staged);
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -3095,6 +3245,202 @@ mod tests {
         );
     }
 
+    /// U9-SPAWN2: what the grant-based late-service load must do, as violations of `pm_src`.
+    ///
+    /// PM opens the image through VFS, takes a read-only MemoryObject grant, and hands that to the
+    /// kernel. PM no longer reads the bytes, so the image check is the kernel's: NR 29 refuses a
+    /// file that is not an ELF (the lifetime witness's image 14 proves it live). PM's part is
+    /// validating both completions, spawning only from the granted capability, keeping nothing,
+    /// and having no second way to start the image.
+    fn grant_spawn_violations(pm_src: &str) -> Vec<&'static str> {
+        let mut bad = Vec::new();
+        let mut owe = |ok: bool, what: &'static str| {
+            if !ok {
+                bad.push(what);
+            }
+        };
+        let pm = code_only(pm_src);
+        let grant = item(&pm, "unsafe fn pm_try_grant_ro_and_spawn(");
+        owe(
+            out_of_order(
+                grant,
+                &[
+                    "build_openat_message(vfs_path, 0)",
+                    "pm_vfs_settle(\n        yarm_ipc_abi::vfs_abi::VFS_OP_OPENAT,",
+                    "VFS_OP_FILE_GRANT_RO,",
+                    "pm_vfs_call_full(vfs_send_cap, reply_recv_cap, &grant_msg)",
+                    "pm_vfs_settle(\n        yarm_ipc_abi::vfs_abi::VFS_OP_FILE_GRANT_RO,",
+                    "let Some(mo_cap) = transferred_cap else {",
+                    "PM_VFS_GRANT_RO_RECEIVED",
+                    "syscall::spawn_from_memory_object_with_admin(",
+                    "syscall::spawn_from_memory_object(",
+                    "pm_release_grant(\n        image_id,\n        mo_cap,",
+                    "match result {",
+                ],
+            )
+            .is_none(),
+            "open, validate, grant, validate, take the capability, spawn, release, then answer",
+        );
+        owe(
+            grant.contains("pm_release_grant(image_id, cap, \"rejected_completion\")"),
+            "a capability that came with a rejected completion is released",
+        );
+        owe(
+            grant.matches("pm_vfs_close(").count() == 4,
+            "the fd is closed on each path after OPENAT",
+        );
+        owe(
+            grant.matches("syscall::spawn").count() == 2
+                && grant.matches("                mo_cap,").count() == 2,
+            "both spawns use the granted capability, and there is no third",
+        );
+        owe(
+            grant.matches("Ok((tid, caller_cap, spawner_cap))").count() == 2,
+            "success is only the kernel's own success",
+        );
+
+        let inline = item(&pm, "unsafe fn pm_vfs_spawn_inline(");
+        owe(
+            out_of_order(
+                inline,
+                &[
+                    "match pm_vfs_image_path_label(image_id, supervisor_restart_test_enabled)",
+                    "if pm_image_cpio_name_for_gate(image_id, supervisor_restart_test_enabled).is_some()",
+                    "pm_try_grant_ro_and_spawn(",
+                    "return Ok((tid, caller_cap, spawner_cap));",
+                    "BOOT_FATAL_ZC_ELF_LOAD_FAILED",
+                    "return Err(e);",
+                    "err=not-grant-eligible",
+                    "Err(ProcessManagerError::Unsupported)\n}",
+                ],
+            )
+            .is_none(),
+            "an unknown or gated image is refused, and a failed grant is final",
+        );
+        owe(
+            inline.matches("pm_try_grant_ro_and_spawn(").count() == 1
+                && inline.matches("return Ok(").count() == 1
+                && !inline.contains("syscall::spawn")
+                && !inline.contains("read_message"),
+            "no retry and no fallback route",
+        );
+        owe(
+            !pm.contains("spawn_process_from_user_buf") && !pm.contains("SpawnProcessFromUserBuf"),
+            "the byte-copy spawn (NR 24) stays retired",
+        );
+
+        // Image 13 exists for PM only behind the gate, wherever it is resolved to something.
+        owe(
+            !pm.contains("CRASH_TEST_SRV_IMAGE_ID =>")
+                && pm.matches("CRASH_TEST_SRV_IMAGE_ID if supervisor_restart_test_enabled =>").count() == 2
+                && item(&pm, "fn resolve_spawn_load_source_with_restart_test(").contains(
+                    "if supervisor_restart_test_enabled && image_id == CRASH_TEST_SRV_IMAGE_ID {\n        return Ok(SpawnLoadSource::Vfs);",
+                )
+                && item(&pm, "fn resolve_spawn_load_source(")
+                    .contains("resolve_spawn_load_source_with_restart_test(image_id, false)"),
+            "image 13 resolves only with the restart-test gate",
+        );
+
+        // The request arm: source policy first, PM's own VFS capability, then the lifecycle record,
+        // and only then the crash test's restart token.
+        let arm = pm
+            .split("ProcessRequest::SpawnV5Cap(req) => {")
+            .find(|a| a.contains("pm_vfs_spawn_inline("))
+            .unwrap_or("");
+        owe(
+            out_of_order(
+                arm,
+                &[
+                    "resolve_spawn_load_source_with_restart_test(\n                        req.image_id,\n                        self.supervisor_restart_test_enabled,\n                    )?;",
+                    ".map(|rec| rec.pm_service_send_cap)",
+                    "if vfs_send_cap == 0 {",
+                    "encode_spawn_v5_reply(0, 0)",
+                    "pm_vfs_spawn_inline(",
+                    "encode_spawn_v5_reply(0, 0)",
+                    "self.lifecycle_table.record(ServiceLifecycleRecord {",
+                    "if self.supervisor_restart_test_enabled\n                        && req.image_id == CRASH_TEST_SRV_IMAGE_ID",
+                    "self.record_restart_token(tid, token)",
+                    "encode_spawn_v5_reply(tid, caller_cap)",
+                ],
+            )
+            .is_none(),
+            "policy, authority, spawn, lifecycle record, gated restart token, reply",
+        );
+        bad
+    }
+
+    #[test]
+    fn sup_l6b_grant_based_spawn_has_its_checks_and_no_fallback() {
+        let pm_src = include_str!("process_manager/service.rs");
+        assert_eq!(grant_spawn_violations(pm_src), Vec::<&str>::new());
+        // The kernel's half: image 13 resolves in its path table, so the grant route needs no
+        // carve-out, and NR 24 has no user wrapper left.
+        assert!(
+            include_str!("../../../../src/kernel/syscall/process.rs")
+                .contains("13 => Some(\"sbin/crash_test_srv\"),")
+        );
+        assert!(
+            !code_only(include_str!("../../../yarm-user-rt/src/lib.rs"))
+                .contains("fn spawn_process_from_user_buf")
+        );
+
+        // Controls: each protection, removed from a copy of the source, is missed by name.
+        for (from, to, what) in [
+            (
+                "pm_release_grant(image_id, cap, \"rejected_completion\");",
+                "let _ = cap;",
+                "a capability that came with a rejected completion is released",
+            ),
+            (
+                "let Some(mo_cap) = transferred_cap else {",
+                "let mo_cap = transferred_cap.unwrap_or(0); if false {",
+                "open, validate, grant, validate, take the capability, spawn, release, then answer",
+            ),
+            (
+                "        yarm_ipc_abi::vfs_abi::VFS_OP_FILE_GRANT_RO,\n        fd,",
+                "        grant_msg.opcode,\n        fd,",
+                "open, validate, grant, validate, take the capability, spawn, release, then answer",
+            ),
+            (
+                "    unsafe { pm_vfs_close(vfs_send_cap, reply_recv_cap, fd) };\n\n    // \u{2500}\u{2500} 3.",
+                "\n    // \u{2500}\u{2500} 3.",
+                "the fd is closed on each path after OPENAT",
+            ),
+            (
+                "                    \"BOOT_FATAL_ZC_ELF_LOAD_FAILED image_id={} err={:?}\",\n                    image_id,\n                    e\n                );\n                return Err(e);",
+                "                    \"BOOT_FATAL_ZC_ELF_LOAD_FAILED image_id={} err={:?}\",\n                    image_id,\n                    e\n                );\n                return unsafe { yarm_user_rt::syscall::spawn_other(image_id) };",
+                "no retry and no fallback route",
+            ),
+            (
+                "CRASH_TEST_SRV_IMAGE_ID if supervisor_restart_test_enabled => Some(CRASH_TEST_SRV_PATH)",
+                "CRASH_TEST_SRV_IMAGE_ID => Some(CRASH_TEST_SRV_PATH)",
+                "image 13 resolves only with the restart-test gate",
+            ),
+            (
+                "    resolve_spawn_load_source_with_restart_test(image_id, false)",
+                "    resolve_spawn_load_source_with_restart_test(image_id, true)",
+                "image 13 resolves only with the restart-test gate",
+            ),
+            (
+                "                            if vfs_send_cap == 0 {",
+                "                            if false {",
+                "policy, authority, spawn, lifecycle record, gated restart token, reply",
+            ),
+            (
+                "services.\n                    let recorded = self.lifecycle_table.record(ServiceLifecycleRecord {",
+                "services.\n                    let recorded = drop_record(ServiceLifecycleRecord {",
+                "policy, authority, spawn, lifecycle record, gated restart token, reply",
+            ),
+        ] {
+            assert_eq!(pm_src.matches(from).count(), 1, "control target: {from}");
+            let mutant = pm_src.replace(from, to);
+            assert!(
+                grant_spawn_violations(&mutant).contains(&what),
+                "removing `{from}` must be caught as: {what}"
+            );
+        }
+    }
+
     #[test]
     fn sup_l6b_runtime_handoff_markers_and_guardrails_are_wired() {
         let init_src = include_str!("init/service.rs");
@@ -3143,20 +3489,12 @@ mod tests {
             "PM_CRASH_TEST_SPAWN_OK tid={}",
             "PM_CRASH_TEST_LIFECYCLE_RECORDED tid={} image_id={}",
             "PM_CRASH_TEST_RESTART_TOKEN_RECORDED tid={} fingerprint={}",
-            "PM_VFS_SPAWN_LOAD_REPLY image_id={} status=ok len={}",
-            "PM_VFS_SPAWN_LOAD_FIRST4 image_id={} bytes=[{:02x} {:02x} {:02x} {:02x}]",
-            "PM_VFS_SPAWN_ELF_MAGIC_OK image_id={}",
-            "PM_VFS_SPAWN_FAIL_DETAIL image_id={} site=reply_decode",
             "PM_VFS_SPAWN_FAIL_DETAIL image_id={} site=mo_create",
             "PM_VFS_SPAWN_FAIL_DETAIL image_id={} site=spawn_from_mo",
-            "PM_SPAWN_FROM_MO_ENTER image_id=13",
-            "PM_SPAWN_FROM_MO_POLICY image_id=13 allowed=1 reason=restart-test-gate",
-            "PM_SPAWN_FROM_MO_POLICY image_id=13 allowed=0 reason=gate-off",
             "PM_SPAWN_FROM_MO_FAIL_DETAIL image_id=13 site=policy",
             "PM_SPAWN_FROM_MO_TABLE_STATS image_id=13 table=pm_lifecycle used={} cap={}",
             "PM_RESTART_TOKEN_QUERY_RECV tid={} sender={}",
             "PM_RESTART_TOKEN_QUERY_REPLY tid={} status={} fingerprint={}",
-            "CRASH_TEST_KERNEL_SPAWN_POLICY_IMAGE_ID: u64 = 12",
             "crash_test_restart_token_for_tid",
             "target_record.image_id == CRASH_TEST_SRV_IMAGE_ID",
             "pm_vfs_spawn_inline(",
@@ -3300,6 +3638,8 @@ mod tests {
             !pm_src.contains("image_id >= 7") && !pm_src.contains("7..=13"),
             "SUP-L6B must not broaden VFS ranges"
         );
+        // The code, not its prose: init's comments speak of a "dangling / fabricated id".
+        let (pm_code, init_code) = (code_only(pm_src), code_only(init_src));
         for forbidden in &[
             "restart_any_image",
             "restart_any_lifecycle",
@@ -3308,7 +3648,7 @@ mod tests {
             "fabricate",
         ] {
             assert!(
-                !pm_src.contains(forbidden) && !init_src.contains(forbidden),
+                !pm_code.contains(forbidden) && !init_code.contains(forbidden),
                 "SUP-L6B must not introduce {forbidden}"
             );
         }

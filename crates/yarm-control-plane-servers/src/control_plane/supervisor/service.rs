@@ -61,7 +61,9 @@ const SUPERVISOR_FAULT_REPORT_WIRE_LEN: usize = 17;
 /// current tick period, and the remainder of that period is not guaranteed — it can be
 /// arbitrarily close to zero. So the margin this value actually buys is:
 ///
-///     guaranteed complete periods = N - 1
+/// ```text
+/// guaranteed complete periods = N - 1
+/// ```
 ///
 /// `N = 1` therefore guarantees *nothing*: the very next tick may land immediately after the
 /// arm. That was invisible for as long as the scheduler clock was dormant on some targets — the
