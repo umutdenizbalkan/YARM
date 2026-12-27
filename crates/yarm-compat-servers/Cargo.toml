@@ -23,3 +23,8 @@ path = "src/lib.rs"
 name = "posix_compat_srv"
 path = "src/bin/posix_compat_srv.rs"
 required-features = ["posix-compat"]
+
+[[test]]
+name = "errno"
+path = "tests/errno.rs"
+required-features = ["posix-compat"]

@@ -51,5 +51,9 @@ for pkg in \
 done
 
 cargo check -q -p yarm-compat-servers --features posix-compat
+# Its errno policy, on the library built with its own feature (the root posix-compat profile does not).
+python3 -I "$VERIFIED_TESTS_PY" cases --package yarm-compat-servers --features posix-compat --target test:errno \
+  server_died_is_eio unavailable_is_eagain every_other_syscall_error_keeps_its_errno \
+  errno_values_negate_and_round_trip abi_numbers_are_unchanged
 
 echo "[ok] phase5 boundary gates passed"

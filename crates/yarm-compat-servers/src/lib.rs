@@ -73,6 +73,8 @@ pub const EPERM: i32 = 1;
 #[cfg(feature = "posix-compat")]
 pub const EINTR: i32 = 4;
 #[cfg(feature = "posix-compat")]
+pub const EIO: i32 = 5;
+#[cfg(feature = "posix-compat")]
 pub const EAGAIN: i32 = 11;
 #[cfg(feature = "posix-compat")]
 pub const ENOMEM: i32 = 12;
@@ -91,6 +93,7 @@ pub enum PosixErrno {
     NoMem,
     TimedOut,
     NoSys,
+    Io,
 }
 
 #[cfg(feature = "posix-compat")]
@@ -104,6 +107,7 @@ impl PosixErrno {
             Self::NoMem => ENOMEM,
             Self::TimedOut => ETIMEDOUT,
             Self::NoSys => ENOSYS,
+            Self::Io => EIO,
         }
     }
 
@@ -120,6 +124,7 @@ impl PosixErrno {
             ENOMEM => Self::NoMem,
             ETIMEDOUT => Self::TimedOut,
             ENOSYS => Self::NoSys,
+            EIO => Self::Io,
             _ => Self::Inval,
         }
     }
@@ -139,6 +144,12 @@ impl From<yarm_user_rt::syscall::SyscallError> for PosixErrno {
             | yarm_user_rt::syscall::SyscallError::InvalidCapability
             | yarm_user_rt::syscall::SyscallError::WrongObject
             | yarm_user_rt::syscall::SyscallError::PageFault => Self::Inval,
+            // The authorized replier died before completing the reply. Its operation may already
+            // have had side effects, so this is never a hint to retry or replay it.
+            yarm_user_rt::syscall::SyscallError::ServerDied => Self::Io,
+            // A valid clock has no source, or its realtime epoch is not set yet. Recovery can depend
+            // on initialization: retrying may never succeed, and callers must not spin on it.
+            yarm_user_rt::syscall::SyscallError::Unavailable => Self::Again,
         }
     }
 }
@@ -160,7 +171,7 @@ pub mod posix_compat {
 pub mod yarm_compat_servers {
     pub use crate::posix_compat::sysdeps;
     pub use crate::{
-        EAGAIN, EINTR, EINVAL, ENOMEM, ENOSYS, EPERM, ETIMEDOUT, LINUX_COMPAT_ABI_VERSION,
+        EAGAIN, EINTR, EINVAL, EIO, ENOMEM, ENOSYS, EPERM, ETIMEDOUT, LINUX_COMPAT_ABI_VERSION,
         LINUX_COMPAT_SYSCALL_COUNT, LINUX_NR_BRK, LINUX_NR_CLOSE, LINUX_NR_CONNECT, LINUX_NR_DUP,
         LINUX_NR_EPOLL_CREATE1, LINUX_NR_EPOLL_CTL, LINUX_NR_EPOLL_PWAIT, LINUX_NR_EXIT,
         LINUX_NR_FCNTL, LINUX_NR_GETPID, LINUX_NR_GETPPID, LINUX_NR_IOCTL, LINUX_NR_MMAP,

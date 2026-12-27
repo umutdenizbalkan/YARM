@@ -110,6 +110,15 @@ Process-manager IPC ABI version `1`; VFS-server IPC ABI version `1`.
 | unknown Linux syscall number | `ENOSYS` (`LinuxErrno::NoSys`) |
 | decode/size mismatch in typed payload | `EINVAL` |
 
+The compatibility server maps the userspace `SyscallError` (`PosixErrno`,
+`crates/yarm-compat-servers/src/lib.rs`; tests in its `tests/errno.rs`). Two
+entries carry a policy:
+
+| Source | errno | Meaning for the caller |
+|--------|-------|------------------------|
+| `ServerDied` | `EIO` (5) | The authorized replier died before completing the reply. Its operation may already have had side effects: never retry or replay it automatically. |
+| `Unavailable` | `EAGAIN` (11) | A valid clock has no source, or its realtime epoch is not set yet. Recovery can depend on initialization: do not spin, and do not assume a retry succeeds. An invalid clock argument is still `EINVAL`. |
+
 ### 3.2 Edge-case requirements covered by tests
 
 - Unsupported syscall numbers return `ENOSYS`.
