@@ -20857,6 +20857,29 @@ impl SharedKernel {
             let live = store.live_lease_receive_at(idx);
             let lease = live.map(|(generation, w, _)| (generation, w.tid, w.asid));
             classify_slot(waiter, lease, &mut out);
+            // IPC-SEAL2: a delivery claims the blocked state first and unlinks the waiter after.
+            if let (
+                Some(w),
+                Some((generation, lw, receive_generation)),
+                Some((.., wait_generation)),
+            ) = (waiter.filter(|w| !w.eligible), live, entry)
+                && (generation, lw.tid, lw.asid, receive_generation)
+                    == (w.endpoint_generation, w.tid, w.asid, wait_generation)
+            {
+                out.leases_under_claim += 1;
+            }
+            // IPC-SEAL2: a waiter without a lease either lost one or was never given one; only the
+            // slot can say which, and only for this exact receive.
+            if let (Some(w), None, Some((.., wait_generation))) =
+                (waiter.filter(|w| w.eligible), lease, entry)
+                && !store.names_receive(
+                    crate::kernel::direct_ack_store::AckEndpoint::new(idx, w.endpoint_generation),
+                    crate::kernel::direct_ack_store::AckWaiter::new(w.tid, w.asid),
+                    wait_generation,
+                )
+            {
+                out.waiters_awaiting_publication += 1;
+            }
             // IPC-LEASE1: an eligible waiter whose lease matches it on endpoint and waiter
             // incarnation must also be the receive the lease was published for. A lease still
             // `Reserved` names no receive yet and is not compared.

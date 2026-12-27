@@ -31,8 +31,11 @@
 
 use core::sync::atomic::{AtomicUsize, Ordering};
 
-/// Current number of endpoint receive-waiters linked in the waiter table.
-static WAITERS_CURRENT: AtomicUsize = AtomicUsize::new(0);
+/// Endpoint receive-waiters linked into, and removed from, the waiter table this boot. The current
+/// population is their difference. Kept apart (IPC-SEAL2) so that a waiter that left while another
+/// arrived is a change: an observer that reads both twice knows the table did not move.
+static WAITERS_LINKED: AtomicUsize = AtomicUsize::new(0);
+static WAITERS_UNLINKED: AtomicUsize = AtomicUsize::new(0);
 /// Highest simultaneous endpoint receive-waiter count observed this boot.
 static WAITERS_HIGH_WATERMARK: AtomicUsize = AtomicUsize::new(0);
 
@@ -42,22 +45,45 @@ static WAITERS_HIGH_WATERMARK: AtomicUsize = AtomicUsize::new(0);
 /// forgetting a path — the same reason the acknowledgement lease is released from the
 /// removal primitives rather than from each terminal branch.
 pub(crate) fn note_waiter_linked() {
-    let current = WAITERS_CURRENT.fetch_add(1, Ordering::Relaxed) + 1;
-    WAITERS_HIGH_WATERMARK.fetch_max(current, Ordering::Relaxed);
+    // Every link and unlink runs under the IPC lock, so the difference is exact here.
+    let linked = WAITERS_LINKED.fetch_add(1, Ordering::Release) + 1;
+    let current = linked.saturating_sub(WAITERS_UNLINKED.load(Ordering::Relaxed));
+    WAITERS_HIGH_WATERMARK.fetch_max(current, Ordering::Release);
 }
 
 /// A waiter was removed from the endpoint receive-waiter table.
 pub(crate) fn note_waiter_unlinked() {
-    // Saturating: a decrement without a matching link would otherwise wrap and make the
-    // census read as enormous rather than as broken.
-    let _ = WAITERS_CURRENT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-        Some(n.saturating_sub(1))
-    });
+    WAITERS_UNLINKED.fetch_add(1, Ordering::Release);
 }
 
 /// Current endpoint receive-waiter count.
 pub(crate) fn waiters_current() -> usize {
-    WAITERS_CURRENT.load(Ordering::Acquire)
+    WaiterFlow::read().current()
+}
+
+/// IPC-SEAL2 — the waiter table's traffic, for the seal's observation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct WaiterFlow {
+    pub(crate) linked: usize,
+    pub(crate) unlinked: usize,
+    pub(crate) high_watermark: usize,
+}
+
+impl WaiterFlow {
+    pub(crate) fn read() -> Self {
+        // Unlinks first: read in this order, a concurrent pair cannot make the table look negative.
+        let unlinked = WAITERS_UNLINKED.load(Ordering::Acquire);
+        Self {
+            unlinked,
+            linked: WAITERS_LINKED.load(Ordering::Acquire),
+            high_watermark: waiters_high_watermark(),
+        }
+    }
+
+    /// Saturating: an unlink without a matching link must read as broken, not as enormous.
+    pub(crate) fn current(&self) -> usize {
+        self.linked.saturating_sub(self.unlinked)
+    }
 }
 
 /// Highest simultaneous endpoint receive-waiter count this boot.
@@ -70,7 +96,8 @@ pub(crate) fn waiters_high_watermark() -> usize {
 
 /// Reset the running census (test setup / between boots).
 pub(crate) fn reset() {
-    WAITERS_CURRENT.store(0, Ordering::Relaxed);
+    WAITERS_LINKED.store(0, Ordering::Relaxed);
+    WAITERS_UNLINKED.store(0, Ordering::Relaxed);
     WAITERS_HIGH_WATERMARK.store(0, Ordering::Relaxed);
 }
 
@@ -87,8 +114,16 @@ pub(crate) struct LeaseBijection {
     pub(crate) live_leases: usize,
     /// Eligible waiters with no live lease at all — the under-sized-store symptom.
     pub(crate) waiters_without_lease: usize,
+    /// IPC-SEAL2 — the part of `waiters_without_lease` whose slot does not name the waiter's receive
+    /// in any state: no publication for it was begun, or one was cancelled. The rest had a lease
+    /// and lost it. A breakdown, not a further violation, and not an excuse: [`Self::ok`] ignores it.
+    pub(crate) waiters_awaiting_publication: usize,
     /// Live leases with no eligible waiter behind them — the orphan symptom.
     pub(crate) leases_without_waiter: usize,
+    /// IPC-SEAL2 — the part of `leases_without_waiter` whose waiter IS linked, for exactly the
+    /// leased receive, but whose blocked state a delivery has claimed: that delivery unlinks the
+    /// waiter, and ends the lease with it, next. A breakdown, ignored by [`Self::ok`].
+    pub(crate) leases_under_claim: usize,
     /// A lease and a waiter share an endpoint index but name different waiter incarnations.
     pub(crate) identity_mismatches: usize,
     /// A lease and a waiter share an endpoint index but different endpoint generations.

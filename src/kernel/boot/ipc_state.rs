@@ -959,10 +959,12 @@ impl IpcSubsystem {
         self.endpoint_waiters[idx] = Some(record);
         // Stage 199D independent census: the waiter table's own publisher maintains the
         // count, so it cannot drift by a path forgetting to report. A displacement is net
-        // zero — one waiter left as another arrived.
-        if displaced.is_none() {
-            crate::kernel::direct_ack_census::note_waiter_linked();
+        // zero — one waiter left as another arrived — and is recorded as both (IPC-SEAL2), so
+        // that an observer of the table sees it change.
+        if displaced.is_some() {
+            crate::kernel::direct_ack_census::note_waiter_unlinked();
         }
+        crate::kernel::direct_ack_census::note_waiter_linked();
         let arrival = self.waiter_ownership_reconcile_arrival(idx, record);
         if let WaiterOwnershipTransition::ArmRefused { holding } = arrival {
             // The pre-flight admitted this publication, so reaching here means the slot moved

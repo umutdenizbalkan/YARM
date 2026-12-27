@@ -11,7 +11,7 @@
 //!
 //! # Observational only
 //!
-//! Counters are plain relaxed atomics incremented **after** a decision has already been
+//! Counters are plain atomics incremented **after** a decision has already been
 //! made. Nothing here reads back into a disposition, blocks, allocates, takes a lock, wakes
 //! anything, or touches the scheduler. Removing every call site would leave behaviour
 //! byte-identical — which is exactly the property the guards in this module's tests pin.
@@ -138,6 +138,26 @@ impl DirectPathCounters {
         self.completed() + self.failed_total() + self.legacy_fallback_after_decline() > 0
     }
 
+    /// Read every bucket once. IPC-SEAL2: an attempt is counted when it opens and its bucket when it
+    /// closes, the bucket with Release ordering, so whoever sees a terminal also sees its attempt
+    /// and [`PathObservation::unrecorded`] is never negative for a correct route.
+    pub(crate) fn observe(&self) -> PathObservation {
+        PathObservation {
+            declined_ineligible_mode: self.declined_ineligible_mode(),
+            declined_not_admitted: self.declined_not_admitted(),
+            declined_transfer_cap: self.declined_transfer_cap(),
+            declined_terminal_arbitration: self.declined_terminal_arbitration(),
+            declined_preflight: self.declined_preflight(),
+            declined_pre_transaction: self.declined_pre_transaction(),
+            completed: self.completed(),
+            failed: self.failed_total(),
+            fallback: self.legacy_fallback_after_decline(),
+            broad_entries: self.broad_entries(),
+            eligible: self.eligible(),
+            attempts: self.attempts(),
+        }
+    }
+
     /// One direct attempt entered the split helper.
     pub(crate) fn note_attempt(&self) {
         self.attempts.fetch_add(1, Ordering::Relaxed);
@@ -145,13 +165,13 @@ impl DirectPathCounters {
 
     /// The attempt passed the eligibility contract.
     pub(crate) fn note_eligible(&self) {
-        self.eligible.fetch_add(1, Ordering::Relaxed);
+        self.eligible.fetch_add(1, Ordering::Release);
     }
 
     /// The attempt was declined by the eligibility contract, before any mutation.
     /// `ineligible_mode` marks the `Synchronous`-endpoint subset.
     pub(crate) fn note_declined_preflight(&self, ineligible_mode: bool, not_admitted: bool) {
-        self.declined_preflight.fetch_add(1, Ordering::Relaxed);
+        self.declined_preflight.fetch_add(1, Ordering::Release);
         if ineligible_mode {
             self.declined_ineligible_mode
                 .fetch_add(1, Ordering::Relaxed);
@@ -194,23 +214,23 @@ impl DirectPathCounters {
     /// nothing to claim. Without it the balance invariant is unprovable, not merely untidy.
     pub(crate) fn note_declined_pre_transaction(&self) {
         self.declined_pre_transaction
-            .fetch_add(1, Ordering::Relaxed);
+            .fetch_add(1, Ordering::Release);
     }
 
     /// The transaction committed.
     pub(crate) fn note_completed(&self) {
-        self.completed.fetch_add(1, Ordering::Relaxed);
+        self.completed.fetch_add(1, Ordering::Release);
     }
 
     /// The transaction failed with a canonical error.
     pub(crate) fn note_failed(&self, err: SyscallError) {
-        self.failed_by_code[failed_slot(err.code())].fetch_add(1, Ordering::Relaxed);
+        self.failed_by_code[failed_slot(err.code())].fetch_add(1, Ordering::Release);
     }
 
     /// The transaction declined post-drain and the legacy path will run.
     pub(crate) fn note_legacy_fallback_after_decline(&self) {
         self.legacy_fallback_after_decline
-            .fetch_add(1, Ordering::Relaxed);
+            .fetch_add(1, Ordering::Release);
     }
 
     /// U9-IPC-RESIDUAL1 §1 — this trap is entering the terminal broad acquisition.
@@ -218,7 +238,7 @@ impl DirectPathCounters {
     /// Called from the split dispatcher, once, after the direct helper answered `None`. See the
     /// `broad_entries` field for why this is the only honest way to count it.
     pub(crate) fn note_broad_entry(&self) {
-        self.broad_entries.fetch_add(1, Ordering::Relaxed);
+        self.broad_entries.fetch_add(1, Ordering::Release);
     }
 
     pub(crate) fn attempts(&self) -> u64 {
@@ -283,6 +303,40 @@ impl DirectPathCounters {
     pub(crate) fn eligibility_balances(&self) -> bool {
         self.attempts() == self.eligible() + self.declined_preflight()
             && self.declined_ineligible_mode() <= self.declined_preflight()
+    }
+}
+
+/// One reading of one direction's attempt books.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct PathObservation {
+    pub(crate) attempts: u64,
+    pub(crate) eligible: u64,
+    pub(crate) declined_ineligible_mode: u64,
+    pub(crate) declined_preflight: u64,
+    pub(crate) declined_pre_transaction: u64,
+    pub(crate) declined_not_admitted: u64,
+    pub(crate) declined_transfer_cap: u64,
+    pub(crate) declined_terminal_arbitration: u64,
+    pub(crate) completed: u64,
+    pub(crate) failed: u64,
+    pub(crate) fallback: u64,
+    pub(crate) broad_entries: u64,
+}
+
+impl PathObservation {
+    /// Attempts not yet judged eligible or ineligible, and attempts without a terminal — the ones
+    /// in progress, including an NR 6 park its drain has not decided. Negative: a terminal that
+    /// belongs to no attempt.
+    pub(crate) fn unrecorded(&self) -> [i64; 2] {
+        let gap = |less: u64| self.attempts.wrapping_sub(less) as i64;
+        [
+            gap(self.eligible + self.declined_preflight),
+            gap(self.declined_preflight
+                + self.declined_pre_transaction
+                + self.completed
+                + self.failed
+                + self.fallback),
+        ]
     }
 }
 
@@ -405,45 +459,77 @@ impl QuiescentVerdict {
     }
 }
 
-/// Evaluate the quiescent invariants for one direction.
-pub(crate) fn quiescent_verdict(
-    counters: &DirectPathCounters,
-    store: &crate::kernel::direct_ack_store::DirectAckStore,
-) -> QuiescentVerdict {
-    let seen = store.observe();
-    QuiescentVerdict {
-        terminals_balance: counters.terminals_balance(),
-        eligibility_balances: counters.eligibility_balances(),
-        completed_positive: counters.completed() > 0,
-        no_confinement_decline: counters.declined_not_admitted() == 0,
-        no_fallback_after_terminal: counters.legacy_fallback_after_decline() == 0,
-        ack_live_zero: store.live_pair_count() == 0,
-        reserve_resolves: store.reserve_count() == store.commit_count() + store.cancel_count(),
-        terminal_edges_balance: store.reserve_count() + store.restore_count()
-            == store.consume_count() + store.release_count() + store.cancel_count(),
-        no_orphaned_lease: store.reserve_count() + store.restore_count()
-            == store.consume_count()
-                + store.release_count()
-                + store.cancel_count()
-                + store.live_pair_count() as u64,
-        // A consume refused because the lease had already been released is the only way the
-        // two edges can collide; the reverse order (release after consume) is the ordinary
-        // trace of a successful direct delivery and is counted separately, not here.
-        terminals_mutually_exclusive: store.crossed_terminal_rejection_count() == 0,
-        watermark_bounded: store.occupancy_high_watermark()
-            <= crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY,
-        fuses_clear: store.capacity_refusal_count() == 0
-            && store.endpoint_live_refusal_count() == 0
-            && store.stale_generation_rejection_count() == 0
-            && store.foreign_waiter_rejection_count() == 0
-            && store.duplicate_consume_rejection_count() == 0
+impl QuiescentVerdict {
+    /// Evaluate the quiescent invariants for one direction, from one observation of it.
+    pub(crate) fn of(seen: &crate::kernel::direct_ipc_seal::DirectionObservation) -> Self {
+        let (path, store) = (&seen.path, &seen.store);
+        // Wrapping: a corrupt count must fail the seal, not trap in it.
+        let resolved = store
+            .consumes
+            .wrapping_add(store.releases)
+            .wrapping_add(store.cancels);
+        let entered = store.reserves.wrapping_add(store.restores);
+        Self {
+            terminals_balance: path.unrecorded()[1] == 0,
+            eligibility_balances: path.unrecorded()[0] == 0
+                && path.declined_ineligible_mode <= path.declined_preflight,
+            completed_positive: path.completed > 0,
+            no_confinement_decline: path.declined_not_admitted == 0,
+            no_fallback_after_terminal: path.fallback == 0,
+            ack_live_zero: store.live == 0,
+            reserve_resolves: store.reserves == store.commits.wrapping_add(store.cancels),
+            terminal_edges_balance: entered == resolved,
+            no_orphaned_lease: entered == resolved.wrapping_add(store.live),
+            // A consume refused because the lease had already been released is the only way the
+            // two edges can collide; the reverse order (release after consume) is the ordinary
+            // trace of a successful direct delivery and is counted separately, not here.
+            terminals_mutually_exclusive: store.crossed_terminal == 0,
+            watermark_bounded: store.high_watermark
+                <= crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY as u64,
             // IPC-SF04/SF05: `not_committed` and `duplicate_release` are totals over operations
             // that mean different things. Each event is charged to one class where it is decided,
             // and the seal refuses the classes that are violations — it neither discards a total
             // nor subtracts one from another.
-            && seen.fatal_events() == 0,
-        no_broad_entry: counters.broad_entries() == 0,
+            fuses_clear: store.capacity_refusals == 0
+                && store.endpoint_live_refusals == 0
+                && store.stale_generation == 0
+                && store.foreign_waiter == 0
+                && store.duplicate_consume == 0
+                && store.fatal_events() == 0,
+            no_broad_entry: path.broad_entries == 0,
+        }
     }
+
+    /// The eleven conditions of [`Self::ok`] as bits, in its order; `0x7ff` is all of them.
+    pub(crate) fn mask(&self) -> u16 {
+        [
+            self.terminals_balance,
+            self.eligibility_balances,
+            self.completed_positive,
+            self.no_confinement_decline,
+            self.no_fallback_after_terminal,
+            self.reserve_resolves,
+            self.no_orphaned_lease,
+            self.terminals_mutually_exclusive,
+            self.watermark_bounded,
+            self.fuses_clear,
+            self.no_broad_entry,
+        ]
+        .iter()
+        .enumerate()
+        .fold(0, |mask, (bit, ok)| mask | (u16::from(*ok) << bit))
+    }
+}
+
+/// The verdict of one reading of live counters (tests and diagnostics; the seal grades its own
+/// observation).
+pub(crate) fn quiescent_verdict(
+    counters: &DirectPathCounters,
+    store: &crate::kernel::direct_ack_store::DirectAckStore,
+) -> QuiescentVerdict {
+    QuiescentVerdict::of(&crate::kernel::direct_ipc_seal::DirectionObservation::read(
+        counters, store,
+    ))
 }
 
 /// POST-U9-STABILIZATION §2 — the disabled-production seal's verdict.
@@ -478,12 +564,15 @@ pub(crate) const fn disabled_seal_verdict(
 
 /// Emit the FINAL quiescent production attestation, exactly once, only after the normal
 /// service chain has reported healthy. Read-only and one-shot.
+///
+/// IPC-SF06: `census` measures [`crate::kernel::direct_ack_census::LeaseBijection`] for (nr6, nr7);
+/// it is called between the two readings of each sample. Everything printed below comes from the
+/// one [`crate::kernel::direct_ipc_seal::SealRecord`] that was graded: nothing here reads a
+/// counter or a store again.
 pub(crate) fn maybe_emit_quiescent_attestation(
     service_chain_healthy: bool,
-    census: Option<(
-        crate::kernel::direct_ack_census::LeaseBijection,
-        crate::kernel::direct_ack_census::LeaseBijection,
-    )>,
+    census: &mut dyn FnMut() -> Option<crate::kernel::direct_ipc_seal::Census>,
+    other_cpus: u64,
 ) -> bool {
     if !service_chain_healthy {
         return false;
@@ -491,19 +580,34 @@ pub(crate) fn maybe_emit_quiescent_attestation(
     if QUIESCENT_ATTESTED.swap(1, Ordering::AcqRel) != 0 {
         return false;
     }
-    let req_store = crate::kernel::boot::ipccall_direct_ack::store();
-    let rep_store = crate::kernel::boot::ipcreply_direct_ack::store();
-    let nr6 = quiescent_verdict(&REQUEST, req_store);
-    let nr7 = quiescent_verdict(&REPLY, rep_store);
-    emit_quiescent("nr6", &REQUEST, req_store, nr6);
-    emit_quiescent("nr7", &REPLY, rep_store, nr7);
+    let record = crate::kernel::direct_ipc_seal::attest(
+        &crate::kernel::direct_ipc_seal::Sources::live(),
+        census,
+        other_cpus,
+        crate::kernel::boot::ipccall_direct_production_enabled(),
+    );
+    emit_seal(&record);
+    true
+}
+
+/// Print the verbose evidence of one graded record.
+fn emit_seal(record: &crate::kernel::direct_ipc_seal::SealRecord) {
+    let seen = &record.seen;
+    let (nr6, nr7) = (seen.nr6.verdict(), seen.nr7.verdict());
+    emit_quiescent("nr6", &seen.nr6, nr6);
+    emit_quiescent("nr7", &seen.nr7, nr7);
     // The INDEPENDENT waiter census, measured from the endpoint receive-waiter table rather
     // than from the store's own books — see `crate::kernel::direct_ack_census`.
-    let (nr6_bij, nr7_bij) = match census {
-        Some(pair) => pair,
-        None => Default::default(),
+    let census_ok = match seen.census {
+        Some((nr6_bij, nr7_bij)) => {
+            emit_census("nr6", &seen.waiters, nr6_bij) & emit_census("nr7", &seen.waiters, nr7_bij)
+        }
+        None => {
+            // Not measured is not clean.
+            crate::yarm_log!("IPC_DIRECT_WAITER_CENSUS_MISSING result=unobserved");
+            false
+        }
     };
-    let census_ok = emit_census("nr6", nr6_bij) & emit_census("nr7", nr7_bij);
     // ─── Stage 199D-WA1-GATE: the CURRENT-STATE seal ────────────────────────────────────
     //
     // The `0b5ec254` production-ON seal remains valid HISTORICAL evidence that the x86
@@ -514,9 +618,9 @@ pub(crate) fn maybe_emit_quiescent_attestation(
     // zero on an ordinary boot precisely because the production predicate is false and every
     // ordinary NR6/NR7 falls back to the legacy path.
     {
-        let production_enabled = crate::kernel::boot::ipccall_direct_production_enabled();
-        let ordinary_nr6 = REQUEST.completed.load(Ordering::Relaxed);
-        let ordinary_nr7 = REPLY.completed.load(Ordering::Relaxed);
+        let production_enabled = seen.production_enabled;
+        let ordinary_nr6 = seen.nr6.path.completed;
+        let ordinary_nr7 = seen.nr7.path.completed;
         // AVAILABILITY, not traffic and not the live selector. `ipccall_direct_admission_enabled()`
         // is `production || proof`, so in any build containing the direct seams arming the proof
         // selector admits both directions — that is a structural fact about the predicate, true
@@ -556,35 +660,34 @@ pub(crate) fn maybe_emit_quiescent_attestation(
     // requires `completed > 0` — so emitting it would either be a changed-semantics reuse or a
     // misleading `result=fail` for what is the correct state. Skip it explicitly, with a marker
     // so its absence is visibly intentional rather than a lost log line.
-    if !crate::kernel::boot::ipccall_direct_production_enabled() {
+    if !seen.production_enabled {
         crate::yarm_log!(
             "IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL_SKIPPED reason=production_default_disabled census_ok={} result=ok",
             census_ok as u8,
         );
-        return true;
+        return;
     }
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok={} nr7_ok={} census_ok={} result={}",
         nr6.ok() as u8,
         nr7.ok() as u8,
         census_ok as u8,
-        if nr6.ok() && nr7.ok() && census_ok {
-            "ok"
-        } else {
-            "fail"
-        },
+        // `ok` only from a settled observation in which all three hold (`grade`).
+        record.grade.result.as_str(),
     );
-    true
 }
 
 /// Emit one direction's independent waiter census. Returns whether the bijection is exact.
-fn emit_census(which: &str, b: crate::kernel::direct_ack_census::LeaseBijection) -> bool {
-    use crate::kernel::direct_ack_census as census;
+fn emit_census(
+    which: &str,
+    waiters: &crate::kernel::direct_ack_census::WaiterFlow,
+    b: crate::kernel::direct_ack_census::LeaseBijection,
+) -> bool {
     crate::yarm_log!(
         "IPC_DIRECT_WAITER_CENSUS dir={} waiters_current={} waiters_high_watermark={} ack_capacity={} eligible={} live_leases={} receive_mismatch={}",
         which,
-        census::waiters_current(),
-        census::waiters_high_watermark(),
+        waiters.current(),
+        waiters.high_watermark,
         crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY,
         b.eligible_waiters,
         b.live_leases,
@@ -622,27 +725,25 @@ impl core::fmt::Display for AckRestoresLine<'_> {
 
 fn emit_quiescent(
     which: &str,
-    counters: &DirectPathCounters,
-    store: &crate::kernel::direct_ack_store::DirectAckStore,
+    seen: &crate::kernel::direct_ipc_seal::DirectionObservation,
     v: QuiescentVerdict,
 ) {
-    // Read with the other lease counters, printed on its own line below.
-    let restores = store.restore_count();
+    let (path, store) = (&seen.path, &seen.store);
     // Split across several lines per direction: `PRB_MSG_MAX` is 192 bytes and a kernel log line
     // is truncated silently, so one wide line would clip its own verdict flags.
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_QUIESCENT dir={} attempts={} completed={} failed={} preflight={} pre_txn={} fallback={} not_admitted={} transfer_cap={} arbitrated={} broad_entries={}",
         which,
-        counters.attempts(),
-        counters.completed(),
-        counters.failed_total(),
-        counters.declined_preflight(),
-        counters.declined_pre_transaction(),
-        counters.legacy_fallback_after_decline(),
-        counters.declined_not_admitted(),
-        counters.declined_transfer_cap(),
-        counters.declined_terminal_arbitration(),
-        counters.broad_entries(),
+        path.attempts,
+        path.completed,
+        path.failed,
+        path.declined_preflight,
+        path.declined_pre_transaction,
+        path.fallback,
+        path.declined_not_admitted,
+        path.declined_transfer_cap,
+        path.declined_terminal_arbitration,
+        path.broad_entries,
     );
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_QUIESCENT_FLAGS dir={} terminals={} eligibility={} completed_gt0={} no_confinement={} no_late_fallback={} no_broad_entry={} result={}",
@@ -658,19 +759,25 @@ fn emit_quiescent(
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_QUIESCENT dir={} reserve={} commit={} consume={} release={} rel_after_consume={} cancel={} live={} spent={} high_watermark={} capacity={}",
         which,
-        store.reserve_count(),
-        store.commit_count(),
-        store.consume_count(),
-        store.release_count(),
-        store.release_after_consume_count(),
-        store.cancel_count(),
-        store.live_pair_count(),
-        store.released_pair_count(),
-        store.occupancy_high_watermark(),
+        store.reserves,
+        store.commits,
+        store.consumes,
+        store.releases,
+        store.releases_after_consume,
+        store.cancels,
+        store.live,
+        store.slots.released,
+        store.high_watermark,
         crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY,
     );
     // IPC-ACCOUNT1: a companion line, because the one above has no room for another field.
-    crate::yarm_log!("{}", AckRestoresLine { which, restores });
+    crate::yarm_log!(
+        "{}",
+        AckRestoresLine {
+            which,
+            restores: store.restores
+        }
+    );
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_FLAGS dir={} live_zero={} reserve_resolves={} no_orphan={} terminal_edges={} exclusive={} watermark_ok={} fuses_clear={}",
         which,
@@ -688,36 +795,35 @@ fn emit_quiescent(
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_FUSES dir={} capacity={} endpoint_live={} stale_generation={} foreign_waiter={} not_committed={} duplicate_consume={} duplicate_release={} spent_probes={}",
         which,
-        store.capacity_refusal_count(),
-        store.endpoint_live_refusal_count(),
-        store.stale_generation_rejection_count(),
-        store.foreign_waiter_rejection_count(),
-        store.not_committed_rejection_count(),
-        store.duplicate_consume_rejection_count(),
-        store.duplicate_release_rejection_count(),
+        store.capacity_refusals,
+        store.endpoint_live_refusals,
+        store.stale_generation,
+        store.foreign_waiter,
+        store.not_committed(),
+        store.duplicate_consume,
+        store.duplicate_release(),
         // Not a fuse — reported so the between-requests population stays visible.
-        store.spent_probe_count(),
+        store.spent_probes,
     );
-    let seen = store.observe();
-    let count = |class: Class| seen.anomaly(class);
+    let count = |class: Class| store.anomaly(class);
     // IPC-SEAL2: every event behind the two totals above, by class. The classes on these lines
     // sum to `not_committed` and `duplicate_release` exactly.
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_BENIGN dir={} probe_reserved={} rsv_same={} rsv_other={} rsv_unstamped={} dup_other={} dup_other_waiter={} spent_other={} unprinted={}",
         which,
-        seen.probes_of_reserved,
+        store.probes_of_reserved,
         count(Class::ReservedSameReceive),
         count(Class::ReservedOtherReceive),
         count(Class::ReservedUnestablished),
         count(Class::DuplicateOtherReceive),
         count(Class::DuplicateOtherWaiter),
         count(Class::SpentOtherReceive),
-        seen.markers_suppressed,
+        store.markers_suppressed,
     );
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_FATAL dir={} entitled_reserved={} dup_same={} committed_other={} later={} unbound_reserved={} unbound_released={}",
         which,
-        seen.entitled_of_reserved,
+        store.entitled_of_reserved,
         count(Class::DuplicateSameReceive),
         count(Class::CommittedOtherReceive),
         count(Class::LaterReceive),
@@ -727,9 +833,9 @@ fn emit_quiescent(
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_INTERRUPTED dir={} interruptions={} cancelled={} committed={}",
         which,
-        seen.interruptions,
-        seen.cancels_after_removal,
-        seen.commits_after_removal,
+        store.interruptions,
+        store.cancels_after_removal,
+        store.commits_after_removal,
     );
 }
 

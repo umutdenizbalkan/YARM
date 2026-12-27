@@ -29,6 +29,7 @@ pub mod direct_dispatch;
 pub mod direct_disposition;
 pub mod direct_eligibility;
 pub mod direct_ipc_counters;
+pub mod direct_ipc_seal;
 pub mod dispatch_post_work;
 pub mod frame_allocator;
 pub mod global_allocator;

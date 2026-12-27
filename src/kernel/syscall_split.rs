@@ -6816,19 +6816,24 @@ fn try_split_debug_log_into_frame(
             // counters, which is what lets it detect a store that balanced its books while
             // dropping or orphaning a lease.
             if msg.starts_with("INIT_IDLE_PARK_BEGIN") {
-                let census = (
-                    shared.direct_ack_lease_bijection(
-                        crate::kernel::boot::ipccall_direct_ack::store(),
-                        crate::kernel::boot::ipccall_direct_request_endpoint_admitted,
-                    ),
-                    shared.direct_ack_lease_bijection(
-                        crate::kernel::boot::ipcreply_direct_ack::store(),
-                        crate::kernel::boot::ipccall_direct_reply_endpoint_admitted,
-                    ),
-                );
+                // IPC-SF06: handed over as a measurement to TAKE, not as one already taken: the
+                // attestation walks the table between its two readings of the counters.
+                let mut census = || {
+                    Some((
+                        shared.direct_ack_lease_bijection(
+                            crate::kernel::boot::ipccall_direct_ack::store(),
+                            crate::kernel::boot::ipccall_direct_request_endpoint_admitted,
+                        ),
+                        shared.direct_ack_lease_bijection(
+                            crate::kernel::boot::ipcreply_direct_ack::store(),
+                            crate::kernel::boot::ipccall_direct_reply_endpoint_admitted,
+                        ),
+                    ))
+                };
                 crate::kernel::direct_ipc_counters::maybe_emit_quiescent_attestation(
                     true,
-                    Some(census),
+                    &mut census,
+                    shared.online_cpu_count_split_read().saturating_sub(1) as u64,
                 );
             }
         }

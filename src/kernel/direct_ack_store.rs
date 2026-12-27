@@ -824,17 +824,19 @@ impl SlotCensus {
 /// Equal readings say nothing about a writer paused between its exchange and its counts. Each
 /// transition publishes the word FIRST and its counters afterwards (Release), so at T a paused
 /// writer shows as a slot the counters have not caught up with. [`Self::unrecorded`] derives those
-/// gaps from the slots, and in this order every remaining error has one sign, so two paused writers
-/// cannot hide each other:
+/// gaps so that each is ≥ 0 whatever is paused, which is why two paused writers cannot hide each
+/// other. With `won` the reservations the slots' generations prove:
 ///
-/// 1. `Σ generation − reserves` ≥ 0 — reservations won but not counted;
-/// 2. with (1) at 0, `reserves − commits − cancels − slots reserved` ≥ 0 — resolutions not counted;
-/// 3. with the restore bracket closed and (2) at 0, `commits + restores − consumes − releases −
-///    slots committed` ≥ 0 — terminal edges not counted.
+/// 1. `won − reserves` — reservations not counted;
+/// 2. `won − commits − cancels − slots reserved` — resolutions not counted;
+/// 3. `won + (restores_begun − restores_lost) − cancels − slots reserved − consumes − releases − slots
+///    committed` — terminal edges not counted, or restores begun and not made;
+/// 4. `restores_begun − restores − restores_lost` — restores in progress.
 ///
-/// All three at zero means that no transition was half recorded at T. A negative gap, or one larger
-/// than the number of CPUs that could be mid-update, is not an update in flight: it is a
-/// miscount.
+/// All at zero means that no transition was half recorded at T, and then `reserves = commits +
+/// cancels + slots reserved` and `reserves + restores = consumes + releases + cancels + slots live`
+/// follow. A negative gap, or one larger than the number of CPUs that could be mid-update, is
+/// not an update in flight: it is a miscount.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct StoreObservation {
     pub(crate) slots: SlotCensus,
@@ -901,8 +903,9 @@ impl StoreObservation {
             .iter()
             .filter(|class| class.is_fatal())
             .fold(
-                self.entitled_of_reserved + self.commits_after_removal,
-                |sum, class| sum + self.anomaly(*class),
+                self.entitled_of_reserved
+                    .saturating_add(self.commits_after_removal),
+                |sum, class| sum.saturating_add(self.anomaly(*class)),
             )
     }
 
@@ -912,31 +915,41 @@ impl StoreObservation {
             .iter()
             .filter(|class| !class.is_fatal())
             .fold(self.probes_of_reserved, |sum, class| {
-                sum + self.anomaly(*class)
+                sum.saturating_add(self.anomaly(*class))
             })
     }
 
-    /// The three gaps between the slots and the counters, in the order the type's documentation
-    /// derives them, then restores in flight and the occupancy gauge.
+    /// The gaps between the slots and the counters, in the order the type's documentation derives
+    /// them, then the occupancy gauge.
     pub(crate) fn unrecorded(&self) -> [i64; 5] {
-        let gap = |more: u64, less: u64| more.wrapping_sub(less) as i64;
+        // Wrapping throughout: a corrupt count must read as a gap, not trap in the seal.
+        let gap = |more: u64, less: &[u64]| {
+            less.iter().fold(more, |left, n| left.wrapping_sub(*n)) as i64
+        };
+        // Reservations actually won, by the slots. Both gaps start from it rather than the second from
+        // `reserves`, or a reservation not counted yet would offset a commit not counted yet.
+        let won = self
+            .slots
+            .generations
+            .wrapping_sub(self.unreserved_generations);
         [
+            gap(won, &[self.reserves]),
+            gap(won, &[self.commits, self.cancels, self.slots.in_flight()]),
             gap(
-                self.slots.generations,
-                self.unreserved_generations.wrapping_add(self.reserves),
+                won.wrapping_add(self.restores_begun),
+                &[
+                    self.restores_lost,
+                    self.cancels,
+                    self.slots.in_flight(),
+                    self.consumes,
+                    self.releases,
+                    self.slots.committed,
+                ],
             ),
-            gap(
-                self.reserves,
-                self.commits + self.cancels + self.slots.in_flight(),
-            ),
-            gap(
-                self.commits + self.restores,
-                self.consumes + self.releases + self.slots.committed,
-            ),
-            gap(self.restores_begun, self.restores + self.restores_lost),
+            gap(self.restores_begun, &[self.restores, self.restores_lost]),
             // Moves in both directions (its update follows the transition's own counter), so its
             // magnitude is what counts.
-            gap(self.live, self.slots.live()).abs(),
+            gap(self.live, &[self.slots.live()]).abs(),
         ]
     }
 }
@@ -3241,7 +3254,7 @@ mod tests {
         assert!(s.commit(next, bound(e, w, 11)).is_ok());
         assert_eq!(
             s.observe().unrecorded(),
-            [0, 1, 0, 0, 0],
+            [0, 1, 1, 0, 0],
             "the force-dropped reservation never resolved, and the books say so"
         );
     }
@@ -3299,8 +3312,8 @@ mod tests {
     }
 
     /// Two writers paused at once must not cancel each other out. A consume and a restore move the
-    /// committed population by +1 and −1; a reservation and a cancellation do it to the reserved
-    /// one. Each pair is caught by the term that only one of its members can move.
+    /// committed population by −1 and +1; a reservation and a cancellation do it to the reserved
+    /// one, and a naive sum over the counters reads zero. Every gap keeps its own sign.
     #[test]
     fn seal2_overlapping_paused_writers_do_not_hide_each_other() {
         let s = leaked();
@@ -3314,8 +3327,12 @@ mod tests {
                 let o = s.observe();
                 assert_eq!(o, s.observe());
                 let gaps = o.unrecorded();
-                assert_eq!(gaps[2], 0, "the edge sum alone is fooled: {gaps:?}");
-                assert_eq!(gaps[3], 1, "the restore bracket is not");
+                assert_eq!(
+                    o.commits + o.restores,
+                    o.consumes + o.releases + o.slots.committed,
+                    "the counters alone are fooled"
+                );
+                assert_eq!((gaps[2], gaps[3]), (1, 1), "{gaps:?}");
             });
             assert!(s.restore(seq_b));
         });
@@ -3323,9 +3340,14 @@ mod tests {
         let r = s.reserve_receive(ep(3, 1), w, 1).unwrap();
         race_hook::arm("cancel_transitioned", move || {
             race_hook::arm("reserve_transitioned", move || {
-                let gaps = s.observe().unrecorded();
-                assert_eq!(gaps[1], 0, "the resolution sum alone is fooled: {gaps:?}");
-                assert_eq!(gaps[0], 1, "the slot generations are not");
+                let o = s.observe();
+                let gaps = o.unrecorded();
+                assert_eq!(
+                    o.reserves,
+                    o.commits + o.cancels + o.slots.in_flight(),
+                    "the counters alone are fooled"
+                );
+                assert_eq!((gaps[0], gaps[1]), (1, 1), "{gaps:?}");
             });
             let _ = s.reserve_receive(ep(4, 1), w, 1);
         });

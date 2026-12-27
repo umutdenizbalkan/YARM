@@ -87713,7 +87713,24 @@ mod stage199a2d1_memory_ordering {
         // BL3c re-derivation: state and reservation generation are one word, so the publication
         // is the owner's exchange of exactly its own `Reserved` word for `Committed` — AcqRel on
         // success, which carries the Release this guard has always required.
-        let publish = "            .compare_exchange(\n                pack(reservation.slot_generation, SLOT_RESERVED),\n                pack(reservation.slot_generation, SLOT_COMMITTED),\n                Ordering::AcqRel,\n                Ordering::Acquire,\n            )";
+        // IPC-SEAL2: that exchange is `resolve_reservation`, shared with `cancel`, because a removal
+        // may have marked the reserved word meanwhile; it exchanges exactly the word it read.
+        let publish =
+            "Self::resolve_reservation(slot, reservation.slot_generation, SLOT_COMMITTED)";
+        let resolve: alloc::string::String = store_src()
+            .split("    fn resolve_reservation(")
+            .nth(1)
+            .expect("resolve_reservation present")
+            .split("\n    /// ")
+            .next()
+            .expect("body bounded")
+            .split_whitespace()
+            .collect();
+        assert!(
+            resolve.contains(".compare_exchange(observed,pack(slot_generation,state),Ordering::AcqRel,Ordering::Acquire,)")
+                && !resolve.contains("Relaxed"),
+            "a reservation resolves by an AcqRel exchange of the observed word: {resolve}"
+        );
         assert!(
             body.contains(publish),
             "the COMMITTED state must be published with a Release-carrying exchange"
@@ -87805,13 +87822,14 @@ mod stage199a2d1_memory_ordering {
             .expect("restore body bounded");
         assert!(
             restore.contains("let observed = slot.word();")
-                && restore.contains("word_state(observed) == SLOT_CONSUMED")
-                && restore.contains("slot.seq.load(Ordering::Relaxed) == seq"),
+                && restore.contains(
+                    "if word_state(observed) != SLOT_CONSUMED || slot.seq.load(Ordering::Relaxed) != seq {\n                continue;"
+                ),
             "restore must gate on a CONSUMED slot with an exact sequence match"
         );
         assert!(
             restore.contains(
-                "                        observed,\n                        pack(word_generation(observed), SLOT_COMMITTED),\n                        Ordering::AcqRel,\n                        Ordering::Acquire,"
+                "                    observed,\n                    pack(word_generation(observed), SLOT_COMMITTED),\n                    Ordering::AcqRel,\n                    Ordering::Acquire,"
             ),
             "restore must re-arm through an AcqRel CAS of the observed word, not a blind store"
         );
@@ -89660,7 +89678,7 @@ mod stage199d_delivery_projection_differential {
                 split
                     .matches("direct_ipc_counters::note_disposition(")
                     .count(),
-                9,
+                8,
                 "Every lane that RETURNS from the route counts its own terminal disposition. \
                  U9-IPC-RESIDUAL1 §1/§2 added three: the queued reply success (which applied a \
                  disposition without recording it, so `terminals_balance` read false on every \
@@ -89671,7 +89689,23 @@ mod stage199d_delivery_projection_differential {
                  U9-IPC-RESIDUAL2 §2 added NR6's two new arms — the delivery to a recv-v2 \
                  blocked waiter, and the park on a full endpoint — each of which returns from \
                  the route and so owes its own terminal. VR1-F2 added the queued lane's \
-                 settled enqueue after `WaiterAppeared`, which returns from the route too"
+                 settled enqueue after `WaiterAppeared`, which returns from the route too. \
+                 IPC-SEAL2 (IPC-SF08) moved the park's out of the route: it is only a proposal \
+                 there, and the drain that decides it charges it"
+            );
+            assert_eq!(
+                include_str!("../dispatch_post_work.rs")
+                    .matches("direct_ipc_counters::note_disposition(")
+                    .count(),
+                1,
+                "the park's one terminal, charged by `BlockingSendAttempt::settle`"
+            );
+            assert_eq!(
+                include_str!("../../runtime.rs")
+                    .matches("snap.attempt.settle(")
+                    .count(),
+                2,
+                "one on each outcome of the drain's commit"
             );
             // Only the NR6 direction can report a MODE decline; NR7 has no mode requirement.
             // Whitespace-collapsed so rustfmt's line breaking cannot break the guard.
@@ -90760,8 +90794,11 @@ mod stage199d_production_default_guards {
             "the quiescent attestation reports the independent waiter census"
         );
         assert!(
-            counters.contains("census_ok={}") && counters.contains("&& census_ok {"),
-            "the seal fails unless the lease/waiter bijection is exact"
+            counters.contains("census_ok={}")
+                && counters.contains("record.grade.result.as_str(),")
+                && include_str!("../direct_ipc_seal.rs")
+                    .contains("if reasons == 0 && !(nr6.ok() && nr7.ok() && o.census_ok()) {"),
+            "the seal is ok only if both directions hold and the lease/waiter bijection is exact"
         );
         assert!(
             counters.contains("static QUIESCENT_ATTESTED: AtomicUsize")
@@ -116199,7 +116236,7 @@ mod stage199d_closure_matrix {
             evidence: &[Evidence {
                 marker: "IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL",
                 emitter_file: "src/kernel/direct_ipc_counters.rs",
-                emitter_fn: "fn maybe_emit_quiescent_attestation",
+                emitter_fn: "fn emit_seal",
                 observation: Field("result="),
             }],
         },
@@ -116392,7 +116429,7 @@ mod stage199d_closure_matrix {
             evidence: &[Evidence {
                 marker: "IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL",
                 emitter_file: "src/kernel/direct_ipc_counters.rs",
-                emitter_fn: "fn maybe_emit_quiescent_attestation",
+                emitter_fn: "fn emit_seal",
                 observation: Field("nr6_ok="),
             }],
         },
@@ -122503,14 +122540,16 @@ mod stage199d_wa1_gate {
             "the distinct current-state seal must exist"
         );
         assert!(
-            COUNTERS.contains("let ordinary_nr6 = REQUEST.completed.load(Ordering::Relaxed);")
-                && COUNTERS.contains("let ordinary_nr7 = REPLY.completed.load(Ordering::Relaxed);"),
-            "…derived from the authoritative completed-transaction counters, not absent logs"
+            COUNTERS.contains("let ordinary_nr6 = seen.nr6.path.completed;")
+                && COUNTERS.contains("let ordinary_nr7 = seen.nr7.path.completed;"),
+            "…derived from the authoritative completed-transaction counters — the ones the graded \
+             observation read (IPC-SF06) — not absent logs"
         );
         // The production-ON seal is SKIPPED, not re-emitted with changed semantics, whenever
         // there is no production path to attest — and its absence is marked, not silent.
         assert!(
-            COUNTERS.contains("if !crate::kernel::boot::ipccall_direct_production_enabled() {")
+            COUNTERS.contains("if !seen.production_enabled {")
+                && COUNTERS.contains("crate::kernel::boot::ipccall_direct_production_enabled(),")
                 && COUNTERS.contains("IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL_SKIPPED reason=production_default_disabled"),
             "the production-ON seal must be skipped with an explicit marker"
         );
@@ -184244,7 +184283,7 @@ mod u9_ipc_residual1_closure {
             );
         }
         // And it is a hard closure invariant, not merely reported.
-        assert!(COUNTERS_SRC.contains("no_broad_entry: counters.broad_entries() == 0,"));
+        assert!(COUNTERS_SRC.contains("no_broad_entry: path.broad_entries == 0,"));
         assert!(COUNTERS_SRC.contains("&& self.no_broad_entry"));
     }
 
@@ -228831,6 +228870,75 @@ mod ipc_lease1 {
                     .flatten()
                     .count()
             })
+        }
+
+        /// SF06 — the census walks the real waiter table, tells a lease that was lost from one that was
+        /// never published, and reports a lost lease beside an extra one instead of netting them.
+        #[test]
+        fn seal2_the_runtime_census_separates_lost_unpublished_and_extra_leases() {
+            use crate::kernel::direct_ack_store::{AckEndpoint, AckFields, AckWaiter};
+            let fx = fresh();
+            let store = ipccall_direct_ack::store();
+            server_blocks_in(&fx, SRV_A);
+            let census = || fx.k.direct_ack_lease_bijection(store, |_| true);
+            let seen = census();
+            assert!(seen.ok() && seen.eligible_waiters == 1, "{seen:?}");
+            let (generation, waiter, receive) =
+                store.live_lease_receive_at(fx.eidx).expect("its lease");
+            let endpoint = AckEndpoint::new(fx.eidx, generation);
+            // The lease is lost: consumed, and nobody delivered.
+            assert!(store.consume(endpoint, None).ok().is_some());
+            let lost = census();
+            assert_eq!(
+                (
+                    lost.waiters_without_lease,
+                    lost.waiters_awaiting_publication
+                ),
+                (1, 0),
+                "the slot still names this very receive"
+            );
+            // An extra one appears elsewhere: every total balances, the census does not.
+            let extra = AckEndpoint::new(200, 1);
+            let ghost = AckWaiter::new(9_999, 9);
+            let r = store.reserve_receive(extra, ghost, 1).unwrap();
+            store
+                .commit(
+                    r,
+                    AckFields {
+                        endpoint: extra,
+                        waiter: ghost,
+                        payload_user_ptr: 0x1000,
+                        payload_user_len: 64,
+                        meta_user_ptr: 0x2000,
+                        meta_user_len: 40,
+                        waiter_stamp: 0,
+                        receive_generation: 1,
+                    },
+                )
+                .unwrap();
+            let both = census();
+            assert_eq!(both.eligible_waiters, both.live_leases, "the totals agree");
+            assert_eq!(
+                (both.waiters_without_lease, both.leases_without_waiter),
+                (1, 1)
+            );
+            assert!(!both.ok());
+            // Never published: the slot names another receive, and only then is it a publication
+            // that may still come.
+            let fx = fresh();
+            server_blocks_in(&fx, SRV_A);
+            let _ = store.release_receive(endpoint, waiter, receive, None);
+            store.release_endpoint_index(fx.eidx);
+            let none = fx.k.direct_ack_lease_bijection(store, |_| true);
+            assert_eq!(
+                (
+                    none.waiters_without_lease,
+                    none.waiters_awaiting_publication
+                ),
+                (1, 1),
+                "{none:?}"
+            );
+            assert!(!none.ok(), "and it is still not a clean census");
         }
 
         /// SF08 — the proposal is not a terminal, and the drain that publishes it charges exactly one.
