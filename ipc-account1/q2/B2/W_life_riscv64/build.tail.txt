@@ -1,0 +1,343 @@
+-servers/src/control_plane/init/service.rs:8357:19
+     |
+8357 |     pub(super) fn is_reply_wins() -> bool {
+     |                   ^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 4 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/q/lane2/crates/yarm-control-plane-servers)
+    Finished `release` profile [optimized] target(s) in 0.16s
+ARTIFACT_CARGO_OUTPUT bin=process_manager path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/process_manager fresh=0 sha256=b2f3473b4ecb6cfbd0d747357c3dd9d330ad69b5c32c1bc2e64216c58af5801a
+[info] building yarm-control-plane-servers/supervisor for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_reply_wins` is never used
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:8357:19
+     |
+8357 |     pub(super) fn is_reply_wins() -> bool {
+     |                   ^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 4 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/q/lane2/crates/yarm-control-plane-servers)
+    Finished `release` profile [optimized] target(s) in 0.17s
+ARTIFACT_CARGO_OUTPUT bin=supervisor path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/supervisor fresh=0 sha256=a4304371166b8227f9e4011014aa8149909daec6770030a7b476135af9219bdf
+[info] building yarm-fs-servers/initramfs_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `release` profile [optimized] target(s) in 3.56s
+ARTIFACT_CARGO_OUTPUT bin=initramfs_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/initramfs_srv fresh=0 sha256=fb89cd7a26046bd62f20cf85db005512ccf49a3133ed03b9ad83853690c6d636
+[info] building yarm-fs-servers/devfs_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `release` profile [optimized] target(s) in 0.15s
+ARTIFACT_CARGO_OUTPUT bin=devfs_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/devfs_srv fresh=0 sha256=f37238a1ddc319d99527eb25d16bf4bacce03385e5e8d4ac2c24b0c06f623f75
+[info] building yarm-control-plane-servers/vfs_server for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_reply_wins` is never used
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:8357:19
+     |
+8357 |     pub(super) fn is_reply_wins() -> bool {
+     |                   ^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 4 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/q/lane2/crates/yarm-control-plane-servers)
+    Finished `release` profile [optimized] target(s) in 0.19s
+ARTIFACT_CARGO_OUTPUT bin=vfs_server path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/vfs_server fresh=0 sha256=a0b4c099834fbff85afffd3942aa8cb8e90021bc23605cfa9404ef8b686fbf53
+[info] building yarm-driver-servers/blkcache_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-driver-servers v0.1.0 (/home/user/q/lane2/crates/yarm-driver-servers)
+    Finished `release` profile [optimized] target(s) in 0.93s
+ARTIFACT_CARGO_OUTPUT bin=blkcache_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/blkcache_srv fresh=0 sha256=f7993b5a069068e2632d86ee1fad35dc30ce4ef515672acf0fa646ce5b36c158
+[info] building yarm-driver-servers/virtio_blk_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-driver-servers v0.1.0 (/home/user/q/lane2/crates/yarm-driver-servers)
+    Finished `release` profile [optimized] target(s) in 0.14s
+ARTIFACT_CARGO_OUTPUT bin=virtio_blk_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/virtio_blk_srv fresh=0 sha256=d5257475cf92a7a5db253db1fa56672854cde39195eb4e633e542d75c7a64e06
+[info] building yarm-control-plane-servers/driver_manager for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `is_reply_wins` is never used
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:8357:19
+     |
+8357 |     pub(super) fn is_reply_wins() -> bool {
+     |                   ^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 4 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/q/lane2/crates/yarm-control-plane-servers)
+    Finished `release` profile [optimized] target(s) in 0.15s
+ARTIFACT_CARGO_OUTPUT bin=driver_manager path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/driver_manager fresh=0 sha256=00d5f21cee6c3e50b5c7e82de1ef67fa208cd76c257bf49849d78af692937915
+[info] building yarm-fs-servers/ramfs_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `release` profile [optimized] target(s) in 0.16s
+ARTIFACT_CARGO_OUTPUT bin=ramfs_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/ramfs_srv fresh=0 sha256=1e69ff4de29d92695eb6356952e9915131e3616165fed1bb84f30d9572909aa1
+[info] building yarm-fs-servers/fat_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `release` profile [optimized] target(s) in 0.16s
+ARTIFACT_CARGO_OUTPUT bin=fat_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/fat_srv fresh=0 sha256=3d2ac09734f2c51f590169470d7d0290683b9da1271565ab5d4bbc2d4072c16e
+[info] building yarm-fs-servers/ext4_srv for targets/riscv64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/q/lane2/crates/yarm-fs-servers)
+    Finished `release` profile [optimized] target(s) in 0.15s
+ARTIFACT_CARGO_OUTPUT bin=ext4_srv path=/home/user/q/lane2/target/riscv64-yarm-user-none/release/ext4_srv fresh=0 sha256=43a3500a4dc6f4629006a0fc123195c3d823d8fb3e35003ce604346e3f4f8ab1
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] server ELF has executable/writable PT_LOAD page overlap: /home/user/q/lane2/target/riscv64-yarm-user-none/release/init_server
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] aux server ELF has executable/writable PT_LOAD page overlap: /home/user/q/lane2/target/riscv64-yarm-user-none/release/process_manager
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] supervisor ELF has executable/writable PT_LOAD page overlap: /home/user/q/lane2/target/riscv64-yarm-user-none/release/supervisor
+[ok] staged initramfs server ELF as /sbin/initramfs_srv
+[ok] staged devfs server ELF as /sbin/devfs_srv
+[ok] staged vfs server ELF as /sbin/vfs_server
+[ok] staged blkcache server ELF as /sbin/blkcache_srv
+[ok] staged virtio blk server ELF as /sbin/virtio_blk_srv
+[ok] staged driver manager ELF as /sbin/driver_manager
+[ok] staged ramfs server ELF as /sbin/ramfs_srv
+[ok] staged fat server ELF as /sbin/fat_srv
+[ok] staged ext4 server ELF as /sbin/ext4_srv
+[info] CRASH_TEST_IMAGE_GATED: supervisor restart test disabled; not staging /sbin/crash_test_srv
+[ok] staged VFS read fixture: build-riscv64/rootfs/etc/vfs-fixture (300 bytes)
+[ok] all required initramfs stage paths present and fresh
+[info] packing initramfs with mandatory 4096-byte alignment for every ELF
+[initramfs-pack] ALIGN_PROOF path=/init data_offset=4096 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/blkcache_srv data_offset=241664 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/devfs_srv data_offset=331776 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/driver_manager data_offset=413696 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ext4_srv data_offset=466944 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/fat_srv data_offset=536576 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/init_server data_offset=663552 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/initramfs_srv data_offset=901120 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/process_manager data_offset=1011712 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ramfs_srv data_offset=1122304 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/supervisor data_offset=1253376 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/vfs_server data_offset=1355776 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/virtio_blk_srv data_offset=1597440 alignment_mod=0 aligned=true
+[initramfs-pack] [ok] packed 20 entries, archive size=1657120 bytes
+[ok] aligned initramfs archive created: /home/user/q/lane2/build-riscv64/initramfs-core.cpio
+[integrity] kernel marker contract satisfied (riscv64): required present, forbidden absent
+NOFP_CHECK arch=riscv64 image_sha256=01379170c74f969fd948ae41db08d998206694d5d63751c23665fb7afb0bdc2f features=printk-witness-ring,vfs-lifetime-witness,vfs-request-trace toolchain="087137af9877bea8fb2762d1d50d3930e220acb5 1.103.0-nightly" disassembler="Ubuntu LLVM version 18.1.3" disassembler_path="/usr/bin/llvm-objdump" failures=0 ordinary_fp=0 obligations=- result=pass
+[ok] ARTIFACT-PUBLISH: riscv64 kernel yarm-riscv64.elf + yarm-riscv64.bin published with provenance (default_features=0 features=vfs-lifetime-witness,vfs-request-trace)
+[integrity] fresh: kernel image mtime=1798368844 > build-start=1798368806 (build-riscv64/yarm-riscv64.bin)
+[integrity] fresh: initramfs image mtime=1798368844 > build-start=1798368806 (/home/user/q/lane2/build-riscv64/initramfs-core.cpio)
+[ok] ARTIFACT-RECORD riscv64: kernel yarm-riscv64.bin features=vfs-lifetime-witness,vfs-request-trace nofp=pass; initramfs initramfs-core.cpio features=vfs-lifetime-witness,vfs-request-trace
+ARTIFACT_BINDING arch=riscv64 kernel=build-riscv64/yarm-riscv64.bin kernel_sha256=ac1ead957725add0640f5025bc05fb443579f9f20ffdfb560bc645fd403d4330 kernel_features=vfs-lifetime-witness,vfs-request-trace kernel_resolved_features=printk-witness-ring,vfs-lifetime-witness,vfs-request-trace kernel_nofp=pass kernel_cargo=/home/user/q/lane2/target/riscv64gc-unknown-none-elf/release/kernel_boot:fresh=0 initramfs=/home/user/q/lane2/build-riscv64/initramfs-core.cpio initramfs_sha256=86c979696438e04ba22cbfa9ea44c58e32099d6b3d729aca32098bfbb4570a34 initramfs_features=vfs-lifetime-witness,vfs-request-trace initramfs_compile_env=none source=clean:1c83de228feb68b4a4f9e36cad3e69673afd0b5a required=none result=ok
+ARTIFACT_BUILD_INTEGRITY arch=riscv64 stale_artifact_acceptance=0 failed_build_rejected=1 result=ok
+[ok] initramfs image: /home/user/q/lane2/build-riscv64/initramfs-core.cpio
+[ok] kernel image: build-riscv64/yarm-riscv64.bin
+[ok] riscv64 qemu artifacts completed
+[next] run smoke boot: scripts/qemu-riscv64-core-smoke.sh

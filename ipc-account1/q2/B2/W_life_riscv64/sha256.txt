@@ -1,0 +1,4 @@
+2d0eaa19a392ee7320587a53a4595c19e4397cea5d602b113fa0b7d19194d778  /home/user/q/outB2/W_life_riscv64/boot.log
+ac1ead957725add0640f5025bc05fb443579f9f20ffdfb560bc645fd403d4330  build-riscv64/yarm-riscv64.bin
+86c979696438e04ba22cbfa9ea44c58e32099d6b3d729aca32098bfbb4570a34  build-riscv64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
