@@ -168,7 +168,7 @@ impl SealResult {
     }
 }
 
-/// Why a seal is not `Ok`, as bits.
+/// Why a seal is not `Ok`, as bits of the summary line's `why`.
 pub(crate) mod why {
     /// A fail-closed fuse, or an event of a fatal class.
     pub(crate) const FATAL: u16 = 1 << 0;
@@ -375,6 +375,56 @@ pub(crate) fn attest(
     }
 }
 
+/// IPC-SF10 — the verdict in one line, printed in every console mode.
+///
+/// The verbose family is suppressed by `console-quiet`, which left a quiet boot with no verdict at all.
+/// This line carries the same record. Each field has a bounded width, so the longest possible line fits
+/// one console record; `end=1` closes it, so a clipped line cannot be read as a complete one.
+pub(crate) struct SummaryLine<'a>(pub(crate) &'a SealRecord);
+
+/// A count that never needs more than nine digits; the largest means "at least".
+struct Capped(u64);
+
+impl core::fmt::Display for Capped {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0.min(999_999_999), f)
+    }
+}
+
+impl core::fmt::Display for SummaryLine<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let SealRecord {
+            seen: o,
+            grade,
+            samples,
+        } = self.0;
+        let census = |b: Option<LeaseBijection>| match b {
+            None => '-',
+            Some(b) if b.ok() => '1',
+            Some(_) => '0',
+        };
+        write!(
+            f,
+            "IPC_DIRECT_SEAL_SUMMARY v=1 result={} why={:03x} prod={} cpus={} samples={} nr6={:03x} nr7={:03x} census={}{} fatal={}/{} benign={}/{} live={}/{} end=1",
+            grade.result.as_str(),
+            grade.why,
+            u8::from(o.production_enabled),
+            o.other_cpus.saturating_add(1).min(999),
+            samples,
+            o.nr6.verdict().mask(),
+            o.nr7.verdict().mask(),
+            census(o.census.map(|c| c.0)),
+            census(o.census.map(|c| c.1)),
+            Capped(o.nr6.store.fatal_events()),
+            Capped(o.nr7.store.fatal_events()),
+            Capped(o.nr6.store.benign_events()),
+            Capped(o.nr7.store.benign_events()),
+            Capped(o.nr6.store.live),
+            Capped(o.nr7.store.live),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,7 +434,9 @@ mod tests {
     use crate::kernel::syscall::SyscallError;
     use std::boxed::Box;
     use std::cell::Cell;
+    use std::format;
     use std::rc::Rc;
+    use std::string::{String, ToString};
 
     #[derive(Clone, Copy)]
     struct Rig {
@@ -694,6 +746,7 @@ mod tests {
         let r = attest(&rig.sources(), &mut || None, 1, true);
         assert_eq!(got(&r), (SealResult::Unobserved, why::NO_CENSUS, 1));
         assert!(!r.seen.census_ok());
+        assert!(SummaryLine(&r).to_string().contains(" census=-- "));
         rig.nr6.0.note_broad_entry();
         assert_eq!(
             attest(&rig.sources(), &mut || None, 1, true).grade.result,
@@ -711,6 +764,11 @@ mod tests {
         rig.nr7.0.reset();
         let r = attest(&rig.sources(), &mut || Some((exact(), exact())), 1, false);
         assert_eq!(got(&r), (SealResult::Skipped, why::DISABLED, 1));
+        assert!(
+            SummaryLine(&r)
+                .to_string()
+                .contains("result=skipped why=200 prod=0 ")
+        );
     }
 
     /// Stop a production helper between its exchange and its counts, and attest from there: both
@@ -865,14 +923,14 @@ mod tests {
     fn mutation_after_the_sample_does_not_reach_the_printed_verdict() {
         let rig = Rig::new();
         let r = rig.attest(1);
-        let before = r;
+        let line = SummaryLine(&r).to_string();
         rig.nr6.0.note_broad_entry();
         rig.nr6.0.note_completed();
         publish(rig.nr6.1, 9, 1);
         let _ = rig.nr6.1.release_receive(at(9), W, 1, None);
         let _ = rig.nr6.1.release_receive(at(9), W, 1, None);
-        assert_eq!(r, before);
-        assert_eq!(r.grade.result, SealResult::Ok);
+        assert_eq!(SummaryLine(&r).to_string(), line);
+        assert!(line.contains(" result=ok "));
         assert_eq!(
             grade(&r.seen),
             r.grade,
@@ -898,5 +956,83 @@ mod tests {
                 assert!(!body.contains(live), "{f} reads {live}");
             }
         }
+    }
+
+    /// Every field at its widest, against the real console record size; the closing field survives.
+    #[test]
+    fn the_summary_line_fits_the_console_at_its_widest() {
+        let mut widest = Rig::new().attest(1);
+        let max = StoreObservation {
+            live: u64::MAX,
+            entitled_of_reserved: u64::MAX / 8,
+            probes_of_reserved: u64::MAX / 8,
+            ..widest.seen.nr6.store
+        };
+        widest.seen.nr6.store = max;
+        widest.seen.nr7.store = max;
+        widest.seen.other_cpus = u64::MAX;
+        widest.samples = MAX_SAMPLES;
+        widest.grade = SealGrade {
+            result: SealResult::Inconclusive,
+            why: 0x3ff,
+        };
+        let line = SummaryLine(&widest).to_string();
+        std::println!("{} {line}", line.len());
+        assert!(line.len() <= crate::kernel::printk::PRB_MSG_MAX, "{line}");
+        assert!(line.ends_with(" end=1"));
+        assert!(line.contains("live=999999999/999999999"), "capped: {line}");
+        // The other path this line takes on hardware clips at the same size, silently.
+        assert!(SealResult::Inconclusive.as_str().len() >= SealResult::Unobserved.as_str().len());
+        let keys: std::vec::Vec<String> = line
+            .split(' ')
+            .skip(1)
+            .map(|w| w.split('=').next().unwrap().to_string())
+            .collect();
+        assert_eq!(
+            keys.join(","),
+            "v,result,why,prod,cpus,samples,nr6,nr7,census,fatal,benign,live,end"
+        );
+        let clean = format!("{}", SummaryLine(&Rig::new().attest(1)));
+        assert_eq!(
+            clean,
+            "IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=2 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=1/1 end=1"
+        );
+    }
+
+    /// Quiet or not, the verdict line is emitted once, by the attestation, and always.
+    #[test]
+    fn the_summary_is_emitted_once_through_the_always_visible_path() {
+        let src = include_str!("direct_ipc_counters.rs");
+        let body = src
+            .split("pub(crate) fn maybe_emit_quiescent_attestation(")
+            .nth(1)
+            .unwrap()
+            .split("\n}\n")
+            .next()
+            .unwrap();
+        // Assembled here so that this test is not itself a call site to the source scans.
+        let always_visible = concat!("yarm_log_", "always!(");
+        assert_eq!(src.matches(always_visible).count(), 1);
+        let always = body
+            .find(&format!("{always_visible}\"{{}}\""))
+            .expect("in the attestation");
+        assert!(body.find("emit_seal(&record)").unwrap() < always, "last");
+        let mut walks = 0;
+        let mut census = || {
+            walks += 1;
+            None
+        };
+        let first = crate::kernel::direct_ipc_counters::maybe_emit_quiescent_attestation(
+            true,
+            &mut census,
+            0,
+        );
+        let second = crate::kernel::direct_ipc_counters::maybe_emit_quiescent_attestation(
+            true,
+            &mut census,
+            0,
+        );
+        assert_eq!((first, second), (true, false));
+        assert!(walks <= MAX_SAMPLES);
     }
 }

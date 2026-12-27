@@ -261,9 +261,13 @@ if (( RING )); then
 else
 python3 -I scripts/grade-vfs-perf.py --self-test >/dev/null \
   || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
+# IPC-SEAL2: every positive profile must carry one clean direct-IPC seal. A control states its own
+# expected failure, so it is only held to a well-formed record.
+IPC_SEAL=require
+[[ -n "$EXPECT_RULE" ]] && IPC_SEAL=observe
 python3 -I scripts/grade-vfs-perf.py --arch "$ARCH" --smp "$SMP" "${CORE_ARG[@]}" \
   --features "$FEATURES" --trace-expect "$TRACE" --console-expect "$CONSOLE" --progress-expect "$PROGRESS" --direct-expect "$DIRECT" \
-  --binary-trace-strings "$trace_strings" \
+  --binary-trace-strings "$trace_strings" --ipc-seal "$IPC_SEAL" \
   --samples-out "$LOGDIR/samples.json" "$NORM" | tee "$LOGDIR/grade-perf.txt"
 rc=${PIPESTATUS[0]}
 fi

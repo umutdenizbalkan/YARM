@@ -42,6 +42,10 @@ Rules (each failure prints `[fail] RULE: why`; exit 1 on any):
            modes); `quiet` also needs a `KCONSOLE_QUIET suppressed=` count after each of init's
            phase brackets (the counts the grader subtracts), with diagnostics suppressed in the
            phases; `verbose` needs no such count. `any` accepts a boot from before the mode line.
+  IPC_SEAL the direct-IPC seal's one-line verdict (IPC_DIRECT_SEAL_SUMMARY, printed in both console
+           modes): when present it must be one complete, coherent `result=ok` record outside every
+           timed phase; --ipc-seal require also refuses a boot without one. Otherwise such a boot
+           (any from before IPC-SEAL2) is reported as unobserved, never as clean.
   LOST     no PRINTK_RECORDS_LOST where a phase's samples are logged or in the blocking section.
            A loss INSIDE a phase is reported (lost_in_phases), not failed: a phase's numbers come
            from the clients' and VFS's own counters, never from counting log lines.
@@ -112,12 +116,22 @@ import sys
 
 
 def _pm_late_reply():
-    """scripts/lib/pm-late-reply.py, the shared PM_LATE check, loaded by path (this grader runs
-    under `python3 -I`; no bytecode is written beside it)."""
+    """scripts/lib/pm-late-reply.py, the shared PM_LATE check."""
+    return _lib("pm-late-reply.py")
+
+
+def _ipc_seal_summary():
+    """scripts/lib/ipc-seal-summary.py, the direct-IPC seal's one-line verdict (IPC-SEAL2)."""
+    return _lib("ipc-seal-summary.py")
+
+
+def _lib(name):
+    """A shared check, loaded by path (this grader runs under `python3 -I`; no bytecode is written
+    beside it)."""
     import importlib.util
     import os
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "pm-late-reply.py")
-    spec = importlib.util.spec_from_file_location("pm_late_reply", path)
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", name)
+    spec = importlib.util.spec_from_file_location(name[:-3].replace("-", "_"), path)
     mod = importlib.util.module_from_spec(spec)
     keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
     try:
@@ -215,7 +229,7 @@ class Boot:
 
 
 def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, console_expect="any",
-          progress_expect="none", direct_expect="none", features=""):
+          progress_expect="none", direct_expect="none", features="", ipc_seal="observe"):
     global WORKLOAD
     WORKLOAD = workload_for(features)
     fails = []
@@ -290,6 +304,10 @@ def grade(lines, core_rc=None, trace_expect="ungated", binary_strings=None, cons
 
     begins = {(f.get("r"), f.get("k"), f.get("n")): i for i, f in b.tag("VP1_PHASE_BEGIN", "1")}
     ends = {(f.get("r"), f.get("k"), f.get("n")): (i, f) for i, f in b.tag("VP1_PHASE_END", "1")}
+    windows = [(lo, ends[key][0]) for key, lo in begins.items() if key in ends]
+    out["ipc_seal"], _, problems = _ipc_seal_summary().check(lines, windows, ipc_seal == "require")
+    for why in problems:
+        fail("IPC_SEAL", why)
     firsts = [i for i, _ in b.tag("VP1_UNLOADED", "1")][:1] + [i for i, _ in b.tag("VP1_SEAL", "1")]
     in_phase_lost = 0
     results = {}
@@ -1240,6 +1258,20 @@ def self_test():
         expect(True, synthetic(tr), None, f"a good {tr} boot", trace=tr)
     good = synthetic()
     expect(False, good, "CORE", "core rc", core_rc=1)
+    # IPC-SEAL2: an old boot is unobserved, a required summary must be there, clean and untimed.
+    seal = _ipc_seal_summary().GOOD
+    inside = next(i for i, x in enumerate(good) if "VP1_PHASE_END" in x)
+    for lines, need, want, state in (
+            (good, "observe", set(), "unobserved"),
+            (good, "require", {"IPC_SEAL"}, "unobserved"),
+            (good + [seal], "require", set(), "ok"),
+            (good + [seal, seal], "observe", {"IPC_SEAL"}, "invalid"),
+            (good + [seal[:-2]], "observe", {"IPC_SEAL"}, "invalid"),
+            (good[:inside] + [seal] + good[inside:], "require", {"IPC_SEAL"}, "ok")):
+        f, o = grade(lines, 0, ipc_seal=need)
+        if ({r for r, _ in f}, o["ipc_seal"]) != (want, state):
+            raise AssertionError(f"ipc seal {need}: {f} {o['ipc_seal']}")
+        n += 1
     expect(False, [x.replace("samples=128", "samples=64") if "VP1_BEGIN" in x else x for x in good],
            "PARAMS", "a different workload")
     expect(False, [x for x in good if "VP1_SEAL" not in x], "SEAL", "no seal")
@@ -1766,6 +1798,7 @@ def main(argv):
     ap.add_argument("--console-expect", choices=("verbose", "quiet", "any"), default="any")
     ap.add_argument("--progress-expect", choices=("lanes", "sync", "none"), default="none")
     ap.add_argument("--direct-expect", choices=("on", "none"), default="none")
+    ap.add_argument("--ipc-seal", choices=("require", "observe"), default="observe")
     ap.add_argument("--features", default="")
     ap.add_argument("--binary-trace-strings", type=int)
     ap.add_argument("--samples-out")
@@ -1775,7 +1808,7 @@ def main(argv):
         self_test()
         return 0
     fails, out = grade(load(a.log), a.core_rc, a.trace_expect, a.binary_trace_strings, a.console_expect,
-                       a.progress_expect, a.direct_expect, a.features)
+                       a.progress_expect, a.direct_expect, a.features, a.ipc_seal)
     rows = summarize(out)
     report(rows, out)
     if a.samples_out:
@@ -1786,6 +1819,7 @@ def main(argv):
     for rule, why in fails:
         print(f"[fail] {rule}: {why}")
     print(f"VFS_PERF_GRADE arch={a.arch} smp={a.smp} trace={out['trace_mode']} console={out['console_mode']} "
+          f"ipc_seal={out['ipc_seal']} "
           f"result={'fail' if fails else 'ok'} failures={len(fails)}")
     return 1 if fails else 0
 

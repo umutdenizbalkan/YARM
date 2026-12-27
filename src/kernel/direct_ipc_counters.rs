@@ -587,6 +587,8 @@ pub(crate) fn maybe_emit_quiescent_attestation(
         crate::kernel::boot::ipccall_direct_production_enabled(),
     );
     emit_seal(&record);
+    // IPC-SF10: the one line that survives `console-quiet`, printed last and in every mode.
+    crate::yarm_log_always!("{}", crate::kernel::direct_ipc_seal::SummaryLine(&record));
     true
 }
 

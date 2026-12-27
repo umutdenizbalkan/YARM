@@ -135,9 +135,16 @@ fn only_user_lines_and_the_mode_accounting_bypass_the_gate() {
     }
     // Two USER_LOG sites (the broad and the split NR 15 handler), the two accounting lines, the
     // F16 measurement's two ledger lines, which exist only in `vfs-perf-witness` builds and
-    // print only at init's NR 22 checkpoint probe, outside every timed phase, and the three
-    // startup-query evidence sites, which print only for the one tracked record.
-    assert_eq!(always.len(), 9, "{always:#?}");
+    // print only at init's NR 22 checkpoint probe, outside every timed phase, the three
+    // startup-query evidence sites, which print only for the one tracked record, and the direct-IPC
+    // seal's one summary (IPC-SEAL2), behind the attestation's one-shot latch.
+    assert_eq!(always.len(), 10, "{always:#?}");
+    let seal: Vec<_> = always
+        .iter()
+        .filter(|(f, _)| f.ends_with("src/kernel/direct_ipc_counters.rs"))
+        .collect();
+    assert_eq!(seal.len(), 1, "{seal:#?}");
+    assert!(seal[0].1.contains("SummaryLine(&record)"), "{seal:#?}");
     let startup: Vec<_> = always
         .iter()
         .filter(|(f, _)| f.ends_with("src/kernel/startup_query_evidence.rs"))
@@ -338,5 +345,54 @@ fn the_aarch64_exception_kind_lines_are_behind_the_quiet_gate() {
         src.matches("\"YARM_AARCH64_EXCEPTION_KIND ").count(),
         17,
         "the sixteen vector kinds and the unknown kind, all in the gated block"
+    );
+}
+
+/// IPC-SEAL2 (IPC-SF10) — the direct-IPC verdict is the seal evidence of a quiet boot. The parser's
+/// controls pass, the parser accepts the exact line the kernel's own test pins, and every positive
+/// benchmark profile requires it.
+#[test]
+fn the_ipc_seal_summary_survives_the_quiet_console_and_its_parser_fails_closed() {
+    let run = |args: &[&str]| {
+        std::process::Command::new("python3")
+            .arg("-I")
+            .arg(format!("{ROOT}/scripts/lib/ipc-seal-summary.py"))
+            .args(args)
+            .output()
+            .expect("python3 must be available — every smoke depends on it")
+    };
+    let out = run(&["--self-test"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let read = |p: &str| fs::read_to_string(Path::new(ROOT).join(p)).expect(p);
+    let seal = read("src/kernel/direct_ipc_seal.rs");
+    let line = seal
+        .split('"')
+        .find(|s| s.starts_with("IPC_DIRECT_SEAL_SUMMARY v=1 result=ok "))
+        .expect("the kernel's pinned line");
+    let log = std::env::temp_dir().join(format!("ipc-seal-summary-{}.log", std::process::id()));
+    let path = log.to_str().expect("utf-8 path");
+    for (text, ok) in [
+        (format!("KCONSOLE_MODE mode=quiet\n{line}\n"), true),
+        ("KCONSOLE_MODE mode=quiet\n".to_owned(), false),
+        (format!("KCONSOLE_MODE mode=quiet\n{line}\n{line}\n"), false),
+    ] {
+        fs::write(&log, &text).expect("temporary log");
+        let out = run(&["--quiet", path]);
+        assert_eq!(
+            out.status.success(),
+            ok,
+            "{text}{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    }
+    let _ = fs::remove_file(&log);
+    let smoke = read("scripts/qemu-vfs-perf-smoke.sh");
+    assert!(
+        smoke.contains("IPC_SEAL=require\n[[ -n \"$EXPECT_RULE\" ]] && IPC_SEAL=observe\n")
+            && smoke.contains("--ipc-seal \"$IPC_SEAL\"")
     );
 }
