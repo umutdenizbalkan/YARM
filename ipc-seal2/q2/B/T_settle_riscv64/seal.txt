@@ -1,0 +1,73 @@
+{
+ "independent": "ok",
+ "fails": [],
+ "notes": [],
+ "directions": {
+  "nr6": {
+   "attempts": 19821,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 19821,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 73939,
+   "restores": 790,
+   "commit": 73939,
+   "consume": 19175,
+   "release": 55540,
+   "rel_after_consume": 18385,
+   "cancel": 0,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {},
+   "excess_without_restores": 790,
+   "result": "ok",
+   "not_committed": 0,
+   "duplicate_release": 0,
+   "benign": {},
+   "fatal": {},
+   "interruptions": 0,
+   "cancelled_after_removal": 0,
+   "markers": {},
+   "mask": "7ff"
+  },
+  "nr7": {
+   "attempts": 19850,
+   "preflight": 19,
+   "pre_txn": 0,
+   "completed": 19802,
+   "failed": 29,
+   "fallback": 0,
+   "reserve": 73939,
+   "restores": 0,
+   "commit": 73939,
+   "consume": 19761,
+   "release": 54164,
+   "rel_after_consume": 19761,
+   "cancel": 0,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok",
+   "not_committed": 0,
+   "duplicate_release": 0,
+   "benign": {},
+   "fatal": {},
+   "interruptions": 0,
+   "cancelled_after_removal": 0,
+   "markers": {},
+   "mask": "7ff"
+  }
+ },
+ "summary": "IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=2 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=14/14 end=1",
+ "handoffs": {
+  "ReverseLinkUnavailable/rearmed": 787,
+  "WouldBlock/rearmed": 3
+ },
+ "nr7_refusals": {
+  "terminal_or_dead_record": 19
+ },
+ "full_seal": "ok"
+}
+SEAL2_SCAN kind=lease independent=ok full_seal=ok

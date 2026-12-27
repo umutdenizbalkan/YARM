@@ -1,0 +1,3 @@
+50c5163e8e65b362ef06bde12d925a3fbb3e1b965b8e6732894af3271dee71b4  /home/user/q2out/B/T_settle_riscv64/boot.log
+58f6fab53e9558d7e9ce1aa9da00bd74d26b87739c7118a5e379d427b5309cfb  build-riscv64/yarm-riscv64.bin
+ac4ecdc13727822399802e9f627f567d4ecdf655e67e63c8f8dbb285cf90dbf8  build-riscv64/initramfs-core.cpio
