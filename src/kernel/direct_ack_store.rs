@@ -614,13 +614,19 @@ pub(crate) struct DirectAckStore {
     commits: AtomicU64,
     consumes: AtomicU64,
     /// Leases retired through the non-direct terminal edge. The fourth resolution alongside
-    /// consume and cancel: `reserves == consumes + releases + cancels` at quiescence.
+    /// consume and cancel: `reserves + restores == consumes + releases + cancels` once no lease
+    /// is live.
     releases: AtomicU64,
     /// Releases that found the pair already consumed by the direct edge. Not an anomaly —
     /// one is produced by every successful direct delivery — but tracked, because it is the
     /// bridge term that makes the reserve/terminal balance legible.
     releases_after_consume: AtomicU64,
     cancels: AtomicU64,
+    /// IPC-ACCOUNT1 / IPC-SF02 — successful `Consumed → Committed` exchanges. A re-armed lease
+    /// reaches a second terminal edge without a second reservation, so this is the credit that
+    /// second edge is charged against. Neither a reservation nor an initial commit; a refused
+    /// restore (stale sequence, retired receive, lost exchange) earns nothing.
+    restores: AtomicU64,
     /// IPC-LEASE1 / IPC-SF05 — receive-bound release anomalies, one counter per
     /// [`ReleaseAnomalyClass`] (in declaration order). Observational only.
     release_anomalies: [AtomicU64; RELEASE_ANOMALY_CLASSES],
@@ -658,6 +664,7 @@ impl DirectAckStore {
             releases: AtomicU64::new(0),
             releases_after_consume: AtomicU64::new(0),
             cancels: AtomicU64::new(0),
+            restores: AtomicU64::new(0),
             release_anomalies: [const { AtomicU64::new(0) }; RELEASE_ANOMALY_CLASSES],
             anomaly_markers_left: AtomicU32::new(RELEASE_ANOMALY_MARKERS),
         }
@@ -691,6 +698,7 @@ impl DirectAckStore {
         self.releases.store(0, Ordering::Relaxed);
         self.releases_after_consume.store(0, Ordering::Relaxed);
         self.cancels.store(0, Ordering::Relaxed);
+        self.restores.store(0, Ordering::Relaxed);
         for counter in &self.release_anomalies {
             counter.store(0, Ordering::Relaxed);
         }
@@ -1323,7 +1331,10 @@ impl DirectAckStore {
                     )
                     .is_ok()
             {
-                // Back from spent to live: the occupancy counter follows the state.
+                // Back from spent to live: the occupancy counter follows the state, and the
+                // re-arm is counted because the lease will reach a terminal edge again
+                // (IPC-ACCOUNT1). Only the exchange that won gets here.
+                self.restores.fetch_add(1, Ordering::Relaxed);
                 self.live.fetch_add(1, Ordering::Relaxed);
                 return true;
             }
@@ -1657,6 +1668,17 @@ impl DirectAckStore {
     #[allow(dead_code)]
     pub(crate) fn cancel_count(&self) -> u64 {
         self.cancels.load(Ordering::Acquire)
+    }
+
+    /// Consumed leases successfully re-armed for the same live receive (IPC-ACCOUNT1).
+    pub(crate) fn restore_count(&self) -> u64 {
+        self.restores.load(Ordering::Acquire)
+    }
+
+    /// Mis-state the restore credit, to prove the balance reports it.
+    #[cfg(test)]
+    pub(crate) fn skew_restores_for_test(&self, by: i64) {
+        self.restores.fetch_add(by as u64, Ordering::Relaxed);
     }
 }
 

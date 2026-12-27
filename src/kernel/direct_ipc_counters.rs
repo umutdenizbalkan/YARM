@@ -346,16 +346,24 @@ pub(crate) struct QuiescentVerdict {
     pub(crate) ack_live_zero: bool,
     /// reserve == commit + cancel: every reservation resolved exactly once.
     pub(crate) reserve_resolves: bool,
-    /// `reserve == consume + release + cancel`: every reservation reached a terminal edge and
-    /// none is still outstanding. True only at genuine quiescence — see
-    /// [`Self::no_orphaned_lease`] for the form that holds on a running system.
+    /// `reserve + restores == consume + release + cancel`: every reservation, and every re-arm of
+    /// a consumed one, reached a terminal edge and none is still outstanding. True only at
+    /// genuine quiescence — see [`Self::no_orphaned_lease`] for the form that holds on a running
+    /// system.
     pub(crate) terminal_edges_balance: bool,
     /// **The lease-lifecycle invariant, in the form that holds at any instant.**
     ///
-    /// `reserve == consume + release + cancel + live`: every reservation is either still LIVE
-    /// (its waiter is parked and its lease is legitimately claimable) or reached exactly one of
-    /// the three terminal edges — consumed by a direct delivery, released by its departing
-    /// endpoint waiter, or cancelled before publication. Nothing is unaccounted for.
+    /// `reserve + restores == consume + release + cancel + live`: every time a lease became
+    /// claimable — reserved for a new receive, or re-armed after a retryable rollback of the same
+    /// one — it is either still LIVE (its waiter is parked and its lease is legitimately
+    /// claimable) or reached exactly one of the three terminal edges — consumed by a direct
+    /// request, released by its departing endpoint waiter, or cancelled before publication.
+    /// Nothing is unaccounted for.
+    ///
+    /// IPC-ACCOUNT1: without `restores` a re-armed lease reaches two terminals against one
+    /// reservation, and that excess both fails a healthy boot and hides a lease that was lost.
+    /// The sum is an aggregate: a missing lease and an extra one still cancel out, which is why
+    /// the waiter/lease bijection ([`crate::kernel::direct_ack_census`]) is checked separately.
     ///
     /// This is the invariant the increment exists to make true, and before the lease was owned
     /// by the waiter lifecycle it could not hold on a production boot: `release` did not exist,
@@ -409,9 +417,9 @@ pub(crate) fn quiescent_verdict(
         no_fallback_after_terminal: counters.legacy_fallback_after_decline() == 0,
         ack_live_zero: store.live_pair_count() == 0,
         reserve_resolves: store.reserve_count() == store.commit_count() + store.cancel_count(),
-        terminal_edges_balance: store.reserve_count()
+        terminal_edges_balance: store.reserve_count() + store.restore_count()
             == store.consume_count() + store.release_count() + store.cancel_count(),
-        no_orphaned_lease: store.reserve_count()
+        no_orphaned_lease: store.reserve_count() + store.restore_count()
             == store.consume_count()
                 + store.release_count()
                 + store.cancel_count()
@@ -590,13 +598,32 @@ fn emit_census(which: &str, b: crate::kernel::direct_ack_census::LeaseBijection)
     b.ok()
 }
 
+/// IPC-ACCOUNT1 — the re-arms the lease balance credits, next to `..._ACK_QUIESCENT`: with it,
+/// `reserve + restores == consume + release + cancel + live` can be recomputed from the console.
+struct AckRestoresLine<'a> {
+    which: &'a str,
+    restores: u64,
+}
+
+impl core::fmt::Display for AckRestoresLine<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "IPC_DIRECT_PRODUCTION_ACK_RESTORES dir={} restores={}",
+            self.which, self.restores
+        )
+    }
+}
+
 fn emit_quiescent(
     which: &str,
     counters: &DirectPathCounters,
     store: &crate::kernel::direct_ack_store::DirectAckStore,
     v: QuiescentVerdict,
 ) {
-    // Split across four lines per direction: `PRB_MSG_MAX` is 192 bytes and a kernel log line
+    // Read with the other lease counters, printed on its own line below.
+    let restores = store.restore_count();
+    // Split across several lines per direction: `PRB_MSG_MAX` is 192 bytes and a kernel log line
     // is truncated silently, so one wide line would clip its own verdict flags.
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_QUIESCENT dir={} attempts={} completed={} failed={} preflight={} pre_txn={} fallback={} not_admitted={} transfer_cap={} arbitrated={} broad_entries={}",
@@ -637,6 +664,8 @@ fn emit_quiescent(
         store.occupancy_high_watermark(),
         crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY,
     );
+    // IPC-ACCOUNT1: a companion line, because the one above has no room for another field.
+    crate::yarm_log!("{}", AckRestoresLine { which, restores });
     crate::yarm_log!(
         "IPC_DIRECT_PRODUCTION_ACK_FLAGS dir={} live_zero={} reserve_resolves={} no_orphan={} terminal_edges={} exclusive={} watermark_ok={} fuses_clear={}",
         which,
@@ -764,6 +793,12 @@ fn emit_direction(
         crate::kernel::direct_ack_store::DIRECT_ACK_STORE_CAPACITY,
     );
     crate::yarm_log!(
+        "IPC_DIRECT_ACK_RESTORES phase={} dir={} restores={}",
+        phase,
+        which,
+        store.restore_count(),
+    );
+    crate::yarm_log!(
         "IPC_DIRECT_ACK_FUSES phase={} dir={} capacity_refused={} overwrite_fuse={} stale={} foreign={} duplicate={} dup_release={} crossed={} not_committed={}",
         phase,
         which,
@@ -784,6 +819,22 @@ mod tests {
 
     fn fresh() -> DirectPathCounters {
         DirectPathCounters::new()
+    }
+
+    /// IPC-ACCOUNT1: the companion line survives the console's limit at the widest value, parses
+    /// back, and shares no key prefix with the line it accompanies.
+    #[test]
+    fn the_restores_line_fits_the_console_and_parses() {
+        for (which, restores) in [("nr6", 0), ("nr7", 3486), ("nr6", u64::MAX)] {
+            let line = std::format!("{}", AckRestoresLine { which, restores });
+            assert!(line.len() <= crate::kernel::printk::PRB_MSG_MAX, "{line}");
+            let mut words = line.split(' ');
+            assert_eq!(words.next(), Some("IPC_DIRECT_PRODUCTION_ACK_RESTORES"));
+            assert_eq!(words.next(), Some(std::format!("dir={which}").as_str()));
+            let value = words.next().and_then(|w| w.strip_prefix("restores="));
+            assert_eq!(value.and_then(|v| v.parse().ok()), Some(restores));
+            assert_eq!(words.next(), None);
+        }
     }
 
     #[test]

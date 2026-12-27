@@ -228568,7 +228568,9 @@ mod ipc_lease1 {
     mod account1 {
         use super::*;
         use crate::kernel::direct_ack_census::LeaseBijection;
-        use crate::kernel::direct_ack_store::{AckEndpoint, AckFields, AckWaiter, DirectAckStore};
+        use crate::kernel::direct_ack_store::{
+            AckEndpoint, AckFields, AckRelease, AckWaiter, DirectAckStore,
+        };
         use crate::kernel::direct_ipc_counters::{
             DirectPathCounters, QuiescentVerdict, REPLY, REQUEST, quiescent_verdict,
         };
@@ -228597,8 +228599,9 @@ mod ipc_lease1 {
         /// The store's own counters, printed so an archived run shows the before/after deltas.
         fn show(what: &str, s: &DirectAckStore) {
             std::println!(
-                "ACCOUNT1 {what} reserve={} commit={} consume={} release={} rel_after={} cancel={} live={} scan={}",
+                "ACCOUNT1 {what} reserve={} restores={} commit={} consume={} release={} rel_after={} cancel={} live={} scan={}",
                 s.reserve_count(),
+                s.restore_count(),
                 s.commit_count(),
                 s.consume_count(),
                 s.release_count(),
@@ -228780,6 +228783,151 @@ mod ipc_lease1 {
                 !v.no_orphaned_lease,
                 "the lost lease must be reported: {v:?}"
             );
+        }
+
+        /// Publish one committed lease on endpoint `index`; its identity and sequence.
+        fn publish(store: &DirectAckStore, index: usize) -> (AckEndpoint, AckWaiter, u64) {
+            let (e, w) = (
+                AckEndpoint::new(index, 1),
+                AckWaiter::new(10 + index as u64, 1),
+            );
+            let r = store.reserve(e, w).expect("reserve");
+            let seq = store
+                .commit(
+                    r,
+                    AckFields {
+                        endpoint: e,
+                        waiter: w,
+                        payload_user_ptr: 0x9000,
+                        payload_user_len: 64,
+                        meta_user_ptr: 0x9100,
+                        meta_user_len: 40,
+                        waiter_stamp: 0,
+                        receive_generation: 1,
+                    },
+                )
+                .expect("commit");
+            (e, w, seq)
+        }
+
+        fn books(store: &DirectAckStore) -> QuiescentVerdict {
+            quiescent_verdict(&DirectPathCounters::new(), store)
+        }
+
+        /// Only the exchange that re-armed a lease earns a credit. Every refusal leaves the count
+        /// alone, and every resting state keeps the books balanced.
+        #[test]
+        fn account1_only_a_successful_restore_earns_credit() {
+            let store = DirectAckStore::new();
+            let (e, w, seq) = publish(&store, 3);
+            assert!(!store.restore(0) && !store.restore(seq + 100), "stale");
+            assert!(!store.restore(seq), "a committed lease was never consumed");
+            assert_eq!(store.restore_count(), 0);
+            assert!(store.consume(e, Some(w)).ok().is_some());
+            assert!(store.restore(seq));
+            assert!(!store.restore(seq), "the second restore finds it live");
+            assert_eq!((store.restore_count(), store.commit_count()), (1, 1));
+            assert_eq!(store.reserve_count(), 1, "not a new reservation");
+            assert!(books(&store).no_orphaned_lease && books(&store).reserve_resolves);
+            // Restore, then release: the departing receive ends the re-armed lease once.
+            assert!(matches!(store.release(e, w), AckRelease::Released(s) if s == seq));
+            assert!(!store.restore(seq), "released");
+            assert_eq!((store.restore_count(), store.release_count()), (1, 1));
+            assert!(books(&store).no_orphaned_lease && books(&store).terminal_edges_balance);
+            // Consume, then release: the release after consumption retires the receive. It is not
+            // another ordinary release, and a retired lease cannot be re-armed.
+            let (e, w, seq) = publish(&store, 4);
+            assert!(store.consume(e, Some(w)).ok().is_some());
+            assert_eq!(store.release(e, w), AckRelease::AlreadyConsumed);
+            assert_eq!(store.release_after_consume_count(), 1);
+            assert!(!store.restore(seq), "retired");
+            assert_eq!((store.restore_count(), store.release_count()), (1, 1));
+            // Cancellation.
+            let r = store
+                .reserve(AckEndpoint::new(5, 1), AckWaiter::new(15, 1))
+                .expect("reserve");
+            assert!(
+                books(&store).no_orphaned_lease,
+                "a held reservation is live"
+            );
+            assert!(store.cancel(r));
+            show("mixed", &store);
+            let v = books(&store);
+            assert!(v.no_orphaned_lease && v.terminal_edges_balance && v.reserve_resolves);
+            store.reset();
+            assert_eq!(store.restore_count(), 0, "reset");
+            assert!(books(&store).no_orphaned_lease);
+        }
+
+        /// The receive ends while the drain is deciding to re-arm: the store refuses, no credit
+        /// is earned, and the books still balance.
+        #[test]
+        fn account1_a_restore_that_loses_to_retirement_earns_no_credit() {
+            let fx = Rc::new(fresh());
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            assert!(fx.k.register_server_reply_link_split(SERVER, fx.server.asid, 500, 0x77));
+            let (ack, seq) = nr6_claims_ack(&fx);
+            let fired = Rc::new(Cell::new(false));
+            let (racer, flag) = (Rc::clone(&fx), Rc::clone(&fired));
+            crate::kernel::direct_ack_store::race_hook::arm("restore_entered", move || {
+                nr1_plain_claims(&racer.k, SERVER, racer.eidx);
+                nr1_executor_runs(&racer.k);
+                flag.set(true);
+            });
+            assert!(nr6_drain(&fx, ack, seq, X_REQ).is_err());
+            assert!(fired.get(), "the race was driven");
+            let store = ipccall_direct_ack::store();
+            show("retired", store);
+            assert_eq!(store.restore_count(), 0);
+            assert_eq!((store.consume_count(), store.release_count()), (1, 0));
+            let census = census6(&fx);
+            assert!(census.ok() && census.live_leases == 0, "{census:?}");
+            let v = verdict6();
+            assert!(v.no_orphaned_lease && v.terminal_edges_balance, "{v:?}");
+        }
+
+        /// The balance detects one credit too few and one too many.
+        #[test]
+        fn account1_missing_and_extra_restore_credit_are_both_reported() {
+            let store = DirectAckStore::new();
+            let (e, _, seq) = publish(&store, 3);
+            assert!(store.consume(e, None).ok().is_some() && store.restore(seq));
+            assert!(books(&store).no_orphaned_lease);
+            store.skew_restores_for_test(-1);
+            assert!(!books(&store).no_orphaned_lease, "a missing credit");
+            store.skew_restores_for_test(2);
+            assert!(!books(&store).no_orphaned_lease, "an extra credit");
+            store.skew_restores_for_test(-1);
+            assert!(store.consume(e, None).ok().is_some());
+            assert!(books(&store).no_orphaned_lease && books(&store).terminal_edges_balance);
+            store.skew_restores_for_test(1);
+            assert!(!books(&store).no_orphaned_lease && !books(&store).terminal_edges_balance);
+        }
+
+        /// What the sum cannot see: the parked server's lease is gone and a lease nobody waits on
+        /// is live. The totals agree; the waiter/lease bijection does not.
+        #[test]
+        fn account1_the_census_reports_a_mismatch_the_balance_cancels_out() {
+            let fx = fresh();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            let store = ipccall_direct_ack::store();
+            assert!(census6(&fx).ok() && verdict6().no_orphaned_lease);
+            let (ack, seq) = nr6_claims_ack(&fx);
+            assert_eq!(ack.endpoint_index, fx.eidx);
+            assert!(store.restore(seq));
+            assert!(ipccall_direct_ack::claim(fx.eidx, fx.egen).is_some());
+            publish(store, fx.eidx + 40);
+            show("cancelled-out", store);
+            assert!(verdict6().no_orphaned_lease, "the aggregate is satisfied");
+            let census = census6(&fx);
+            assert_eq!((census.eligible_waiters, census.live_leases), (1, 1));
+            assert_eq!(
+                (census.waiters_without_lease, census.leases_without_waiter),
+                (1, 1)
+            );
+            assert!(!census.ok(), "the bijection is not: {census:?}");
         }
 
         // ── IPC-SF03 ────────────────────────────────────────────────────────────────
