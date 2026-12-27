@@ -7939,7 +7939,8 @@ fn try_split_ipccall_direct_into_frame(
         tid,
         &payload[..len],
     );
-    let outcome = shared.drain_direct_request_post_work(cpu, &work);
+    let drained = shared.drain_direct_request_post_work(cpu, &work);
+    let outcome = drained.outcome;
     #[cfg(feature = "ipc-lease1-witness")]
     {
         if let Some(window) = lease1_window {
@@ -7963,7 +7964,7 @@ fn try_split_ipccall_direct_into_frame(
     //
     // `DeclinedBeforeMutation` is the transaction's own word for "nothing was delivered and
     // nothing was left behind": `WouldBlock`, `LeaseNotClaimed`, `CallerGone`, `SendEndpoint`,
-    // `ReplyEndpoint`, `EndpointGenerationChanged`, `RecordFull`, `ServerCnodeMissing`,
+    // `ReplyEndpoint`, `EndpointGenerationChanged`, `ReverseLinkUnavailable`, `RecordFull`, `ServerCnodeMissing`,
     // `MintFailed`. `apply_direct_disposition` answers `None` for it, which used to mean the
     // broad dispatcher — and the broad dispatcher's answer for a request it cannot hand
     // straight to a blocked server is not an error at all. It is the buffered enqueue, or, if
@@ -7979,13 +7980,16 @@ fn try_split_ipccall_direct_into_frame(
         disposition,
         crate::kernel::direct_disposition::DirectDisposition::DeclinedBeforeMutation
     ) {
-        crate::yarm_log!(
-            "IPCCALL_DIRECT_TO_BUFFERED tid={} endpoint={} endpoint_generation={} reason={:?} result=ok",
+        let handoff = crate::kernel::ipccall_direct_txn::DirectToBufferedHandoff {
             tid,
-            send_eidx,
-            send_egen,
-            outcome.as_ref().err()
-        );
+            endpoint: send_eidx,
+            endpoint_generation: send_egen,
+            rearm: drained.rearm,
+            reason: outcome.err(),
+        };
+        crate::yarm_log!("{}", handoff);
+        #[cfg(test)]
+        crate::kernel::ipccall_direct_txn::handoff_probe::record(&handoff);
         return try_split_ipccall_queued_into_frame(
             shared,
             cpu,

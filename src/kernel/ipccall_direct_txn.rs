@@ -106,7 +106,11 @@ pub(crate) enum IpcCallDirectError {
     ReplyEndpoint(KernelError),
     /// The SEND endpoint generation changed vs. the acknowledgement. Lease restored.
     EndpointGenerationChanged,
-    /// The reply-record table is full.
+    /// IPC-ACCOUNT1: the reverse-link probe refused — the server cannot take on another owed
+    /// reply now. That is all the probe establishes: its link may be occupied (it blocked again
+    /// while still owing a reply), or it may be exiting or no longer this incarnation.
+    ReverseLinkUnavailable,
+    /// The reply-record table yielded no slot.
     RecordFull,
     /// The server has no registered cnode.
     ServerCnodeMissing,
@@ -158,6 +162,84 @@ pub(crate) struct DirectRequestPostWork {
     pub(crate) ack_seq: u64,
 }
 
+/// IPC-ACCOUNT1 / IPC-SF09 — what became of the published acknowledgement when a drain ended.
+/// It is the store's answer to this transaction's own re-arm, not a counter difference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LeaseRearm {
+    /// No re-arm was attempted: the request was delivered, or the transaction discarded the
+    /// lease because the receive it names is gone, or it never held the lease.
+    NotAttempted,
+    /// The store re-armed the acknowledgement; the receive can be claimed again.
+    Rearmed,
+    /// The re-arm was attempted and the store refused it: the receive ended, or its publication
+    /// was superseded, after the transaction looked.
+    Refused,
+}
+
+impl LeaseRearm {
+    /// The `rearm=` value of the hand-off line.
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Self::NotAttempted => "none",
+            Self::Rearmed => "rearmed",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+/// One finished direct-request drain: the transaction's outcome, and what the acknowledgement
+/// store did with its lease. Only the outcome decides anything; `rearm` is reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use]
+pub(crate) struct DirectRequestDrain {
+    pub(crate) outcome: Result<IpcCallDirectSuccess, IpcCallDirectError>,
+    pub(crate) rearm: LeaseRearm,
+}
+
+/// The line printed when a pristine direct request moves to the buffered lane: which check
+/// refused it (`reason`) and what became of its acknowledgement (`rearm`). `reason` comes last of
+/// the two because it is the only field without a fixed width.
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(all(feature = "hosted-dev", not(test)), allow(dead_code))]
+pub(crate) struct DirectToBufferedHandoff {
+    pub(crate) tid: u64,
+    pub(crate) endpoint: usize,
+    pub(crate) endpoint_generation: u64,
+    pub(crate) rearm: LeaseRearm,
+    pub(crate) reason: Option<IpcCallDirectError>,
+}
+
+impl core::fmt::Display for DirectToBufferedHandoff {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "IPCCALL_DIRECT_TO_BUFFERED tid={} endpoint={} endpoint_generation={} rearm={} reason={:?} result=ok",
+            self.tid,
+            self.endpoint,
+            self.endpoint_generation,
+            self.rearm.as_str(),
+            self.reason
+        )
+    }
+}
+
+/// The hand-off lines this thread's real split calls printed, for the hosted tests.
+#[cfg(test)]
+pub(crate) mod handoff_probe {
+    std::thread_local! {
+        static LINES: std::cell::RefCell<std::vec::Vec<std::string::String>> =
+            const { std::cell::RefCell::new(std::vec::Vec::new()) };
+    }
+
+    pub(crate) fn record(line: &super::DirectToBufferedHandoff) {
+        LINES.with_borrow_mut(|l| l.push(std::format!("{line}")));
+    }
+
+    pub(crate) fn take() -> std::vec::Vec<std::string::String> {
+        LINES.with_borrow_mut(std::mem::take)
+    }
+}
+
 impl SharedKernel {
     /// Drain one owned direct-request post-work item post-lock: run the accepted
     /// transaction, then reconcile the GLOBAL published-acknowledgement claim with the
@@ -172,7 +254,7 @@ impl SharedKernel {
         &self,
         executing_cpu: crate::kernel::scheduler::CpuId,
         work: &DirectRequestPostWork,
-    ) -> Result<IpcCallDirectSuccess, IpcCallDirectError> {
+    ) -> DirectRequestDrain {
         // The remote-wake decision below exists on freestanding x86_64 (IPI) and AArch64
         // (reschedule SGI) only; everywhere else the explicit CPU is deliberately unused. Discarded here rather than renamed, so the
         // parameter keeps its contract name at every call site.
@@ -185,16 +267,23 @@ impl SharedKernel {
             )
         )))]
         let _ = executing_cpu;
+        // IPC-ACCOUNT1: the acknowledgement is consumed and no lock is held yet.
+        #[cfg(test)]
+        crate::kernel::direct_ack_store::race_hook::fire("drain_entered");
         let mut lease = AckLease::new_available();
         // The published ack was claimed at trap-entry publication; re-establish the
         // ClaimedByWork token for the transaction.
         let _ = lease.claim(work.ack_seq);
         let result =
             self.ipc_call_direct_request_txn(&work.snapshot, &work.ack, &mut lease, work.ack_seq);
-        if lease.is_available() {
-            // Retryable pre-claim rollback: re-arm the published acknowledgement.
-            crate::kernel::boot::ipccall_direct_ack::restore(work.ack_seq);
-        }
+        let rearm = if !lease.is_available() {
+            LeaseRearm::NotAttempted
+        } else if crate::kernel::boot::ipccall_direct_ack::restore(work.ack_seq) {
+            // Retryable pre-claim rollback: the published acknowledgement is claimable again.
+            LeaseRearm::Rearmed
+        } else {
+            LeaseRearm::Refused
+        };
         if let Ok(success) = result {
             // Stage 199A2B4: a genuine off-lock request delivery completed — emit the NR6
             // live success + retirement markers (one-shot; no-op unless the x86 oracle
@@ -273,7 +362,10 @@ impl SharedKernel {
                 );
             }
         }
-        result
+        DirectRequestDrain {
+            outcome: result,
+            rearm,
+        }
     }
 
     /// True iff the EXACT original server is still committed-blocked and its endpoint
@@ -698,7 +790,7 @@ impl SharedKernel {
         // so an exiting server can never have a request exposed to it.
         if !self.can_reserve_server_reply_link_split(ack.server.tid.0, ack.server.asid) {
             self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
-            return Err(IpcCallDirectError::RecordFull);
+            return Err(IpcCallDirectError::ReverseLinkUnavailable);
         }
 
         // (5) reserve one ReplyCapRecord slot (Reserved → NOT externally invokable).

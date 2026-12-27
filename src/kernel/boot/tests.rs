@@ -83881,6 +83881,7 @@ mod stage199a2b2f_wiring {
         };
         let out =
             fx.k.drain_direct_request_post_work(CpuId(0), &work)
+                .outcome
                 .expect("drain delivers");
         // The wired drain delivers the canonical receiver-visible projection.
         let delivered =
@@ -83932,7 +83933,7 @@ mod stage199a2b2f_wiring {
             ack,
             ack_seq: seq,
         };
-        let r = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+        let r = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
         assert!(r.is_err(), "delivery rejected for an exited server");
         assert_eq!(
             fx.k.with(|s| (0..crate::kernel::boot::MAX_REPLY_CAPS)
@@ -83974,7 +83975,7 @@ mod stage199a2b2f_wiring {
             ack,
             ack_seq: seq,
         };
-        let r = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+        let r = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
         assert_eq!(r, Err(IpcCallDirectError::MintFailed));
         assert_eq!(
             fx.k.with(|s| (0..crate::kernel::boot::MAX_REPLY_CAPS)
@@ -88269,6 +88270,7 @@ mod stage199d_delivery_projection_differential {
             ack_seq,
         };
         fx.k.drain_direct_request_post_work(CpuId(0), &work)
+            .outcome
             .expect("direct request transaction delivers");
         assert_eq!(
             fx.k.with(|s| s.task_status(2)),
@@ -88438,6 +88440,7 @@ mod stage199d_delivery_projection_differential {
                 ack_seq,
             };
             fx.k.drain_direct_request_post_work(CpuId(0), &work)
+                .outcome
                 .expect("direct delivers");
             let o = observe(&fx);
             teardown();
@@ -88676,7 +88679,7 @@ mod stage199d_delivery_projection_differential {
                 ack,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             let disposition = classify_direct_request_outcome(&outcome);
             (outcome, disposition)
         }
@@ -88824,7 +88827,7 @@ mod stage199d_delivery_projection_differential {
                 ack,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             let disposition = classify_direct_request_outcome(&outcome);
             // MUTUAL EXCLUSION: the direct edge already resolved this pair, so the removal
             // released nothing — it only recorded the benign release-after-consume.
@@ -88868,7 +88871,7 @@ mod stage199d_delivery_projection_differential {
                 ack: broken,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             assert_eq!(outcome, Err(IpcCallDirectError::WouldBlock));
             let disposition = classify_direct_request_outcome(&outcome);
             assert_eq!(disposition, DirectDisposition::DeclinedBeforeMutation);
@@ -88928,7 +88931,7 @@ mod stage199d_delivery_projection_differential {
                 ack,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             assert_eq!(outcome, Err(IpcCallDirectError::CallerGone));
             assert_eq!(
                 classify_direct_request_outcome(&outcome),
@@ -88956,7 +88959,7 @@ mod stage199d_delivery_projection_differential {
                 ack: stale,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             assert_eq!(outcome, Err(IpcCallDirectError::EndpointGenerationChanged));
             assert_eq!(
                 classify_direct_request_outcome(&outcome),
@@ -88984,7 +88987,7 @@ mod stage199d_delivery_projection_differential {
                 ack,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             assert!(
                 matches!(outcome, Err(IpcCallDirectError::SendEndpoint(_))),
                 "expected SendEndpoint, got {outcome:?}"
@@ -89010,7 +89013,7 @@ mod stage199d_delivery_projection_differential {
                 ack,
                 ack_seq,
             };
-            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+            let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
             assert!(
                 matches!(outcome, Err(IpcCallDirectError::ReplyEndpoint(_))),
                 "expected ReplyEndpoint, got {outcome:?}"
@@ -89440,7 +89443,7 @@ mod stage199d_delivery_projection_differential {
                         ack: broken,
                         ack_seq,
                     };
-                    let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work);
+                    let outcome = fx.k.drain_direct_request_post_work(CpuId(0), &work).outcome;
                     let disposition = classify_direct_request_outcome(&outcome);
                     assert_eq!(disposition, DirectDisposition::DeclinedBeforeMutation);
                     crate::kernel::direct_ipc_counters::note_disposition(&counters, disposition);
@@ -143389,7 +143392,7 @@ mod u3_saved_resume_cpu_authority {
             "pub(crate) fn drain_direct_reply_post_work(",
         ] {
             let body = txn.split(sig).nth(1).expect(sig);
-            let head = body.split(") -> Result").next().expect("signature");
+            let head = body.split(") -> ").next().expect("signature");
             assert!(
                 head.contains("executing_cpu: crate::kernel::scheduler::CpuId"),
                 "`{sig}` must take the executing CPU explicitly"
@@ -226826,6 +226829,7 @@ mod ipc_lease1 {
                 ack_seq: seq,
             },
         )
+        .outcome
     }
 
     /// NR 6's normal admission after a pristine direct decline — the queued lane's preparation
@@ -228578,6 +228582,7 @@ mod ipc_lease1 {
         use crate::kernel::syscall_split::{
             SplitDispatchDisposition, split_ipc_call_for_test, split_ipc_reply_for_test,
         };
+        use std::string::ToString;
 
         fn fresh() -> Fx {
             crate::kernel::direct_ipc_counters::reset();
@@ -228692,6 +228697,11 @@ mod ipc_lease1 {
             );
             let store = ipccall_direct_ack::store();
             show("after-handoff", store);
+            assert_eq!(
+                handoffs(&fx),
+                [("rearmed", "Some(ReverseLinkUnavailable)".into())]
+            );
+            assert_eq!(store.restore_count(), 1);
             // Independently: both receives ended, no waiter remains, no lease is held.
             let census = census6(&fx);
             assert!(census.ok(), "{census:?}");
@@ -229076,6 +229086,205 @@ mod ipc_lease1 {
                 );
             }
             assert_ne!(link, record, "which check refused is reported");
+            assert_eq!(
+                (link, record),
+                (
+                    IpcCallDirectError::ReverseLinkUnavailable,
+                    IpcCallDirectError::RecordFull
+                )
+            );
+        }
+
+        /// The `(rearm, reason)` of every hand-off line this thread's split calls printed since
+        /// the last take, parsed from the serialized text as a log reader would.
+        fn handoffs(fx: &Fx) -> std::vec::Vec<(&'static str, std::string::String)> {
+            crate::kernel::ipccall_direct_txn::handoff_probe::take()
+                .iter()
+                .map(|line| {
+                    std::println!("ACCOUNT1 {line}");
+                    let f = fields_of(line);
+                    assert_eq!(f["tid"], CALLER.to_string());
+                    assert_eq!(f["endpoint"], fx.eidx.to_string());
+                    assert_eq!(f["endpoint_generation"], fx.egen.to_string());
+                    assert_eq!(f["result"], "ok");
+                    let rearm = ["none", "rearmed", "refused"]
+                        .into_iter()
+                        .find(|k| *k == f["rearm"])
+                        .expect("a known outcome");
+                    (rearm, f["reason"].clone())
+                })
+                .collect()
+        }
+
+        fn fields_of(
+            line: &str,
+        ) -> std::collections::BTreeMap<std::string::String, std::string::String> {
+            let mut words = line.split(' ');
+            assert_eq!(words.next(), Some("IPCCALL_DIRECT_TO_BUFFERED"));
+            let mut out = std::collections::BTreeMap::new();
+            for w in words {
+                let (k, v) = w.split_once('=').expect("key=value");
+                assert!(out.insert(k.into(), v.into()).is_none(), "duplicate {k}");
+            }
+            out
+        }
+
+        fn end_receive_a(k: &SharedKernel, eidx: usize) {
+            nr1_plain_claims(k, SERVER, eidx);
+            nr1_executor_runs(k);
+        }
+
+        /// The real split call, its re-arm refused because the receive ends first: the line says
+        /// so, no credit is earned, the caller's answer is the same as after a successful re-arm,
+        /// and the hand-off itself is not a terminal.
+        #[test]
+        fn account1_a_refused_restore_is_reported_by_the_handoff() {
+            let fx = Rc::new(fresh());
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            assert!(fx.k.register_server_reply_link_split(SERVER, fx.server.asid, 500, 0x77));
+            let _ = handoffs(&fx);
+            let racer = Rc::clone(&fx);
+            crate::kernel::direct_ack_store::race_hook::arm("restore_entered", move || {
+                end_receive_a(&racer.k, racer.eidx);
+            });
+            assert_eq!(call(&fx), None, "accepted by the buffered lane");
+            assert_eq!(
+                handoffs(&fx),
+                [("refused", "Some(ReverseLinkUnavailable)".into())]
+            );
+            assert_eq!(queued(&fx, fx.eidx), 1, "the request is queued once");
+            let store = ipccall_direct_ack::store();
+            show("handoff-refused", store);
+            assert_eq!(store.restore_count(), 0);
+            let v = verdict6();
+            assert!(v.no_orphaned_lease && v.terminal_edges_balance && v.terminals_balance);
+            assert_eq!(terminals(&REQUEST)[0], 1, "one attempt, one terminal");
+        }
+
+        /// The receive ends before the transaction settles its lease: it discards, so no re-arm
+        /// is attempted, and the line says none was.
+        #[test]
+        fn account1_a_discarded_lease_is_not_reported_as_a_restore() {
+            let fx = Rc::new(fresh());
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            let _ = handoffs(&fx);
+            let racer = Rc::clone(&fx);
+            crate::kernel::direct_ack_store::race_hook::arm("drain_entered", move || {
+                end_receive_a(&racer.k, racer.eidx);
+            });
+            assert_eq!(call(&fx), None, "accepted by the buffered lane");
+            let seen = handoffs(&fx);
+            assert_eq!(seen.len(), 1);
+            assert_eq!(seen[0].0, "none", "{seen:?}");
+            let store = ipccall_direct_ack::store();
+            show("handoff-discarded", store);
+            assert_eq!(store.restore_count(), 0);
+            assert!(verdict6().no_orphaned_lease && verdict6().terminals_balance);
+        }
+
+        /// The record table is exhausted: the other check, reported as itself.
+        #[test]
+        fn account1_an_exhausted_record_table_is_reported_by_the_handoff() {
+            let fx = fresh();
+            let _d = Drainer::arm();
+            server_blocks_in(&fx, SRV_A);
+            let _ = handoffs(&fx);
+            while fx
+                .k
+                .reserve_reply_record_split(
+                    ThreadId(CALLER),
+                    fx.caller.asid,
+                    fx.reply_endpoint,
+                    None,
+                    None,
+                )
+                .is_ok()
+            {}
+            let answer = call(&fx);
+            std::println!(
+                "ACCOUNT1 exhausted-answer {answer:?} {:?}",
+                terminals(&REQUEST)
+            );
+            assert_eq!(handoffs(&fx), [("rearmed", "Some(RecordFull)".into())]);
+            assert_eq!(ipccall_direct_ack::store().restore_count(), 1);
+            let v = verdict6();
+            assert!(v.no_orphaned_lease && v.terminals_balance, "{v:?}");
+        }
+
+        /// Every hand-off line fits the console at its widest field values, and parses back.
+        #[test]
+        fn account1_the_widest_handoff_line_fits_the_console() {
+            use crate::kernel::boot::KernelError as K;
+            use crate::kernel::ipccall_direct_txn::{DirectToBufferedHandoff, LeaseRearm};
+            use crate::kernel::vm::VmError as V;
+            let kernel_errors = [
+                K::VmFull,
+                K::SchedulerFull,
+                K::CapabilityFull,
+                K::EndpointFull,
+                K::InvalidCapability,
+                K::MissingRight,
+                K::WrongObject,
+                K::StaleCapability,
+                K::EndpointQueueFull,
+                K::TaskTableFull,
+                K::TaskMissing,
+                K::MemoryObjectFull,
+                K::MemoryObjectMissing,
+                K::Vm(V::Full),
+                K::Vm(V::Misaligned),
+                K::Vm(V::PrivilegeViolation),
+                K::Vm(V::InvalidAsid),
+                K::Vm(V::InvalidAddress),
+                K::UserMemoryFault,
+                K::WouldBlock,
+            ];
+            use IpcCallDirectError as E;
+            let mut reasons = std::vec![
+                E::WouldBlock,
+                E::LeaseNotClaimed,
+                E::CallerGone,
+                E::EndpointGenerationChanged,
+                E::ReverseLinkUnavailable,
+                E::RecordFull,
+                E::ServerCnodeMissing,
+                E::MintFailed,
+            ];
+            for e in kernel_errors {
+                reasons.extend([E::SendEndpoint(e), E::ReplyEndpoint(e)]);
+            }
+            let mut widest = 0;
+            for reason in reasons {
+                for rearm in [
+                    LeaseRearm::NotAttempted,
+                    LeaseRearm::Rearmed,
+                    LeaseRearm::Refused,
+                ] {
+                    let line = std::format!(
+                        "{}",
+                        DirectToBufferedHandoff {
+                            tid: u64::MAX,
+                            endpoint: crate::kernel::boot::MAX_ENDPOINTS - 1,
+                            endpoint_generation: u64::MAX,
+                            rearm,
+                            reason: Some(reason),
+                        }
+                    );
+                    widest = widest.max(line.len());
+                    assert!(
+                        line.len() <= crate::kernel::printk::PRB_MSG_MAX,
+                        "{} bytes: {line}",
+                        line.len()
+                    );
+                    let f = fields_of(&line);
+                    assert_eq!(f["rearm"], rearm.as_str());
+                    assert_eq!(f["reason"], std::format!("Some({reason:?})"));
+                    assert_eq!(f["result"], "ok");
+                }
+            }
+            std::println!("ACCOUNT1 widest hand-off line: {widest} bytes");
         }
     }
 }

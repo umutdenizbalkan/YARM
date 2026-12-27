@@ -169,7 +169,8 @@ impl DirectDisposition {
 /// | `SendEndpoint(_)` | Declined | pristine | `validate_endpoint_right(cap, SEND)` raises `InvalidCapability` / `MissingRight` / `WrongObject` |
 /// | `ReplyEndpoint(_)` | Declined | pristine | `validate_endpoint_right(reply_cap, RECEIVE)` raises the same class |
 /// | `EndpointGenerationChanged` | Declined | pristine | legacy re-resolves the endpoint from the cap |
-/// | `RecordFull` | Declined | pristine (the reverse-link probe or the reservation refused) | `create_reply_cap_for_caller` raises the table-full error |
+/// | `ReverseLinkUnavailable` | Declined | pristine (the reverse-link probe refused) | legacy queues the message or blocks the caller |
+/// | `RecordFull` | Declined | pristine (the record reservation refused) | `create_reply_cap_for_caller` raises the table-full error |
 /// | `ServerCnodeMissing` | Declined | reservation cancelled; nothing minted or copied | legacy fails later in materialization |
 /// | `MintFailed` | Declined | reservation cancelled, provisional mint revoked | `materialize_received_message_cap` raises `CapabilityFull` |
 /// | `PayloadCopyFault` | Failed(`InvalidArgs`) | a user copy was attempted | `complete_blocked_recv_for_waiter` returns `InvalidArgs` |
@@ -196,6 +197,7 @@ pub(crate) fn classify_direct_request_outcome(
         | IpcCallDirectError::SendEndpoint(_)
         | IpcCallDirectError::ReplyEndpoint(_)
         | IpcCallDirectError::EndpointGenerationChanged
+        | IpcCallDirectError::ReverseLinkUnavailable
         | IpcCallDirectError::RecordFull
         | IpcCallDirectError::ServerCnodeMissing
         | IpcCallDirectError::MintFailed => DirectDisposition::DeclinedBeforeMutation,
@@ -313,7 +315,7 @@ mod tests {
 
     /// EVERY request variant, with its pinned disposition. A new variant will not compile
     /// until it is added to the mapping AND listed here.
-    fn request_variant_table() -> [(IpcCallDirectError, DirectDisposition); 14] {
+    fn request_variant_table() -> [(IpcCallDirectError, DirectDisposition); 15] {
         use DirectDisposition::*;
         use IpcCallDirectError as E;
         [
@@ -329,6 +331,7 @@ mod tests {
                 DeclinedBeforeMutation,
             ),
             (E::EndpointGenerationChanged, DeclinedBeforeMutation),
+            (E::ReverseLinkUnavailable, DeclinedBeforeMutation),
             (E::RecordFull, DeclinedBeforeMutation),
             (E::ServerCnodeMissing, DeclinedBeforeMutation),
             (E::MintFailed, DeclinedBeforeMutation),
