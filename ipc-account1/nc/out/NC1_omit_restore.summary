@@ -1,0 +1,21 @@
+NC1_omit_restore rc=101 test result: FAILED. 8 passed; 7 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.25s
+    kernel::boot::tests::ipc_lease1::account1::account1_a_lost_lease_is_not_masked_by_a_restore
+    kernel::boot::tests::ipc_lease1::account1::account1_a_real_handoff_restores_then_releases_and_the_lease_books_balance
+    kernel::boot::tests::ipc_lease1::account1::account1_an_exhausted_record_table_is_reported_by_the_handoff
+    kernel::boot::tests::ipc_lease1::account1::account1_missing_and_extra_restore_credit_are_both_reported
+    kernel::boot::tests::ipc_lease1::account1::account1_only_a_successful_restore_earns_credit
+    kernel::boot::tests::ipc_lease1::account1::account1_repeated_restores_of_one_live_receive_keep_the_lease_books
+    kernel::boot::tests::ipc_lease1::account1::account1_the_census_reports_a_mismatch_the_balance_cancels_out
+  left: (0, 1)
+  left: 0
+ right: (1, 1)
+ right: 1
+assertion `left == right` failed
+assertion failed: books(&store).no_orphaned_lease
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_lost_lease_is_not_masked_by_a_restore' (13713) panicked at src/kernel/boot/tests.rs:228792:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_real_handoff_restores_then_releases_and_the_lease_books_balance' (13721) panicked at src/kernel/boot/tests.rs:228704:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_an_exhausted_record_table_is_reported_by_the_handoff' (13724) panicked at src/kernel/boot/tests.rs:229211:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_missing_and_extra_restore_credit_are_both_reported' (13726) panicked at src/kernel/boot/tests.rs:228906:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_only_a_successful_restore_earns_credit' (13727) panicked at src/kernel/boot/tests.rs:228839:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_repeated_restores_of_one_live_receive_keep_the_lease_books' (13728) panicked at src/kernel/boot/tests.rs:228740:17:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_the_census_reports_a_mismatch_the_balance_cancels_out' (13729) panicked at src/kernel/boot/tests.rs:228933:13:

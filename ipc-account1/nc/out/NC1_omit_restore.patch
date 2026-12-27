@@ -1,0 +1,12 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index 13f24b4..92ee299 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -1334,7 +1334,6 @@ impl DirectAckStore {
+                 // Back from spent to live: the occupancy counter follows the state, and the
+                 // re-arm is counted because the lease will reach a terminal edge again
+                 // (IPC-ACCOUNT1). Only the exchange that won gets here.
+-                self.restores.fetch_add(1, Ordering::Relaxed);
+                 self.live.fetch_add(1, Ordering::Relaxed);
+                 return true;
+             }

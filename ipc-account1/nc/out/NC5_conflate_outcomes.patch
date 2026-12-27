@@ -1,0 +1,13 @@
+diff --git a/src/kernel/ipccall_direct_txn.rs b/src/kernel/ipccall_direct_txn.rs
+index 79fefc7..f7b9070 100644
+--- a/src/kernel/ipccall_direct_txn.rs
++++ b/src/kernel/ipccall_direct_txn.rs
+@@ -235,7 +235,7 @@ impl SharedKernel {
+             // Retryable pre-claim rollback: the published acknowledgement is claimable again.
+             LeaseRearm::Rearmed
+         } else {
+-            LeaseRearm::Refused
++            LeaseRearm::Rearmed
+         };
+         if let Ok(success) = result {
+             // Stage 199A2B4: a genuine off-lock request delivery completed — emit the NR6

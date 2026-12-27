@@ -1,0 +1,15 @@
+NC4_conflate_causes rc=101 test result: FAILED. 12 passed; 3 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.24s
+    kernel::boot::tests::ipc_lease1::account1::account1_a_real_handoff_restores_then_releases_and_the_lease_books_balance
+    kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff
+    kernel::boot::tests::ipc_lease1::account1::account1_the_two_capacity_checks_are_distinguishable
+  left: RecordFull
+  left: [("rearmed", "Some(RecordFull)")]
+  left: [("refused", "Some(RecordFull)")]
+ right: RecordFull
+ right: [("rearmed", "Some(ReverseLinkUnavailable)")]
+ right: [("refused", "Some(ReverseLinkUnavailable)")]
+assertion `left != right` failed: which check refused is reported
+assertion `left == right` failed
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_real_handoff_restores_then_releases_and_the_lease_books_balance' (13759) panicked at src/kernel/boot/tests.rs:228700:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff' (13760) panicked at src/kernel/boot/tests.rs:229152:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_the_two_capacity_checks_are_distinguishable' (13768) panicked at src/kernel/boot/tests.rs:229088:13:

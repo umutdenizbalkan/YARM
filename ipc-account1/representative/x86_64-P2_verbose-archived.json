@@ -1,0 +1,24 @@
+{
+ "account": "fail",
+ "fails": [
+  "HANDOFF: unparsable: 'IPCCALL_DIRECT_TO_BUFFERED tid=10013 endpoint=10 endpoint_generation=1 reason=Some(RecordFull) result=ok'",
+  "HANDOFF: unparsable: 'IPCCALL_DIRECT_TO_BUFFERED tid=10014 endpoint=10 endpoint_generation=1 reason=Some(RecordFull) result=ok'",
+  "HANDOFF: unparsable: 'IPCCALL_DIRECT_TO_BUFFERED tid=10013 endpoint=10 endpoint_generation=1 reason=Some(RecordFull) result=ok'",
+  "HANDOFF: unparsable: 'IPCCALL_DIRECT_TO_BUFFERED tid=10014 endpoint=10 endpoint_generation=1 reason=Some(RecordFull) result=ok'",
+  "HANDOFF: unparsable: 'IPCCALL_DIRECT_TO_BUFFERED tid=10013 endpoint=10 endpoint_generation=1 reason=Some(RecordFull) result=ok'",
+  "... 3476 in all"
+ ],
+ "notes": [],
+ "directions": {},
+ "handoffs": {},
+ "handoffs_before_seal": {},
+ "nr7_refusals": {
+  "terminal_or_dead_record": 18
+ },
+ "nr7_reason_refusals_before_seal": 0,
+ "release_anomalies": {},
+ "nr6_ok": "0",
+ "nr7_ok": "1",
+ "census_ok": "1",
+ "full_seal": "fail"
+}

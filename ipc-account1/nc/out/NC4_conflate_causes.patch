@@ -1,0 +1,13 @@
+diff --git a/src/kernel/ipccall_direct_txn.rs b/src/kernel/ipccall_direct_txn.rs
+index 79fefc7..167ca13 100644
+--- a/src/kernel/ipccall_direct_txn.rs
++++ b/src/kernel/ipccall_direct_txn.rs
+@@ -743,7 +743,7 @@ impl SharedKernel {
+         // so an exiting server can never have a request exposed to it.
+         if !self.can_reserve_server_reply_link_split(ack.server.tid.0, ack.server.asid) {
+             self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
+-            return Err(IpcCallDirectError::ReverseLinkUnavailable);
++            return Err(IpcCallDirectError::RecordFull);
+         }
+ 
+         // (5) reserve one ReplyCapRecord slot (Reserved → NOT externally invokable).

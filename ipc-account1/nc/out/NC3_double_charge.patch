@@ -1,0 +1,12 @@
+diff --git a/src/kernel/syscall_split.rs b/src/kernel/syscall_split.rs
+index d3698f8..cd3c771 100644
+--- a/src/kernel/syscall_split.rs
++++ b/src/kernel/syscall_split.rs
+@@ -9752,6 +9752,7 @@ fn nr7_refuse_preflight(
+                   err: SyscallError,
+                   reason: &str|
+      -> Result<(), TrapHandleError> {
++        crate::kernel::direct_ipc_counters::REPLY.note_failed(err);
+         // IPC-ACCOUNT1 / IPC-SF03: the caller already charged this attempt to `preflight`, its one
+         // terminal. The refusal's error is on the frame and in the line below, not in the
+         // failure histogram, which holds only attempts that were eligible.

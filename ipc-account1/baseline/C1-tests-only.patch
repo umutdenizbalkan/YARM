@@ -1,0 +1,565 @@
+diff --git a/src/kernel/boot/tests.rs b/src/kernel/boot/tests.rs
+index a7d561f..2f89eb2 100644
+--- a/src/kernel/boot/tests.rs
++++ b/src/kernel/boot/tests.rs
+@@ -228558,6 +228558,378 @@ mod ipc_lease1 {
+             assert!(records(&fx).iter().any(|x| (x.index, x.generation) == p));
+         }
+     }
++
++    /// IPC-ACCOUNT1 — the quiescent seal's books against states observed independently of them.
++    ///
++    /// The NR 6 and NR 7 cases run the REAL split bodies
++    /// (`syscall_split::split_ipc_{call,reply}_for_test`), so the counters read here are charged
++    /// by production code. Each lease assertion is paired with the waiter census, which is
++    /// measured from the endpoint waiter table and never from the store's own counters.
++    mod account1 {
++        use super::*;
++        use crate::kernel::direct_ack_census::LeaseBijection;
++        use crate::kernel::direct_ack_store::{AckEndpoint, AckFields, AckWaiter, DirectAckStore};
++        use crate::kernel::direct_ipc_counters::{
++            DirectPathCounters, QuiescentVerdict, REPLY, REQUEST, quiescent_verdict,
++        };
++        use crate::kernel::syscall::{SYSCALL_NO_TRANSFER_CAP, Syscall, SyscallError};
++        use crate::kernel::syscall_split::{
++            SplitDispatchDisposition, split_ipc_call_for_test, split_ipc_reply_for_test,
++        };
++
++        fn fresh() -> Fx {
++            crate::kernel::direct_ipc_counters::reset();
++            fixture()
++        }
++
++        fn verdict6() -> QuiescentVerdict {
++            quiescent_verdict(&REQUEST, ipccall_direct_ack::store())
++        }
++
++        fn verdict7() -> QuiescentVerdict {
++            quiescent_verdict(&REPLY, ipcreply_direct_ack::store())
++        }
++
++        fn census6(fx: &Fx) -> LeaseBijection {
++            fx.k.direct_ack_lease_bijection(ipccall_direct_ack::store(), |_| true)
++        }
++
++        /// The store's own counters, printed so an archived run shows the before/after deltas.
++        fn show(what: &str, s: &DirectAckStore) {
++            std::println!(
++                "ACCOUNT1 {what} reserve={} commit={} consume={} release={} rel_after={} cancel={} live={} scan={}",
++                s.reserve_count(),
++                s.commit_count(),
++                s.consume_count(),
++                s.release_count(),
++                s.release_after_consume_count(),
++                s.cancel_count(),
++                s.live_pair_count(),
++                s.live_pair_count_scan(),
++            );
++        }
++
++        /// (attempts, eligible, preflight, pre_txn, completed, failed, fallback)
++        fn terminals(c: &DirectPathCounters) -> [u64; 7] {
++            [
++                c.attempts(),
++                c.eligible(),
++                c.declined_preflight(),
++                c.declined_pre_transaction(),
++                c.completed(),
++                c.failed_total(),
++                c.legacy_fallback_after_decline(),
++            ]
++        }
++
++        /// One NR 6 from the caller through the real split body; the frame's error.
++        fn call(fx: &Fx) -> Option<usize> {
++            make_current(fx, CALLER);
++            fx.k.with(|s| {
++                s.copy_to_user(
++                    fx.caller.asid,
++                    crate::kernel::vm::VirtAddr(CALLER_PAGE as u64),
++                    X_REQ,
++                )
++            })
++            .expect("request bytes");
++            let mut f = TrapFrame::new(
++                Syscall::IpcCall as usize,
++                [
++                    fx.send_cap_t1.0 as usize,
++                    CALLER_PAGE,
++                    X_REQ.len(),
++                    0,
++                    0,
++                    fx.reply_recv_cap_t1.0 as usize,
++                ],
++            );
++            match split_ipc_call_for_test(&fx.k, CPU0, &mut f) {
++                SplitDispatchDisposition::Complete(Ok(())) => {}
++                // The buffered lane delivered to a blocked receiver: its executor runs post-lock.
++                SplitDispatchDisposition::PostWorkCommitted {
++                    finalize_syscall: true,
++                } => nr1_executor_runs(&fx.k),
++                other => panic!("the call was not answered: {other:?}"),
++            }
++            f.error_code()
++        }
++
++        /// One NR 7 from the server through the real split body; the frame's error.
++        fn reply(fx: &Fx, cap: u64, ptr: usize, len: usize, transfer: u64) -> Option<usize> {
++            make_current(fx, SERVER);
++            let mut f = TrapFrame::new(
++                Syscall::IpcReply as usize,
++                [cap as usize, ptr, len, 0, 0, transfer as usize],
++            );
++            split_ipc_reply_for_test(&fx.k, CPU0, &mut f).expect("the trap is answered");
++            f.error_code()
++        }
++
++        // ── IPC-SF02 ────────────────────────────────────────────────────────────────
++
++        /// The live shape: a server blocks again while it still owes a reply, so its reverse
++        /// link is occupied. The next call consumes its lease, is handed to the buffered lane
++        /// and re-arms the lease; the buffered lane then ends that receive and releases it. One
++        /// reservation, two terminals.
++        #[test]
++        fn account1_a_real_handoff_restores_then_releases_and_the_lease_books_balance() {
++            let fx = fresh();
++            let _d = Drainer::arm();
++            server_blocks_in(&fx, SRV_A);
++            assert_eq!(call(&fx), None, "the first call is delivered directly");
++            assert_eq!(REQUEST.completed(), 1);
++            show("before-handoff", ipccall_direct_ack::store());
++            assert!(verdict6().no_orphaned_lease, "balanced before any restore");
++            server_blocks_in(&fx, SRV_B);
++            assert_eq!(
++                call(&fx),
++                None,
++                "the second call is accepted by the buffered lane"
++            );
++            let store = ipccall_direct_ack::store();
++            show("after-handoff", store);
++            // Independently: both receives ended, no waiter remains, no lease is held.
++            let census = census6(&fx);
++            assert!(census.ok(), "{census:?}");
++            assert_eq!((census.eligible_waiters, census.live_leases), (0, 0));
++            assert_eq!(store.live_pair_count_scan(), 0);
++            let (bytes, _cap, sender) = delivered(&fx, fx.server.asid, SRV_B);
++            assert_eq!((bytes.as_slice(), sender), (X_APP, CALLER));
++            assert_eq!(queued(&fx, fx.eidx), 0, "delivered once, not also queued");
++            assert_eq!((store.reserve_count(), store.commit_count()), (2, 2));
++            assert_eq!((store.consume_count(), store.release_count()), (2, 1));
++            let v = verdict6();
++            assert!(v.reserve_resolves && v.terminals_balance);
++            assert!(v.no_orphaned_lease, "every lease is accounted for: {v:?}");
++            assert!(v.terminal_edges_balance, "and none is live: {v:?}");
++        }
++
++        /// Repeated re-arms of one still-blocked receive, then a direct delivery.
++        #[test]
++        fn account1_repeated_restores_of_one_live_receive_keep_the_lease_books() {
++            let fx = fresh();
++            let _d = Drainer::arm();
++            server_blocks_in(&fx, SRV_A);
++            let store = ipccall_direct_ack::store();
++            assert!(
++                fx.k.register_server_reply_link_split(SERVER, fx.server.asid, 500, 0x77),
++                "occupy the server's one reverse link"
++            );
++            for round in 1..=3u64 {
++                let (ack, seq) = nr6_claims_ack(&fx);
++                assert!(nr6_drain(&fx, ack, seq, X_REQ).is_err());
++                show("restored", store);
++                let census = census6(&fx);
++                assert!(census.ok() && census.live_leases == 1, "{census:?}");
++                assert_eq!(store.consume_count(), round);
++                let v = verdict6();
++                assert!(v.no_orphaned_lease, "round {round}: {v:?}");
++                assert!(
++                    !v.ack_live_zero && !v.terminal_edges_balance,
++                    "still parked"
++                );
++            }
++            assert!(fx.k.unregister_server_reply_link_split(SERVER, fx.server.asid, 500, 0x77));
++            let (ack, seq) = nr6_claims_ack(&fx);
++            nr6_drain(&fx, ack, seq, X_REQ).expect("delivered");
++            show("delivered", store);
++            let v = verdict6();
++            assert!(v.no_orphaned_lease && v.terminal_edges_balance, "{v:?}");
++        }
++
++        /// A real deficit must not be hidden by a restore's excess: one lease is lost (its slot
++        /// is force-vacated under a parked waiter, so it reaches no terminal) while another is
++        /// legitimately re-armed and consumed.
++        #[test]
++        fn account1_a_lost_lease_is_not_masked_by_a_restore() {
++            let store = DirectAckStore::new();
++            let publish = |index: usize| {
++                let (e, w) = (
++                    AckEndpoint::new(index, 1),
++                    AckWaiter::new(10 + index as u64, 1),
++                );
++                let r = store.reserve(e, w).expect("reserve");
++                store
++                    .commit(
++                        r,
++                        AckFields {
++                            endpoint: e,
++                            waiter: w,
++                            payload_user_ptr: 0x9000,
++                            payload_user_len: 64,
++                            meta_user_ptr: 0x9100,
++                            meta_user_len: 40,
++                            waiter_stamp: 0,
++                            receive_generation: 1,
++                        },
++                    )
++                    .expect("commit");
++                e
++            };
++            let a = publish(3);
++            let (_, seq) = store.consume(a, None).ok().expect("consume");
++            assert!(store.restore(seq));
++            assert!(store.consume(a, None).ok().is_some());
++            publish(4);
++            assert!(store.release_endpoint_index(4), "the lease vanishes");
++            show("lost", &store);
++            assert_eq!(store.live_pair_count_scan(), 0);
++            let v = quiescent_verdict(&DirectPathCounters::new(), &store);
++            assert!(
++                !v.no_orphaned_lease,
++                "the lost lease must be reported: {v:?}"
++            );
++        }
++
++        // ── IPC-SF03 ────────────────────────────────────────────────────────────────
++
++        /// The refusal helper: one attempt, one terminal, the exact error.
++        #[test]
++        fn account1_a_preflight_refusal_is_one_terminal() {
++            for (what, cap, len, transfer, want) in [
++                (
++                    "reply_cap",
++                    0x7777,
++                    0,
++                    SYSCALL_NO_TRANSFER_CAP,
++                    SyscallError::InvalidCapability,
++                ),
++                (
++                    "transfer_cap_unresolved",
++                    0x7777,
++                    0,
++                    0x6666,
++                    SyscallError::InvalidCapability,
++                ),
++                (
++                    "payload_too_long",
++                    0x7777,
++                    4096,
++                    SYSCALL_NO_TRANSFER_CAP,
++                    SyscallError::InvalidArgs,
++                ),
++            ] {
++                let fx = fresh();
++                assert_eq!(
++                    reply(&fx, cap, SERVER_PAGE, len, transfer),
++                    Some(want.code()),
++                    "{what}"
++                );
++                std::println!(
++                    "ACCOUNT1 nr7 {what} {:?} code={}",
++                    terminals(&REPLY),
++                    REPLY.failed_with(want)
++                );
++                assert_eq!(
++                    (
++                        REPLY.attempts(),
++                        REPLY.eligible(),
++                        REPLY.declined_preflight()
++                    ),
++                    (1, 0, 1)
++                );
++                assert!(REPLY.eligibility_balances());
++                assert!(
++                    verdict7().terminals_balance,
++                    "{what}: one terminal per attempt"
++                );
++                assert_eq!(
++                    REPLY.failed_total(),
++                    0,
++                    "{what}: the histogram holds no decline"
++                );
++            }
++        }
++
++        /// The deterministic dead-record edge: one terminal, `WrongObject`, and the replier's
++        /// dead slot reclaimed.
++        #[test]
++        fn account1_a_dead_record_refusal_is_one_terminal_and_reclaims_the_slot() {
++            let fx = fresh();
++            let _d = Drainer::arm();
++            let cap = caller_awaits_reply_in(&fx, CLR_A);
++            fx.k.with(|s| s.exit_task(CALLER, 1))
++                .expect("the caller exits");
++            let occupied = || {
++                fx.k.with(|s| s.cnode_occupied_slots(s.task_cnode(SERVER).expect("cnode")))
++                    .expect("slots")
++            };
++            let before = occupied();
++            assert_eq!(
++                reply(&fx, cap.0, SERVER_PAGE, 0, SYSCALL_NO_TRANSFER_CAP),
++                Some(SyscallError::WrongObject.code())
++            );
++            assert_eq!(occupied(), before - 1, "the dead one-shot's slot is freed");
++            assert_eq!(terminals(&REPLY), [1, 0, 1, 0, 0, 0, 0]);
++            assert!(verdict7().terminals_balance && REPLY.eligibility_balances());
++        }
++
++        /// Refusal, eligible failure and success on one set of books.
++        #[test]
++        fn account1_every_nr7_attempt_reaches_exactly_one_terminal() {
++            let fx = fresh();
++            let _d = Drainer::arm();
++            let cap = caller_awaits_reply_in(&fx, CLR_A);
++            assert!(reply(&fx, 0x7777, SERVER_PAGE, 0, SYSCALL_NO_TRANSFER_CAP).is_some());
++            // Eligible, and its payload source faults: a genuine failure.
++            let _ = reply(&fx, cap.0, 0x7_0000, 5, SYSCALL_NO_TRANSFER_CAP);
++            assert_eq!(REPLY.failed_with(SyscallError::PageFault), 1);
++            assert_eq!(live_records(&fx), 1, "the reply is still owed");
++            assert_eq!(
++                reply(&fx, cap.0, SERVER_PAGE, 5, SYSCALL_NO_TRANSFER_CAP),
++                None
++            );
++            assert_eq!(status(&fx, CALLER), Some(TaskStatus::Runnable), "answered");
++            assert_eq!(live_records(&fx), 0);
++            std::println!("ACCOUNT1 nr7 mixed {:?}", terminals(&REPLY));
++            let v = verdict7();
++            assert!(v.terminals_balance, "{:?}", terminals(&REPLY));
++            assert!(v.eligibility_balances && v.no_orphaned_lease);
++            assert_eq!(terminals(&REPLY), [3, 2, 1, 0, 1, 1, 0]);
++        }
++
++        // ── IPC-SF09 ────────────────────────────────────────────────────────────────
++
++        /// Two different checks refuse two different calls; the diagnostics must tell them apart.
++        #[test]
++        fn account1_the_two_capacity_checks_are_distinguishable() {
++            let fx = fresh();
++            let _d = Drainer::arm();
++            server_blocks_in(&fx, SRV_A);
++            assert!(fx.k.register_server_reply_link_split(SERVER, fx.server.asid, 500, 0x77));
++            let (ack, seq) = nr6_claims_ack(&fx);
++            let link = nr6_drain(&fx, ack, seq, X_REQ).expect_err("no reverse link");
++            assert!(fx.k.unregister_server_reply_link_split(SERVER, fx.server.asid, 500, 0x77));
++            let mut held = std::vec::Vec::new();
++            while let Ok(r) = fx.k.reserve_reply_record_split(
++                ThreadId(CALLER),
++                fx.caller.asid,
++                fx.reply_endpoint,
++                None,
++                None,
++            ) {
++                held.push(r);
++            }
++            let (ack, seq) = nr6_claims_ack(&fx);
++            let record = nr6_drain(&fx, ack, seq, X_REQ).expect_err("no reply record");
++            for (slot, generation) in held {
++                assert!(fx.k.free_reserved_reply_record_split(slot, generation));
++            }
++            std::println!("ACCOUNT1 causes link={link:?} record={record:?}");
++            use crate::kernel::direct_disposition::{
++                DirectDisposition, classify_direct_request_outcome,
++            };
++            for e in [link, record] {
++                assert_eq!(
++                    classify_direct_request_outcome(&Err(e)),
++                    DirectDisposition::DeclinedBeforeMutation,
++                    "the routing is the same for both"
++                );
++            }
++            assert_ne!(link, record, "which check refused is reported");
++        }
++    }
+ }
+ 
+ /// IPC-LEASE1 — the wait generation of the receive the endpoint's live waiter is blocked in, or
+diff --git a/src/kernel/syscall_split.rs b/src/kernel/syscall_split.rs
+index f10eba1..1e941e6 100644
+--- a/src/kernel/syscall_split.rs
++++ b/src/kernel/syscall_split.rs
+@@ -7622,7 +7622,7 @@ pub(crate) fn nr6_validate_in_broad_order(
+ ///
+ /// Nothing here mutates: every step is a read, and the refusal is delivered by writing the frame,
+ /// which is what the broad handler's `?` would have done one lock later.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[allow(clippy::too_many_arguments)]
+ fn nr6_refuse_preflight(
+     shared: &SharedKernel,
+@@ -7720,7 +7720,7 @@ fn nr6_refuse_preflight(
+ /// mean that, `NotHandled`, appears nowhere in this function or in anything it calls — which is
+ /// checked by `u9_ipc_residual2_closure::no_family_function_can_fall_through`, and is a
+ /// statement about types rather than about text.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ fn try_split_ipccall_direct_into_frame(
+     shared: &SharedKernel,
+     cpu: CpuId,
+@@ -8075,7 +8075,7 @@ fn try_split_ipccall_direct_into_frame(
+ ///
+ /// No responder is bound on the enqueue arm (there is no waiter), so no `ServerReplyLink` is
+ /// registered — the same decision the broad owner makes when `endpoint_waiter_tid` is `None`.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[allow(clippy::too_many_arguments)]
+ fn try_split_ipccall_queued_into_frame(
+     shared: &SharedKernel,
+@@ -8520,7 +8520,7 @@ fn try_split_ipccall_queued_into_frame(
+ /// the same producer Stage 188E wired for it. The reply record is reserved with the responder
+ /// BOUND — that is the whole difference from the enqueue arm, and it is what registers the
+ /// reverse link the reply will later travel back along.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[allow(clippy::too_many_arguments)]
+ fn nr6_deliver_to_blocked_waiter(
+     shared: &SharedKernel,
+@@ -8698,7 +8698,7 @@ fn nr6_deliver_to_blocked_waiter(
+ 
+ /// VR1-F2 — [`nr6_deliver_to_blocked_waiter`] lost its claim on the receive to another delivery
+ /// before consuming anything, and has returned every resource it took.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ struct Nr6DeliveryClaimLost;
+ 
+@@ -8715,7 +8715,7 @@ struct Nr6DeliveryClaimLost;
+ /// path is exactly as complete as the pre-publication compensation: the envelope through
+ /// `settle_blocked_send_envelope_split`, and the mint and record through
+ /// `rollback_minted_cap_split` and `free_reserved_reply_record_split`.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[allow(clippy::too_many_arguments)]
+ fn nr6_park_sender(
+     shared: &SharedKernel,
+@@ -8833,7 +8833,7 @@ fn try_split_ipccall_into_frame(
+     SplitDispatchDisposition::NotHandled
+ }
+ 
+-#[cfg(feature = "hosted-dev")]
++#[cfg(all(feature = "hosted-dev", not(test)))]
+ #[allow(dead_code)]
+ fn try_split_ipccall_direct_into_frame(
+     _shared: &SharedKernel,
+@@ -8921,7 +8921,7 @@ fn try_split_ipccall_direct_into_frame(
+ ///    11' a receiver is woken ONLY if the commit actually removed one from the waiter
+ ///        table; a polling receiver with no published waiter gets no artificial wake
+ /// ```
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ fn try_split_ipcreply_direct_into_frame(
+     shared: &SharedKernel,
+     cpu: CpuId,
+@@ -9691,7 +9691,7 @@ fn try_split_ipcreply_direct_into_frame(
+ /// (`task_cnode_split`), then rank 4 alone through the shared `fast_revoke_reply_slot`
+ /// (`revoke_reply_authority_slot_split`); no lock is held across another. Exact: the slot goes
+ /// only if its generation is `reply_cap`'s and it names this `Reply` object.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ fn nr7_reclaim_dead_reply_slot(
+     shared: &SharedKernel,
+     tid: u64,
+@@ -9728,7 +9728,7 @@ fn nr7_reclaim_dead_reply_slot(
+     freed
+ }
+ 
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ fn nr7_refuse_preflight(
+     shared: &SharedKernel,
+     cpu: CpuId,
+@@ -9880,7 +9880,7 @@ fn nr7_refuse_preflight(
+ /// is a statement about the capability the replier named, not about the record's state.
+ ///
+ /// No arm is a fall-through; every one answers the trap.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[allow(clippy::too_many_arguments)]
+ fn nr7_settle_declined_transaction(
+     shared: &SharedKernel,
+@@ -10007,7 +10007,7 @@ fn nr7_settle_declined_transaction(
+ /// one-shot together and re-validates the record, its binding and the endpoint incarnation
+ /// against live state; its only pre-publication resource is the transfer envelope, returned on
+ /// every refusal.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ #[allow(clippy::too_many_arguments)]
+ fn nr7_queued_reply_lane(
+     shared: &SharedKernel,
+@@ -10209,7 +10209,7 @@ fn nr7_queued_reply_lane(
+ /// step that produced it, and `note_failed` puts it in the one terminal bucket the counters'
+ /// balance invariant requires — where `note_declined_pre_transaction` used to put it while the
+ /// trap went on to be serviced a second time by the broad dispatcher.
+-#[cfg(not(feature = "hosted-dev"))]
++#[cfg(any(test, not(feature = "hosted-dev")))]
+ fn nr7_refuse(
+     frame: &mut TrapFrame,
+     tid: u64,
+@@ -12102,6 +12102,27 @@ fn try_split_yield_into_frame(
+     SplitDispatchDisposition::NotHandled
+ }
+ 
++/// IPC-ACCOUNT1 — the real NR 6 / NR 7 split bodies for hosted tests. The hosted dispatcher never
++/// routes here, so the bodies run only when a test calls them.
++#[cfg(test)]
++pub(crate) fn split_ipc_call_for_test(
++    shared: &SharedKernel,
++    cpu: CpuId,
++    frame: &mut TrapFrame,
++) -> SplitDispatchDisposition {
++    try_split_ipccall_direct_into_frame(shared, cpu, frame)
++}
++
++/// See [`split_ipc_call_for_test`].
++#[cfg(test)]
++pub(crate) fn split_ipc_reply_for_test(
++    shared: &SharedKernel,
++    cpu: CpuId,
++    frame: &mut TrapFrame,
++) -> Result<(), TrapHandleError> {
++    try_split_ipcreply_direct_into_frame(shared, cpu, frame)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 1686c07..3d57bb8 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -14062,6 +14062,28 @@ impl SharedKernel {
+         unsafe { KernelState::task_asid_for_tid_from_raw(self.state_ptr() as *const _, tid) }
+     }
+ 
++    /// Test builds only: the hosted twin of the freestanding seam below, with its contract, over
++    /// hosted user memory. It lets hosted tests run the real NR 6 / NR 7 split bodies.
++    #[cfg(all(test, feature = "hosted-dev"))]
++    pub fn copy_from_user_asid_split_read(
++        &self,
++        asid_raw: u64,
++        user_ptr: usize,
++        len: usize,
++    ) -> Option<[u8; crate::kernel::syscall::debug::DEBUG_LOG_MAX_BYTES]> {
++        const MAX: usize = crate::kernel::syscall::debug::DEBUG_LOG_MAX_BYTES;
++        if asid_raw == 0 || len == 0 || len > crate::kernel::ipc::Message::MAX_PAYLOAD {
++            return None;
++        }
++        let asid = crate::kernel::vm::Asid(u16::try_from(asid_raw).ok()?);
++        let bytes = self
++            .with(|state| state.read_user_memory_for_asid(asid, user_ptr, len))
++            .ok()?;
++        let mut out = [0u8; MAX];
++        out[..len].copy_from_slice(&bytes[..len]);
++        Some(out)
++    }
++
+     /// Stage 191A (GLOBAL-LOCK-RETIRE class=DebugLog): copy `len` bytes from user VA
+     /// `user_ptr` in address space `asid_raw`, reading the VM `user_spaces` subsystem
+     /// under the VM lock (rank via `with_vm_user_spaces_split_mut`) and the physical
