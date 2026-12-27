@@ -1,6 +1,6 @@
-NC3_double_charge rc=101 test result: FAILED. 13 passed; 2 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.22s
+NC3_double_charge rc=101 test result: FAILED. 13 passed; 2 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.24s
     kernel::boot::tests::ipc_lease1::account1::account1_a_preflight_refusal_is_one_terminal
     kernel::boot::tests::ipc_lease1::account1::account1_every_nr7_attempt_reaches_exactly_one_terminal
 reply_cap: one terminal per attempt
-thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_preflight_refusal_is_one_terminal' (14978) panicked at src/kernel/boot/tests.rs:228991:17:
-thread 'kernel::boot::tests::ipc_lease1::account1::account1_every_nr7_attempt_reaches_exactly_one_terminal' (14983) panicked at src/kernel/boot/tests.rs:229045:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_preflight_refusal_is_one_terminal' (16802) panicked at src/kernel/boot/tests.rs:228990:17:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_every_nr7_attempt_reaches_exactly_one_terminal' (16807) panicked at src/kernel/boot/tests.rs:229044:13:

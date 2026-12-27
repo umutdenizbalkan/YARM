@@ -1,4 +1,4 @@
-NC2_credit_refused rc=101 test result: FAILED. 12 passed; 3 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.28s
+NC2_credit_refused rc=101 test result: FAILED. 12 passed; 3 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.23s
     kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff
     kernel::boot::tests::ipc_lease1::account1::account1_a_restore_that_loses_to_retirement_earns_no_credit
     kernel::boot::tests::ipc_lease1::account1::account1_only_a_successful_restore_earns_credit
@@ -6,6 +6,6 @@ NC2_credit_refused rc=101 test result: FAILED. 12 passed; 3 failed; 0 ignored; 0
   left: 2
  right: 0
 assertion `left == right` failed
-thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff' (14391) panicked at src/kernel/boot/tests.rs:229159:13:
-thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_restore_that_loses_to_retirement_earns_no_credit' (14392) panicked at src/kernel/boot/tests.rs:228892:13:
-thread 'kernel::boot::tests::ipc_lease1::account1::account1_only_a_successful_restore_earns_credit' (14396) panicked at src/kernel/boot/tests.rs:228835:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff' (16500) panicked at src/kernel/boot/tests.rs:229158:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_restore_that_loses_to_retirement_earns_no_credit' (16501) panicked at src/kernel/boot/tests.rs:228891:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_only_a_successful_restore_earns_credit' (16506) panicked at src/kernel/boot/tests.rs:228834:13:

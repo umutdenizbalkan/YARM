@@ -1,0 +1,12 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index 13f24b4..c1b775c 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -1339,6 +1339,7 @@ impl DirectAckStore {
+                 return true;
+             }
+         }
++        self.restores.fetch_add(1, Ordering::Relaxed);
+         false
+     }
+ 

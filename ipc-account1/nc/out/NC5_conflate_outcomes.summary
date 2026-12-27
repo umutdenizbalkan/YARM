@@ -1,6 +1,6 @@
-NC5_conflate_outcomes rc=101 test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.28s
+NC5_conflate_outcomes rc=101 test result: FAILED. 14 passed; 1 failed; 0 ignored; 0 measured; 6896 filtered out; finished in 0.23s
     kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff
   left: [("rearmed", "Some(ReverseLinkUnavailable)")]
  right: [("refused", "Some(ReverseLinkUnavailable)")]
 assertion `left == right` failed
-thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff' (14363) panicked at src/kernel/boot/tests.rs:229152:13:
+thread 'kernel::boot::tests::ipc_lease1::account1::account1_a_refused_restore_is_reported_by_the_handoff' (16255) panicked at src/kernel/boot/tests.rs:229151:13:
