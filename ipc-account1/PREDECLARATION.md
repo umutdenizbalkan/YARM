@@ -77,3 +77,17 @@ failure keeps its verdict, and a correction is a new, separately declared candid
 `account_scan.py --self-test` adds 25 synthetic logs. `representative/` runs it on an archived
 IPC-LEASE1 boot: rejected as printed (no `rearm`, no restores line), accepted once the new fields are
 filled in, with excess 3474 = its 3474 hand-offs.
+
+# Addendum 1 (pushed before the second candidate's run)
+
+Phase A **FAILED** on `5b6b8302` (`q2/A-qual1/`). No boot was started on it.
+- A4: `qemu_lock1_owner_closure::every_sender_identity_traces_to_the_executing_cpu` failed. The two
+  hosted entry points this pass added to `syscall_split.rs` pass a CPU and have no production
+  caller. The gate is right, and it is unchanged. They moved into that file's `mod tests`.
+- A2: the filter `server_reply_link` selects no test, so the "each selects > 0" rule failed. No test
+  has that name; the filter is now `reverse_link`. This was an error in the plan, not in the code.
+  A1 had run the whole suite.
+
+**New candidate: `7e67bdd27ad6aa072f29535dd385eec1fb067377`.** Its diff from `5b6b8302` is test code only. All of phase A is run again on
+it, and the five controls too. A4 now runs its test binaries three at a time (each still
+`--test-threads=1`), requiring a result from every binary. Every other rule, and phase B, is unchanged.

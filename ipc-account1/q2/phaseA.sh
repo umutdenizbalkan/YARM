@@ -12,10 +12,10 @@ step A0_build cand cargo test --no-run --lib --bins --test '*'
 step A0_build_crates cand cargo test --no-run --lib $CR
 step A1_lib cand bash "$TOOLS/shard_lib.sh" "$W/cand" "$OUT/A1" 4
 (
-for t in account1_ rollback1 ipc_lease1 direct_ack_store direct_ack_census direct_ipc_counters direct_eligibility direct_disposition terminal_ownership ipccall_direct reply_direct direct_reply reply_record reply_cap server_death server_reply_link lock_order; do
+for t in account1_ rollback1 ipc_lease1 direct_ack_store direct_ack_census direct_ipc_counters direct_eligibility direct_disposition terminal_ownership ipccall_direct reply_direct direct_reply reply_record reply_cap server_death reverse_link lock_order; do
   echo "$t selected=$(grep -c "$t" "$OUT/A1/all.txt") ok=$(grep -aE "^test .*$t.* \.\.\. ok" "$OUT/A1/results.txt" | wc -l) notok=$(grep -aE "^test .*$t.* \.\.\. (FAILED|ignored)" "$OUT/A1/results.txt" | wc -l)"
 done ) >"$OUT/A2_focused_counts.txt"
-( step A4_integration cand cargo test --bins --test '*' --no-fail-fast -- --test-threads=1 ) &
+( step A4_integration cand bash "$TOOLS/run_bins.sh" "$OUT/A4" 3 ) &
 ( step A5_d2_self_test cand bash -c 'python3 -I scripts/check-d2-publish-race.py --self-test scripts/fixtures/d2-publish-race/*.txt'
   for g in check-current-contracts check-contract-doc-enforcement check-kernel-arch-boundary check-service-arch-boundary check-service-domain-ownership check-tid-allocation-policy check-proc-vfs-codec-freeze; do step A6_$g cand bash scripts/$g.sh; done
   step A6_fmt cand cargo fmt --all -- --check

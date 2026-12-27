@@ -1,0 +1,2 @@
+selected=6911 passed=6907 failed=1 ignored=3 accounted=1
+FAILED kernel::boot::tests::bl5b4_riscv_terminal_fault_service_obligation::the_cell_derives_and_fails_by_name_rather_than_exempting

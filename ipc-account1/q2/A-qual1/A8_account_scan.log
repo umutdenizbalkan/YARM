@@ -1,0 +1,26 @@
+ok    clean lease -
+ok    clean refusal -
+ok    no restore, core -
+ok    no restore exercised ['COVERAGE']
+ok    no refusal ['COVERAGE']
+ok    omitted credit ['HANDOFF', 'LEASES']
+ok    extra credit ['HANDOFF', 'LEASES']
+ok    refused line called rearmed ['HANDOFF']
+ok    old line format ['HANDOFF']
+ok    truncated line ['HANDOFF']
+ok    lost line, console intact ['HANDOFF']
+ok    lost line, console lossy -
+ok    double charge ['TERMINALS']
+ok    printed flag disagrees ['LEASES']
+ok    edges flag disagrees ['EDGES']
+ok    reservation unresolved ['RESERVE']
+ok    aggregate-balanced census ['CENSUS']
+ok    overwrite fuse ['FUSES']
+ok    not_committed is reported only -
+ok    duplicate_release is reported only -
+ok    broad entry ['BROAD']
+ok    D2 fail ['D2']
+ok    D2 absent ['D2']
+ok    no restores line ['PRESENT']
+ok    two seals ['PRESENT']
+ACCOUNT_SCAN_SELF_TEST cases=25 wrong=0 result=ok
