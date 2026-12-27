@@ -1,0 +1,87 @@
+{
+ "independent": "ok",
+ "fails": [],
+ "notes": [
+  "release anomalies / non-gating fuses present, see fields"
+ ],
+ "directions": {
+  "nr6": {
+   "attempts": 19822,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 19822,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 45920,
+   "restores": 1207,
+   "commit": 45918,
+   "consume": 19736,
+   "release": 27375,
+   "rel_after_consume": 18529,
+   "cancel": 2,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {
+    "not_committed": 2
+   },
+   "excess_without_restores": 1207,
+   "result": "ok",
+   "not_committed": 2,
+   "duplicate_release": 0,
+   "benign": {
+    "rsv_same": 2
+   },
+   "fatal": {},
+   "interruptions": 2,
+   "cancelled_after_removal": 2,
+   "markers": {
+    "rsv_same": 2
+   },
+   "mask": "7ff"
+  },
+  "nr7": {
+   "attempts": 19830,
+   "preflight": 18,
+   "pre_txn": 0,
+   "completed": 19804,
+   "failed": 8,
+   "fallback": 0,
+   "reserve": 45920,
+   "restores": 0,
+   "commit": 45918,
+   "consume": 19704,
+   "release": 26200,
+   "rel_after_consume": 19704,
+   "cancel": 2,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {
+    "duplicate_release": 2
+   },
+   "excess_without_restores": 0,
+   "result": "ok",
+   "not_committed": 0,
+   "duplicate_release": 2,
+   "benign": {
+    "dup_other": 2
+   },
+   "fatal": {},
+   "interruptions": 0,
+   "cancelled_after_removal": 0,
+   "markers": {
+    "dup_other": 2
+   },
+   "mask": "7ff"
+  }
+ },
+ "summary": "IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=2 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=2/2 live=14/14 end=1",
+ "handoffs": {
+  "ReverseLinkUnavailable/rearmed": 1205,
+  "WouldBlock/rearmed": 2
+ },
+ "nr7_refusals": {
+  "terminal_or_dead_record": 18
+ },
+ "full_seal": "ok"
+}
+SEAL2_SCAN kind=lease independent=ok full_seal=ok
