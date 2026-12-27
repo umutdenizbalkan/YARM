@@ -1160,7 +1160,7 @@ mod tests {
                 "counters must stay observational ({forbidden})"
             );
         }
-        // Only relaxed increments and acquire reads — no compare-exchange, no fences.
+        // Only plain increments and acquire reads — no compare-exchange, no fences.
         assert!(
             !code.contains("compare_exchange"),
             "no decision-bearing atomics; the one-shot latch uses a plain swap"

@@ -246,8 +246,8 @@ fn settled_reasons(d: &DirectionObservation, census: Option<LeaseBijection>, oth
         // unlinking its waiter.
         out |= gap_reason(c.leases_under_claim as i64, others);
         // Every other disagreement needs a publisher holding the slot, or a transaction between
-        // consuming the lease and settling the waiter (or between re-arming one and republishing the
-        // other). Those are visible in this same reading; what exceeds them is a violation.
+        // consuming the lease and settling its waiter. Both are visible in this same reading; what
+        // exceeds them is a violation.
         let disagreements = (c.waiters_without_lease
             - c.waiters_awaiting_publication.min(c.waiters_without_lease)
             + c.leases_without_waiter
