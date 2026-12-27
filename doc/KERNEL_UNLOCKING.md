@@ -41887,3 +41887,37 @@ resolve.
 - Seal sampling, quiet seals, parked-send accounting and fuse policy are unchanged and belong to
   IPC-SEAL2. A console-quiet boot still prints no seal.
 - Evidence: branch `wip/ipc-account1-evidence`, `ipc-account1/`.
+
+## CI-RESTORE1: CI checks what it says it checks
+
+**Status: not qualified; dev not moved.** On `4eb20ae4` (base `e5189770`) 21 of 22
+compatibility-gates jobs pass (run 52120654413). `phase5-boundary-gates` fails on a real defect:
+`yarm-compat-servers` has not compiled with `posix-compat` since `SyscallError` gained `ServerDied`
+and `Unavailable`; its errno match does not cover them. The missing tool had hidden that. No
+production code changed here.
+
+- **Search gates.** `rg` was absent on the runners and read as "no match". `scripts/lib/search.sh`
+  accepts only match and no match; a missing tool, input or server crate fails by name. Domain
+  ownership reads the extracted crates, not the retired `src/services`.
+- **Targeted tests.** `cargo test NAME` passes on an empty selection: the mount and storage gates ran
+  nothing, phase 2 two of nine commands, phase 3 one of eight. Gates now name exact tests, and
+  `scripts/ci/verified-tests.py` requires one reported pass for each (`doc/PHASE_GATES.md`).
+- **Hosted suites.** The unstable 26-33 failures were tests sharing the process-wide kernel (frame
+  pool, per-CPU slots, latches). Both profiles now run each test in its own process: 7362 of 7362,
+  47 targets, including 46 integration targets the old command never reached. 103 tests that ever
+  failed pass 2060 of 2060 isolated runs; small groups of them fail 10 of 10 in one process.
+- **Source guards.** bl5b4, sup_l5b and sup_l6b follow the code they guard and fail on mutants that
+  remove it. The control-plane unit tests (293) have a job for the first time.
+- **Controls.** `scripts/ci/test-ci-guards.py`: 64 cases, run in CI.
+
+**Open, not changed here.**
+- The compat errno match: two arms (`followups/compat-servers-errno.patch` on the evidence branch).
+- init's baseline mount plan returns `WrongObject` with no injected failure: its ext4 probe writes and
+  ext4_srv is read-only. Only test-gated launch code reaches it.
+- core-qemu-smoke (run 52120652414): all six smokes pass. The three strict jobs then fail in a later
+  step that greps for markers these boots do not print (x86_64 `YARM_TIMER_*`; aarch64 and riscv64 the
+  UI marker of a server the initramfs does not carry). Those acceptance lines were out of scope.
+- `legacy-tests` does not compile, so `kernel_scenarios` and `service_fault_injection` hold no tests.
+- The full unit suites of the fs, network, driver, ui and compat crates have no CI job.
+- DNS cache and DHCP renewal accounting and a kernel service-role check have no code to test.
+- Evidence: branch `wip/ci-restore1-evidence`.
