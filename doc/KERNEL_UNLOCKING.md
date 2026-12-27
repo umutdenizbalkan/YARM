@@ -41814,3 +41814,76 @@ are now whole tokens split at the first `=`, and empty values count.
   self-test runs 192 cases.
 - Replaying the same 1144 archived blobs changed no verdict, finding or race attribution.
 - Offline only: no kernel change and no QEMU.
+
+### IPC-ACCOUNT1 — the quiescent IPC seal counts what happened (from `c1b2c301`)
+
+**Verdict: PASSED on `31a00e4e`.** Repairs IPC-SF02, IPC-SF03 and IPC-SF09 of
+`doc/IPC_SEAL_AUDIT.md`. Accounting and diagnostics only: no change to the ABI, results, admission,
+delivery, ownership, locking or wakeups. The equations and line formats are in `doc/IPC.md` ("The
+lease balance", "The hand-off line").
+
+| Finding | Before | After |
+|---|---|---|
+| SF02: a direct request that hands off re-arms its lease, and nothing counts the re-arm | one hand-off then a removal: `reserve=1 consume=1 release=1`, `no_orphan=0` | `restores=1` is credited, `no_orphan=1`, `reserve + restores = consume + release + cancel + live` |
+| SF03: a refused reply is charged as `preflight` and again as `failed` | `attempts=1 preflight=1 failed=1`, `terminals=0` | `attempts=1 preflight=1 failed=0`, `terminals=1`; same error to the caller |
+| SF09: the hand-off line says `RecordFull` for two checks, and not whether the re-arm won | `RecordFull` / `RecordFull` | `ReverseLinkUnavailable` / `RecordFull`, and `rearm=rearmed`, `refused` or `none` |
+
+**Commits.** `47bb188` tests (6 of 7 fail on the baseline's behaviour), `6f5598e` SF02, `0c9a440`
+SF03, `d2d2c08` SF09, `5b6b830` and `7e67bdd2` test placement, `31a00e4e` witness printk ring.
+
+**Hosted.** 15 new tests through the real paths, retirement winning, reset and a live waiter
+included. The lib suite selects 6911 tests: 6907 pass, 3 are ignored, and the one failure
+(`bl5b4_…::the_cell_derives_and_fails_by_name_rather_than_exempting`) is on the baseline too. 451
+integration tests in 46 binaries pass. Two control-plane lib tests (`sup_l5b_…`, `sup_l6b_…`) also
+fail as on the baseline. Five negative controls each trip their own assertions: a restore not
+counted, a refused restore credited, the double charge, one name for both checks, a refused re-arm
+reported as won.
+
+**Live** (SMP2, `QEMU_SMOKE_STRICT=1`, one boot each; every wrapper rc 0, D2 `ok`). In both
+directions of every boot `no_orphan=1`, `terminals=1`, the bijection is exact and reservations
+resolve.
+
+| Boot | NR 6 `restores` | hand-offs `rearmed` / `refused` / `none` | NR 7 `preflight` / `failed` | `nr6_ok` `nr7_ok` | full seal |
+|---|---|---|---|---|---|
+| P2_verbose x86_64 | 3473 | 3473 / 0 / 0 | 18 / 89 | 0 1 | fail |
+| P2_verbose aarch64 | 3485 | 3485 / 0 / 0 | 18 / 3 | 1 1 | ok |
+| P2_verbose riscv64 | 3487 | 3487 / 0 / 0 | 19 / 4 | 1 1 | ok |
+| T_settle x86_64 | 1148 | 1148 / 2 / 2 | 18 / 39 | 0 0 | fail |
+| T_settle aarch64 | 982 | 982 / 0 / 1 | 18 / 86 | 1 1 | ok |
+| T_settle riscv64 | 575 | 575 / 0 / 2 | 19 / 15 | 1 1 | ok |
+| W_fd x86_64 | 0 | none | 1 / 2 | 1 1 | ok |
+| W_fd aarch64 | 0 | none | 1 / 0 | 1 1 | ok |
+| W_fd riscv64 | 0 | none | 2 / 0 | 1 1 | ok |
+| W_life x86_64 | 0 | none | 2 / 0 | 1 0 | fail |
+| W_life aarch64 | 0 | none | 2 / 0 | 1 1 | ok |
+| W_life riscv64 | 0 | none | 3 / 0 | 1 1 | ok |
+| core x86_64, SMP1, not strict | 0 | none | 0 / 0 | 1 1 | ok |
+
+- `restores` equals the `rearmed` lines in every boot, and equals the excess the old equation would
+  have reported.
+- **The three seal failures are the IPC-SF05 classes**, predeclared as reported and not gating:
+  `not_committed` 7 and `duplicate_release` 5 (P2_verbose, NR 6), 4 and 2 (T_settle, NR 6), 5 and 7
+  (T_settle, NR 7), and one `not_committed` (W_life, NR 7). A delivery removes the waiter before its
+  own receive is reserved or committed; the late publication then cancels. In each store the
+  `cancel` count equals the sum of the two, `endpoint_live=0`, and no lease is lost or duplicated.
+  Four of the seven NR 7 duplicates have no marker (8 markers per store), so their class is inferred
+  from that sum.
+
+**Failed verdicts, kept.**
+- Phase A on `5b6b8302`: two hosted entry points were read by `qemu_lock1_owner_closure` as CPU
+  identities with no caller, and one planned test filter matched no test. The entry points moved
+  into the file's test module; the guard is unchanged.
+- P2_verbose riscv64 on `7e67bdd2`: D2 `unverified`. The console lost 26 records, one of them a
+  marker that a publish race owes. `vfs-perf-witness` was the one marker-heavy witness on the 64-record
+  printk ring, and `31a00e4e` makes it imply `printk-witness-ring`. All P2, W and core boots ran on
+  `31a00e4e`, with no record lost. The three T_settle boots are from `7e67bdd2`: rebuilt at
+  `31a00e4e`, their kernels and initramfs are byte-identical.
+
+**Limits.**
+- No live hand-off had the reason `RecordFull`; only hosted tests reach it. A live `refused` re-arm
+  appeared twice, both on x86_64.
+- The passing riscv64 P2_verbose boot had no publish race, so it shows a lossless console, not an
+  attributed race on that image.
+- Seal sampling, quiet seals, parked-send accounting and fuse policy are unchanged and belong to
+  IPC-SEAL2. A console-quiet boot still prints no seal.
+- Evidence: branch `wip/ipc-account1-evidence`, `ipc-account1/`.

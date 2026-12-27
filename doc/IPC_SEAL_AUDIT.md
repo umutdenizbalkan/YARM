@@ -605,6 +605,10 @@ wrong; Low = diagnostic. Confidence is in the stated root cause.
   with it passes. Reverting the counter must fail it.
 - **Closure:** hosted counters/store tests; P2_verbose on three ports with `no_orphan=1`.
 
+**Status (IPC-ACCOUNT1).** Repaired. `restore` counts each won re-arm, and `no_orphaned_lease` and
+`terminal_edges_balance` credit it. `restores` is on a companion line, not in `ACK_QUIESCENT`, which
+has no room for it. The verdicts above stand for the boots they describe.
+
 ### IPC-SF03: NR 7 preflight refusals are charged twice (B)
 
 - **Severity:** Medium: the seal fails on every W_fd and W_life boot. **Confidence:** high.
@@ -625,6 +629,8 @@ wrong; Low = diagnostic. Confidence is in the stated root cause.
 - **Negative control:** a hosted counter test driving one `answer` refusal must keep
   `terminals_balance`. Restoring the double charge must fail it.
 - **Closure:** hosted; W_fd and W_life on three ports with `terminals=1`.
+
+**Status (IPC-ACCOUNT1).** Repaired as the first option: `preflight` is the attempt's one terminal.
 
 ### IPC-SF04: `not_committed` is a fuse for a race the store handles by design (E)
 
@@ -687,6 +693,10 @@ As §10. **Severity:** Medium for a grader: a commit that did not happen would p
 - `ACK_QUIESCENT` has no `restores`.
 - **Repair:** a `restored=0|1` field on `IPCCALL_DIRECT_TO_BUFFERED`, distinct reasons, and SF02's
   counter.
+
+**Status (IPC-ACCOUNT1).** Repaired. The link check answers `ReverseLinkUnavailable` and the record
+reservation `RecordFull`. The line carries `rearm=rearmed|refused|none`, taken from the
+transaction's own restore; one bit could not tell a refused restore from none attempted.
 
 ### IPC-SF10: console-quiet boots never show the seal (E)
 

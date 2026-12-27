@@ -807,8 +807,11 @@ attempts = declined_preflight        (ineligible)
 ```
 
 with `eligible = attempts - declined_preflight` and `declined_ineligible_mode` the
-`Synchronous` subset of the preflight declines. The acknowledgement store reports
-reserve/commit/consume/cancel, live occupancy, an occupancy high-watermark bounded by
+`Synchronous` subset of the preflight declines. An attempt that is refused at the preflight has
+that as its one terminal, whichever error the caller gets: the error is on the frame and in
+`IPCREPLY_DIRECT_REFUSED_PRE_LOCK`, never also in `failed` (IPC-ACCOUNT1). `failed`, and its
+histogram by error code, holds eligible attempts only. The acknowledgement store reports
+reserve/restore/commit/consume/release/cancel, live occupancy, an occupancy high-watermark bounded by
 `DIRECT_ACK_STORE_CAPACITY`, and every fail-closed fuse (capacity refusal, overwrite fuse,
 stale / foreign / duplicate / not-committed consumes).
 
@@ -1058,11 +1061,12 @@ of scope for this increment.
 * **`live == 0` is not a valid quiescence requirement** for a running microkernel: a healthy
   system always has its resident services parked in recv-v2, each holding a legitimate lease.
   It is still reported, but `QuiescentVerdict::ok` now requires `no_orphaned_lease`
-  (`reserve == consume + release + cancel + live`) — the leak invariant that holds at any
-  instant — instead of `ack_live_zero` and `terminal_edges_balance`.
+  — the leak invariant that holds at any instant — instead of `ack_live_zero` and
+  `terminal_edges_balance`. Its equation is in "The lease balance" below; the one used at this
+  stage, `reserve == consume + release + cancel + live`, left out re-armed leases.
 
 Kernel log lines are capped at `PRB_MSG_MAX = 192` bytes and truncate silently, so the quiescent
-attestation is split into four lines per direction; the first version clipped its own verdict
+attestation is split into several lines per direction; the first version clipped its own verdict
 flags.
 
 #### Acknowledgement ownership across consecutive receives (IPC-LEASE1)
@@ -1109,11 +1113,41 @@ NR 7 had the same shape on the caller's reply receive. Live evidence:
 | Reserved | `release` (waiter removal) | Reserved, unchanged | Counted (`not_committed`). The removal holds the IPC lock, so it precedes the publisher's section; the verify then fails and the publisher cancels. |
 | Committed | `consume(endpoint, waiter)` (direct trap gate) | Consumed | Consume exchange |
 | Committed | `release` (waiter removal) | Released | Release exchange (`live -= 1`, exactly once) |
-| Consumed | `restore(seq)` (retryable rollback, same receive still blocked) | Committed | Restore exchange, which matches `seq` |
+| Consumed | `restore(seq)` (retryable rollback, same receive still blocked) | Committed | Restore exchange, which matches `seq` (`restores += 1`, `live += 1`) |
 | Consumed | `release` (waiter removal, not the holder's own claim) | **Retired** | Retire exchange (`releases_after_consume += 1`; `live` unchanged) |
 | Consumed | holder's own claim removes the waiter (`release_holding`) | Consumed | The retirement is deferred to the claim's settlement: `retire_consumed(seq)` on consume or cancel. On restore nothing happens, because the same receive is republished. |
-| Retired | `restore` | — refused | `restore` accepts only `Consumed` |
+| Retired | `restore` | — refused | `restore` accepts only `Consumed`; a refusal counts nothing |
 | Released / Retired | `release` | unchanged | Counted (`duplicate_release` / `releases_after_consume`) |
+
+**The lease balance** (IPC-ACCOUNT1). At a consistent observation:
+
+```text
+reserve + restores = consume + release + cancel + live     no_orphaned_lease
+reserve + restores = consume + release + cancel            terminal_edges_balance (live = 0)
+reserve            = commit + cancel                       reserve_resolves
+```
+
+- A lease becomes claimable by a reservation or by a re-arm, and each time ends by one terminal. A
+  re-arm is not a new reservation or a new commit. A release that follows a consumption is
+  `releases_after_consume`, not `release`.
+- Only the winning `Consumed → Committed` exchange counts. A transaction's own `AckLease` decision,
+  a stale sequence, a refused or retired restore, a lost exchange and a discard count nothing.
+- The balance is a sum, so one lost lease and one extra lease cancel out. The waiter/lease bijection
+  (`IPC_DIRECT_WAITER_BIJECTION`) is the independent check that sees that, and stays required.
+- `restores` is printed on its own line, `IPC_DIRECT_PRODUCTION_ACK_RESTORES dir= restores=`, after
+  `…_ACK_QUIESCENT`, which has no room left under the 192-byte limit.
+
+**The hand-off line** (IPC-ACCOUNT1). A direct request that declines before mutation moves to the
+buffered lane and prints `IPCCALL_DIRECT_TO_BUFFERED tid= endpoint= endpoint_generation= rearm=
+reason= result=ok`. It is not a terminal: the lane charges the attempt's one bucket.
+- `reason` is the check that refused. `ReverseLinkUnavailable`: the server cannot take another owed
+  reply; its link is occupied, or it is exiting or no longer that incarnation, and the check does not
+  tell which. `RecordFull`: no reply record could be reserved. `WouldBlock`: any of the checks that
+  the server is still blocked in, and can be claimed for, the leased receive. All three route and
+  answer alike.
+- `rearm` is this transaction's own result from the store. `rearmed`: the lease is claimable again.
+  `refused`: a re-arm was attempted and the receive had already ended. `none`: no re-arm was
+  attempted.
 
 Both race orders of "restore vs removal" are covered:
 - **Removal first.** The slot is `Retired`, and the restore is refused.
