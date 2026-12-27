@@ -446,6 +446,11 @@ A ±1 skew could at most mask or mimic one unit. No model or reproducer was need
 `tools/ack_model.py` to show that the identities hold at rest. The sampling question is
 documented as IPC-SF06 and repaired by sampling, not by serializing IPC.
 
+**Since IPC-SEAL2** this section describes the past: the verdict and the printed numbers are one record,
+the census is taken between two equal readings, and a transient is `inconclusive` instead of latched. The
+sampling proposed here (two equal reads) is not sufficient by itself, because a writer paused between its
+exchange and its counts holds still for both; see `doc/IPC.md`, "The quiescent verdict".
+
 ## 9. The defect and the accounting, in detail
 
 ### 9.1 IPC-SF01: the observed resurrection (q4 T_settle_x86_64, `5c4350e`)
@@ -646,6 +651,11 @@ has no room for it. The verdicts above stand for the boots they describe.
   `reserve_resolves`).
 - **Closure:** hosted.
 
+**Status (IPC-SEAL2).** Repaired, but not by dropping the fuse. `not_committed` mixed a probe, an entitled
+consume and removals. Each is now its own class; only the probe and a removal whose reservation is then
+cancelled are accepted. The verify and the commit are one IPC-lock section since IPC-LEASE1 (C5), which
+answers the open question above. A commit after a removal is counted and fails.
+
 ### IPC-SF05: `duplicate_release` in T_settle (F, unresolved)
 
 - **Observed:** NR 6 `duplicate_release=1` (q4 T_settle aarch64); NR 7 `duplicate_release=1` with
@@ -655,6 +665,11 @@ has no room for it. The verdicts above stand for the boots they describe.
   reservation was refused, finding the previous waiter's Released slot.
 - **Next step:** a marker on `AckRelease::AlreadyReleased` naming endpoint, generation and
   waiter. The census was exact in both boots, so no lease leaked.
+
+**Status (IPC-SEAL2).** Explained by source and by deterministic tests, and repaired. The second hypothesis
+is close: a delivery removes a waiter before its own receive is reserved, and the removal finds the ended
+lease of the receive before it. That is `dup_other` (or `spent_other`). A second release of the same receive
+is `dup_same` and still fails. Archived events that printed no marker stay inferred.
 
 ### IPC-SF06: the attestation samples an unsynchronized system at one instant and keeps it (C)
 
@@ -666,6 +681,8 @@ has no room for it. The verdicts above stand for the boots they describe.
   - Sample the census at the same point.
   - No lock, no global serialization.
 - **Closure:** hosted.
+
+**Status (IPC-SEAL2).** Repaired; the contract is in `doc/IPC.md`, "The quiescent verdict".
 
 ### IPC-SF07: S6 counts a refused terminal commit as a commit (D)
 
@@ -684,6 +701,9 @@ As §10. **Severity:** Medium for a grader: a commit that did not happen would p
   NR 6 `completed` aggregates five different publications.
 - **Repair:** charge the park terminal from the drain's disposition (Completed on
   `SenderCommittedBlocked`, Failed on `ImmediateReturn`), or add a `parked` bucket.
+
+**Status (IPC-SEAL2).** Repaired: the proposal names its attempt and the drain charges the one terminal. A
+refusal is forced in hosted tests; none has been seen live.
 
 ### IPC-SF09: the hand-off diagnostics cannot explain the lease numbers (E)
 
@@ -706,6 +726,9 @@ transaction's own restore; one bit could not tell a refused restore from none at
 - **Repair:** emit the one-line `QUIESCENT_SEAL` with `yarm_log_always!`, leaving the detail lines
   quiet.
 
+**Status (IPC-SEAL2).** Repaired by a new line, `IPC_DIRECT_SEAL_SUMMARY`; the old one keeps its text and
+stays verbose. Quiet boots from before it remain unobserved.
+
 ## 12. Prioritized repairs and qualification scope
 
 | order | repair | findings | qualification |
@@ -717,6 +740,8 @@ transaction's own restore; one bit could not tell a refused restore from none at
 | 5 | `not_committed` reported, not fused | SF04 | hosted |
 | 6 | single-read-set sampling; quiet one-line seal; park charge at the drain | SF06, SF10, SF08 | hosted; one quiet and one verbose boot per port |
 | 7 | `duplicate_release` marker, then diagnose | SF05 | one T_settle boot per port |
+
+Orders 1 to 4 were done by IPC-LEASE1, IPC-ACCOUNT1 and the D2 settlement work, 5 to 7 by IPC-SEAL2.
 
 Repairs 2 and 3 are accounting-only and could land together. Repair 1 changes ownership and
 deserves its own stage.
@@ -737,12 +762,12 @@ None of the others blocks placement:
 
 - How often IPC-SF01 occurs. One overwrite fuse in four T_settle boots, none in P2. Whether any
   current server varies its receive buffer between receives was not surveyed.
-- The cause of IPC-SF05.
+- The cause of IPC-SF05. *Closed by IPC-SEAL2.*
 - Whether the publisher's re-verify and commit are atomic with respect to waiter removal
-  (IPC-SF04).
+  (IPC-SF04). *Closed: one IPC-lock section since IPC-LEASE1.*
 - The NR 7 restore window (the twin of SF01): the mechanism is identical; no instance was
   observed.
-- The quiet profiles' counter values are unobserved.
+- The quiet profiles' counter values are unobserved. *Observable from IPC-SEAL2 on, as one summary line.*
 
 ## 15. Verification
 

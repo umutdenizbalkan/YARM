@@ -1110,7 +1110,9 @@ NR 7 had the same shape on the caller's reply receive. Live evidence:
 | Vacant / Consumed / Released / Retired | `reserve` (block) | Reserved (new `seq`) | Reserve exchange. A `Reserved` or `Committed` slot refuses (`endpoint_live_refusals`): the overwrite fuse. |
 | Reserved | `commit` | Committed | Commit exchange, **inside the IPC-lock section** in which the publisher verifies that the endpoint's live waiter record is this identity **and** this receive |
 | Reserved | `cancel` | Vacant | Cancel exchange (`live -= 1`) |
-| Reserved | `release` (waiter removal) | Reserved, unchanged | Counted (`not_committed`). The removal holds the IPC lock, so it precedes the publisher's section; the verify then fails and the publisher cancels. |
+| Reserved | `release` (waiter removal) | **Interrupted**: the same reservation, marked (IPC-SEAL2) | Mark exchange (`interruptions += 1`; the event is classified and stays in the `not_committed` total). The removal holds the IPC lock, so it precedes the publisher's section; the verify then fails and the publisher cancels. |
+| Interrupted | `cancel` | Vacant | Cancel exchange (`cancels_after_removal += 1`): the obligation is met |
+| Interrupted | `commit` | Committed | Counted as `commits_after_removal`: a publication for a receive that had ended, a violation |
 | Committed | `consume(endpoint, waiter)` (direct trap gate) | Consumed | Consume exchange |
 | Committed | `release` (waiter removal) | Released | Release exchange (`live -= 1`, exactly once) |
 | Consumed | `restore(seq)` (retryable rollback, same receive still blocked) | Committed | Restore exchange, which matches `seq` (`restores += 1`, `live += 1`) |
@@ -1189,16 +1191,8 @@ Either way the old receive's publication ends, and B's `reserve` sees a spent sl
 
 **Releases** stay identity-keyed and authoritative: an endpoint has one waiter record, and its
 removal ends whatever that waiter's slot holds. The removal also passes its wait generation, so the
-store can classify (IPC-SF05) a release that met something other than its own live publication:
-
-- `committed_other_receive`
-- `spent_other_receive`
-- `duplicate_same_receive`
-- `duplicate_other_receive`
-- `not_committed`
-
-These are observational counters, with a bounded marker `IPC_DIRECT_ACK_RELEASE_ANOMALY` (8 per
-store per boot). `duplicate_release` and `not_committed` keep their meaning and are not suppressed.
+store can classify a release that met something other than its own live publication; see "The quiescent
+verdict".
 
 **Live witness** (default-off; witness images only):
 - Feature `ipc-lease1-witness`, knob `yarm.ipc_lease1_witness=1`, init slot-5 selector 19, runner
@@ -1217,6 +1211,101 @@ store per boot). `duplicate_release` and `not_committed` keep their meaning and 
 `cancel_direct_reply_record_split`, which cancels only a `Reserved` reply record. A record that has
 already become available is not cancelled on that rollback. This is recorded, not repaired here.
 *Closed by IPC-ROLLBACK1; see the next section.*
+
+#### The quiescent verdict (IPC-SEAL2)
+
+At init's `INIT_IDLE_PARK_BEGIN` the kernel attests, once per boot, that the direct NR 6 and NR 7 paths kept
+their books and lost no lease. Nothing decides from it; it is evidence. Code: `direct_ipc_seal.rs`,
+`direct_ack_store.rs`, `direct_ack_census.rs`, `direct_ipc_counters.rs`.
+
+**Each event is charged to one class, where it is decided.** `not_committed` and `duplicate_release` are
+totals over operations that mean different things. Both are still printed, and each equals the sum of its
+classes. The class comes from the decisive exchange and from the identity stamped for exactly the word
+that was read: endpoint incarnation, waiter `{tid, asid}`, wait generation, slot generation. Fields of a slot
+whose reservation is not stamped yet are never used.
+
+| Met | By | Class | Seal |
+|---|---|---|---|
+| a reservation | an endpoint-keyed probe (the trap gate) | `probe_reserved` | benign: nothing was claimable |
+| a reservation | a consumer entitled to a committed lease | `entitled_reserved` | **violation** |
+| a reservation | the removal of the same receive, of an earlier one's, or before it was stamped | `rsv_same`, `rsv_other`, `rsv_unstamped` | benign **only with** its cancellation: a commit afterwards is `commits_after_removal`, a **violation** |
+| an ended lease of an earlier receive, or of another waiter | a removal that came before its own receive's reservation | `dup_other`, `dup_other_waiter`; `spent_other` if it had been consumed | benign: that receive has no publication yet, and the publisher will find its waiter gone |
+| the ended lease of the very same receive | a removal | `dup_same` | **violation** |
+| a live lease of an earlier receive | a removal | `committed_other` | **violation**: it outlived its receive |
+| a lease of a later receive | a removal | `later` | **violation** |
+| a reservation or an ended lease | a release that named no receive | `unbound_reserved`, `unbound_released` | **violation**: it cannot be shown to be benign |
+
+The other fail-closed fuses are unchanged: `capacity`, `endpoint_live`, `stale_generation`,
+`foreign_waiter`, `duplicate_consume` and `crossed_terminal`. Counts are exact. Markers are not: at most
+eight for benign classes and eight for violations, per store and boot, and `unprinted` counts the rest.
+
+**One observation.** A sample is: read both directions' books and all slots; walk the waiter table; read
+everything again. The grade is a function of that one record, and only that record is printed.
+
+- *Stable* means that both readings agree. Waiters linked and unlinked are part of them, so the table did
+  not change around the census.
+- Two equal readings can still straddle a writer paused between its exchange and its counts. So every
+  transition publishes the slot first and counts afterwards, with Release; the slots then show what has not
+  been counted. The gaps are built so that no paused writer can make one negative, and two therefore cannot
+  hide each other.
+- An attempt is counted when it opens and its terminal when it closes. Any consume, re-arm, rollback or
+  refusal in progress is inside an attempt without a terminal. So is an NR 6 park that its drain has not
+  decided.
+- A removal, its two releases and their counts are one IPC-lock section, and the census takes that lock
+  between the readings.
+
+| Result | When |
+|---|---|
+| `ok` | a stable sample, nothing in flight, every condition true in both directions, census exact |
+| `fail` | a violation, or a disagreement larger than the other online CPUs could have in flight. Decided at once and never sampled again |
+| `inconclusive` | ten samples, about half a million spin hints in all, and always something in flight. With one CPU nothing can be |
+| `unobserved` | the census was not measured, and nothing else failed |
+| `skipped` | the production path is disabled; an ordinary direct completion there is still a `fail` |
+
+Only `ok` is a pass. A waiter without a lease and a lease without a waiter are counted apart, so one of each
+fails although every total balances.
+
+**A parked NR 6** is charged when the post-lock drain decides it: `completed` when the sender waiter is
+published, `failed` with the caller's own error when it is refused. Until then the attempt is open. NR 1 uses the
+same drain and charges nothing.
+
+**The summary line** ends the attestation in every console mode, `console-quiet` included:
+
+```text
+IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=2 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=3/9 live=14/14 end=1
+```
+
+- `nr6`, `nr7`: the eleven conditions as bits. `why`: the reasons (`direct_ipc_seal.rs`, `mod why`).
+  `census`: exact per direction, `--` if not measured. Pairs are NR 6 / NR 7; a count stops at 999999999.
+- The widest possible line is exactly 192 bytes, one console record. A record clips silently, so a line without `end=1` is
+  not a record.
+- `scripts/lib/ipc-seal-summary.py` reads it and refuses a missing, repeated, clipped, malformed or
+  contradictory one. `grade-vfs-perf.py` applies it as rule `IPC_SEAL`. A log from before IPC-SEAL2 is
+  `unobserved`.
+
+**Cost.** On the paths of ordinary calls:
+- reserving a lease: one more store and one Release fence;
+- a claim or a removal: one more read of the slot's word after its identity, with an Acquire fence;
+- resolving a reservation: one more read of the word before the exchange;
+- re-arming a lease: one more increment and one fence;
+- counters that were already incremented use Release instead of Relaxed, and the waiter census keeps two
+  monotone counters where it kept one gauge.
+
+On x86_64 the fences are compiler-only and the increments are the same instructions. The mark exchange happens
+only when a removal meets a reservation. No lock, scan or additional shared counter was added per ordinary
+operation; the scans are the seal's own.
+
+**Known false failures.** All of these fail a boot that lost nothing; none passes one that did.
+- After a direct transaction claims a waiter and rolls back (a fault path), the other store's lease has
+  ended. The later removal reads as `dup_same`, and a publication in flight at that moment as
+  `commits_after_removal`.
+- A recycled `{tid, asid}` restarts its wait generations, so an old slot could read as the same or a later
+  receive.
+- A spent slot of an older endpoint incarnation is still `stale_generation`.
+
+**Not visible to the store.** A second removal of a receive whose slot is vacant again (its reservation was
+cancelled) or already belongs to a later receive leaves no trace of its own, or reads as `later`. The IPC
+lock and the single waiter record per endpoint exclude it; the seal does not prove it.
 
 #### Reply-record reclamation after a failed publication (IPC-ROLLBACK1)
 
