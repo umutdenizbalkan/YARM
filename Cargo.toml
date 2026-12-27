@@ -352,7 +352,9 @@ console-quiet = []
 # reply, descriptor open/close/state and grant relay lines. The fd, mount, lifetime and read-path
 # witnesses grade those lines and build with it; production and the core smokes do not.
 vfs-request-trace = []
-vfs-perf-witness = []
+# Kernel: it keeps the witness printk ring. Its verbose console lapped the default ring on RISC-V and
+# lost a record D2 needs (IPC-ACCOUNT1).
+vfs-perf-witness = ["printk-witness-ring"]
 vfs-perf-nc-wrong-bytes = ["vfs-perf-witness"]
 # VFS-LIFETIME1 — the file-grant lifetime witness (default off). Kernel half: the grant ledger
 # (`kernel::boot::grant_ledger`) printed after every NR 22, NR 28 and at every NR 29 use; init's
