@@ -1,0 +1,1 @@
+IPC_SEAL_SUMMARY_GRADE state=ok fields={'result': 'ok', 'why': '000', 'prod': '1', 'cpus': '2', 'samples': '1', 'nr6': '7ff', 'nr7': '7ff', 'census': '11', 'fatal6': '0', 'fatal7': '0', 'benign6': '0', 'benign7': '0', 'live6': '14', 'live7': '14'} result=ok

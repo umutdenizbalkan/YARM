@@ -1,0 +1,335 @@
+unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 3 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-control-plane-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.57s
+ARTIFACT_CARGO_OUTPUT bin=process_manager path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/process_manager fresh=0 sha256=85f89977af17bc72840d49e06192e655eafa897d15b2268c0944a559d02d144f
+[info] building yarm-control-plane-servers/supervisor for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 3 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-control-plane-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.59s
+ARTIFACT_CARGO_OUTPUT bin=supervisor path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/supervisor fresh=0 sha256=3ee13505c188c3b03a8bf9dd7fdce7ed58323ebee0943f8946bc0291d3aba7ac
+[info] building yarm-fs-servers/initramfs_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-fs-servers)
+    Finished `x86-none` profile [optimized] target(s) in 1.78s
+ARTIFACT_CARGO_OUTPUT bin=initramfs_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/initramfs_srv fresh=0 sha256=ad33d53c358b37cf08927bca0efa5a51232ee336c760e0f5763478b19f4876e6
+[info] building yarm-fs-servers/devfs_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-fs-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.31s
+ARTIFACT_CARGO_OUTPUT bin=devfs_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/devfs_srv fresh=0 sha256=89a1cba84158973f1732e16c798aabdd41edb6a84824ed0b1b9902a73377a832
+[info] building yarm-control-plane-servers/vfs_server for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 3 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-control-plane-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.68s
+ARTIFACT_CARGO_OUTPUT bin=vfs_server path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/vfs_server fresh=0 sha256=8c49c0d1f0c0228f06adf58247be6e5233854db8c7079a4ac07d1ecfccc066b6
+[info] building yarm-control-plane-servers/driver_manager for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `alloc::vec::Vec`
+ --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:4:5
+  |
+4 | use alloc::vec::Vec;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `build_read_message` and `build_statx_message`
+  --> crates/yarm-control-plane-servers/src/control_plane/process_manager/service.rs:42:48
+   |
+42 |     build_close_message, build_openat_message, build_read_message, build_statx_message,
+   |                                                ^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `d`
+    --> crates/yarm-control-plane-servers/src/control_plane/init/service.rs:6807:21
+     |
+6807 |         let Ok(Some(d)) = got else {
+     |                     ^ help: if this is intentional, prefix it with an underscore: `_d`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-control-plane-servers` (lib) generated 3 warnings (run `cargo fix --lib -p yarm-control-plane-servers` to apply 3 suggestions)
+   Compiling yarm-control-plane-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-control-plane-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.55s
+ARTIFACT_CARGO_OUTPUT bin=driver_manager path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/driver_manager fresh=0 sha256=f413702e317d26662bd994f9f54e80e5065419ec2a13c6b31a2dc7f208edbd65
+[info] building yarm-driver-servers/blkcache_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-driver-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-driver-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.71s
+ARTIFACT_CARGO_OUTPUT bin=blkcache_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/blkcache_srv fresh=0 sha256=217b3c605f52ade03ba6f2297c8bb1444d9240b0d99f733042e0b285319c3ca1
+[info] building yarm-driver-servers/virtio_blk_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-driver-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-driver-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.31s
+ARTIFACT_CARGO_OUTPUT bin=virtio_blk_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/virtio_blk_srv fresh=0 sha256=94834be9cfad9758fadce81ef8dbd89b6536ab846de2063d351878dcbafb70f9
+[info] building yarm-fs-servers/ramfs_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-fs-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.43s
+ARTIFACT_CARGO_OUTPUT bin=ramfs_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/ramfs_srv fresh=0 sha256=4c51db02a8df8b959bd07a31b8955c0fce3d6430640e2a6df5df38394a441bf6
+[info] building yarm-fs-servers/fat_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-fs-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.43s
+ARTIFACT_CARGO_OUTPUT bin=fat_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/fat_srv fresh=0 sha256=5683a08e103f3a0589a804ed36ea5f40a09e76734a5048aa079f038e420ce092
+[info] building yarm-fs-servers/ext4_srv for targets/x86_64-yarm-user-none.json
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+   Compiling yarm-fs-servers v0.1.0 (/home/user/wt/lane2/crates/yarm-fs-servers)
+    Finished `x86-none` profile [optimized] target(s) in 0.29s
+ARTIFACT_CARGO_OUTPUT bin=ext4_srv path=/home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/ext4_srv fresh=0 sha256=24dd0eb9c04686389dc5f1cd4e602abe9300ee94dd4b71962591ee26e690c2dc
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] server ELF has executable/writable PT_LOAD page overlap: /home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/init_server
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] aux server ELF has executable/writable PT_LOAD page overlap: /home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/process_manager
+awk: line 32: function strtonum never defined
+awk: line 32: function strtonum never defined
+[error] supervisor ELF has executable/writable PT_LOAD page overlap: /home/user/wt/lane2/target/x86_64-yarm-user-none/x86-none/supervisor
+[ok] staged initramfs server ELF as /sbin/initramfs_srv
+[ok] staged devfs server ELF as /sbin/devfs_srv
+[ok] staged vfs server ELF as /sbin/vfs_server
+[ok] staged blkcache server ELF as /sbin/blkcache_srv
+[ok] staged virtio blk server ELF as /sbin/virtio_blk_srv
+[ok] staged driver manager ELF as /sbin/driver_manager
+[ok] staged ramfs server ELF as /sbin/ramfs_srv
+[ok] staged fat server ELF as /sbin/fat_srv
+[ok] staged ext4 server ELF as /sbin/ext4_srv
+[info] CRASH_TEST_IMAGE_GATED: supervisor restart test disabled; not staging /sbin/crash_test_srv
+[ok] staged VFS read fixture: build-x86_64/rootfs/etc/vfs-fixture (300 bytes)
+[ok] all required initramfs stage paths present and fresh
+[info] packing initramfs with mandatory 4096-byte alignment for every ELF
+[initramfs-pack] ALIGN_PROOF path=/init data_offset=4096 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/blkcache_srv data_offset=212992 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/devfs_srv data_offset=282624 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/driver_manager data_offset=335872 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ext4_srv data_offset=376832 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/fat_srv data_offset=425984 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/init_server data_offset=524288 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/initramfs_srv data_offset=733184 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/process_manager data_offset=811008 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/ramfs_srv data_offset=905216 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/supervisor data_offset=1007616 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/vfs_server data_offset=1093632 alignment_mod=0 aligned=true
+[initramfs-pack] ALIGN_PROOF path=/sbin/virtio_blk_srv data_offset=1339392 alignment_mod=0 aligned=true
+[initramfs-pack] [ok] packed 20 entries, archive size=1381200 bytes
+[ok] aligned initramfs archive created: /home/user/wt/lane2/build-x86_64/initramfs-core.cpio
+[integrity] kernel marker contract satisfied (x86_64): required present, forbidden absent
+NOFP_CHECK arch=x86_64 image_sha256=e2b99c525f2476d7263cbdf240b6e0c20ef4f0d4760c7130582f97b29269ee57 features=printk-witness-ring,timer-contract-witness,vfs-lifetime-witness,vfs-request-trace toolchain="087137af9877bea8fb2762d1d50d3930e220acb5 1.103.0-nightly" disassembler="GNU objdump (GNU Binutils for Ubuntu) 2.42" disassembler_path="/usr/bin/objdump" failures=0 ordinary_fp=0 obligations=- result=pass
+[ok] ARTIFACT-PUBLISH: x86_64 kernel kernel_boot.elf published with provenance (default_features=0 features=timer-contract-witness,vfs-lifetime-witness,vfs-request-trace)
+[integrity] fresh: kernel image mtime=1798403711 > build-start=1798403686 (build-x86_64/kernel_boot.elf)
+[integrity] fresh: initramfs image mtime=1798403711 > build-start=1798403686 (/home/user/wt/lane2/build-x86_64/initramfs-core.cpio)
+[ok] ARTIFACT-RECORD x86_64: kernel kernel_boot.elf features=timer-contract-witness,vfs-lifetime-witness,vfs-request-trace nofp=pass; initramfs initramfs-core.cpio features=timer-contract-witness,vfs-lifetime-witness,vfs-request-trace
+ARTIFACT_BINDING arch=x86_64 kernel=build-x86_64/kernel_boot.elf kernel_sha256=e2b99c525f2476d7263cbdf240b6e0c20ef4f0d4760c7130582f97b29269ee57 kernel_features=timer-contract-witness,vfs-lifetime-witness,vfs-request-trace kernel_resolved_features=printk-witness-ring,timer-contract-witness,vfs-lifetime-witness,vfs-request-trace kernel_nofp=pass kernel_cargo=/home/user/wt/lane2/target/x86_64-yarm-none/x86-none/kernel_boot:fresh=0 initramfs=/home/user/wt/lane2/build-x86_64/initramfs-core.cpio initramfs_sha256=17d057c335153077f889b86ba2c5b0b442a268eb168ccd1c7b432b1db29f64b3 initramfs_features=timer-contract-witness,vfs-lifetime-witness,vfs-request-trace initramfs_compile_env=none source=clean:c8b2668e16af8662f949e290ae8ff3b328d7cfb8 required=none result=ok
+ARTIFACT_BUILD_INTEGRITY arch=x86_64 stale_artifact_acceptance=0 failed_build_rejected=1 result=ok
+[ok] initramfs image: /home/user/wt/lane2/build-x86_64/initramfs-core.cpio
+[ok] kernel image: build-x86_64/kernel_boot.elf
+[ok] kernel debug elf: build-x86_64/kernel_boot.debug.elf
+[ok] x86_64 qemu artifacts completed
+[next] run smoke boot: scripts/qemu-x86_64-core-smoke.sh

@@ -6,3 +6,5 @@ T_settle_riscv64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=2471 SEAL2_SCAN
 Q_quiet_x86_64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=156 SEAL2_SCAN kind=quiet independent=ok full_seal=ok 
 Q_quiet_aarch64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=92 SEAL2_SCAN kind=quiet independent=ok full_seal=ok 
 SMP1_core_x86_64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=82 SEAL2_SCAN kind=core independent=ok full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+LANE_DONE lane1 2026-12-27T20:42:23Z
+W_life_x86_64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=631 SEAL2_SCAN kind=refusal independent=ok full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
