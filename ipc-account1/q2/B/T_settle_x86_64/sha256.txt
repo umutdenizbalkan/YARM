@@ -1,0 +1,3 @@
+051fd2aee36700402251467f042d4ff397d4250e78461b38bccfbcbe9249c948  /home/user/q/outB/T_settle_x86_64/boot.log
+9ccf5bffdff2640ac199c639bf67fd61df3bb0ac2f2ac0c6fb55c34a16a8c65b  build-x86_64/kernel_boot.elf
+6ffdf2a4a7c350f7c29cb7104e7bee91d9c57531172374cb66039f16067dcf2a  build-x86_64/initramfs-core.cpio

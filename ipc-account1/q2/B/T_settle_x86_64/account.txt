@@ -1,0 +1,82 @@
+{
+ "account": "ok",
+ "fails": [],
+ "notes": [
+  "release anomalies / non-gating fuses present, see fields"
+ ],
+ "directions": {
+  "nr6": {
+   "attempts": 19822,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 19822,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 45773,
+   "restores": 1148,
+   "commit": 45767,
+   "consume": 19672,
+   "release": 27229,
+   "rel_after_consume": 18524,
+   "cancel": 6,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {
+    "not_committed": 4,
+    "duplicate_release": 2
+   },
+   "excess_without_restores": 1148,
+   "result": "fail"
+  },
+  "nr7": {
+   "attempts": 19861,
+   "preflight": 18,
+   "pre_txn": 0,
+   "completed": 19804,
+   "failed": 39,
+   "fallback": 0,
+   "reserve": 45773,
+   "restores": 0,
+   "commit": 45761,
+   "consume": 19689,
+   "release": 26058,
+   "rel_after_consume": 19689,
+   "cancel": 12,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {
+    "not_committed": 5,
+    "duplicate_release": 7
+   },
+   "excess_without_restores": 0,
+   "result": "fail"
+  }
+ },
+ "handoffs": {
+  "ReverseLinkUnavailable/rearmed": 1145,
+  "ReverseLinkUnavailable/refused": 1,
+  "WouldBlock/none": 2,
+  "WouldBlock/rearmed": 3,
+  "WouldBlock/refused": 1
+ },
+ "handoffs_before_seal": {
+  "rearmed": 1148,
+  "none": 2,
+  "refused": 2
+ },
+ "nr7_refusals": {
+  "terminal_or_dead_record": 18
+ },
+ "nr7_reason_refusals_before_seal": 0,
+ "release_anomalies": {
+  "request:not_committed": 4,
+  "reply:duplicate_other_receive": 3,
+  "reply:not_committed": 5,
+  "request:duplicate_other_receive": 2
+ },
+ "nr6_ok": "0",
+ "nr7_ok": "0",
+ "census_ok": "1",
+ "full_seal": "fail"
+}
+ACCOUNT_SCAN kind=lease account=ok nr6_ok=0 nr7_ok=0 full_seal=fail
