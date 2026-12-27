@@ -1,0 +1,1 @@
+D2 not applicable: a quiet console prints none of its lines

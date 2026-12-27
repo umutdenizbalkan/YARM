@@ -1,0 +1,3 @@
+af3dfb827c31f5be97ebacb57b494527ae764aa431fb824cb0b36d26e5b6c364  /home/user/q2out/B/Q_quiet_x86_64/boot.log
+10799153eb7a54ff179a3b8d3dcedafdaefcabe306ee546b2e72f8e3e5328184  build-x86_64/kernel_boot.elf
+41a223fb143300df74a6866218e70a86cf33c4ccc4a7ad13080adb80d9976635  build-x86_64/initramfs-core.cpio
