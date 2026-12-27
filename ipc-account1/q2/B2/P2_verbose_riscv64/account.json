@@ -1,0 +1,62 @@
+{
+ "account": "ok",
+ "fails": [],
+ "notes": [],
+ "directions": {
+  "nr6": {
+   "attempts": 28518,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 28518,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 110021,
+   "restores": 3487,
+   "commit": 110021,
+   "consume": 28008,
+   "release": 85486,
+   "rel_after_consume": 24521,
+   "cancel": 0,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {},
+   "excess_without_restores": 3487,
+   "result": "ok"
+  },
+  "nr7": {
+   "attempts": 28522,
+   "preflight": 19,
+   "pre_txn": 0,
+   "completed": 28499,
+   "failed": 4,
+   "fallback": 0,
+   "reserve": 110021,
+   "restores": 0,
+   "commit": 110021,
+   "consume": 28115,
+   "release": 81892,
+   "rel_after_consume": 28115,
+   "cancel": 0,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  }
+ },
+ "handoffs": {
+  "ReverseLinkUnavailable/rearmed": 3487
+ },
+ "handoffs_before_seal": {
+  "rearmed": 3487
+ },
+ "nr7_refusals": {
+  "terminal_or_dead_record": 19
+ },
+ "nr7_reason_refusals_before_seal": 0,
+ "release_anomalies": {},
+ "nr6_ok": "1",
+ "nr7_ok": "1",
+ "census_ok": "1",
+ "full_seal": "ok"
+}
