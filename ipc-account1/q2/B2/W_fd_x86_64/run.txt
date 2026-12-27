@@ -1,0 +1,2 @@
+W_fd_x86_64 start=2026-12-27T12:44:27Z lane=lane1 head=31a00e4ee893b4ff1153b28a29411db10a9dcb19 porcelain=0
+W_fd_x86_64 wrapper_rc=0 account_rc=0 secs=726 ACCOUNT_SCAN kind=refusal account=ok nr6_ok=1 nr7_ok=1 full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=2 split=2 broad=0 recovered=2 defects=0 unverified=0 lost_records=0
