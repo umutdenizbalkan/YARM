@@ -1,0 +1,2 @@
+SMP1_core_x86_64 start=2026-12-27T20:40:59Z lane=lane1 head=6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22 porcelain=0
+SMP1_core_x86_64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=82 SEAL2_SCAN kind=core independent=ok full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
