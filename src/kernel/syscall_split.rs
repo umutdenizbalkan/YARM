@@ -9745,7 +9745,9 @@ fn nr7_refuse_preflight(
                   err: SyscallError,
                   reason: &str|
      -> Result<(), TrapHandleError> {
-        crate::kernel::direct_ipc_counters::REPLY.note_failed(err);
+        // IPC-ACCOUNT1 / IPC-SF03: the caller already charged this attempt to `preflight`, its one
+        // terminal. The refusal's error is on the frame and in the line below, not in the
+        // failure histogram, which holds only attempts that were eligible.
         crate::yarm_log!(
             "IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index={} record_generation={} replier_tid={} reason={} err={:?} reply_copies=0 caller_wakes=0 mutations=0 result=ok",
             usize::MAX,
