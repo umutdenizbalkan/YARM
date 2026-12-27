@@ -41928,3 +41928,71 @@ compat run and the delivery are in `VERDICTS.md` on the evidence branch. The ear
 - The full unit suites of the fs, network, driver, ui and compat crates have no CI job.
 - DNS cache and DHCP renewal accounting and a kernel service-role check have no code to test.
 - Evidence: branch `wip/ci-restore1-evidence`.
+
+### IPC-SEAL2 — the quiescent IPC verdict is one observation (from `8671981e`)
+
+**Verdict: PASSED on `6e4019fc`.** Repairs IPC-SF04, SF05, SF06, SF08 and SF10 of
+`doc/IPC_SEAL_AUDIT.md`. The contract, the class table, the proofs and the cost are in `doc/IPC.md` ("The
+quiescent verdict"). Accounting, sampling and one console line: no change to the ABI, results, admission,
+delivery, scheduling or locking.
+
+| Finding | Before | After |
+|---|---|---|
+| SF04, SF05 | the seal refused every `not_committed` and `duplicate_release` | each event has one class, decided by its exchange and an identity read that belongs to the same slot word; only violations are refused, and a reservation met by a removal must then cancel |
+| SF08 | an NR 6 park counted `completed` when proposed | the drain charges it: `completed`, or `failed` with the caller's error |
+| SF06 | census, verdict and printed numbers were three samples | one record, graded and printed; `fail`, `inconclusive`, `unobserved` and `skipped` are distinct from `ok` |
+| SF10 | a quiet boot had no verdict | `IPC_DIRECT_SEAL_SUMMARY`, once, in every console mode, with a parser that fails closed |
+
+**Commits.** `f9d3d0b5` SF04/SF05, `a04fec9d` SF08, `9434c54f` SF06, `c5a9d21b` SF10, `6e4019fc` comments.
+The first two do not pass the full suite alone: source guards that name the old expressions were only
+updated in `9434c54f`. Their CI runs are red for that reason; the last two commits are green.
+
+**Hosted.** 7395 of 7395 tests in 47 targets, in each of the default and `posix-compat` profiles, and 293
+control-plane tests. Fourteen negative controls, each caught by the assertion it was written for: eight that
+make the seal accept too much, four that make it refuse too much, two on the quiet line.
+CI on the candidate: compatibility-gates 22 of 22 (run 52161712395), core-qemu-smoke 6 of 6 (dispatched run
+52161728936). Its x86_64 and riscv64 logs show the summary with `result=ok`; the aarch64 jobs do not print
+that part of the boot log.
+
+**Live** (SMP2, `QEMU_SMOKE_STRICT=1`, one boot each; wrapper rc 0, D2 `ok` with no record lost, full seal `ok`,
+independent recomputation `ok`, one sample each). Counts are NR 6, NR 7.
+
+| Boot | reservations | cancel | benign events | violations |
+|---|---|---|---|---|
+| T_settle x86_64 | 45920 | 2, 2 | `rsv_same` 2, `dup_other` 2 | 0, 0 |
+| T_settle aarch64 | 49813 | 1, 1 | `rsv_same` 1, `spent_other` 1 | 0, 0 |
+| T_settle riscv64 | 73939 | 0, 0 | none | 0, 0 |
+| P2_verbose x86_64 | 68688 | 0, 0 | none | 0, 0 |
+| W_life x86_64 | 312 | 0, 0 | none | 0, 0 |
+| core x86_64, SMP1, not strict | 133 | 0, 0 | none | 0, 0 |
+| sync-quiet x86_64, aarch64, riscv64 | not printed | not printed | 0, 0 on each | 0, 0 |
+
+- The two T_settle boots with events met the races that failed the seal in IPC-ACCOUNT1. The old rule would
+  have failed both. Every event printed its marker, so each class is read, not inferred; each interrupted
+  reservation was cancelled (2 of 2, 1 of 1).
+- The archived failures stay failures, and what their unmarked events were stays inferred.
+- The quiet summaries follow the last timed phase; the grader refuses one inside a phase.
+
+**Performance.** x86_64 SMP2 `sync-quiet`, median of p50 against the base `8671981e`, after the matrix:
+- *Instructions.* With QEMU's `-icount`, where guest time counts executed instructions, the candidate is
+  0.06 % slower per VFS operation (15.19 to 15.20 ms, one boot each; about 1100 instructions of 1.9 million,
+  over both CPUs and the whole operation).
+- *Wall time.* In ordinary boots it is slower by 1 to 7 % (three comparisons, eight boots of each image).
+  The base with only its code moved, by a linker gap that gives it the candidate's text size, is slower by
+  3 to 6 % in the same session. So the difference is one that code placement alone produces under emulation;
+  the added work does not account for it. What it is on hardware is not measured.
+- Requests, replies and session calls per operation are unchanged. The strict grader has no wall-time rule, so
+  its pass says nothing about this.
+
+**Failed verdicts, kept.** Only the step that counts focused test selections failed, twice, both times by the
+runner: it read lines the suite tool does not print, and one filter named no test. Each correction was
+predeclared; the tests themselves had passed.
+
+**Limits.**
+- Only hosted tests reach a refused NR 6 park, every grade other than `ok`, paused writers, the disabled mode
+  and exhausted marker budgets. No live boot needed a second sample.
+- P2_verbose and W_life drew no race this time, so their passes do not show the repair. T_settle's do.
+- Event rates vary widely between boots of one workload (0 to 1.7 per 10 000 for P2_verbose NR 6). Nothing is
+  concluded about the rate.
+- The known false failures in `doc/IPC.md` remain; each fails closed.
+- Evidence: branch `wip/ipc-seal2-evidence`, `ipc-seal2/`.

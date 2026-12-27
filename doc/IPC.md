@@ -1292,7 +1292,8 @@ IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=2 samples=1 nr6=7ff nr
   monotone counters where it kept one gauge.
 
 On x86_64 the fences are compiler-only and the increments are the same instructions. The mark exchange happens
-only when a removal meets a reservation. No lock, scan or additional shared counter was added per ordinary
+only when a removal meets a reservation. Measured, that is 0.06 % more
+instructions per VFS operation on x86_64 (IPC-SEAL2 record in `doc/KERNEL_UNLOCKING.md`). No lock, scan or additional shared counter was added per ordinary
 operation; the scans are the seal's own.
 
 **Known false failures.** All of these fail a boot that lost nothing; none passes one that did.
