@@ -1,0 +1,7 @@
+mutation 0: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job x86_64-core-smoke-strict: smoke: QEMU_SMOKE_STRICT is '0', must be '1'
+mutation 1: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job aarch64-core-smoke-strict: smoke: QEMU_SMOKE_STRICT is '0', must be '1'
+mutation 2: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job riscv64-core-smoke-strict: smoke: QEMU_SMOKE_STRICT is '0', must be '1'
+mutation 3: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job x86_64-core-smoke-strict: smoke: exactly one step must run `scripts/qemu-x86_64-core-smoke.sh` and nothing else, found 0
+mutation 4: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job aarch64-core-smoke-strict: smoke: exactly one step must run `scripts/qemu-aarch64-core-smoke.sh` and nothing else, found 0
+mutation 5: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job riscv64-core-smoke-strict: smoke: exactly one step must run `scripts/qemu-riscv64-core-smoke.sh` and nothing else, found 0
+mutation 6: old gate rc=0; new gate rc=1 [fail] STRICT: .github/workflows/core-qemu-smoke.yml job x86_64-core-smoke-strict: build: BOOTSTRAP_FEATURE_ARGS is '--no-default-features', must be '--no-default-features --features timer-contract-witness'
