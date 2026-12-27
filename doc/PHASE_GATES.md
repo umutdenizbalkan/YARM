@@ -114,6 +114,10 @@ the obligation to its current test here and in the script; never drop it silentl
 `rg`, pipes that hide a status and missing jobs; `scripts/ci/test-ci-guards.py` holds the
 controls that prove each gate still fails when it should.
 
+The same check pins the three strict jobs of `core-qemu-smoke.yml`: each builds its own
+architecture with `ARTIFACTS_STRICT=1` (x86_64 with `timer-contract-witness`) and in the next step
+runs that architecture's smoke with `QEMU_SMOKE_STRICT=1`, unmasked. That script is the verdict.
+
 ### What is no longer true
 
 - Service domain ownership under `src/services/*`.
@@ -193,8 +197,8 @@ scripts/phase5-boundary-gates.sh --ui-runtime-entrypoint
 scripts/phase5-boundary-gates.sh
 ```
 
-Runs crate-graph / source-shape / freeze checks and extracted-server
-compile checks. CI token: `phase5-boundary-gates`.
+Runs crate-graph / source-shape / freeze checks, extracted-server
+compile checks and the compatibility server's errno tests. CI token: `phase5-boundary-gates`.
 
 ### Phase 7 — Shared IPC hardening
 
@@ -345,8 +349,11 @@ Minimum invariants for UI-facing services (`display`, `compositor`,
 
 - `display.srv` must emit a stable boot marker string:
   `[ui] boot-to-shell marker`.
-- QEMU smoke validation must treat this marker as an accepted
-  boot-success signal.
+- `phase4-ui-smoke-marker` and `phase3-4-strict-runtime-gate` each check it by
+  running the freestanding `display_srv` under a host harness
+  (`scripts/ci/run-user-server.py`). That is not a guest boot.
+- The QEMU core images do not start `display_srv`, so no core smoke requires the
+  marker. No job boots a UI in a guest.
 
 ### Display
 

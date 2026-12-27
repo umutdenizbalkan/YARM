@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# CI-RESTORE1: in each strict job the architecture's smoke script is the verdict, and its exit status is
+# the job's. The core images carry no display_srv; its marker is checked by phase4-ui-smoke-marker in
+# compat-gates.yml. scripts/ci/check-workflows.py pins the strict bindings.
 jobs:
   x86_64-core-smoke:
     runs-on: ubuntu-24.04
@@ -48,11 +51,6 @@ jobs:
           QEMU_SMOKE_STRICT: "1"
           LOGFILE: qemu-x86_64-core.log
         run: scripts/qemu-x86_64-core-smoke.sh
-      - name: Verify strict smoke log has x86 timer markers
-        run: |
-          rg -n "YARM_TIMER_IRQ_DELIVERED" qemu-x86_64-core.log
-          rg -n "YARM_TIMER_EOI_DONE" qemu-x86_64-core.log
-          rg -n "YARM_SCHED_TICK" qemu-x86_64-core.log
 
   aarch64-core-smoke:
     runs-on: ubuntu-24.04
@@ -111,10 +109,8 @@ jobs:
           QEMU_SMOKE_STRICT: "1"
           LOGFILE: qemu-aarch64-core.log
         run: scripts/qemu-aarch64-core-smoke.sh
-      - name: Verify strict smoke log has init + UI markers
-        run: |
-          rg -n "YARM_INIT_DONE" qemu-aarch64-core.log
-          rg -n "\[ui\] boot-to-shell marker" qemu-aarch64-core.log
+      - name: Verify strict smoke log has the init marker
+        run: rg -n "YARM_INIT_DONE" qemu-aarch64-core.log
 
   riscv64-core-smoke-strict:
     if: github.event_name == 'workflow_dispatch'
@@ -137,5 +133,3 @@ jobs:
           QEMU_SMOKE_STRICT: "1"
           LOGFILE: qemu-core.log
         run: scripts/qemu-riscv64-core-smoke.sh
-      - name: Verify strict smoke log has UI boot marker
-        run: rg -n "\[ui\] boot-to-shell marker" qemu-core.log

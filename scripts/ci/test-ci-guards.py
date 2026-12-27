@@ -11,6 +11,7 @@ runner, on a tiny crate.
   python3 -I scripts/ci/test-ci-guards.py
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,7 @@ JOBS = ["python3", "-I", "scripts/ci/check-workflows.py"]
 MARKER = ["bash", "scripts/phase4-ui-smoke-marker.sh"]
 PROVISION = ["bash", "scripts/ci/provision-ripgrep.sh", "--no-install"]
 COMPAT = ".github/workflows/compat-gates.yml"
+SMOKE = ".github/workflows/core-qemu-smoke.yml"
 NETMGR = "crates/yarm-network-servers/src/network/netmgr/service.rs"
 RG_STEP = "      - name: provision and verify ripgrep\n        run: scripts/ci/provision-ripgrep.sh\n"
 
@@ -65,12 +67,13 @@ def empty_dir(path):
     return change
 
 
-def job_swap(job, old, new):
+def job_swap(job, old, new, workflow=COMPAT):
     def change(tree):
-        p = os.path.join(tree, COMPAT)
+        p = os.path.join(tree, workflow)
         with open(p, encoding="utf-8") as f:
             head, tail = f.read().split(f"\n  {job}:\n")
-        assert old in tail, f"{job} has no {old!r}"
+        own = re.split(r"\n  [\w-]+:\n", tail)[0]
+        assert old in own, f"{job} has no {old!r}"
         with open(p, "w", encoding="utf-8") as f:
             f.write(f"{head}\n  {job}:\n{tail.replace(old, new, 1)}")
     return change
@@ -128,6 +131,44 @@ CASES = [
     ("marker: a silent program", MARKER, None, {"UI_MARKER_COMMAND": "true"}, False, "did not print its boot marker"),
     ("marker: a server that does something else", ["python3", "-I", "scripts/ci/run-user-server.py", "--elf", "/bin/true"], None, None, False, "USER-SERVER"),
 ]
+
+
+
+def strict_cases():
+    """The strict QEMU jobs: every way found to keep one green without its verdict."""
+    wrong = {"x86_64": "riscv64", "aarch64": "x86_64", "riscv64": "aarch64"}
+    for arch in wrong:
+        job, smoke, build = f"{arch}-core-smoke-strict", f"scripts/qemu-{arch}-core-smoke.sh", f"scripts/build-qemu-{arch}-artifacts.sh"
+        run, made = f"        run: {smoke}\n", f"        run: {build}\n"
+        owner = f"STRICT: {SMOKE} job {job}: "
+        found = f"smoke: exactly one step must run `{smoke}` and nothing else, found "
+        for what, old, new, text in (
+            ("QEMU_SMOKE_STRICT=0", 'QEMU_SMOKE_STRICT: "1"', 'QEMU_SMOKE_STRICT: "0"', "smoke: QEMU_SMOKE_STRICT is '0', must be '1'"),
+            ("smoke replaced by echo", run, "        run: echo skipped\n", found + "0"),
+            ("smoke only in a comment", run, f"        # run: {smoke}\n        run: echo {smoke}\n", found + "0"),
+            ("another architecture's smoke", run, run.replace(arch, wrong[arch]), found + "0"),
+            ("masked with || exit 0", run, f"        run: {smoke} || exit 0\n", found + "0"),
+            ("masked with set +e", run, f"        run: |\n          set +e\n          {smoke}\n          echo done\n", found + "0"),
+            ("smoke step that never runs", run, "        if: false\n" + run, "smoke: the step's keys must be name, env and run"),
+            ("the same with a quoted key", run, '        "if": false\n' + run, "smoke: the step's keys must be name, env and run"),
+            ("masked by continue-on-error", run, "        continue-on-error: true\n" + run, "smoke: the step's keys must be name, env and run"),
+            ("an extra smoke setting", run, "          SKIP_X: \"1\"\n" + run, "smoke: SKIP_X is '1', must be None"),
+            ("ARTIFACTS_STRICT=0", 'ARTIFACTS_STRICT: "1"', 'ARTIFACTS_STRICT: "0"', "build: ARTIFACTS_STRICT is '0', must be '1'"),
+            ("another architecture's build", made, made.replace(arch, wrong[arch]), "build: exactly one step must run"),
+            ("a step between build and smoke", made, made + "      - name: swap\n        run: echo other\n", "the smoke must be the step right after the build"),
+            ("a job condition", "    runs-on:", "    needs: never\n    runs-on:", "the job's keys must be"),
+        ):
+            yield (f"strict {arch}: {what}", FLOWS, job_swap(job, old, new, SMOKE), None, False, owner + text)
+    x86 = "x86_64-core-smoke-strict"
+    yield ("strict x86_64: no timer-contract witness", FLOWS, job_swap(x86, " --features timer-contract-witness", "", SMOKE),
+           None, False, f"STRICT: {SMOKE} job {x86}: build: BOOTSTRAP_FEATURE_ARGS is '--no-default-features', must be")
+    yield ("strict aarch64: no init check", FLOWS, job_swap("aarch64-core-smoke-strict", 'run: rg -n "YARM_INIT_DONE"', 'run: echo "YARM_INIT_DONE"', SMOKE),
+           None, False, "a plain step after the smoke must run `rg -n \"YARM_INIT_DONE\"")
+    yield ("strict: no dispatch trigger", FLOWS, swap(SMOKE, "  workflow_dispatch:\n", ""), None, False, "must run on workflow_dispatch")
+    yield ("strict: workflow-wide env", FLOWS, swap(SMOKE, "jobs:\n  x86", "env:\n  A: \"1\"\n\njobs:\n  x86"), None, False, "sets workflow-wide env")
+
+
+CASES += strict_cases()
 
 CRATE = {
     "Cargo.toml": '[package]\nname = "probe"\nversion = "0.0.0"\nedition = "2021"\n[workspace]\n',
