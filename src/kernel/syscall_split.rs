@@ -12156,27 +12156,6 @@ pub(crate) mod handoff_probe {
     }
 }
 
-/// IPC-ACCOUNT1 — the real NR 6 / NR 7 split bodies for hosted tests. The hosted dispatcher never
-/// routes here, so the bodies run only when a test calls them.
-#[cfg(test)]
-pub(crate) fn split_ipc_call_for_test(
-    shared: &SharedKernel,
-    cpu: CpuId,
-    frame: &mut TrapFrame,
-) -> SplitDispatchDisposition {
-    try_split_ipccall_direct_into_frame(shared, cpu, frame)
-}
-
-/// See [`split_ipc_call_for_test`].
-#[cfg(test)]
-pub(crate) fn split_ipc_reply_for_test(
-    shared: &SharedKernel,
-    cpu: CpuId,
-    frame: &mut TrapFrame,
-) -> Result<(), TrapHandleError> {
-    try_split_ipcreply_direct_into_frame(shared, cpu, frame)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -12187,6 +12166,26 @@ mod tests {
         SYSCALL_IPC_SEND_NR, SYSCALL_SPAWN_PROCESS_NR, SYSCALL_VM_MAP_NR,
     };
     use crate::kernel::task::TaskClass;
+
+    /// IPC-ACCOUNT1 — the real NR 6 / NR 7 split bodies for hosted tests elsewhere in the crate.
+    /// The hosted dispatcher never routes here, so the bodies run only when a test calls them.
+    impl SharedKernel {
+        pub(crate) fn split_ipc_call_for_test(
+            &self,
+            cpu: CpuId,
+            frame: &mut TrapFrame,
+        ) -> SplitDispatchDisposition {
+            try_split_ipccall_direct_into_frame(self, cpu, frame)
+        }
+
+        pub(crate) fn split_ipc_reply_for_test(
+            &self,
+            cpu: CpuId,
+            frame: &mut TrapFrame,
+        ) -> Result<(), TrapHandleError> {
+            try_split_ipcreply_direct_into_frame(self, cpu, frame)
+        }
+    }
 
     fn decode(nr: usize) -> Syscall {
         Syscall::decode(nr).expect("decode syscall nr")

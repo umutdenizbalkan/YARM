@@ -228566,7 +228566,7 @@ mod ipc_lease1 {
     /// IPC-ACCOUNT1 — the quiescent seal's books against states observed independently of them.
     ///
     /// The NR 6 and NR 7 cases run the REAL split bodies
-    /// (`syscall_split::split_ipc_{call,reply}_for_test`), so the counters read here are charged
+    /// (`SharedKernel::split_ipc_{call,reply}_for_test`), so the counters read here are charged
     /// by production code. Each lease assertion is paired with the waiter census, which is
     /// measured from the endpoint waiter table and never from the store's own counters.
     mod account1 {
@@ -228579,9 +228579,7 @@ mod ipc_lease1 {
             DirectPathCounters, QuiescentVerdict, REPLY, REQUEST, quiescent_verdict,
         };
         use crate::kernel::syscall::{SYSCALL_NO_TRANSFER_CAP, Syscall, SyscallError};
-        use crate::kernel::syscall_split::{
-            SplitDispatchDisposition, split_ipc_call_for_test, split_ipc_reply_for_test,
-        };
+        use crate::kernel::syscall_split::SplitDispatchDisposition;
         use std::string::ToString;
 
         fn fresh() -> Fx {
@@ -228652,7 +228650,7 @@ mod ipc_lease1 {
                     fx.reply_recv_cap_t1.0 as usize,
                 ],
             );
-            match split_ipc_call_for_test(&fx.k, CPU0, &mut f) {
+            match fx.k.split_ipc_call_for_test(CPU0, &mut f) {
                 SplitDispatchDisposition::Complete(Ok(())) => {}
                 // The buffered lane delivered to a blocked receiver: its executor runs post-lock.
                 SplitDispatchDisposition::PostWorkCommitted {
@@ -228670,7 +228668,8 @@ mod ipc_lease1 {
                 Syscall::IpcReply as usize,
                 [cap as usize, ptr, len, 0, 0, transfer as usize],
             );
-            split_ipc_reply_for_test(&fx.k, CPU0, &mut f).expect("the trap is answered");
+            fx.k.split_ipc_reply_for_test(CPU0, &mut f)
+                .expect("the trap is answered");
             f.error_code()
         }
 
