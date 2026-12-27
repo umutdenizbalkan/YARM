@@ -30,3 +30,9 @@
   - D2 publish-race verdict ok, 0 defects, in all six.
 - The only `skipped` lines are an unused internal step of the pinned toolchain action and the names of passing smoke checks.
 - Grader correction: its first version counted the UI marker twice, because the gate echoes the matching line as `4:USER_LOG ...`. The pattern now matches only the server's own line. The older run 52120654413 shows the same two lines. No CI check or threshold changed.
+
+## Final record: `8671981e4e6405cb978893d59b9c49b01e07fadd` - QUALIFIED AND DELIVERED
+
+- compat-gates [52126138305](https://github.com/umutdenizbalkan/YARM/actions/runs/52126138305): 22 of 22 jobs, first attempt, same counts (`results/grade-52126138305.txt`). Queue 2 to 24 s; 14:55:30 to 14:59:07 UTC (3 min 37 s).
+- core-qemu-smoke 52125515957 carried over: the diff from 47bc6cf6 is exactly `doc/KERNEL_UNLOCKING.md`.
+- Dev `claude/yarm-kernel-unlock-u0-f2zh8p` fast-forwarded from e5189770fc692b095cb8302a64e259d91bb09724 by a normal push at 14:59:38 UTC, after confirming the remote tip and ancestry.

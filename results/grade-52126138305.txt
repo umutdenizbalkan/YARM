@@ -1,0 +1,55 @@
+jobs=22 success=22 want=22
+arch-boundary-check: []
+service-domain-ownership-check: []
+kernel-nofp-gates: [20]
+fs-runtime-entrypoint-boundary-check: [1]
+driver-runtime-entrypoint-boundary-check: [1]
+phase4-ui-gates: [1, 5]
+roadmap-readiness-check: []
+phase3-4-strict-runtime-gate: [1, 1]
+phase4-ui-smoke-marker: []
+service-boundary-check: []
+mount-failure-matrix-sim-gate: [4, 2]
+ci-workflow-enforcement: []
+control-plane-hosted-suite: [293]
+network-runtime-entrypoint-boundary-check: [1]
+tid-allocation-policy-gates: [4]
+storage-contract-fast-lane: [2, 7]
+phase2-driver-gates: [7, 2, 8]
+core-profile: [7362]
+phase3-network-gates: [1, 11, 2]
+phase5-boundary-gates: [4, 5]
+ui-runtime-entrypoint-boundary-check: [1]
+posix-compat-profile: [7362]
+ci-workflow-enforcement: 1 x 2026-12-27T14:56:15.6715185Z CI_GUARD_CONTROLS cases=110 failed=0 result=ok
+ci-workflow-enforcement: 1 x 2026-12-27T14:55:49.7640166Z [ok] CI workflow enforcement checks passed
+phase5-boundary-gates: 1 x 2026-12-27T14:57:14.6031866Z [ok] ran and passed: yarm-compat-servers test:errno server_died_is_eio
+phase5-boundary-gates: 1 x 2026-12-27T14:57:14.6033046Z [ok] ran and passed: yarm-compat-servers test:errno unavailable_is_eagain
+phase5-boundary-gates: 1 x 2026-12-27T14:57:14.6032291Z [ok] ran and passed: yarm-compat-servers test:errno every_other_syscall_error_keeps_its_errno
+phase5-boundary-gates: 1 x 2026-12-27T14:57:14.6032686Z [ok] ran and passed: yarm-compat-servers test:errno errno_values_negate_and_round_trip
+phase5-boundary-gates: 1 x 2026-12-27T14:57:14.6033371Z [ok] ran and passed: yarm-compat-servers test:errno abi_numbers_are_unchanged
+mount-failure-matrix-sim-gate: 1 x 2026-12-27T14:56:04.5896195Z [ok] ran and passed: yarm-control-plane-servers test:mount_failure_matrix full_baseline_plan_mounts_all_four_without_fallback
+phase4-ui-smoke-marker: 1 x 2026-12-27T14:56:26.1079011Z USER_LOG [ui] boot-to-shell marker
+phase3-4-strict-runtime-gate: 1 x 2026-12-27T14:56:26.0020204Z USER_LOG [ui] boot-to-shell marker
+arch-boundary-check: 1 x 2026-12-27T14:55:52.3738189Z [ok] kernel/arch boundary checks passed
+service-boundary-check: 1 x 2026-12-27T14:55:48.4605074Z [ok] service/kernel architecture boundary checks passed
+service-domain-ownership-check: 1 x 2026-12-27T14:55:41.2669615Z [ok] service domain ownership checks passed: 6 domains, 185 sources, 214 cross-domain uses all on the allow-list, edges control-plane->fs, driver->fs
+roadmap-readiness-check: 1 x 2026-12-27T14:55:48.4783633Z [ok] roadmap readiness checks passed
+scan kernel-nofp-gates: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan fs-runtime-entrypoint-boundary-check: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan driver-runtime-entrypoint-boundary-check: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan phase4-ui-gates: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan phase3-4-strict-runtime-gate: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan phase4-ui-smoke-marker: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan mount-failure-matrix-sim-gate: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan control-plane-hosted-suite: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan network-runtime-entrypoint-boundary-check: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan tid-allocation-policy-gates: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan storage-contract-fast-lane: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan phase2-driver-gates: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan core-profile: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan phase3-network-gates: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan phase5-boundary-gates: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan ui-runtime-entrypoint-boundary-check: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan posix-compat-profile: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+GRADE ok

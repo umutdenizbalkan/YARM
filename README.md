@@ -56,3 +56,18 @@ core-qemu-smoke: its six jobs provision through `provision-nofp-tools.sh`, and i
 The scratch copy with that patch shared a Cargo target directory with the work tree, and phase5 then passed locally from the stale artifact. Repeated with a fresh directory it fails. No other result used the scratch copy.
 
 Tools: rustc 1.103.0-nightly (087137af9), cargo 1.103.0-nightly, ripgrep 14.1.0, Python 3.13.18, 4 CPUs.
+
+## Continuation: the open items above, closed
+
+The sections above describe the first stage and are left as written. The provisional errno patch was rejected by the owner and not used.
+
+- `controls/continuation/`, each control with its own fresh Cargo target directory:
+  - `base.txt`: the errno tests on the 99a32fa9 library do not compile (E0004).
+  - `both-inval.txt`: the provisional patch fails exactly `server_died_is_eio` and `unavailable_is_eagain`.
+  - `ignored-missing.txt`: an ignored case and a missing case are both refused.
+  - `old-probe.txt`: the previous ext4 probe fails the full four-mount case and the no-fallback matrix.
+  - `seven-mutations.txt`: seven workflow weakenings, accepted by the old gate, rejected by the new one for the named reason (`tools/seven-mutations.py`).
+  - `guard-controls-local-110.txt`: all 110 guard controls.
+- `results/grade-*.txt`: each CI run graded against the predeclaration by `tools/grade-run.py compat|smoke ci/run-ID SHA`.
+
+Not covered: the live mount path (the plan is a hosted simulation), a guest UI boot, `legacy-tests`, full unit suites of the fs, network, driver, ui and compat crates in CI, and the retired DNS, DHCP and service-role behaviors.
