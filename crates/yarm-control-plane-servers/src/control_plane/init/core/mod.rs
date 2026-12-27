@@ -12,7 +12,8 @@ use yarm::kernel::boot::{KernelError, KernelState, UserImageSpec};
 use yarm::kernel::capabilities::{CapObject, Capability};
 use yarm_fs_servers::common::service::FsService;
 use yarm_fs_servers::common::vfs_ipc::{
-    ReadWriteRequest, openat_inline_message, statx_inline_message, write_message,
+    CloseRequest, ReadWriteRequest, VfsError, close_message, openat_inline_message, read_message,
+    statx_inline_message, write_message,
 };
 use yarm_fs_servers::devfs::service::run_request_loop as run_devfs_request_loop;
 use yarm_fs_servers::devfs::{DevFsBackend, DevFsService};
@@ -1130,7 +1131,44 @@ fn run_mount_devfs() -> Result<(), KernelError> {
 
 fn run_mount_ext4() -> Result<(), KernelError> {
     let mut service = Box::new(Ext4Service::with_backend(Ext4Backend::new()));
-    run_rw_mount_cycle(service.as_mut(), EXT4_DEMO_PATH, 4096)
+    run_ro_mount_cycle(service.as_mut(), EXT4_DEMO_PATH, 4096)
+}
+
+/// The probe of a read-only filesystem: open, read, statx and close must succeed, the read must not
+/// exceed the file's size, and a write must be refused as unsupported.
+fn run_ro_mount_cycle<B: yarm_fs_servers::common::vfs_ipc::VfsBackend>(
+    service: &mut FsService<B>,
+    path: &[u8],
+    len: u64,
+) -> Result<(), KernelError> {
+    let mut value = |request| {
+        let reply = service
+            .handle(request)
+            .map_err(|_| KernelError::WrongObject)?;
+        VfsReply::from_opcode_payload_checked(reply.opcode, reply.as_slice())
+            .map(|reply| reply.as_u64())
+            .map_err(|_| KernelError::WrongObject)
+    };
+    let fd = value(openat_inline_message(0, path, 0, 0).map_err(|_| KernelError::WrongObject)?)?;
+    let io = ReadWriteRequest {
+        fd,
+        buf_ptr: 0,
+        len,
+    };
+    let read = value(read_message(io).map_err(|_| KernelError::WrongObject)?)?;
+    let size = value(statx_inline_message(0, path, 0, 0).map_err(|_| KernelError::WrongObject)?)?;
+    if read != size.min(len) {
+        return Err(KernelError::WrongObject);
+    }
+    let write = write_message(io).map_err(|_| KernelError::WrongObject)?;
+    if service.handle(write) != Err(VfsError::Unsupported) {
+        return Err(KernelError::WrongObject);
+    }
+    let close = close_message(CloseRequest { fd }).map_err(|_| KernelError::WrongObject)?;
+    service
+        .handle(close)
+        .map_err(|_| KernelError::WrongObject)?;
+    Ok(())
 }
 
 fn run_mount_fat() -> Result<(), KernelError> {

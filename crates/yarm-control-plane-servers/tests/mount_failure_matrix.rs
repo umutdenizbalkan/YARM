@@ -6,9 +6,8 @@
 //! deterministic_mount_fallback_telemetry_is_reported, mount_failure_matrix_*}`, deleted with
 //! `src/kernel/sim.rs`; the CI gate kept filtering for them and ran nothing.
 //!
-//! Known gap, reported and not asserted here: with NO injected failure the baseline plan does not
-//! complete, because its ext4 step writes and ext4_srv is read-only (doc/KERNEL_UNLOCKING.md,
-//! CI-RESTORE1). Every fail point below is therefore checked with the plans that do complete.
+//! Every injected failure is checked against the full plan that completes without it, so a step that
+//! really fails cannot pass for an injected one.
 
 use yarm_control_plane_servers::control_plane::init::{
     InitService, MountPlan, MountRecoveryReport, MountServiceKind,
@@ -43,27 +42,39 @@ fn deterministic_mount_fallback_telemetry_is_reported() {
     }
 }
 
+/// The clean control for every injected failure below: nothing shortened, no fallback, all four mount.
+#[test]
+fn full_baseline_plan_mounts_all_four_without_fallback() {
+    for fallback in [false, true] {
+        let init = init_with(fallback);
+        assert_eq!(init.mount_plan().count, 4);
+        // No injection, and an injection point the plan never reaches.
+        for fail_at in [None, Some(4)] {
+            assert_eq!(
+                init.execute_mount_plan_with_fail_at(fail_at),
+                Ok(MountRecoveryReport {
+                    mounted_count: 4,
+                    recovered_with_fat: false,
+                }),
+                "fallback={fallback} fail_at={fail_at:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn mount_failure_matrix_without_fallback_fails_all_fail_points() {
     let init = init_with(false);
+    assert!(
+        init.execute_mount_plan_with_fail_at(None).is_ok(),
+        "the injected failure must be the only one"
+    );
     for at in 0..init.mount_plan().count {
         assert!(
             init.execute_mount_plan_with_fail_at(Some(at)).is_err(),
             "a failure at step {at} must not be hidden without fallback"
         );
     }
-    // Control: the failure is the injected one. The same steps without it all mount.
-    let mut plan = init.mount_plan();
-    plan.count = EXT4_STEP;
-    let mut init = InitService::new();
-    init.set_mount_plan(plan).expect("plan");
-    assert_eq!(
-        init.execute_mount_plan_with_fail_at(None),
-        Ok(MountRecoveryReport {
-            mounted_count: EXT4_STEP,
-            recovered_with_fat: false,
-        })
-    );
 }
 
 #[test]
