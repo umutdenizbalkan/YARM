@@ -1,0 +1,20 @@
+LEASE1:B-qual1/T_settle            nr6 reserve= 46341 cancel=  0 not_committed= 1 duplicate_release= 0 per_10k= 0.22  ok=0 census_ok=1 result=fail
+LEASE1:B-qual1/T_settle            nr7 reserve= 46341 cancel=  1 not_committed= 1 duplicate_release= 1 per_10k= 0.43  ok=0 census_ok=1 result=fail
+LEASE1:B-qual1/b-3b26ef59/T_settle nr6 reserve= 45755 cancel=  6 not_committed= 5 duplicate_release= 1 per_10k= 1.31  ok=0 census_ok=1 result=fail
+LEASE1:B-qual1/b-3b26ef59/T_settle nr7 reserve= 45755 cancel=  7 not_committed= 0 duplicate_release= 2 per_10k= 0.44  ok=0 census_ok=1 result=fail
+LEASE1:B2/T_settle                 nr6 reserve= 45821 cancel=  1 not_committed= 1 duplicate_release= 0 per_10k= 0.22  ok=0 census_ok=1 result=fail
+LEASE1:B2/T_settle                 nr7 reserve= 45821 cancel=  3 not_committed= 2 duplicate_release= 1 per_10k= 0.65  ok=0 census_ok=1 result=fail
+LEASE1:B2/P2_verbose               nr6 reserve= 68704 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  ok=1 census_ok=1 result=fail
+LEASE1:B2/P2_verbose               nr7 reserve= 68704 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  ok=1 census_ok=1 result=fail
+LEASE1:B2/W_lease1                 nr6 reserve=   156 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  7_ok=1 census_ok=1 result=ok
+LEASE1:B2/W_lease1                 nr7 reserve=   156 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  7_ok=1 census_ok=1 result=ok
+ACCOUNT1:B/P2_verbose              nr6 reserve= 68752 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  7_ok=1 census_ok=1 result=ok
+ACCOUNT1:B/P2_verbose              nr7 reserve= 68752 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  7_ok=1 census_ok=1 result=ok
+ACCOUNT1:B/T_settle                nr6 reserve= 45773 cancel=  6 not_committed= 4 duplicate_release= 2 per_10k= 1.31  ok=0 census_ok=1 result=fail
+ACCOUNT1:B/T_settle                nr7 reserve= 45773 cancel= 12 not_committed= 5 duplicate_release= 7 per_10k= 2.62  ok=0 census_ok=1 result=fail
+ACCOUNT1:B2/P2_verbose             nr6 reserve= 68831 cancel= 12 not_committed= 7 duplicate_release= 5 per_10k= 1.74  ok=1 census_ok=1 result=fail
+ACCOUNT1:B2/P2_verbose             nr7 reserve= 68831 cancel= 12 not_committed= 0 duplicate_release= 0 per_10k= 0.00  ok=1 census_ok=1 result=fail
+ACCOUNT1:B2/W_fd                   nr6 reserve=   852 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  7_ok=1 census_ok=1 result=ok
+ACCOUNT1:B2/W_fd                   nr7 reserve=   852 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  7_ok=1 census_ok=1 result=ok
+ACCOUNT1:B2/W_life                 nr6 reserve=   316 cancel=  0 not_committed= 0 duplicate_release= 0 per_10k= 0.00  ok=0 census_ok=1 result=fail
+ACCOUNT1:B2/W_life                 nr7 reserve=   316 cancel=  1 not_committed= 1 duplicate_release= 0 per_10k=31.65  ok=0 census_ok=1 result=fail

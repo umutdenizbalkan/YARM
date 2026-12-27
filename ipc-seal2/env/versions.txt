@@ -1,0 +1,10 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+Python 3.13.18
+ripgrep 14.1.0
+171a91cceeb419d5cf238008c77641a13c4783d2540fec9294b1ba969bfa095d  /usr/share/qemu/opensbi-riscv64-generic-fw_dynamic.bin
+6.18.44-fc-v5796
+4
