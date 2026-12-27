@@ -1,0 +1,7 @@
+{
+ "independent": "ok",
+ "fails": [],
+ "summary": "IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=2 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=14/14 end=1",
+ "full_seal": "ok"
+}
+SEAL2_SCAN kind=quiet independent=ok full_seal=ok
