@@ -95,10 +95,24 @@ Additional phase-specific checks:
 
 ```bash
 scripts/phase2-driver-gates.sh
+scripts/phase3-network-gates.sh
 scripts/phase4-ui-gates.sh
+scripts/phase4-ui-smoke-marker.sh
 scripts/phase3-4-strict-runtime-gate.sh
+scripts/mount-failure-matrix-gate.sh
+scripts/storage-contract-fast-lane.sh
 scripts/phase7-shared-ipc-gates.sh
 ```
+
+### Targeted tests are proven to run (CI-RESTORE1)
+
+`cargo test NAME` succeeds when `NAME` matches nothing, so gate scripts name exact tests and
+run them through `scripts/lib/verified-tests.sh`. A test that is missing, ignored, in another
+target or not reported as one pass fails the gate. When a listed test is renamed or moved, map
+the obligation to its current test here and in the script; never drop it silently.
+`scripts/check-ci-workflow-enforcement.sh` rejects filtered `cargo test` calls, unprovisioned
+`rg`, pipes that hide a status and missing jobs; `scripts/ci/test-ci-guards.py` holds the
+controls that prove each gate still fails when it should.
 
 ### What is no longer true
 
@@ -153,6 +167,7 @@ scripts/phase2-driver-gates.sh
 - Gate commands:
 
 ```bash
+scripts/phase3-network-gates.sh
 scripts/phase5-boundary-gates.sh --network-runtime-entrypoint
 scripts/phase3-4-strict-runtime-gate.sh
 ```
@@ -166,6 +181,7 @@ scripts/phase3-4-strict-runtime-gate.sh
 
 ```bash
 scripts/phase4-ui-gates.sh
+scripts/phase4-ui-smoke-marker.sh
 scripts/phase5-boundary-gates.sh --ui-runtime-entrypoint
 ```
 
@@ -197,8 +213,11 @@ Minimum invariants for Phase-2 driver services (`irqmux`, `uart`,
 
 ### Delegation contract — delegation gate: wired to compat-gates workflow
 
-- Driver runtime capability bundles are delegated only through validated
-  service-role edges.
+- Driver runtime capability bundles are delegated only through the checked
+  helper: a registered driver task, rights-checked capabilities and a usable
+  DMA window. (No kernel check of a service *role* exists; the
+  `…_enforces_service_role_edges` test this list once named was never in any
+  revision.)
 - Bundles are composed of IRQ and DMA primitives, with optional IOVA-space
   attachment.
 - Delegation must be deterministic for the same input plan and service
@@ -208,7 +227,8 @@ Minimum invariants for Phase-2 driver services (`irqmux`, `uart`,
 
 - Driver restart requires a valid restart token.
 - Driver runtime caps are revoked on restart and faulted teardown.
-- Restart denial escalation is reported at class-configured thresholds.
+- Restart denial escalation is reported at class-configured thresholds. The
+  supervisor owns the threshold; the kernel only rejects the stale token.
 
 ### DMA / IOVA contract
 
@@ -230,8 +250,9 @@ Minimum invariants for Phase-2 driver services (`irqmux`, `uart`,
 Transfer-cap ABI prerequisite:
 
 - Kernel IPC syscall ABI is frozen at v3.
-- Transfer-cap send requires a known waiting receiver (`WouldBlock`
-  otherwise).
+- A transfer-cap send with no waiting receiver is queued and wakes no
+  one. (The gate-mapped test keeps its older name,
+  `…_returns_would_block`; its body asserts the queued success.)
 - Transfer metadata is an envelope handle (not a raw source capability
   id).
 - Reference: `doc/LIBC_AND_LINUX_COMPAT.md`.
@@ -239,10 +260,17 @@ Transfer-cap ABI prerequisite:
 Tests required to pass in `.github/workflows/compat-gates.yml` under
 `phase2-driver-gates` (executed via `scripts/phase2-driver-gates.sh`):
 
-- `kernel::boot::tests::delegate_driver_bundle_checked_enforces_service_role_edges`
-- `kernel::boot::tests::restart_denial_escalates_to_supervisor_every_threshold`
-- `kernel::boot::tests::driver_restart_revokes_runtime_caps`
+- Delegation: `kernel::boot::tests::checked_bundle_helper_validates_bundle_and_dma_window`,
+  `…::checked_bundle_helper_refuses_an_unknown_server_and_an_unusable_window`,
+  `…::redelegate_bundle_helper_revokes_old_caps_and_rejects_stale_bundle`,
+  `…::delegation_checked_bundle_requires_redelegation_after_driver_restart`
+- Restart authority and teardown: `kernel::boot::tests::driver_restart_revokes_runtime_caps`,
+  `…::restart_task_makes_task_runnable_with_new_token`
+- Restart denial escalation: `restart_denial_escalates_to_init_at_the_policy_threshold`,
+  `restart_attempts_are_counted_per_window` (`crates/yarm-control-plane-servers/tests/supervisor_restart_escalation.rs`)
 - `kernel::syscall::tests::transfer_send_without_waiter_returns_would_block`
+- Service behaviour (`yarm-driver-servers`): the irqmux, uart, virtio-net, virtio-gpu and input
+  tests named in the script.
 
 ### Backpressure and queueing
 
@@ -271,8 +299,10 @@ Minimum invariants for networking services (`netmgr`, `tcpip`, `dns`,
 
 ### Name / lease
 
-- DNS cache-hit vs upstream-query accounting is deterministic.
-- DHCP lease-grant vs renewal accounting is deterministic.
+- `dns` and `dhcp` are configuration registries without a wire backend: a query answers
+  `NotConfigured` or `NoAnswer`, a lease poll `NoLease`, deterministically (`doc/NETWORKING.md`).
+- DNS cache / upstream and DHCP grant / renewal accounting were retired with the earlier
+  simulated services (286c3186). No test covers them until a backend exists.
 
 ### Socket adapter
 
@@ -284,8 +314,9 @@ Minimum invariants for networking services (`netmgr`, `tcpip`, `dns`,
 ### IPC transfer-cap ABI prerequisite
 
 - Kernel IPC syscall ABI is frozen at v3.
-- Transfer-cap send requires a known waiting receiver (`WouldBlock`
-  otherwise).
+- A transfer-cap send with no waiting receiver is queued and wakes no
+  one. (The gate-mapped test keeps its older name,
+  `…_returns_would_block`; its body asserts the queued success.)
 - Transfer metadata is an envelope handle, not a raw source capability
   id.
 - Reference: `doc/LIBC_AND_LINUX_COMPAT.md`.
@@ -293,13 +324,15 @@ Minimum invariants for networking services (`netmgr`, `tcpip`, `dns`,
 ### CI gate mapping (Phase 3 — `phase3-network-gates`)
 
 - `kernel::syscall::tests::transfer_send_without_waiter_returns_would_block`
-- `yarm_network_servers::network::netmgr::service::tests::netmgr_tracks_link_state_events`
-- `yarm_network_servers::network::tcpip::service::tests::tcpip_deterministic_packet_path`
-- `yarm_network_servers::network::dns::service::tests::dns_timeout_retry_is_reproducible`
-- `yarm_network_servers::network::dhcp::service::tests::dhcp_lease_accounting_is_deterministic`
-- `yarm_network_servers::network::socket::service::tests::socket_adapter_roundtrip_is_accounted`
-- `yarm_network_servers::network::sim::tests::deterministic_network_bootstrap_flow_is_stable`
-- `yarm_network_servers::network::sim::tests::link_flap_dhcp_rebind_and_socket_recovery_is_deterministic`
+- `yarm-network-servers`, `network::<service>::service::tests::` — `netmgr_link_state_and_generation_checks`,
+  `netmgr_link_down_route_returns_link_down`; `tcpip_valid_plan_returns_route_device_ttl_and_mtu`,
+  `tcpip_no_route_returns_no_route`, `tcpip_link_down_route_returns_link_down`;
+  `query_without_server_is_not_configured`, `configure_server_then_query_returns_no_answer` (dns);
+  `configure_start_and_stop_are_deterministic`, `poll_and_get_lease_return_no_lease_without_injection` (dhcp);
+  `socket_create_and_close_transitions_state`, `datagram_loopback_connect_send_and_recv`
+- `crates/yarm-network-servers/tests/network_recovery.rs`: `network_bootstrap_flow_routes_only_after_link_up`,
+  `repeated_link_flaps_drop_then_recover_routes_and_keep_sockets`
+- Executed via `scripts/phase3-network-gates.sh`.
 
 ---
 
@@ -343,7 +376,9 @@ Minimum invariants for UI-facing services (`display`, `compositor`,
 - `yarm_ui_servers::ui::display::service::tests::display_tracks_modeset_and_present`
 - `yarm_ui_servers::ui::compositor::service::tests::compositor_replay_is_deterministic`
 - `yarm_ui_servers::ui::shell::service::tests::shell_session_counter_increments`
-- `phase4-ui-smoke-marker` job in `.github/workflows/compat-gates.yml`.
+- `phase4-ui-smoke-marker` job in `.github/workflows/compat-gates.yml`: builds the freestanding
+  `display_srv`, runs it and reads its DebugLog (NR 15) output (`scripts/ci/run-user-server.py`).
+  A hosted build discards `user_log!` text and cannot show the marker.
 
 ---
 

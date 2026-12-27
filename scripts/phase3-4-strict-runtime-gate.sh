@@ -2,30 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Umut Deniz Balkan
 
+# Combined gate: network recovery behaviour, then the UI runtime binary's marker, both from the
+# workspace crates that own them.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/verified-tests.sh"
 
-export RUST_MIN_STACK=${RUST_MIN_STACK:-33554432}
+verified_cases yarm-network-servers lib \
+  network::netmgr::service::tests::netmgr_link_state_and_generation_checks
 
-SCRIPT_PATH=${BASH_SOURCE[0]}
+verified_cases yarm-network-servers test:network_recovery \
+  repeated_link_flaps_drop_then_recover_routes_and_keep_sockets
 
-# Guard against drift: this gate must keep workspace-authoritative targets as primary signals.
-rg -F -- "-p yarm-network-servers" "$SCRIPT_PATH" >/dev/null || {
-  echo "[fail] phase3/4 strict runtime gate lost -p yarm-network-servers authoritative target"
-  exit 1
-}
-rg -F -- "-p yarm-ui-servers" "$SCRIPT_PATH" >/dev/null || {
-  echo "[fail] phase3/4 strict runtime gate lost -p yarm-ui-servers authoritative target"
-  exit 1
-}
+"$(dirname "${BASH_SOURCE[0]}")/phase4-ui-smoke-marker.sh"
 
-# Primary authoritative signal: workspace-owned network service behavior.
-cargo test -q -p yarm-network-servers network::netmgr::service::tests::netmgr_tracks_link_state_events
-
-# Primary authoritative runtime signal: workspace-owned UI runtime bin marker path.
-cargo run -q -p yarm-ui-servers --bin display_srv | tee /tmp/display_srv_combined.log
-rg -n "\[ui\] boot-to-shell marker" /tmp/display_srv_combined.log
-
-# Secondary compatibility smoke: retain legacy mixed-domain recovery simulation signal.
-cargo test -q services::network::sim::tests::link_flap_dhcp_rebind_and_socket_recovery_is_deterministic
-
-echo "[ok] phase3/4 strict runtime gate passed (workspace authoritative + compatibility smoke)"
+echo "[ok] phase3/4 strict runtime gate passed"

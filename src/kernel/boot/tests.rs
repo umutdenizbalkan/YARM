@@ -6436,6 +6436,52 @@ fn checked_bundle_helper_validates_bundle_and_dma_window() {
     );
 }
 
+/// CI-RESTORE1: the refusing half of `delegate_driver_bundle_checked`. The phase-2 gate always named
+/// a `..._enforces_service_role_edges` test that no revision ever contained.
+#[test]
+fn checked_bundle_helper_refuses_an_unknown_server_and_an_unusable_window() {
+    let page = crate::kernel::vm::PAGE_SIZE;
+    let mut state = Bootstrap::init().expect("init");
+    state.register_task(140).expect("init-task");
+    state.register_task(141).expect("driver-task");
+    let (_id, mem_cap) = state.alloc_anonymous_memory_object().expect("mem");
+    let iova_cap = state.create_iova_space_cap().expect("iova");
+    let plan = |tid, iova_base, iova_len| {
+        DriverBundlePlan::standard(
+            ThreadId(tid),
+            19,
+            mem_cap,
+            page,
+            iova_cap,
+            iova_base,
+            iova_len,
+        )
+    };
+
+    assert!(
+        state
+            .delegate_driver_bundle_checked(plan(999, page * 8, page * 8))
+            .is_err(),
+        "no such task"
+    );
+    assert!(
+        state
+            .delegate_driver_bundle_checked(plan(141, page * 8 + 1, page * 8))
+            .is_err(),
+        "a misaligned IOVA window"
+    );
+    assert!(
+        state
+            .delegate_driver_bundle_checked(plan(141, page * 8, 0))
+            .is_err(),
+        "an empty IOVA window"
+    );
+    // Control: the same plan with a usable window is accepted.
+    state
+        .delegate_driver_bundle_checked(plan(141, page * 8, page * 8))
+        .expect("a valid plan");
+}
+
 #[test]
 fn redelegate_bundle_helper_revokes_old_caps_and_rejects_stale_bundle() {
     let mut state = Bootstrap::init().expect("init");

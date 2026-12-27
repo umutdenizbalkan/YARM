@@ -27,8 +27,9 @@ These invariants gate `phase3-network-gates`:
 
 ### Name / lease
 
-- DNS cache-hit vs upstream-query accounting is deterministic.
-- DHCP lease-grant vs renewal accounting is deterministic.
+- DNS and DHCP answers are deterministic without a wire backend: `NotConfigured` / `NoAnswer` and
+  `NoLease`. (Cache / upstream and grant / renewal counters were retired with the simulated
+  services; nothing covers them until a backend exists.)
 
 ### Socket adapter
 
@@ -40,22 +41,17 @@ These invariants gate `phase3-network-gates`:
 ### IPC transfer-cap ABI prerequisite
 
 - Kernel IPC syscall ABI is frozen at v3.
-- Transfer-cap send requires a known waiting receiver (`WouldBlock`
-  otherwise).
+- A transfer-cap send with no waiting receiver is queued and wakes no
+  one. (The gate-mapped test keeps its older name,
+  `…_returns_would_block`; its body asserts the queued success.)
 - Transfer metadata is an envelope handle, **not** a raw source capability
   id.
 - Reference: `doc/LIBC_AND_LINUX_COMPAT.md`.
 
 ### CI gate-mapped tests
 
-- `kernel::syscall::tests::transfer_send_without_waiter_returns_would_block`
-- `yarm_network_servers::network::netmgr::service::tests::netmgr_tracks_link_state_events`
-- `yarm_network_servers::network::tcpip::service::tests::tcpip_deterministic_packet_path`
-- `yarm_network_servers::network::dns::service::tests::dns_timeout_retry_is_reproducible`
-- `yarm_network_servers::network::dhcp::service::tests::dhcp_lease_accounting_is_deterministic`
-- `yarm_network_servers::network::socket::service::tests::socket_adapter_roundtrip_is_accounted`
-- `yarm_network_servers::network::sim::tests::deterministic_network_bootstrap_flow_is_stable`
-- `yarm_network_servers::network::sim::tests::link_flap_dhcp_rebind_and_socket_recovery_is_deterministic`
+Run by `scripts/phase3-network-gates.sh`, which names every test exactly; the obligation map is
+`doc/PHASE_GATES.md` §5.
 
 ---
 

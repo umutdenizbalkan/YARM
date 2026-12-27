@@ -1610,6 +1610,28 @@ mod tests {
             FatType::Fat32
         );
     }
+    /// CI-RESTORE1: the storage gate's BPB check. Each field is read from its own offset, and the
+    /// derived geometry follows from it.
+    #[test]
+    fn bpb_parsing_reads_core_fields() {
+        let mut img = image(FatType::Fat12);
+        img[13] = 2; // sectors per cluster
+        let layout = FatFs::mount(MemBlockDevice::new(img)).unwrap().layout();
+        assert_eq!(layout.bytes_per_sector, 512);
+        assert_eq!(layout.sectors_per_cluster, 2);
+        assert_eq!(layout.reserved_sectors, 1);
+        assert_eq!(layout.fat_count, 1);
+        assert_eq!(layout.root_entry_count, 16);
+        assert_eq!(layout.total_sectors, 20);
+        assert_eq!(layout.sectors_per_fat, 1);
+        assert_eq!(
+            (layout.fat_start_lba, layout.root_dir_start_lba),
+            (1, 2),
+            "reserved, then one FAT"
+        );
+        assert_eq!((layout.root_dir_sectors, layout.data_start_lba), (1, 3));
+        assert_eq!(layout.cluster_count, 8, "17 data sectors, 2 per cluster");
+    }
     #[test]
     fn invalid_bpb_rejected() {
         let mut img = image(FatType::Fat12);
