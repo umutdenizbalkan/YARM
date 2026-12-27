@@ -44,3 +44,11 @@ Log scan: no `command not found`, `No such file or directory` or `os error` from
 Any other failed job, any count below the table, or any missing-tool or missing-path diagnostic fails the candidate. No re-run of a failed job. A correction gets a new SHA and an amended predeclaration first.
 
 Time budget: compat-gates 45 min, core-qemu-smoke 90 min, queue time reported separately.
+
+---
+
+# Predeclaration 2 (amended, before the push of the record commit)
+
+- FULL_SHA: 99a32fa90aaa018f459534d0d2aa258a4510b02d, one commit above candidate 1, which keeps its verdict. It changes only `doc/KERNEL_UNLOCKING.md`.
+- Run: compat-gates started by the push. Same jobs, counts and failure criteria as predeclaration 1, including the declared `phase5-boundary-gates` failure. core-qemu-smoke is not repeated: none of its inputs change.
+- This run cannot qualify the branch for the fast-forward; it shows the record did not break a documentation-sensitive test.
