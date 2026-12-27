@@ -2,12 +2,22 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/search.sh"
 
-mapfile -t server_bin_files < <(
-  rg --files crates src -g '*_srv.rs' 2>/dev/null \
-    | rg '(^|/)src/bin/[^/]+_srv\.rs$' \
-    | sort -u
-)
+# CI-RESTORE1: the list is built in this shell, not in a process substitution whose failure is
+# invisible; a missing root or an unreadable directory ends the gate.
+for root in crates src; do
+  [[ -d "$root" ]] || search_die "SEARCH-INPUT: missing directory: $root"
+done
+server_bin_list="$(find crates src -type f -path '*/src/bin/*_srv.rs' | LC_ALL=C sort -u)" \
+  || search_die "SEARCH-ERROR: cannot list service binaries"
+server_bin_files=()
+[[ -z "$server_bin_list" ]] || mapfile -t server_bin_files <<<"$server_bin_list"
+# Every server crate must contribute: one that lost its binaries would otherwise shrink the list unseen.
+for domain in compat control-plane driver fs network ui; do
+  grep -q "^crates/yarm-$domain-servers/src/bin/" <<<"$server_bin_list" \
+    || search_die "SEARCH-INPUT: no service binaries in crates/yarm-$domain-servers/src/bin"
+done
 
 bad=0
 
@@ -17,19 +27,29 @@ kernel_vfs_paths=(
   src/kernel/vfs.rs
   crates/yarm-kernel/src/kernel/vfs.rs
 )
+kernel_vfs_scanned=0
 for kernel_vfs in "${kernel_vfs_paths[@]}"; do
   [[ -e "$kernel_vfs" ]] || continue
-  if rg -n "$concrete_re" "$kernel_vfs" >/dev/null; then
+  kernel_vfs_scanned=$((kernel_vfs_scanned + 1))
+  search_require_file "$kernel_vfs"
+  if search "$concrete_re" "$kernel_vfs"; then
     echo "[fail] concrete service names found in kernel VFS layer: $kernel_vfs"
-    rg -n "$concrete_re" "$kernel_vfs"
+    echo "$SEARCH_LINES"
     bad=1
   fi
 done
+
+# The kernel has no VFS layer today (the VFS is a control-plane server); a file at either path is
+# scanned the moment one exists. Said out loud so an empty scan is never mistaken for a clean one.
+if (( kernel_vfs_scanned == 0 )); then
+  echo "[info] no kernel VFS layer exists (${kernel_vfs_paths[*]}): nothing to scan for concrete service names"
+fi
 
 control_plane_vfs_paths=(
   src/services/control_plane/vfs/service.rs
   crates/yarm-control-plane-servers/src/control_plane/vfs/service.rs
 )
+cp_scanned=0
 for control_plane_vfs in "${control_plane_vfs_paths[@]}"; do
   [[ -e "$control_plane_vfs" ]] || continue
   # allow explicit backend names in control-plane test scaffolding, but not in production path.
@@ -37,12 +57,18 @@ for control_plane_vfs in "${control_plane_vfs_paths[@]}"; do
   # VFS-CORRECT1C: it used to end at the first `#[cfg(test)]`, a helper above `run()`, so
   # `run()` itself was never scanned; that helper is retired and the cut is now the module.
   vfs_production() { awk 'prev ~ /#\[cfg\((all\()?test/ && /^mod [a-z_]*tests/ {exit} {print; prev=$0}' "$1"; }
-  if vfs_production "$control_plane_vfs" | rg -n "$concrete_re" >/dev/null; then
+  cp_scanned=$((cp_scanned + 1))
+  search_require_file "$control_plane_vfs"
+  production="$(vfs_production "$control_plane_vfs")" \
+    || search_die "SEARCH-ERROR: cannot extract the production part of $control_plane_vfs"
+  [[ -n "$production" ]] || search_die "SEARCH-INPUT: no production source in $control_plane_vfs"
+  if search "$concrete_re" - <<<"$production"; then
     echo "[fail] concrete service names found in control-plane VFS production shim: $control_plane_vfs"
-    vfs_production "$control_plane_vfs" | rg -n "$concrete_re"
+    echo "$SEARCH_LINES"
     bad=1
   fi
 done
+(( cp_scanned > 0 )) || search_die "SEARCH-INPUT: no control-plane VFS shim found (${control_plane_vfs_paths[*]})"
 
 # 2) enforce legacy in-tree service domain layout when it exists (extracted service crates are checked below).
 allowed='^(common|compatibility|control_plane|drivers|fs|init|network|ui)$'
@@ -218,9 +244,10 @@ PY
 fi
 
 # 3b) root package should own only kernel bootstrap binaries.
-if rg -n 'name\s*=\s*"(.*_srv|driver_manager|console_driver|core_profile_smoke)"' Cargo.toml >/dev/null; then
+search_require_file Cargo.toml
+if search 'name\s*=\s*"(.*_srv|driver_manager|console_driver|core_profile_smoke)"' Cargo.toml; then
   echo "[fail] root Cargo.toml still owns non-kernel server/runtime bins"
-  rg -n 'name\s*=\s*"(.*_srv|driver_manager|console_driver|core_profile_smoke)"' Cargo.toml
+  echo "$SEARCH_LINES"
   bad=1
 fi
 
@@ -235,6 +262,8 @@ service_search_roots=()
 [[ -d src/services ]] && service_search_roots+=(src/services)
 
 if [[ "${#service_search_roots[@]}" -gt 0 || "${#server_bin_files[@]}" -gt 0 ]]; then
+  deny_lines=""
+  search_lines deny_lines --with-filename "$deny_re" "${service_search_roots[@]}" "${server_bin_files[@]}" || true
   while IFS=: read -r path line rest; do
     [[ -z "${path:-}" ]] && continue
     case "$path" in
@@ -246,7 +275,7 @@ if [[ "${#service_search_roots[@]}" -gt 0 || "${#server_bin_files[@]}" -gt 0 ]];
         bad=1
         ;;
     esac
-  done < <(rg -n "$deny_re" "${service_search_roots[@]}" "${server_bin_files[@]}" || true)
+  done <<<"$deny_lines"
 fi
 
 if [[ "$bad" -ne 0 ]]; then

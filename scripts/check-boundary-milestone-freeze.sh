@@ -3,6 +3,7 @@
 # Copyright 2026 Umut Deniz Balkan
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/search.sh"
 
 BOUNDARY_DOC=${BOUNDARY_DOC:-doc/MICROKERNEL_BOUNDARY.md}
 # Pass 4 (2026-06-15): KERNEL_STATUS.md was consolidated into
@@ -20,17 +21,19 @@ if [[ ! -f "$KERNEL_STATUS_DOC" ]]; then
   exit 1
 fi
 
-if ! rg -n "## Boundary milestone status" "$BOUNDARY_DOC" >/dev/null; then
+search_require_file "$BOUNDARY_DOC" "$KERNEL_STATUS_DOC"
+
+if ! search "## Boundary milestone status" "$BOUNDARY_DOC"; then
   echo "[fail] boundary milestone status section missing in $BOUNDARY_DOC"
   exit 1
 fi
 
-if ! rg -n "✅ \*\*COMPLETE\*\*" "$BOUNDARY_DOC" >/dev/null; then
+if ! search "✅ \*\*COMPLETE\*\*" "$BOUNDARY_DOC"; then
   echo "[fail] boundary milestone completion marker missing in $BOUNDARY_DOC"
   exit 1
 fi
 
-if ! rg -n "PR-BND-6 pass C landed" "$KERNEL_STATUS_DOC" >/dev/null; then
+if ! search "PR-BND-6 pass C landed" "$KERNEL_STATUS_DOC"; then
   echo "[fail] $KERNEL_STATUS_DOC must record PR-BND-6 pass C landed"
   exit 1
 fi

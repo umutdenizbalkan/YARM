@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/search.sh"
 
 # Roadmap / phase readiness gate.
 #
@@ -20,27 +21,29 @@ if [[ ! -f "$PHASE_GATES_DOC" ]]; then
   exit 1
 fi
 
-if ! rg -n "## Architecture follow-up status \(frozen\)" "$PHASE_GATES_DOC" >/dev/null; then
+search_require_file "$PHASE_GATES_DOC" .github/workflows/compat-gates.yml .github/workflows/core-qemu-smoke.yml
+
+if ! search "## Architecture follow-up status \(frozen\)" "$PHASE_GATES_DOC"; then
   echo "[fail] phase-gates doc must keep architecture follow-up section marked frozen"
   bad=1
 fi
 
-if ! rg -n "phase2-driver-gates|phase3-network-gates|phase4-ui-gates|phase4-ui-smoke-marker|phase5-boundary-gates" .github/workflows/compat-gates.yml >/dev/null; then
+if ! search "phase2-driver-gates|phase3-network-gates|phase4-ui-gates|phase4-ui-smoke-marker|phase5-boundary-gates" .github/workflows/compat-gates.yml; then
   echo "[fail] compat-gates must include phase2/phase3/phase4/phase5 jobs"
   bad=1
 fi
 
 # semantic readiness: if a phase says all target services are implemented, it must have gate wiring + contract docs
-if rg -n "## Phase 2 — Device Driver Servers" "$PHASE_GATES_DOC" >/dev/null; then
-  if ! rg -n "delegation gate: .*wired to compat-gates workflow|fault gate: .*wired to compat-gates workflow" "$PHASE_GATES_DOC" >/dev/null; then
+if search "## Phase 2 — Device Driver Servers" "$PHASE_GATES_DOC"; then
+  if ! search "delegation gate: .*wired to compat-gates workflow|fault gate: .*wired to compat-gates workflow" "$PHASE_GATES_DOC"; then
     echo "[fail] phase2 readiness text must declare gate wiring"
     bad=1
   fi
 fi
 
-if rg -n "## Architecture follow-up addenda" "$PHASE_GATES_DOC" >/dev/null; then
+if search "## Architecture follow-up addenda" "$PHASE_GATES_DOC"; then
   # addenda lines should be dated bullets like: - YYYY-MM-DD: ...
-  if ! rg -n "^- [0-9]{4}-[0-9]{2}-[0-9]{2}:" "$PHASE_GATES_DOC" >/dev/null; then
+  if ! search "^- [0-9]{4}-[0-9]{2}-[0-9]{2}:" "$PHASE_GATES_DOC"; then
     echo "[fail] architecture addenda must include at least one dated entry (- YYYY-MM-DD: ...)"
     bad=1
   fi
@@ -52,11 +55,11 @@ fi
 
 # matrix/workflow synchronization checks
 for token in phase2-driver-gates phase3-network-gates phase4-ui-gates phase4-ui-smoke-marker phase5-boundary-gates; do
-  if ! rg -n "$token" "$PHASE_GATES_DOC" >/dev/null; then
+  if ! search "$token" "$PHASE_GATES_DOC"; then
     echo "[fail] phase-gates doc missing CI token: $token"
     bad=1
   fi
-  if ! rg -n "$token" .github/workflows/compat-gates.yml .github/workflows/core-qemu-smoke.yml >/dev/null; then
+  if ! search "$token" .github/workflows/compat-gates.yml .github/workflows/core-qemu-smoke.yml; then
     echo "[fail] workflows missing CI token from matrix: $token"
     bad=1
   fi

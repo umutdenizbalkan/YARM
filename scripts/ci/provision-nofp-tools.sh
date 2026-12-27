@@ -28,6 +28,9 @@ if [[ "${1:-}" != "--no-install" ]]; then
   sudo apt-get install -y --no-install-recommends binutils llvm-18 ripgrep
 fi
 
+# CI-RESTORE1: the smokes and the core profile's shell fixtures search their logs with rg.
+scripts/ci/provision-ripgrep.sh --no-install
+
 for t in "$OBJDUMP" "$LLVM_OBJDUMP"; do
   if [[ ! -x "$t" ]]; then
     echo "[error] NOFP-TOOLS: $t is not installed (need GNU binutils 2.42 objdump and LLVM 18 llvm-objdump)"

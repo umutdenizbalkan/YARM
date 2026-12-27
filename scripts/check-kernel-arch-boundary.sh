@@ -2,15 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/search.sh"
 
 fail=0
 
 check_absent() {
   local pattern=$1
   local file=$2
-  if rg -n "$pattern" "$file" >/dev/null; then
+  search_require_file "$file"
+  if search "$pattern" "$file"; then
     echo "[error] architecture boundary violation pattern '$pattern' in $file"
-    rg -n "$pattern" "$file"
+    echo "$SEARCH_LINES"
     fail=1
   fi
 }
