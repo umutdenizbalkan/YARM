@@ -1,0 +1,4 @@
+f3b06b1b704ce3ee11fb1700bc810efbbb8f4771969c7c032c1bcbf27f82e5e0  /home/user/q/outB2/W_life_aarch64/boot.log
+dd3608af14de117649b06088afdfed546e8f34b6244569faef32eaae0b3ac792  build-aarch64/yarm-aarch64.bin
+13c28ceba5920700ad7f65bd569ea13e3f5371a017cb74d992b414ee9c00256f  build-aarch64/initramfs-core.cpio
+97056678793b338e860d6ebb2ffa74d2f86005ddf2415958836ba0626e00f008  scripts/fixtures/vfs-fixture.bin
