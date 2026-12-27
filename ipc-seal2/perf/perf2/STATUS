@@ -1,0 +1,15 @@
+build p3 a04fec9d rc=0
+build p2 f9d3d0b5 rc=0
+build lane1 9434c54f rc=0
+build lane2 8671981e rc=0
+base1 rc=0
+A1 rc=0
+B1 rc=0
+C1 rc=0
+D1 rc=0
+base2 rc=0
+A2 rc=0
+B2 rc=0
+C2 rc=0
+D2 rc=0
+DONE

@@ -1,0 +1,11 @@
+p50 in microseconds; x86_64 SMP2 sync-quiet; boots alternate base, candidate; nothing else running
+phase  base (3 boots)            candidate (3 boots)       median change
+statx1    1952    1957    1979      2126    2044    2082   +6.4%
+statx3    5744    5786    5810      6010    5867    5927   +2.4%
+read1     2048    2084    2077      2230    2098    2206   +6.2%
+read3     6059    6109    6196      6441    6190    6440   +5.4%
+open1     2066    2100    2104      2228    2133    2227   +6.0%
+open3     5911    5905    6062      6217    6048    6221   +5.2%
+cal1        44      44      44        43      43      43   -2.1%
+close1    1950    1987    1993      2125    2054    2088   +5.1%
+close3    5791    5797    5946      6117    5925    6090   +5.1%

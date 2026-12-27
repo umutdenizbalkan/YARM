@@ -1,0 +1,14 @@
+diff --git a/targets/x86_64-yarm-none.ld b/targets/x86_64-yarm-none.ld
+index eb28512..11fe86f 100644
+--- a/targets/x86_64-yarm-none.ld
++++ b/targets/x86_64-yarm-none.ld
+@@ -54,7 +54,9 @@ SECTIONS {
+   } :text_hi
+ 
+   .text : ALIGN(16) {
++    . = . + 3504;
+     *(.text*)
++    . = . + 7536;
+   } :text_hi
+ 
+   .rodata : ALIGN(16) {

@@ -1,0 +1,10 @@
+p50 us, each boot; last column of each group: change of the median against base
+statx1 base 15191  +0.0% | D 15200  +0.1%
+statx3 base 44403  +0.0% | D 44431  +0.1%
+read1  base 15246  +0.0% | D 15255  +0.1%
+read3  base 44682  +0.0% | D 44709  +0.1%
+open1  base 15255  +0.0% | D 15264  +0.1%
+open3  base 43994  +0.0% | D 44022  +0.1%
+cal1   base   587  +0.0% | D   587  +0.0%
+close1 base 15183  +0.0% | D 15192  +0.1%
+close3 base 43836  +0.0% | D 43864  +0.1%
