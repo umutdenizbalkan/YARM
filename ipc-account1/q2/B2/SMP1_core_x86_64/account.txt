@@ -1,0 +1,57 @@
+{
+ "account": "ok",
+ "fails": [],
+ "notes": [],
+ "directions": {
+  "nr6": {
+   "attempts": 59,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 59,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 133,
+   "restores": 0,
+   "commit": 133,
+   "consume": 58,
+   "release": 65,
+   "rel_after_consume": 58,
+   "cancel": 0,
+   "live": 10,
+   "eligible": 10,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  },
+  "nr7": {
+   "attempts": 59,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 59,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 133,
+   "restores": 0,
+   "commit": 133,
+   "consume": 59,
+   "release": 64,
+   "rel_after_consume": 59,
+   "cancel": 0,
+   "live": 10,
+   "eligible": 10,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  }
+ },
+ "handoffs": {},
+ "handoffs_before_seal": {},
+ "nr7_refusals": {},
+ "nr7_reason_refusals_before_seal": 0,
+ "release_anomalies": {},
+ "nr6_ok": "1",
+ "nr7_ok": "1",
+ "census_ok": "1",
+ "full_seal": "ok"
+}
+ACCOUNT_SCAN kind=core account=ok nr6_ok=1 nr7_ok=1 full_seal=ok
