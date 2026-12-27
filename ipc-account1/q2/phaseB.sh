@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # IPC-ACCOUNT1 Q2 phase B: the live matrix. Two of these run at once, each with its own worktree, and
 # take jobs from one queue, longest first. A job runs exactly once, whatever its verdict.
+# env: JOBS overrides the queue, DEST the evidence directory under q2/ (default B)
 # usage: phaseB.sh <repo> <candidate> <lane worktree> <outdir> <evidence worktree>
 set -u; REPO=$1 C=$2 WT=$3 OUT=$4 EV=$5; HERE=$(cd "$(dirname "$0")" && pwd); TOOLS=$HERE/../tools
-JOBS="P2_verbose:riscv64 T_settle:riscv64 T_settle:x86_64 T_settle:aarch64 P2_verbose:aarch64 P2_verbose:x86_64 W_life:riscv64 W_fd:riscv64 W_life:x86_64 W_fd:x86_64 W_life:aarch64 W_fd:aarch64 SMP1_core:x86_64"
+JOBS=${JOBS:-"P2_verbose:riscv64 T_settle:riscv64 T_settle:x86_64 T_settle:aarch64 P2_verbose:aarch64 P2_verbose:x86_64 W_life:riscv64 W_fd:riscv64 W_life:x86_64 W_fd:x86_64 W_life:aarch64 W_fd:aarch64 SMP1_core:x86_64"}
+DEST=${DEST:-B}
 mkdir -p "$OUT/claims"; [ -d "$WT" ] || git -C "$REPO" worktree add -q --detach "$WT" "$C"
 cd "$WT" || exit 2; git checkout -q --detach "$C"
 for j in $JOBS; do
@@ -26,7 +28,7 @@ for j in $JOBS; do
   sha256sum "$D/boot.log" | sed "s|$D/||" >"$D/boot.log.sha256"; gzip -9n "$D/boot.log"; rm -f "$D/boot.norm.log" "$D/rootfs-init.bin"
   for f in "$D"/smoke.log "$D"/core-smoke.log "$D"/build.log; do [ -f "$f" ] && { tail -c 20000 "$f" >"${f%.log}.tail.txt"; rm -f "$f"; }; done
   echo "$n wrapper_rc=$rc account_rc=$arc secs=$secs $(tail -1 "$D/account.txt") $(grep -m1 D2_PUBLISH_RACE_CHECK "$D/d2.txt")" | tee -a "$OUT/STATUS" >>"$D/run.txt"
-  ( flock 9; mkdir -p "$EV/ipc-account1/q2/B"; cp -r "$D" "$OUT/STATUS" "$EV/ipc-account1/q2/B/"; cd "$EV" && git add -A ipc-account1/q2/B && git commit -qm "IPC-ACCOUNT1 evidence: Q2 $n
+  ( flock 9; mkdir -p "$EV/ipc-account1/q2/$DEST"; cp -r "$D" "$OUT/STATUS" "$EV/ipc-account1/q2/$DEST/"; cd "$EV" && git add -A "ipc-account1/q2/$DEST" && git commit -qm "IPC-ACCOUNT1 evidence: Q2 $n
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_013nXqPmWivtheGu46JLNzLV" && for t in 1 2 3 4; do git push -q origin wip/ipc-account1-evidence && break; sleep $((t*4)); done ) 9>"$OUT/push.lock" >>"$OUT/push.log" 2>&1

@@ -91,3 +91,29 @@ Phase A **FAILED** on `5b6b8302` (`q2/A-qual1/`). No boot was started on it.
 **New candidate: `7e67bdd27ad6aa072f29535dd385eec1fb067377`.** Its diff from `5b6b8302` is test code only. All of phase A is run again on
 it, and the five controls too. A4 now runs its test binaries three at a time (each still
 `--test-threads=1`), requiring a result from every binary. Every other rule, and phase B, is unchanged.
+
+# Addendum 2 (pushed before any boot of the third candidate)
+
+**P2_verbose riscv64 FAILED** on `7e67bdd2` (`q2/B/P2_verbose_riscv64/`): D2 `unverified`, S3, one
+publish race (tid 10011, log line 11077937) with 0 companions before the settle. The verdict stands.
+- The console lost 26 records and says so (`PRINTK_RECORDS_LOST`, `total_dropped`). One loss is
+  announced 9 records after that race, where its companion marker belongs. The other 74 races are attributed.
+- The last hand-off is at line 8621141, the first loss at 8991506. The seal is complete:
+  `nr6_ok=1 nr7_ok=1`, `restores=3490` = 3490 `rearm=rearmed` lines. This does not make the boot pass.
+- The archived IPC-LEASE1 boot of this profile also lost records (2), none of them a D2 obligation.
+- `vfs-perf-witness` was the one marker-heavy witness on the default 64-record ring.
+
+**New candidate: `31a00e4ee893b4ff1153b28a29411db10a9dcb19`.** Its diff from `7e67bdd2` is one `Cargo.toml` feature line (and its
+comment): `vfs-perf-witness = ["printk-witness-ring"]`, the ring of 1024 that `vfs-lifetime-witness`
+and `nr6-settle-witness` already imply. No source, workload, checker or pass rule changes.
+
+| Work | On the new candidate |
+|---|---|
+| Phase A | all of it |
+| P2_verbose, three ports | run (their image changes). The two that were in progress on `7e67bdd2` finish and are kept as extra observations only |
+| W_fd, W_life, three ports; SMP1 core | run. None had started |
+| T_settle, three ports | carried from `7e67bdd2` **only if** `q2/carry.sh` finds the kernel and initramfs byte-identical (this profile already had that ring); otherwise run again |
+| Controls | not repeated: `src/` and `tests/` are identical, checked by diff |
+
+A P2 boot that again lacks a D2 obligation fails again. In that case nothing further is tried: the
+work stays on its branch and is reported undelivered.
