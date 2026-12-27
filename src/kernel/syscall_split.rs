@@ -7622,7 +7622,7 @@ pub(crate) fn nr6_validate_in_broad_order(
 ///
 /// Nothing here mutates: every step is a read, and the refusal is delivered by writing the frame,
 /// which is what the broad handler's `?` would have done one lock later.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[allow(clippy::too_many_arguments)]
 fn nr6_refuse_preflight(
     shared: &SharedKernel,
@@ -7720,7 +7720,7 @@ fn nr6_refuse_preflight(
 /// mean that, `NotHandled`, appears nowhere in this function or in anything it calls — which is
 /// checked by `u9_ipc_residual2_closure::no_family_function_can_fall_through`, and is a
 /// statement about types rather than about text.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn try_split_ipccall_direct_into_frame(
     shared: &SharedKernel,
     cpu: CpuId,
@@ -8075,7 +8075,7 @@ fn try_split_ipccall_direct_into_frame(
 ///
 /// No responder is bound on the enqueue arm (there is no waiter), so no `ServerReplyLink` is
 /// registered — the same decision the broad owner makes when `endpoint_waiter_tid` is `None`.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[allow(clippy::too_many_arguments)]
 fn try_split_ipccall_queued_into_frame(
     shared: &SharedKernel,
@@ -8520,7 +8520,7 @@ fn try_split_ipccall_queued_into_frame(
 /// the same producer Stage 188E wired for it. The reply record is reserved with the responder
 /// BOUND — that is the whole difference from the enqueue arm, and it is what registers the
 /// reverse link the reply will later travel back along.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[allow(clippy::too_many_arguments)]
 fn nr6_deliver_to_blocked_waiter(
     shared: &SharedKernel,
@@ -8698,7 +8698,7 @@ fn nr6_deliver_to_blocked_waiter(
 
 /// VR1-F2 — [`nr6_deliver_to_blocked_waiter`] lost its claim on the receive to another delivery
 /// before consuming anything, and has returned every resource it took.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Nr6DeliveryClaimLost;
 
@@ -8715,7 +8715,7 @@ struct Nr6DeliveryClaimLost;
 /// path is exactly as complete as the pre-publication compensation: the envelope through
 /// `settle_blocked_send_envelope_split`, and the mint and record through
 /// `rollback_minted_cap_split` and `free_reserved_reply_record_split`.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[allow(clippy::too_many_arguments)]
 fn nr6_park_sender(
     shared: &SharedKernel,
@@ -8833,7 +8833,7 @@ fn try_split_ipccall_into_frame(
     SplitDispatchDisposition::NotHandled
 }
 
-#[cfg(feature = "hosted-dev")]
+#[cfg(all(feature = "hosted-dev", not(test)))]
 #[allow(dead_code)]
 fn try_split_ipccall_direct_into_frame(
     _shared: &SharedKernel,
@@ -8921,7 +8921,7 @@ fn try_split_ipccall_direct_into_frame(
 ///    11' a receiver is woken ONLY if the commit actually removed one from the waiter
 ///        table; a polling receiver with no published waiter gets no artificial wake
 /// ```
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn try_split_ipcreply_direct_into_frame(
     shared: &SharedKernel,
     cpu: CpuId,
@@ -9691,7 +9691,7 @@ fn try_split_ipcreply_direct_into_frame(
 /// (`task_cnode_split`), then rank 4 alone through the shared `fast_revoke_reply_slot`
 /// (`revoke_reply_authority_slot_split`); no lock is held across another. Exact: the slot goes
 /// only if its generation is `reply_cap`'s and it names this `Reply` object.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn nr7_reclaim_dead_reply_slot(
     shared: &SharedKernel,
     tid: u64,
@@ -9728,7 +9728,7 @@ fn nr7_reclaim_dead_reply_slot(
     freed
 }
 
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn nr7_refuse_preflight(
     shared: &SharedKernel,
     cpu: CpuId,
@@ -9880,7 +9880,7 @@ fn nr7_refuse_preflight(
 /// is a statement about the capability the replier named, not about the record's state.
 ///
 /// No arm is a fall-through; every one answers the trap.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[allow(clippy::too_many_arguments)]
 fn nr7_settle_declined_transaction(
     shared: &SharedKernel,
@@ -10007,7 +10007,7 @@ fn nr7_settle_declined_transaction(
 /// one-shot together and re-validates the record, its binding and the endpoint incarnation
 /// against live state; its only pre-publication resource is the transfer envelope, returned on
 /// every refusal.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[allow(clippy::too_many_arguments)]
 fn nr7_queued_reply_lane(
     shared: &SharedKernel,
@@ -10209,7 +10209,7 @@ fn nr7_queued_reply_lane(
 /// step that produced it, and `note_failed` puts it in the one terminal bucket the counters'
 /// balance invariant requires — where `note_declined_pre_transaction` used to put it while the
 /// trap went on to be serviced a second time by the broad dispatcher.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn nr7_refuse(
     frame: &mut TrapFrame,
     tid: u64,
@@ -12100,6 +12100,27 @@ fn try_split_yield_into_frame(
     _frame: &mut TrapFrame,
 ) -> SplitDispatchDisposition {
     SplitDispatchDisposition::NotHandled
+}
+
+/// IPC-ACCOUNT1 — the real NR 6 / NR 7 split bodies for hosted tests. The hosted dispatcher never
+/// routes here, so the bodies run only when a test calls them.
+#[cfg(test)]
+pub(crate) fn split_ipc_call_for_test(
+    shared: &SharedKernel,
+    cpu: CpuId,
+    frame: &mut TrapFrame,
+) -> SplitDispatchDisposition {
+    try_split_ipccall_direct_into_frame(shared, cpu, frame)
+}
+
+/// See [`split_ipc_call_for_test`].
+#[cfg(test)]
+pub(crate) fn split_ipc_reply_for_test(
+    shared: &SharedKernel,
+    cpu: CpuId,
+    frame: &mut TrapFrame,
+) -> Result<(), TrapHandleError> {
+    try_split_ipcreply_direct_into_frame(shared, cpu, frame)
 }
 
 #[cfg(test)]
