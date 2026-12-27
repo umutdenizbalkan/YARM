@@ -41805,3 +41805,12 @@ evidence branches. They were streamed through both checkers.
 - The five IPC-ROLLBACK1 boots have no publish race, so they do not exercise S6.
 - IPC-SEAL1's harness cannot read a fixture whose enqueue prints after the race. It was run on
   the four fixtures it was written for, and not modified.
+
+**Field-parsing correction** (`1d7f3481`, from `362da202`). The checker's field reader matched
+`\w+=value` anywhere in a marker, so `other-settled=1` read as `settled=1`, and an empty
+`settled=` beside the real field was not seen as a repeat. All of these counted as commits. Fields
+are now whole tokens split at the first `=`, and empty values count.
+- 15 new controls (three per route fixture) fail on the previous checker and pass now; the
+  self-test runs 192 cases.
+- Replaying the same 1144 archived blobs changed no verdict, finding or race attribution.
+- Offline only: no kernel change and no QEMU.
