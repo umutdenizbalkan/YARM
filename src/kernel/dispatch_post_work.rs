@@ -216,6 +216,37 @@ pub(crate) struct BlockingSendCommitSnapshot {
     /// lets the refusal be exactly as complete as the lane's own pre-publication compensation,
     /// through the same two owners.
     pub(crate) reply_authority: Option<BlockingSendReplyAuthorityCleanup>,
+    /// IPC-SEAL2 / IPC-SF08 — whose attempt this park settles. The producer's proposal decides
+    /// nothing; the attempt gets its terminal from the drain, once, when the outcome is known.
+    /// Until then it stays an attempt without a terminal, which no settled observation accepts.
+    pub(crate) attempt: BlockingSendAttempt,
+}
+
+/// IPC-SEAL2 / IPC-SF08 — the direct-path attempt a deferred blocking send belongs to.
+///
+/// Explicit, because NR 1 and NR 6 park through the same machinery and only NR 6 opened an
+/// attempt. `reply_authority` is a cleanup debt, not an identity, and is never read as one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BlockingSendAttempt {
+    /// A plain send (NR 1, or the broad producer): no direct-path attempt was counted.
+    Uncounted,
+    /// An `IpcCall` (NR 6) counted by `REQUEST.note_attempt`; its terminal is still owed.
+    Nr6Request,
+}
+
+impl BlockingSendAttempt {
+    /// Charge the one terminal this park's final outcome owes: `None` for a published sender
+    /// waiter, `Some` for the error its still-running caller receives.
+    pub(crate) fn settle(self, refused: Option<crate::kernel::syscall::SyscallError>) {
+        use crate::kernel::direct_disposition::DirectDisposition;
+        match self {
+            Self::Uncounted => {}
+            Self::Nr6Request => crate::kernel::direct_ipc_counters::note_disposition(
+                &crate::kernel::direct_ipc_counters::REQUEST,
+                refused.map_or(DirectDisposition::Completed, DirectDisposition::Failed),
+            ),
+        }
+    }
 }
 
 /// U9-IPC-RESIDUAL2 §3 — the reply authority a refused blocking-send commit must give back.

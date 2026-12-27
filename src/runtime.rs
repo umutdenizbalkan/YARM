@@ -12737,6 +12737,8 @@ impl SharedKernel {
         );
         match outcome {
             BlockingSendCommitOutcome::Committed { send_generation } => {
+                // IPC-SF08: published — the terminal the producer deferred.
+                snap.attempt.settle(None);
                 // The sender is blocked and this CPU has no current task. Arm the established
                 // U4 D2-send deferral so the very next drain in this same post-lock section
                 // performs the one authoritative queue-advancing dispatch. This is not a
@@ -12811,8 +12813,11 @@ impl SharedKernel {
                 let error = refusal
                     .immediate_error()
                     .expect("only Committed has no immediate error");
+                let answer = crate::kernel::syscall::SyscallError::from(error);
+                // IPC-SF08: refused — the same attempt, charged with the error its caller gets.
+                snap.attempt.settle(Some(answer));
                 if let Some(frame) = frame {
-                    frame.set_err(crate::kernel::syscall::SyscallError::from(error).code());
+                    frame.set_err(answer.code());
                 }
                 DispatchPostWorkDisposition::ImmediateReturn { error }
             }

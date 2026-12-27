@@ -3367,6 +3367,7 @@ fn try_split_ipc_send_recognized(
                 // U9-IPC-RESIDUAL2 §3: NR 1 mints no reply authority — a `Reply` capability is
                 // refused admission to a queueing send at step (5) — so it owes none back.
                 reply_authority: None,
+                attempt: crate::kernel::dispatch_post_work::BlockingSendAttempt::Uncounted,
             };
             // SAFETY: local-CPU trap path, interrupts disabled, no concurrent access —
             // identical discipline to every other producer's store.
@@ -8802,6 +8803,7 @@ fn nr6_park_sender(
                 record_generation,
             },
         ),
+        attempt: crate::kernel::dispatch_post_work::BlockingSendAttempt::Nr6Request,
     };
     // SAFETY: local-CPU trap path, interrupts disabled, no concurrent access — identical
     // discipline to every other producer's store.
@@ -8810,13 +8812,8 @@ fn nr6_park_sender(
             crate::kernel::dispatch_post_work::DispatchPostWork::BlockingSendCommit(snapshot),
         );
     }
-    // The park IS this attempt's terminal: the request was published as a sender waiter and the
-    // caller is no longer running. Counted as completed for the same reason the enqueue arm is —
-    // the syscall did what NR 6 promises, and its reply will arrive on the caller's own receive.
-    crate::kernel::direct_ipc_counters::note_disposition(
-        &REQUEST_COUNTERS,
-        crate::kernel::direct_disposition::DirectDisposition::Completed,
-    );
+    // IPC-SF08: no terminal is charged here. The drain may still refuse this proposal, and then the
+    // caller gets an error; it charges the one terminal through `BlockingSendAttempt::settle`.
     crate::yarm_log!(
         "IPCCALL_PARK_SPLIT_PUBLISHED tid={} endpoint={} endpoint_generation={} reply_cap={} record_index={} record_generation={} result=blocking_publication_pending",
         tid,

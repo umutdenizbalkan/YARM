@@ -5530,6 +5530,7 @@ impl KernelState {
                 // U9-IPC-RESIDUAL2 §3: the broad producer mints no reply authority of its own —
                 // it excludes FLAG_REPLY_CAP messages a few lines above — so it owes none back.
                 reply_authority: None,
+                attempt: crate::kernel::dispatch_post_work::BlockingSendAttempt::Uncounted,
             },
         )
     }

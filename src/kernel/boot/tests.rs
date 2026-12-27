@@ -144379,6 +144379,7 @@ mod u6_frame_exact_envelope_preservation {
             deadline: None,
             transfer_envelope: None,
             reply_authority: None,
+            attempt: crate::kernel::dispatch_post_work::BlockingSendAttempt::Uncounted,
         };
         assert_eq!(snap.msg.sender_tid, ThreadId(CHILD));
         assert_eq!(snap.msg.opcode, OPCODE);
@@ -225709,6 +225710,7 @@ mod vr1_f2_waiter_settlement {
             deadline: None,
             transfer_envelope: None,
             reply_authority: None,
+            attempt: crate::kernel::dispatch_post_work::BlockingSendAttempt::Uncounted,
         };
         let committed = w.k.commit_blocking_send_split(&snap);
         assert!(
@@ -228749,6 +228751,211 @@ mod ipc_lease1 {
             );
             fx.k.with_ipc_split_mut(|ipc| ipc.reply_death_unclaimed[q.0] = None);
             assert!(records(&fx).iter().any(|x| (x.index, x.generation) == p));
+        }
+    }
+
+    /// IPC-SEAL2 — the quiescent verdict's evidence, through the production owners.
+    mod seal2 {
+        use super::*;
+        use crate::kernel::direct_ipc_counters::{REPLY, REQUEST};
+        use crate::kernel::dispatch_post_work::{
+            BlockingSendAttempt, DispatchPostWork, DispatchPostWorkDisposition as Disp,
+        };
+        use crate::kernel::syscall::{Syscall, SyscallError};
+        use crate::kernel::syscall_split::SplitDispatchDisposition as D;
+
+        fn fresh() -> Fx {
+            crate::kernel::direct_ipc_counters::reset();
+            fixture()
+        }
+
+        fn stash_take() -> Option<DispatchPostWork> {
+            // SAFETY: the hosted test is the only user of CPU 0's stash.
+            unsafe { crate::kernel::boot::DISPATCH_POST_WORK_STASH[0].take() }
+        }
+
+        /// (attempts, completed, failed, settled)
+        fn nr6() -> (u64, u64, u64, bool) {
+            (
+                REQUEST.attempts(),
+                REQUEST.completed(),
+                REQUEST.failed_total(),
+                REQUEST.terminals_balance(),
+            )
+        }
+
+        /// One NR 6 from the caller into the endpoint nobody is receiving on.
+        fn queued_call(fx: &Fx) -> (D, TrapFrame) {
+            make_current(fx, CALLER);
+            fx.k.with(|s| s.copy_to_user(fx.caller.asid, VirtAddr(CALLER_PAGE as u64), X_REQ))
+                .expect("request bytes");
+            let mut f = TrapFrame::new(
+                Syscall::IpcCall as usize,
+                [
+                    fx.send_cap_t1.0 as usize,
+                    CALLER_PAGE,
+                    X_REQ.len(),
+                    0,
+                    0,
+                    fx.reply_recv_cap_t1.0 as usize,
+                ],
+            );
+            (fx.k.split_ipc_call_for_test(CPU0, &mut f), f)
+        }
+
+        /// The endpoint's queue filled by four accepted calls, then the fifth: it must park.
+        fn parked_proposal(fx: &Fx) -> TrapFrame {
+            for _ in 0..4 {
+                let (d, _) = queued_call(fx);
+                assert!(matches!(d, D::Complete(Ok(()))), "{d:?}");
+            }
+            assert_eq!(queued(fx, fx.eidx), 4, "the queue is full");
+            assert_eq!(nr6(), (4, 4, 0, true));
+            let (d, f) = queued_call(fx);
+            assert!(
+                matches!(
+                    d,
+                    D::PostWorkCommitted {
+                        finalize_syscall: false
+                    }
+                ),
+                "{d:?}"
+            );
+            f
+        }
+
+        fn sender_waiters(fx: &Fx) -> usize {
+            fx.k.with_ipc_split_mut(|ipc| {
+                ipc.endpoint_sender_waiters[fx.eidx]
+                    .iter()
+                    .flatten()
+                    .count()
+            })
+        }
+
+        /// SF08 — the proposal is not a terminal, and the drain that publishes it charges exactly one.
+        #[test]
+        fn seal2_a_park_is_charged_when_it_is_published_not_when_it_is_proposed() {
+            let fx = fresh();
+            let _d = Drainer::arm();
+            let mut f = parked_proposal(&fx);
+            assert_eq!(nr6(), (5, 4, 0, false), "pending is not settled");
+            assert_eq!(sender_waiters(&fx), 0, "and nothing is published yet");
+            let records = live_records(&fx);
+            assert_eq!(
+                fx.k.drain_dispatch_post_work(CPU0, Some(&mut f)),
+                Ok(Disp::SenderCommittedBlocked { tid: CALLER })
+            );
+            assert_eq!(nr6(), (5, 5, 0, true));
+            assert_eq!(sender_waiters(&fx), 1);
+            assert_eq!(live_records(&fx), records, "its reply record stays");
+            assert_eq!(f.error_code(), None, "a parked sender has no answer yet");
+            // A second drain finds nothing: there is no second terminal.
+            assert_eq!(
+                fx.k.drain_dispatch_post_work(CPU0, Some(&mut f)),
+                Ok(Disp::NoCallerAction)
+            );
+            assert_eq!(nr6(), (5, 5, 0, true));
+        }
+
+        /// SF08 — the drain refuses: the caller gets an error, so the attempt failed, with that error.
+        /// Before the repair it had already been counted as completed. Never observed live.
+        #[test]
+        fn seal2_a_refused_park_is_one_failure_with_the_error_its_caller_gets() {
+            let fx = fresh();
+            let _d = Drainer::arm();
+            let mut f = parked_proposal(&fx);
+            let records = live_records(&fx);
+            // The endpoint is recycled between the proposal and its commit.
+            fx.k.with_ipc_split_mut(|ipc| ipc.endpoint_generations[fx.eidx] += 1);
+            let Ok(Disp::ImmediateReturn { error }) =
+                fx.k.drain_dispatch_post_work(CPU0, Some(&mut f))
+            else {
+                panic!("the drain refused");
+            };
+            let answer = SyscallError::from(error);
+            assert_eq!(f.error_code(), Some(answer.code()));
+            assert_eq!(nr6(), (5, 4, 1, true), "one failure, no success");
+            assert_eq!(
+                REQUEST.failed_with(answer),
+                1,
+                "with the caller's own error"
+            );
+            // The cleanup is the one the refusal always performed.
+            assert_eq!(live_records(&fx), records - 1, "its record is returned");
+            assert_eq!(sender_waiters(&fx), 0);
+            assert!(
+                !matches!(status(&fx, CALLER), Some(TaskStatus::Blocked(_))),
+                "the caller keeps running"
+            );
+            assert_eq!(
+                fx.k.drain_dispatch_post_work(CPU0, Some(&mut f)),
+                Ok(Disp::NoCallerAction)
+            );
+            assert_eq!(nr6(), (5, 4, 1, true));
+        }
+
+        /// SF08 — no publication route: refused before anything is proposed, and still one terminal.
+        #[test]
+        fn seal2_a_park_without_a_route_is_one_failure_and_proposes_nothing() {
+            let fx = fresh();
+            {
+                let _d = Drainer::arm();
+                for _ in 0..4 {
+                    let _ = queued_call(&fx);
+                }
+            }
+            let (d, _) = queued_call(&fx);
+            assert!(matches!(d, D::Complete(Err(_))), "{d:?}");
+            assert!(stash_take().is_none());
+            assert_eq!(nr6(), (5, 4, 1, true));
+            assert_eq!(REQUEST.failed_with(SyscallError::WouldBlock), 1);
+        }
+
+        /// SF08 — NR 1 parks through the same machinery and opened no attempt: whichever way its drain
+        /// goes, NR 6's books do not move. The two proposals differ only in whose attempt they name.
+        #[test]
+        fn seal2_a_plain_send_park_never_touches_the_request_books() {
+            for refuse in [false, true] {
+                let fx = fresh();
+                let _d = Drainer::arm();
+                let mut f = parked_proposal(&fx);
+                let Some(DispatchPostWork::BlockingSendCommit(mut snap)) = stash_take() else {
+                    panic!("the proposal is stashed");
+                };
+                assert_eq!(snap.attempt, BlockingSendAttempt::Nr6Request);
+                snap.attempt = BlockingSendAttempt::Uncounted;
+                // SAFETY: as `stash_take`.
+                unsafe {
+                    crate::kernel::boot::DISPATCH_POST_WORK_STASH[0]
+                        .store(DispatchPostWork::BlockingSendCommit(snap));
+                }
+                if refuse {
+                    fx.k.with_ipc_split_mut(|ipc| ipc.endpoint_generations[fx.eidx] += 1);
+                }
+                let got = fx.k.drain_dispatch_post_work(CPU0, Some(&mut f));
+                assert_eq!(
+                    matches!(got, Ok(Disp::ImmediateReturn { .. })),
+                    refuse,
+                    "{got:?}"
+                );
+                assert_eq!(nr6(), (5, 4, 0, false), "refuse={refuse}");
+                assert_eq!(REPLY.attempts(), 0);
+            }
+            // And NR 1's own producers say so.
+            for file in [
+                include_str!("../syscall_split.rs"),
+                include_str!("ipc_state.rs"),
+            ] {
+                assert_eq!(file.matches("BlockingSendAttempt::Uncounted,").count(), 1);
+            }
+            assert_eq!(
+                include_str!("../syscall_split.rs")
+                    .matches("BlockingSendAttempt::Nr6Request")
+                    .count(),
+                1,
+                "only the NR 6 park names an attempt"
+            );
         }
     }
 
