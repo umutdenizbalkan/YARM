@@ -41890,11 +41890,10 @@ resolve.
 
 ## CI-RESTORE1: CI checks what it says it checks
 
-**Status: not qualified; dev not moved.** On `4eb20ae4` (base `e5189770`) 21 of 22
-compatibility-gates jobs pass (run 52120654413). `phase5-boundary-gates` fails on a real defect:
-`yarm-compat-servers` has not compiled with `posix-compat` since `SyscallError` gained `ServerDied`
-and `Unavailable`; its errno match does not cover them. The missing tool had hidden that. No
-production code changed here.
+**Status: qualified on `47bc6cf6`** (base `e5189770`): compat-gates 22 of 22 jobs (run 52125516381)
+and core-qemu-smoke 6 of 6 (dispatched run 52125515957). This record changes only this file; its own
+compat run and the delivery are in `VERDICTS.md` on the evidence branch. The earlier candidates
+`4eb20ae4` and `99a32fa9` stay not qualified: 21 of 22, and three red strict smoke jobs.
 
 - **Search gates.** `rg` was absent on the runners and read as "no match". `scripts/lib/search.sh`
   accepts only match and no match; a missing tool, input or server crate fails by name. Domain
@@ -41908,15 +41907,23 @@ production code changed here.
   failed pass 2060 of 2060 isolated runs; small groups of them fail 10 of 10 in one process.
 - **Source guards.** bl5b4, sup_l5b and sup_l6b follow the code they guard and fail on mutants that
   remove it. The control-plane unit tests (293) have a job for the first time.
-- **Controls.** `scripts/ci/test-ci-guards.py`: 64 cases, run in CI.
+- **Compat errno.** `yarm-compat-servers` had not compiled with `posix-compat` since `SyscallError`
+  gained two errors; the missing `rg` hid that. `ServerDied` is `EIO`: the replier may have acted
+  already, so never replay it. `Unavailable` is `EAGAIN`, with no promise that a retry succeeds
+  (`doc/LIBC_AND_LINUX_COMPAT.md` §3.1). Phase 5 runs five tests on that crate and feature.
+- **Strict smokes.** Three post-smoke greps wanted markers of the retired broad timer route and of a
+  UI server the core images do not carry. They are gone; AArch64 keeps `YARM_INIT_DONE`. The smoke
+  script is the verdict: x86_64 shows 74 serviced ticks, 4 attributed, `seal_ok=1`. The `STRICT` rule
+  pins each job's build, settings, smoke and exit status; it rejects seven weakenings the old gate passed.
+- **Mount plan.** The simulated plan's ext4 probe wrote to a read-only backend, so its fourth step always
+  failed and passed for an injected failure. It now reads, and requires the write to be refused. All
+  four mounts complete without fallback; that is the control for each injected failure.
+- **Controls.** `scripts/ci/test-ci-guards.py`: 110 cases, run in CI.
 
-**Open, not changed here.**
-- The compat errno match: two arms (`followups/compat-servers-errno.patch` on the evidence branch).
-- init's baseline mount plan returns `WrongObject` with no injected failure: its ext4 probe writes and
-  ext4_srv is read-only. Only test-gated launch code reaches it.
-- core-qemu-smoke (run 52120652414): all six smokes pass. The three strict jobs then fail in a later
-  step that greps for markers these boots do not print (x86_64 `YARM_TIMER_*`; aarch64 and riscv64 the
-  UI marker of a server the initramfs does not carry). Those acceptance lines were out of scope.
+**Limits.**
+- The mount matrix is a hosted simulation; only test-gated launch code calls that plan. It is not
+  evidence about the live mount path.
+- The UI marker comes from a freestanding `display_srv` under a host harness. No guest boots a UI.
 - `legacy-tests` does not compile, so `kernel_scenarios` and `service_fault_injection` hold no tests.
 - The full unit suites of the fs, network, driver, ui and compat crates have no CI job.
 - DNS cache and DHCP renewal accounting and a kernel service-role check have no code to test.
