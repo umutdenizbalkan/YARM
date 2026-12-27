@@ -13,3 +13,9 @@
   acceptance rules were out of scope. Reported, not waived.
 - Queue: compat jobs started 2 to 58 s after creation. Run: compat 14:10:32 to 14:15:49 UTC (5 min 17 s),
   smoke 14:10:31 to 14:13:24 UTC (2 min 53 s).
+
+## Work tip: `99a32fa90aaa018f459534d0d2aa258a4510b02d` - NOT QUALIFIED (same declared blocker)
+
+- compat-gates 52121542706: 21 of 22 jobs pass; failed: phase5-boundary-gates. Counts are in the logs under `ci/run-52121542706/`.
+- Run: 2026-12-27T14:17:52Z to 2026-12-27T14:23:23Z.
+- The dev branch was not moved.
