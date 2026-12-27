@@ -121,10 +121,11 @@ def kv(line):
 
 
 def kv_strict(line):
-    """`kv`, plus the keys the line repeats (a repeated key is ambiguous evidence)."""
-    pairs = re.findall(r"(\w+)=([^\s]+)", line)
+    """Keep complete S6 field names and count empty values when detecting duplicates."""
     seen, dup = {}, set()
-    for k, v in pairs:
+    for token in line.split()[1:]:
+        # "settled=" is present but unreadable. "other-settled" is a different key.
+        k, _, v = token.partition("=")
         if k in seen:
             dup.add(k)
         seen[k] = v
@@ -156,7 +157,7 @@ def classify_terminal(s):
     if dup & {"record_index", "record_generation"} or not all(x and x.isdigit() for x in rec):
         return (None, ROUTE[marker], "malformed", None)
     replier = d.get("replier_tid")
-    bad = any(k not in d or k in dup for k in TERM_REQUIRED[marker]) or not (replier or "").isdigit()
+    bad = any(not d.get(k) or k in dup for k in TERM_REQUIRED[marker]) or not (replier or "").isdigit()
     if marker == "IPCREPLY_DIRECT_TERMINAL_CLAIM":
         if bad or d["terminal"] != "Reply" or d["resolution"] not in ("commit", "release") \
                 or d["settled"] not in ("0", "1"):
@@ -706,6 +707,14 @@ def fixture_settle_controls(p, base, cm, rec, expect):
     """IPC-D2-SETTLE1 — the S6 controls on a real fixture, by the route its call was answered on."""
     line = base[cm]
     sub = lambda a, b: _sub(base, cm, a, b)
+    field, value = {
+        "IPCREPLY_DIRECT_TERMINAL_CLAIM": ("settled", "1"),
+        "IPC_REPLY_DIRECT_CAP_SETTLED": ("terminal_committed", "1"),
+        "IPC_REPLY_QUEUED_SPLIT_OK": ("result", "ok"),
+    }[line.split()[0]]
+    token = f"{field}={value}"
+    for altered in (f"{field}= {token}", f"{token} {field}=", f"other-{token}"):
+        expect(sub(token, altered), "unverified", "U", f"{p}: malformed field {altered!r}", rec)
     if line.startswith("IPCREPLY_DIRECT_TERMINAL_CLAIM"):
         expect(sub("settled=1", "settled=0"), "defect", "S6", f"{p}: C1 settled=0", rec)
         expect(sub(" settled=1", ""), "unverified", "U", f"{p}: C2 settled missing", rec)
