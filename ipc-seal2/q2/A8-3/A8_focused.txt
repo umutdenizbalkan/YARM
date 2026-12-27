@@ -1,0 +1,2 @@
+direct_reply VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=37 passed=37 ignored=0 failed=0 seconds=1 result=ok
+A8 head=6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22 porcelain=0 result=ok
