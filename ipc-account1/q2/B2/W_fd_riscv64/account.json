@@ -1,0 +1,59 @@
+{
+ "account": "ok",
+ "fails": [],
+ "notes": [],
+ "directions": {
+  "nr6": {
+   "attempts": 347,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 347,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 1390,
+   "restores": 0,
+   "commit": 1390,
+   "consume": 327,
+   "release": 1052,
+   "rel_after_consume": 327,
+   "cancel": 0,
+   "live": 11,
+   "eligible": 11,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  },
+  "nr7": {
+   "attempts": 348,
+   "preflight": 2,
+   "pre_txn": 0,
+   "completed": 346,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 1390,
+   "restores": 0,
+   "commit": 1390,
+   "consume": 340,
+   "release": 1039,
+   "rel_after_consume": 340,
+   "cancel": 0,
+   "live": 11,
+   "eligible": 11,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  }
+ },
+ "handoffs": {},
+ "handoffs_before_seal": {},
+ "nr7_refusals": {
+  "terminal_or_dead_record": 1,
+  "reply_cap/InvalidCapability": 1
+ },
+ "nr7_reason_refusals_before_seal": 1,
+ "release_anomalies": {},
+ "nr6_ok": "1",
+ "nr7_ok": "1",
+ "census_ok": "1",
+ "full_seal": "ok"
+}
