@@ -1,0 +1,2 @@
+P2_verbose_aarch64 start=2026-12-27T10:34:23Z lane=lane1 head=7e67bdd27ad6aa072f29535dd385eec1fb067377 porcelain=0
+P2_verbose_aarch64 wrapper_rc=0 account_rc=0 secs=951 ACCOUNT_SCAN kind=lease account=ok nr6_ok=1 nr7_ok=1 full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
