@@ -32,6 +32,12 @@
 //! receive has since been retired (its waiter removed). It is terminal for restoration — the
 //! receive the acknowledgement described no longer exists, so no rollback may re-arm it.
 //!
+//! IPC-SEAL2: a waiter removal that meets a `Reserved` slot moves it to `Interrupted` — still the
+//! publisher's reservation, still invisible to consumers, but with the fact that the endpoint's
+//! waiter left recorded in the word itself. Its publisher is expected to **cancel**; a commit out
+//! of `Interrupted` is not refused (no transition depends on the evidence) but is counted as a
+//! lease published after its waiter was removed, which the quiescent seal treats as fatal.
+//!
 //! * **reserve** takes exclusive ownership of a free slot for one
 //!   `(endpoint_index, endpoint_generation)` pair and one waiter incarnation
 //!   `{tid, asid}`. It publishes NOTHING an observer can consume — a reservation is
@@ -81,7 +87,9 @@
 //! and is bounded by one pass over the fixed slot array. Commit, consume, cancel, restore and
 //! every reader stay entirely lock-free.
 
-use core::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
+use core::sync::atomic::{
+    AtomicBool, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering, fence,
+};
 
 /// Number of simultaneously outstanding blocked-waiter pairs one store can hold.
 ///
@@ -135,6 +143,32 @@ const SLOT_RELEASED: u8 = 4;
 /// Counted exactly as a release on `Consumed` always was (`releases_after_consume`), so every
 /// counter keeps its meaning; only the restorability changes.
 const SLOT_RETIRED: u8 = 5;
+/// IPC-SEAL2 — a reservation a waiter removal has met. Exactly `Reserved` for every consumer,
+/// reserver, committer and canceller; the difference is evidence, carried in the word so that
+/// the mark and the reservation's resolution are ordered by the same compare-exchange.
+const SLOT_INTERRUPTED: u8 = 6;
+
+/// Reserved, whether or not a removal has met the reservation.
+const fn is_reserved_state(state: u8) -> bool {
+    matches!(state, SLOT_RESERVED | SLOT_INTERRUPTED)
+}
+
+/// IPC-SEAL2 — where a state stands in one reservation's life. Every transition except
+/// [`DirectAckStore::restore`] strictly raises `(slot generation, rank)`, so the sum over all slots
+/// is monotone while no restore runs: two equal sums mean that no slot moved in between.
+const fn state_rank(state: u8) -> u64 {
+    match state {
+        SLOT_RESERVED => 0,
+        SLOT_INTERRUPTED => 1,
+        SLOT_COMMITTED => 2,
+        SLOT_CONSUMED => 3,
+        SLOT_RETIRED => 4,
+        SLOT_RELEASED => 5,
+        // Vacant: the reservation was cancelled, or the slot was never used.
+        _ => 6,
+    }
+}
+const STATE_RANKS: u64 = 8;
 
 /// BL3c — a slot's lifecycle state and its reservation generation live in ONE word.
 ///
@@ -270,6 +304,9 @@ pub(crate) struct AckReservation {
     slot_generation: u64,
     endpoint: AckEndpoint,
     waiter: AckWaiter,
+    /// The wait generation of the receive this reservation is for; 0 when the reserver named
+    /// none (fixtures only — both production publishers name it).
+    receive_generation: u64,
 }
 
 impl AckReservation {
@@ -314,6 +351,8 @@ pub(crate) enum AckCommitError {
     EndpointMismatch(AckReservation),
     /// The committed fields name a different waiter incarnation than the reservation.
     WaiterMismatch(AckReservation),
+    /// The committed fields name a different receive than the reservation.
+    ReceiveMismatch(AckReservation),
     /// The slot no longer belongs to this reservation (reset or released underneath it).
     Stale(AckReservation),
 }
@@ -322,7 +361,10 @@ impl AckCommitError {
     /// Recover the reservation so it can be cancelled.
     pub(crate) fn into_reservation(self) -> AckReservation {
         match self {
-            Self::EndpointMismatch(r) | Self::WaiterMismatch(r) | Self::Stale(r) => r,
+            Self::EndpointMismatch(r)
+            | Self::WaiterMismatch(r)
+            | Self::ReceiveMismatch(r)
+            | Self::Stale(r) => r,
         }
     }
 }
@@ -401,36 +443,102 @@ pub(crate) enum AckRelease {
     AlreadyReleased,
 }
 
-/// IPC-LEASE1 / IPC-SF05 — what a RECEIVE-BOUND release (a waiter removal that names the wait
-/// generation of the receive it ends) met, when that was not simply the live publication of the
-/// same receive. Evidence only: no transition depends on the class, and the long-standing counters
-/// (`duplicate_release`, `not_committed`, `releases_after_consume`) count exactly what they always
-/// counted. The classes separate the shapes those counters merge.
+/// IPC-LEASE1 / IPC-SF05 / IPC-SEAL2 — what a release met, when that was not simply the live or
+/// already-consumed publication of the same receive. Each such release is charged to exactly one
+/// class, on the decision it actually returned, and no transition depends on the class.
+///
+/// A class is decided from the slot word the release observed and the identity stamped for exactly
+/// that word (see [`AckSlot::identity`]) — never from a neighbouring counter or a total. The slot's
+/// receive and the removed one are ordered by wait generation, which only ever grows within one
+/// `{tid, asid}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ReleaseAnomalyClass {
-    /// A committed publication of the same waiter for a DIFFERENT receive. The removal still ends
+    /// A committed publication of the same waiter for an EARLIER receive. The removal still ends
     /// it — the endpoint has one waiter record, so a removal is authoritative for whatever the
-    /// endpoint's slot holds for that waiter — but the publication outlived its receive.
+    /// endpoint's slot holds for that waiter — but the publication outlived its receive. Fatal.
     CommittedOtherReceive,
-    /// A consumed or retired publication of the same waiter for a different receive.
+    /// A consumed or retired publication of an earlier receive of the same waiter: this receive
+    /// published nothing, and met the endpoint's previous, already-spent slot. Benign.
     SpentOtherReceive,
-    /// A second release of the SAME receive's publication: a genuine duplicate terminal.
+    /// A second release of the SAME receive's publication: a genuine duplicate terminal. Fatal.
     DuplicateSameReceive,
-    /// A released publication of an EARLIER receive (or another waiter): this receive published
-    /// nothing of its own, and its removal met the endpoint's previous, already-spent slot.
+    /// A released publication of an EARLIER receive of the same waiter: this receive published
+    /// nothing of its own (its publisher had not reserved yet), and its removal met the endpoint's
+    /// previous, already-ended lease. Benign: nothing is owed.
     DuplicateOtherReceive,
-    /// The slot was still reserved: the publisher's verify → commit window was open.
-    NotCommitted,
+    /// A released publication of ANOTHER waiter — the endpoint's previous receiver, whose lease
+    /// ended when it left. Benign for the same reason. (A foreign lease that is still COMMITTED is
+    /// refused and counted by the `foreign_waiter` fuse, never here.)
+    DuplicateOtherWaiter,
+    /// The slot was reserved for the very receive this removal ends: its publisher has reserved
+    /// but not entered its verify → commit section. Benign only because that publisher then
+    /// cancels, which the `Interrupted` mark tracks.
+    ReservedSameReceive,
+    /// The slot was reserved for another receive — a late publisher of one that is already over.
+    /// The same obligation as [`Self::ReservedSameReceive`].
+    ReservedOtherReceive,
+    /// The slot was reserved, but the reservation's identity was not (or no longer) stamped: the
+    /// reserver is between its compare-exchange and its stamp, or its cancel is wiping it. No
+    /// identity is claimed; the obligation is tracked by the word, as above.
+    ReservedUnestablished,
+    /// The slot names a LATER receive of the same waiter than the one being removed. One waiter
+    /// record cannot produce this order. Fatal.
+    LaterReceive,
+    /// A release that named no receive met a reserved slot, so whose reservation it ended is
+    /// unknown. No production removal does this. Fatal.
+    UnboundReserved,
+    /// A release that named no receive met a released slot, so it cannot be told apart from a
+    /// duplicate. No production removal does this. Fatal.
+    UnboundReleased,
 }
 
 impl ReleaseAnomalyClass {
+    pub(crate) const ALL: [Self; RELEASE_ANOMALY_CLASSES] = [
+        Self::CommittedOtherReceive,
+        Self::SpentOtherReceive,
+        Self::DuplicateSameReceive,
+        Self::DuplicateOtherReceive,
+        Self::DuplicateOtherWaiter,
+        Self::ReservedSameReceive,
+        Self::ReservedOtherReceive,
+        Self::ReservedUnestablished,
+        Self::LaterReceive,
+        Self::UnboundReserved,
+        Self::UnboundReleased,
+    ];
+
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::CommittedOtherReceive => "committed_other_receive",
             Self::SpentOtherReceive => "spent_other_receive",
             Self::DuplicateSameReceive => "duplicate_same_receive",
             Self::DuplicateOtherReceive => "duplicate_other_receive",
-            Self::NotCommitted => "not_committed",
+            Self::DuplicateOtherWaiter => "duplicate_other_waiter",
+            Self::ReservedSameReceive => "reserved_same_receive",
+            Self::ReservedOtherReceive => "reserved_other_receive",
+            Self::ReservedUnestablished => "reserved_unestablished",
+            Self::LaterReceive => "later_receive",
+            Self::UnboundReserved => "unbound_reserved",
+            Self::UnboundReleased => "unbound_released",
+        }
+    }
+
+    /// Whether one occurrence is an ownership violation whatever else happened. The complement is
+    /// NOT a blanket pardon: the `Reserved*` classes also require their reservation to resolve
+    /// by cancellation (see [`StoreObservation::commits_after_removal`]).
+    pub(crate) const fn is_fatal(self) -> bool {
+        match self {
+            Self::CommittedOtherReceive
+            | Self::DuplicateSameReceive
+            | Self::LaterReceive
+            | Self::UnboundReserved
+            | Self::UnboundReleased => true,
+            Self::SpentOtherReceive
+            | Self::DuplicateOtherReceive
+            | Self::DuplicateOtherWaiter
+            | Self::ReservedSameReceive
+            | Self::ReservedOtherReceive
+            | Self::ReservedUnestablished => false,
         }
     }
 }
@@ -443,6 +551,7 @@ pub(crate) struct ReleaseAnomaly {
     pub(crate) slot_waiter: AckWaiter,
     pub(crate) slot_receive_generation: u64,
     pub(crate) release_waiter: AckWaiter,
+    /// 0 when the release named no receive.
     pub(crate) release_receive_generation: u64,
 }
 
@@ -478,6 +587,11 @@ struct AckSlot {
     /// BL3c — `pack(slot_generation, state)`. The generation half is bumped on every entry into
     /// `Reserved`, so a stale [`AckReservation`] — and a stale terminal edge — is detectable.
     word: AtomicU64,
+    /// IPC-SEAL2 — the slot generation whose reservation identity (`endpoint_generation`,
+    /// `waiter_*`, `receive_generation`) is currently stamped. Written last by the reserver and
+    /// withdrawn first by a cancel, so a reader that finds it equal to the generation of the word
+    /// it observed — before and after its reads — read that reservation's identity and no other's.
+    stamped_generation: AtomicU64,
     /// Store-wide monotonic publication sequence, assigned at commit.
     seq: AtomicU64,
     endpoint_generation: AtomicU64,
@@ -495,6 +609,7 @@ impl AckSlot {
     const fn new() -> Self {
         Self {
             word: AtomicU64::new(pack(0, SLOT_VACANT)),
+            stamped_generation: AtomicU64::new(0),
             seq: AtomicU64::new(0),
             endpoint_generation: AtomicU64::new(0),
             waiter_tid: AtomicU64::new(0),
@@ -511,6 +626,10 @@ impl AckSlot {
     /// Wipe every identity/destination field. Called on the paths that return a slot to
     /// `Vacant`, so no waiter identity or userspace pointer survives a rollback.
     fn clear_fields(&self) {
+        // Withdraw the stamp before any field changes: a reader that saw a wiped field cannot
+        // then still see the stamp (the fence pairs with the one in `identity`).
+        self.stamped_generation.store(0, Ordering::Relaxed);
+        fence(Ordering::Release);
         self.endpoint_generation.store(0, Ordering::Relaxed);
         self.waiter_tid.store(0, Ordering::Relaxed);
         self.waiter_asid.store(0, Ordering::Relaxed);
@@ -531,6 +650,13 @@ impl AckSlot {
 
     fn state(&self) -> u8 {
         word_state(self.word())
+    }
+
+    /// The word is still `observed` AFTER the caller's field reads — so, outside the reserved
+    /// states, those reads belong to it (see [`Self::identity`]).
+    fn still(&self, observed: u64) -> bool {
+        fence(Ordering::Acquire);
+        self.word.load(Ordering::Relaxed) == observed
     }
 
     /// Return the slot to `Vacant` under a fresh generation, invalidating every outstanding token.
@@ -565,9 +691,253 @@ impl AckSlot {
         }
     }
 
+    /// The slot's word, while it is the reservation of `slot_generation` (interrupted or not).
+    fn reservation_word(&self, slot_generation: u64) -> Option<u64> {
+        let word = self.word();
+        (word_generation(word) == slot_generation && is_reserved_state(word_state(word)))
+            .then_some(word)
+    }
+
     /// True while the slot holds a pair that is not yet consumed (reserved or committed).
     fn is_live(&self) -> bool {
-        matches!(self.state(), SLOT_RESERVED | SLOT_COMMITTED)
+        let state = self.state();
+        is_reserved_state(state) || state == SLOT_COMMITTED
+    }
+
+    /// IPC-SEAL2 — the identity stamped for exactly the word `observed`.
+    ///
+    /// * While reserved, the owner may still be stamping (or wiping) the fields, so the stamp is
+    ///   checked around the reads: a slot whose stamp is not this generation's answers `Stamping`
+    ///   and none of its fields is used.
+    /// * In every other occupied state the fields were written before the word was published and
+    ///   are not written again until a reservation changes the word, so re-reading the word is
+    ///   enough. The fence pairs with the one `reserve` issues between winning the slot and
+    ///   overwriting its fields: reading any overwritten field implies seeing the new word.
+    fn identity(&self, observed: u64) -> SlotIdentity {
+        let state = word_state(observed);
+        let generation = word_generation(observed);
+        let reserved = is_reserved_state(state);
+        if reserved && self.stamped_generation.load(Ordering::Acquire) != generation {
+            return if self.word() == observed {
+                SlotIdentity::Stamping
+            } else {
+                SlotIdentity::Moved
+            };
+        }
+        let stamp = SlotStamp {
+            endpoint_generation: self.endpoint_generation.load(Ordering::Relaxed),
+            waiter: self.waiter(),
+            receive_generation: self.receive_generation.load(Ordering::Relaxed),
+            seq: self.seq.load(Ordering::Relaxed),
+        };
+        fence(Ordering::Acquire);
+        if self.word.load(Ordering::Relaxed) != observed {
+            return SlotIdentity::Moved;
+        }
+        if reserved && self.stamped_generation.load(Ordering::Relaxed) != generation {
+            return SlotIdentity::Stamping;
+        }
+        SlotIdentity::Stamped(stamp)
+    }
+}
+
+/// Identity fields read coherently for one observed slot word.
+#[derive(Debug, Clone, Copy)]
+struct SlotStamp {
+    endpoint_generation: u64,
+    waiter: AckWaiter,
+    receive_generation: u64,
+    seq: u64,
+}
+
+/// What a reader may conclude about the identity behind an observed slot word.
+#[derive(Debug, Clone, Copy)]
+enum SlotIdentity {
+    Stamped(SlotStamp),
+    /// Reserved, and the reserver has not finished stamping — or a cancel is wiping it.
+    Stamping,
+    /// The word changed during the read: re-decide against what the slot holds now.
+    Moved,
+}
+
+/// Slot populations by state, and the two sums that make a pass over the slots comparable with
+/// another pass and with the counters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct SlotCensus {
+    pub(crate) reserved: u64,
+    pub(crate) interrupted: u64,
+    pub(crate) committed: u64,
+    pub(crate) consumed: u64,
+    pub(crate) retired: u64,
+    pub(crate) released: u64,
+    /// Σ slot generation — one per reservation ever won (plus `unreserved_generations`).
+    pub(crate) generations: u64,
+    /// Σ (slot generation, state rank) — see [`state_rank`].
+    pub(crate) progress: u64,
+}
+
+impl SlotCensus {
+    fn add(&mut self, word: u64) {
+        let state = word_state(word);
+        match state {
+            SLOT_RESERVED => self.reserved += 1,
+            SLOT_INTERRUPTED => self.interrupted += 1,
+            SLOT_COMMITTED => self.committed += 1,
+            SLOT_CONSUMED => self.consumed += 1,
+            SLOT_RETIRED => self.retired += 1,
+            SLOT_RELEASED => self.released += 1,
+            _ => {}
+        }
+        let generation = word_generation(word);
+        self.generations = self.generations.wrapping_add(generation);
+        self.progress = self
+            .progress
+            .wrapping_add(generation.wrapping_mul(STATE_RANKS) + state_rank(state));
+    }
+
+    /// Reservations not resolved yet.
+    pub(crate) const fn in_flight(&self) -> u64 {
+        self.reserved + self.interrupted
+    }
+
+    pub(crate) const fn live(&self) -> u64 {
+        self.in_flight() + self.committed
+    }
+}
+
+/// IPC-SEAL2 — one immutable reading of the store: every counter and every slot.
+///
+/// # What two equal readings prove
+///
+/// Let pass A finish before pass B starts, and let them be equal with `restores_begun ==
+/// restores + restores_lost`. Then at the instant T between them the store held exactly the values
+/// read, all at once:
+///
+/// * a counter only grows, so one read equal in A and B did not move in between;
+/// * no restore exchange ran between A's first load and B's last one: it would have begun before
+///   (then its completion, read first in A, would be missing) or during (then `restores_begun`,
+///   read last in B, would differ). Every other transition raises `slots.progress`, so equal
+///   sums mean that no slot moved.
+///
+/// # Why that is not enough, and what closes it
+///
+/// Equal readings say nothing about a writer paused between its exchange and its counts. Each
+/// transition publishes the word FIRST and its counters afterwards (Release), so at T a paused
+/// writer shows as a slot the counters have not caught up with. [`Self::unrecorded`] derives those
+/// gaps from the slots, and in this order every remaining error has one sign, so two paused writers
+/// cannot hide each other:
+///
+/// 1. `Σ generation − reserves` ≥ 0 — reservations won but not counted;
+/// 2. with (1) at 0, `reserves − commits − cancels − slots reserved` ≥ 0 — resolutions not counted;
+/// 3. with the restore bracket closed and (2) at 0, `commits + restores − consumes − releases −
+///    slots committed` ≥ 0 — terminal edges not counted.
+///
+/// All three at zero means that no transition was half recorded at T. A negative gap, or one larger
+/// than the number of CPUs that could be mid-update, is not an update in flight: it is a
+/// miscount.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct StoreObservation {
+    pub(crate) slots: SlotCensus,
+    pub(crate) reserves: u64,
+    pub(crate) commits: u64,
+    pub(crate) consumes: u64,
+    pub(crate) releases: u64,
+    pub(crate) releases_after_consume: u64,
+    pub(crate) cancels: u64,
+    pub(crate) restores: u64,
+    pub(crate) restores_lost: u64,
+    pub(crate) restores_begun: u64,
+    pub(crate) live: u64,
+    pub(crate) high_watermark: u64,
+    pub(crate) capacity_refusals: u64,
+    pub(crate) endpoint_live_refusals: u64,
+    pub(crate) stale_generation: u64,
+    pub(crate) foreign_waiter: u64,
+    pub(crate) duplicate_consume: u64,
+    pub(crate) crossed_terminal: u64,
+    pub(crate) spent_probes: u64,
+    pub(crate) probes_of_reserved: u64,
+    pub(crate) entitled_of_reserved: u64,
+    pub(crate) interruptions: u64,
+    pub(crate) cancels_after_removal: u64,
+    pub(crate) commits_after_removal: u64,
+    pub(crate) release_anomalies: [u64; RELEASE_ANOMALY_CLASSES],
+    pub(crate) markers_suppressed: u64,
+    pub(crate) unreserved_generations: u64,
+}
+
+impl StoreObservation {
+    pub(crate) fn anomaly(&self, class: ReleaseAnomalyClass) -> u64 {
+        self.release_anomalies[class as usize]
+    }
+
+    /// Removals that met a reservation.
+    pub(crate) fn removals_of_reserved(&self) -> u64 {
+        self.anomaly(ReleaseAnomalyClass::ReservedSameReceive)
+            + self.anomaly(ReleaseAnomalyClass::ReservedOtherReceive)
+            + self.anomaly(ReleaseAnomalyClass::ReservedUnestablished)
+    }
+
+    /// The long-standing `not_committed` total.
+    pub(crate) fn not_committed(&self) -> u64 {
+        self.probes_of_reserved
+            + self.entitled_of_reserved
+            + self.removals_of_reserved()
+            + self.anomaly(ReleaseAnomalyClass::UnboundReserved)
+    }
+
+    /// The long-standing `duplicate_release` total.
+    pub(crate) fn duplicate_release(&self) -> u64 {
+        self.anomaly(ReleaseAnomalyClass::DuplicateSameReceive)
+            + self.anomaly(ReleaseAnomalyClass::DuplicateOtherReceive)
+            + self.anomaly(ReleaseAnomalyClass::DuplicateOtherWaiter)
+            + self.anomaly(ReleaseAnomalyClass::UnboundReleased)
+    }
+
+    /// Classified events that are ownership violations. Every term only grows, so a nonzero value
+    /// stands whatever else a reading missed.
+    pub(crate) fn fatal_events(&self) -> u64 {
+        ReleaseAnomalyClass::ALL
+            .iter()
+            .filter(|class| class.is_fatal())
+            .fold(
+                self.entitled_of_reserved + self.commits_after_removal,
+                |sum, class| sum + self.anomaly(*class),
+            )
+    }
+
+    /// Classified events that are safe by the transitions they describe.
+    pub(crate) fn benign_events(&self) -> u64 {
+        ReleaseAnomalyClass::ALL
+            .iter()
+            .filter(|class| !class.is_fatal())
+            .fold(self.probes_of_reserved, |sum, class| {
+                sum + self.anomaly(*class)
+            })
+    }
+
+    /// The three gaps between the slots and the counters, in the order the type's documentation
+    /// derives them, then restores in flight and the occupancy gauge.
+    pub(crate) fn unrecorded(&self) -> [i64; 5] {
+        let gap = |more: u64, less: u64| more.wrapping_sub(less) as i64;
+        [
+            gap(
+                self.slots.generations,
+                self.unreserved_generations.wrapping_add(self.reserves),
+            ),
+            gap(
+                self.reserves,
+                self.commits + self.cancels + self.slots.in_flight(),
+            ),
+            gap(
+                self.commits + self.restores,
+                self.consumes + self.releases + self.slots.committed,
+            ),
+            gap(self.restores_begun, self.restores + self.restores_lost),
+            // Moves in both directions (its update follows the transition's own counter), so its
+            // magnitude is what counts.
+            gap(self.live, self.slots.live()).abs(),
+        ]
     }
 }
 
@@ -603,9 +973,20 @@ pub(crate) struct DirectAckStore {
     endpoint_live_refusals: AtomicU64,
     stale_generation_rejections: AtomicU64,
     foreign_waiter_rejections: AtomicU64,
-    not_committed_rejections: AtomicU64,
+    /// IPC-SEAL2 — endpoint-keyed probes that met a publication still in flight. The probe names
+    /// no lease and takes nothing: its caller uses the buffered lane, and the publisher resolves its
+    /// own reservation. Reported, never fatal.
+    probes_of_reserved: AtomicU64,
+    /// IPC-SEAL2 — an ENTITLED consumer (it named the waiter) met a reservation: it was promised a
+    /// publication that does not exist. Fatal. No production consumer is entitled today.
+    entitled_of_reserved: AtomicU64,
+    /// IPC-SEAL2 — reservations moved to `Interrupted` by a removal, once per reservation.
+    interruptions: AtomicU64,
+    /// IPC-SEAL2 — interrupted reservations their publisher then cancelled, as it must.
+    cancels_after_removal: AtomicU64,
+    /// IPC-SEAL2 — interrupted reservations that were published anyway. Fatal.
+    commits_after_removal: AtomicU64,
     duplicate_consume_rejections: AtomicU64,
-    duplicate_release_rejections: AtomicU64,
     /// Consumption refused because the lease had already ended through a non-direct edge.
     /// The mutual-exclusion counter: it is the direct edge arriving after the waiter left.
     crossed_terminal_rejections: AtomicU64,
@@ -627,18 +1008,31 @@ pub(crate) struct DirectAckStore {
     /// second edge is charged against. Neither a reservation nor an initial commit; a refused
     /// restore (stale sequence, retired receive, lost exchange) earns nothing.
     restores: AtomicU64,
+    /// IPC-SEAL2 — restore exchanges begun, and those that lost. `begun == restores + lost` exactly
+    /// when no restore is in flight; restore is the one transition that lowers a slot's rank, so
+    /// an observation needs to know that none ran. Rollback path only.
+    restores_begun: AtomicU64,
+    restores_lost: AtomicU64,
+    /// IPC-SEAL2 — slot generations that no reservation accounts for: [`Self::reset`] and the
+    /// fixture-only [`Self::release_endpoint_index`] also bump a slot. 0 on every real boot.
+    unreserved_generations: AtomicU64,
     /// IPC-LEASE1 / IPC-SF05 — receive-bound release anomalies, one counter per
     /// [`ReleaseAnomalyClass`] (in declaration order). Observational only.
     release_anomalies: [AtomicU64; RELEASE_ANOMALY_CLASSES],
     /// IPC-LEASE1 — how many release-anomaly markers this store may still print this boot.
     /// The counters keep counting past it; the markers only name a few concrete instances.
     anomaly_markers_left: AtomicU32,
+    /// IPC-SEAL2 — a separate budget for the fatal classes, so ordinary ones cannot spend it.
+    fatal_markers_left: AtomicU32,
+    /// IPC-SEAL2 — classified releases whose marker was not printed because a budget was spent.
+    anomaly_markers_suppressed: AtomicU64,
 }
 
 /// Number of [`ReleaseAnomalyClass`] variants.
-pub(crate) const RELEASE_ANOMALY_CLASSES: usize = 5;
+pub(crate) const RELEASE_ANOMALY_CLASSES: usize = 11;
 
-/// IPC-LEASE1 — release-anomaly markers each store may print per boot.
+/// IPC-LEASE1 — release-anomaly markers each store may print per boot, for the fatal classes and
+/// for the others separately (IPC-SEAL2).
 pub(crate) const RELEASE_ANOMALY_MARKERS: u32 = 8;
 
 impl DirectAckStore {
@@ -654,9 +1048,12 @@ impl DirectAckStore {
             endpoint_live_refusals: AtomicU64::new(0),
             stale_generation_rejections: AtomicU64::new(0),
             foreign_waiter_rejections: AtomicU64::new(0),
-            not_committed_rejections: AtomicU64::new(0),
+            probes_of_reserved: AtomicU64::new(0),
+            entitled_of_reserved: AtomicU64::new(0),
+            interruptions: AtomicU64::new(0),
+            cancels_after_removal: AtomicU64::new(0),
+            commits_after_removal: AtomicU64::new(0),
             duplicate_consume_rejections: AtomicU64::new(0),
-            duplicate_release_rejections: AtomicU64::new(0),
             crossed_terminal_rejections: AtomicU64::new(0),
             spent_probes: AtomicU64::new(0),
             commits: AtomicU64::new(0),
@@ -665,8 +1062,13 @@ impl DirectAckStore {
             releases_after_consume: AtomicU64::new(0),
             cancels: AtomicU64::new(0),
             restores: AtomicU64::new(0),
+            restores_begun: AtomicU64::new(0),
+            restores_lost: AtomicU64::new(0),
+            unreserved_generations: AtomicU64::new(0),
             release_anomalies: [const { AtomicU64::new(0) }; RELEASE_ANOMALY_CLASSES],
             anomaly_markers_left: AtomicU32::new(RELEASE_ANOMALY_MARKERS),
+            fatal_markers_left: AtomicU32::new(RELEASE_ANOMALY_MARKERS),
+            anomaly_markers_suppressed: AtomicU64::new(0),
         }
     }
 
@@ -676,9 +1078,13 @@ impl DirectAckStore {
     /// outstanding [`AckReservation`], so a token that survives a reset can neither commit
     /// nor cancel into the fresh store.
     pub(crate) fn reset(&self) {
+        let mut generations = 0u64;
         for slot in &self.slots {
             slot.vacate_bumped();
+            generations = generations.wrapping_add(word_generation(slot.word()));
         }
+        self.unreserved_generations
+            .store(generations, Ordering::Relaxed);
         self.live.store(0, Ordering::Relaxed);
         self.reserves.store(0, Ordering::Relaxed);
         self.occupancy_high_watermark.store(0, Ordering::Relaxed);
@@ -686,10 +1092,12 @@ impl DirectAckStore {
         self.endpoint_live_refusals.store(0, Ordering::Relaxed);
         self.stale_generation_rejections.store(0, Ordering::Relaxed);
         self.foreign_waiter_rejections.store(0, Ordering::Relaxed);
-        self.not_committed_rejections.store(0, Ordering::Relaxed);
+        self.probes_of_reserved.store(0, Ordering::Relaxed);
+        self.entitled_of_reserved.store(0, Ordering::Relaxed);
+        self.interruptions.store(0, Ordering::Relaxed);
+        self.cancels_after_removal.store(0, Ordering::Relaxed);
+        self.commits_after_removal.store(0, Ordering::Relaxed);
         self.duplicate_consume_rejections
-            .store(0, Ordering::Relaxed);
-        self.duplicate_release_rejections
             .store(0, Ordering::Relaxed);
         self.crossed_terminal_rejections.store(0, Ordering::Relaxed);
         self.spent_probes.store(0, Ordering::Relaxed);
@@ -699,11 +1107,16 @@ impl DirectAckStore {
         self.releases_after_consume.store(0, Ordering::Relaxed);
         self.cancels.store(0, Ordering::Relaxed);
         self.restores.store(0, Ordering::Relaxed);
+        self.restores_begun.store(0, Ordering::Relaxed);
+        self.restores_lost.store(0, Ordering::Relaxed);
         for counter in &self.release_anomalies {
             counter.store(0, Ordering::Relaxed);
         }
         self.anomaly_markers_left
             .store(RELEASE_ANOMALY_MARKERS, Ordering::Relaxed);
+        self.fatal_markers_left
+            .store(RELEASE_ANOMALY_MARKERS, Ordering::Relaxed);
+        self.anomaly_markers_suppressed.store(0, Ordering::Relaxed);
     }
 
     fn next_seq(&self) -> u64 {
@@ -743,23 +1156,37 @@ impl DirectAckStore {
     /// `Consumed`/`Released`/`Retired` (this endpoint's previous lease, already resolved). It may not be
     /// taken from `Reserved` or `Committed`: that is a LIVE pair, and preserving it untouched
     /// is the fail-closed overwrite fuse.
+    ///
+    /// Names no receive: fixtures and store-level tests only. Production uses
+    /// [`Self::reserve_receive`].
     pub(crate) fn reserve(
         &self,
         endpoint: AckEndpoint,
         waiter: AckWaiter,
     ) -> Result<AckReservation, AckReserveError> {
+        self.reserve_receive(endpoint, waiter, 0)
+    }
+
+    /// [`Self::reserve`], naming the one blocked receive (its wait generation) the reservation is
+    /// for, so a removal that meets it can say whose reservation it met (IPC-SEAL2).
+    pub(crate) fn reserve_receive(
+        &self,
+        endpoint: AckEndpoint,
+        waiter: AckWaiter,
+        receive_generation: u64,
+    ) -> Result<AckReservation, AckReserveError> {
         // An endpoint index outside the table has no slot. It cannot arise — the endpoint and
         // waiter tables are the same length — so this is a fail-closed guard, not a capacity
         // bound; the store can no longer run out of room for a valid index.
         let Some(slot) = self.slot_for(endpoint.index) else {
-            self.capacity_refusals.fetch_add(1, Ordering::Relaxed);
+            self.capacity_refusals.fetch_add(1, Ordering::Release);
             return Err(AckReserveError::CapacityExhausted);
         };
         let slot_generation = loop {
             let current = slot.word();
             let state = word_state(current);
-            if state == SLOT_RESERVED || state == SLOT_COMMITTED {
-                self.endpoint_live_refusals.fetch_add(1, Ordering::Relaxed);
+            if is_reserved_state(state) || state == SLOT_COMMITTED {
+                self.endpoint_live_refusals.fetch_add(1, Ordering::Release);
                 return Err(AckReserveError::EndpointAlreadyLive);
             }
             // BL3c: entering `Reserved` bumps the generation in the same compare-exchange, so
@@ -779,6 +1206,12 @@ impl DirectAckStore {
             }
             // Lost the race for this endpoint's slot; re-read and re-decide.
         };
+        #[cfg(test)]
+        race_hook::fire("reserve_transitioned");
+        // IPC-SEAL2: whoever reads one of the overwritten fields below also sees the new word (see
+        // `AckSlot::identity`). A compare-exchange alone does not order its own store before the
+        // later ones on AArch64. A compiler fence on x86_64.
+        fence(Ordering::Release);
         // Won the slot: stamp the identity the reservation is bound to. The pair is still
         // invisible to `consume` (state is Reserved, not Committed).
         slot.seq.store(0, Ordering::Relaxed);
@@ -791,12 +1224,18 @@ impl DirectAckStore {
         slot.meta_user_ptr.store(0, Ordering::Relaxed);
         slot.meta_user_len.store(0, Ordering::Relaxed);
         slot.waiter_stamp.store(0, Ordering::Relaxed);
-        slot.receive_generation.store(0, Ordering::Relaxed);
-        self.reserves.fetch_add(1, Ordering::Relaxed);
+        slot.receive_generation
+            .store(receive_generation, Ordering::Relaxed);
+        slot.stamped_generation
+            .store(slot_generation, Ordering::Release);
+        // IPC-SEAL2: every lifecycle counter is incremented with Release ordering, after the
+        // exchange it counts, so an observer that sees the count sees the transition. The
+        // observation's equations rely on that order (see `StoreObservation`).
+        self.reserves.fetch_add(1, Ordering::Release);
         // Occupancy is maintained incrementally rather than scanned: with one slot per
         // endpoint index a scan is O(table), and this runs on every blocking recv-v2 commit.
         // `live_pair_count_scan` proves the counter agrees with the slots.
-        let live = self.live.fetch_add(1, Ordering::Relaxed) + 1;
+        let live = self.live.fetch_add(1, Ordering::Release) + 1;
         self.occupancy_high_watermark
             .fetch_max(live, Ordering::Relaxed);
         // IPC-LEASE1: the reservation is stamped and in flight; its publisher has not decided yet.
@@ -807,12 +1246,37 @@ impl DirectAckStore {
             slot_generation,
             endpoint,
             waiter,
+            receive_generation,
         })
     }
 
     /// True iff the reservation still owns its slot.
     fn reservation_owns(&self, reservation: &AckReservation) -> bool {
-        self.slots[reservation.slot].word() == pack(reservation.slot_generation, SLOT_RESERVED)
+        self.slots[reservation.slot]
+            .reservation_word(reservation.slot_generation)
+            .is_some()
+    }
+
+    /// Resolve the reservation of `slot_generation` to `state` in one compare-exchange of the word.
+    /// Returns whether a removal had interrupted it, or `None` if the slot no longer belongs to
+    /// it. The only competing writer is a removal's `Reserved → Interrupted` mark, which happens
+    /// at most once per reservation, so this loop runs at most twice.
+    fn resolve_reservation(slot: &AckSlot, slot_generation: u64, state: u8) -> Option<bool> {
+        loop {
+            let observed = slot.reservation_word(slot_generation)?;
+            if slot
+                .word
+                .compare_exchange(
+                    observed,
+                    pack(slot_generation, state),
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                )
+                .is_ok()
+            {
+                return Some(word_state(observed) == SLOT_INTERRUPTED);
+            }
+        }
     }
 
     /// Publish the acknowledgement — the single irreversible step.
@@ -831,6 +1295,11 @@ impl DirectAckStore {
         }
         if fields.waiter != reservation.waiter {
             return Err(AckCommitError::WaiterMismatch(reservation));
+        }
+        if reservation.receive_generation != 0
+            && fields.receive_generation != reservation.receive_generation
+        {
+            return Err(AckCommitError::ReceiveMismatch(reservation));
         }
         if !self.reservation_owns(&reservation) {
             return Err(AckCommitError::Stale(reservation));
@@ -855,19 +1324,20 @@ impl DirectAckStore {
         slot.seq.store(seq, Ordering::Relaxed);
         // Release: every field above is visible to any consumer that acquires this state. Only
         // the reservation's owner moves the word out of exactly this `Reserved` value.
-        if slot
-            .word
-            .compare_exchange(
-                pack(reservation.slot_generation, SLOT_RESERVED),
-                pack(reservation.slot_generation, SLOT_COMMITTED),
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_err()
-        {
+        let Some(interrupted) =
+            Self::resolve_reservation(slot, reservation.slot_generation, SLOT_COMMITTED)
+        else {
             return Err(AckCommitError::Stale(reservation));
+        };
+        #[cfg(test)]
+        race_hook::fire("commit_transitioned");
+        if interrupted {
+            // IPC-SEAL2: a removal ended the endpoint's waiter while this publication was in
+            // flight, and it was published all the same. Counted BEFORE `commits`, so an observer
+            // that sees the reservation resolved also sees how.
+            self.commits_after_removal.fetch_add(1, Ordering::Release);
         }
-        self.commits.fetch_add(1, Ordering::Relaxed);
+        self.commits.fetch_add(1, Ordering::Release);
         Ok(seq)
     }
 
@@ -883,20 +1353,20 @@ impl DirectAckStore {
         }
         let slot = &self.slots[reservation.slot];
         slot.clear_fields();
-        if slot
-            .word
-            .compare_exchange(
-                pack(reservation.slot_generation, SLOT_RESERVED),
-                pack(reservation.slot_generation, SLOT_VACANT),
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .is_err()
-        {
+        #[cfg(test)]
+        race_hook::fire("cancel_wiped");
+        let Some(interrupted) =
+            Self::resolve_reservation(slot, reservation.slot_generation, SLOT_VACANT)
+        else {
             return false;
+        };
+        #[cfg(test)]
+        race_hook::fire("cancel_transitioned");
+        if interrupted {
+            self.cancels_after_removal.fetch_add(1, Ordering::Release);
         }
-        self.cancels.fetch_add(1, Ordering::Relaxed);
-        self.live.fetch_sub(1, Ordering::Relaxed);
+        self.cancels.fetch_add(1, Ordering::Release);
+        self.live.fetch_sub(1, Ordering::Release);
         true
     }
 
@@ -928,9 +1398,46 @@ impl DirectAckStore {
             if state == SLOT_VACANT {
                 return AckConsume::Absent;
             }
+            // IPC-SEAL2: a reservation's fields are still being stamped (or wiped) by its owner, so
+            // they are read only through the validated accessor. An unstamped one names no
+            // endpoint incarnation, waiter or receive: nothing is compared against it.
+            if is_reserved_state(state) {
+                match slot.identity(observed) {
+                    SlotIdentity::Moved => continue,
+                    SlotIdentity::Stamped(stamp)
+                        if stamp.endpoint_generation != endpoint.generation =>
+                    {
+                        self.stale_generation_rejections
+                            .fetch_add(1, Ordering::Release);
+                        return AckConsume::StaleGeneration;
+                    }
+                    SlotIdentity::Stamped(stamp)
+                        if expect_waiter.is_some_and(|expected| expected != stamp.waiter) =>
+                    {
+                        self.foreign_waiter_rejections
+                            .fetch_add(1, Ordering::Release);
+                        return AckConsume::ForeignWaiter;
+                    }
+                    SlotIdentity::Stamped(_) | SlotIdentity::Stamping => {}
+                }
+                // IPC-SF04: a probe that lands in a publisher's reserve → commit window is not a
+                // consumer of that publication; an entitled consumer is.
+                let counter = if expect_waiter.is_none() {
+                    &self.probes_of_reserved
+                } else {
+                    &self.entitled_of_reserved
+                };
+                counter.fetch_add(1, Ordering::Release);
+                return AckConsume::NotCommitted;
+            }
             if slot.endpoint_generation.load(Ordering::Relaxed) != endpoint.generation {
+                // IPC-SEAL2: a rejection performs no exchange, so nothing else would notice that
+                // the generation was read from the slot's NEXT reservation.
+                if !slot.still(observed) {
+                    continue;
+                }
                 self.stale_generation_rejections
-                    .fetch_add(1, Ordering::Relaxed);
+                    .fetch_add(1, Ordering::Release);
                 return AckConsume::StaleGeneration;
             }
             // POST-U9-STABILIZATION §3A — A PROBE IS NOT A CONSUMER OF ANY PARTICULAR LEASE.
@@ -958,27 +1465,25 @@ impl DirectAckStore {
             // both resolve one pair.
             if state == SLOT_RELEASED {
                 self.crossed_terminal_rejections
-                    .fetch_add(1, Ordering::Relaxed);
+                    .fetch_add(1, Ordering::Release);
                 return AckConsume::AlreadyReleased;
             }
             if let Some(expected) = expect_waiter
                 && slot.waiter() != expected
             {
+                if !slot.still(observed) {
+                    continue;
+                }
                 self.foreign_waiter_rejections
-                    .fetch_add(1, Ordering::Relaxed);
+                    .fetch_add(1, Ordering::Release);
                 return AckConsume::ForeignWaiter;
             }
             match state {
-                SLOT_RESERVED => {
-                    self.not_committed_rejections
-                        .fetch_add(1, Ordering::Relaxed);
-                    return AckConsume::NotCommitted;
-                }
                 // IPC-LEASE1: a `Retired` slot was consumed exactly like a `Consumed` one; a
                 // second entitled consumer of it is the same duplicate.
                 SLOT_CONSUMED | SLOT_RETIRED => {
                     self.duplicate_consume_rejections
-                        .fetch_add(1, Ordering::Relaxed);
+                        .fetch_add(1, Ordering::Release);
                     return AckConsume::AlreadyConsumed;
                 }
                 SLOT_COMMITTED => {}
@@ -1001,8 +1506,10 @@ impl DirectAckStore {
                 )
                 .is_ok()
             {
-                self.consumes.fetch_add(1, Ordering::Relaxed);
-                self.live.fetch_sub(1, Ordering::Relaxed);
+                #[cfg(test)]
+                race_hook::fire("consume_transitioned");
+                self.consumes.fetch_add(1, Ordering::Release);
+                self.live.fetch_sub(1, Ordering::Release);
                 return AckConsume::Consumed(fields, seq);
             }
             // The word moved under us: re-decide against what the slot holds now.
@@ -1035,7 +1542,7 @@ impl DirectAckStore {
     /// exactly as observed, so the retirement is exactly-once and of exactly the incarnation the
     /// release decided on, and every operation on the store stays lock-free.
     pub(crate) fn release(&self, endpoint: AckEndpoint, waiter: AckWaiter) -> AckRelease {
-        self.release_inner(endpoint, waiter, None, None).0
+        self.release_counted(endpoint, waiter, None, None).0
     }
 
     /// IPC-LEASE1 — the waiter removal performed BY the transaction that holds this endpoint's
@@ -1055,7 +1562,8 @@ impl DirectAckStore {
         waiter: AckWaiter,
         held_seq: u64,
     ) -> AckRelease {
-        self.release_inner(endpoint, waiter, Some(held_seq), None).0
+        self.release_counted(endpoint, waiter, Some(held_seq), None)
+            .0
     }
 
     /// IPC-LEASE1 — the release performed by a waiter REMOVAL, which knows the exact receive it
@@ -1075,31 +1583,43 @@ impl DirectAckStore {
         receive_generation: u64,
         held_seq: Option<u64>,
     ) -> (AckRelease, Option<ReleaseAnomaly>) {
-        let (result, anomaly) =
-            self.release_inner(endpoint, waiter, held_seq, Some(receive_generation));
-        // Counted once, on the final decision: the classification inside the loop may be redone
-        // when an exchange loses and the slot is re-read.
+        self.release_counted(endpoint, waiter, held_seq, Some(receive_generation))
+    }
+
+    /// Every release: decide, then charge its class once, on the final decision — the
+    /// classification inside the loop may be redone when an exchange loses and the slot is re-read.
+    fn release_counted(
+        &self,
+        endpoint: AckEndpoint,
+        waiter: AckWaiter,
+        held_seq: Option<u64>,
+        receive_generation: Option<u64>,
+    ) -> (AckRelease, Option<ReleaseAnomaly>) {
+        let (result, anomaly) = self.release_inner(endpoint, waiter, held_seq, receive_generation);
         if let Some(anomaly) = anomaly {
-            self.release_anomalies[anomaly.class as usize].fetch_add(1, Ordering::Relaxed);
+            self.release_anomalies[anomaly.class as usize].fetch_add(1, Ordering::Release);
         }
         (result, anomaly)
     }
 
-    /// Take one release-anomaly marker from this boot's budget; `false` once it is spent.
-    pub(crate) fn take_anomaly_marker(&self) -> bool {
-        let mut left = self.anomaly_markers_left.load(Ordering::Relaxed);
-        while left > 0 {
-            match self.anomaly_markers_left.compare_exchange_weak(
-                left,
-                left - 1,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => return true,
-                Err(now) => left = now,
-            }
+    /// Take one marker for `class` from this boot's budgets; `false` once its budget is spent, and
+    /// that refusal is counted — a missing marker is never mistaken for a missing event.
+    pub(crate) fn take_anomaly_marker(&self, class: ReleaseAnomalyClass) -> bool {
+        let budget = if class.is_fatal() {
+            &self.fatal_markers_left
+        } else {
+            &self.anomaly_markers_left
+        };
+        let taken = budget
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok();
+        if !taken {
+            self.anomaly_markers_suppressed
+                .fetch_add(1, Ordering::Release);
         }
-        false
+        taken
     }
 
     /// Receive-bound release anomalies of `class` this boot.
@@ -1107,38 +1627,56 @@ impl DirectAckStore {
         self.release_anomalies[class as usize].load(Ordering::Acquire)
     }
 
-    /// Classify without counting — see [`Self::release_receive`].
+    /// Classify without counting — see [`Self::release_receive`]. `None` for the ordinary
+    /// outcomes. Pure: `state` and `identity` both belong to the one word the release decided on.
     fn classify_release(
-        &self,
-        slot: &AckSlot,
         state: u8,
+        identity: SlotIdentity,
         waiter: AckWaiter,
         receive_generation: Option<u64>,
     ) -> Option<ReleaseAnomaly> {
-        let release_receive_generation = receive_generation?;
-        let slot_waiter = slot.waiter();
-        let slot_receive_generation = slot.receive_generation.load(Ordering::Relaxed);
-        let same_receive =
-            slot_waiter == waiter && slot_receive_generation == release_receive_generation;
-        let class = match state {
-            SLOT_COMMITTED if slot_waiter == waiter && !same_receive => {
-                ReleaseAnomalyClass::CommittedOtherReceive
+        let reserved = is_reserved_state(state);
+        let stamp = match identity {
+            SlotIdentity::Stamped(stamp) => Some(stamp),
+            SlotIdentity::Stamping | SlotIdentity::Moved => None,
+        };
+        // A reservation that named no receive cannot be compared with one.
+        let named = stamp.filter(|s| !reserved || s.receive_generation != 0);
+        let class = match (receive_generation, named) {
+            (None, _) if reserved => ReleaseAnomalyClass::UnboundReserved,
+            (None, _) if state == SLOT_RELEASED => ReleaseAnomalyClass::UnboundReleased,
+            (None, _) => return None,
+            (Some(_), None) if reserved => ReleaseAnomalyClass::ReservedUnestablished,
+            (Some(_), None) => return None,
+            (Some(ending), Some(slot)) => {
+                use core::cmp::Ordering::{Equal, Greater, Less};
+                let order = (slot.waiter == waiter).then(|| slot.receive_generation.cmp(&ending));
+                match (state, order) {
+                    (_, Some(Greater)) => ReleaseAnomalyClass::LaterReceive,
+                    (SLOT_RESERVED | SLOT_INTERRUPTED, Some(Equal)) => {
+                        ReleaseAnomalyClass::ReservedSameReceive
+                    }
+                    (SLOT_RESERVED | SLOT_INTERRUPTED, _) => {
+                        ReleaseAnomalyClass::ReservedOtherReceive
+                    }
+                    (SLOT_COMMITTED, Some(Less)) => ReleaseAnomalyClass::CommittedOtherReceive,
+                    (SLOT_CONSUMED | SLOT_RETIRED, Some(Less)) => {
+                        ReleaseAnomalyClass::SpentOtherReceive
+                    }
+                    (SLOT_RELEASED, Some(Equal)) => ReleaseAnomalyClass::DuplicateSameReceive,
+                    (SLOT_RELEASED, Some(Less)) => ReleaseAnomalyClass::DuplicateOtherReceive,
+                    (SLOT_RELEASED, None) => ReleaseAnomalyClass::DuplicateOtherWaiter,
+                    _ => return None,
+                }
             }
-            SLOT_CONSUMED | SLOT_RETIRED if slot_waiter == waiter && !same_receive => {
-                ReleaseAnomalyClass::SpentOtherReceive
-            }
-            SLOT_RELEASED if same_receive => ReleaseAnomalyClass::DuplicateSameReceive,
-            SLOT_RELEASED => ReleaseAnomalyClass::DuplicateOtherReceive,
-            SLOT_RESERVED => ReleaseAnomalyClass::NotCommitted,
-            _ => return None,
         };
         Some(ReleaseAnomaly {
             class,
-            slot_seq: slot.seq.load(Ordering::Relaxed),
-            slot_waiter,
-            slot_receive_generation,
+            slot_seq: stamp.map_or(0, |s| s.seq),
+            slot_waiter: stamp.map_or(AckWaiter::new(0, 0), |s| s.waiter),
+            slot_receive_generation: stamp.map_or(0, |s| s.receive_generation),
             release_waiter: waiter,
-            release_receive_generation,
+            release_receive_generation: receive_generation.unwrap_or(0),
         })
     }
 
@@ -1194,11 +1732,46 @@ impl DirectAckStore {
             if state == SLOT_VACANT {
                 return (AckRelease::Absent, None);
             }
-            if slot.endpoint_generation.load(Ordering::Relaxed) != endpoint.generation {
+            // IPC-SEAL2: every decision below uses the identity stamped for exactly `observed`.
+            let identity = slot.identity(observed);
+            let stamp = match identity {
+                SlotIdentity::Moved => continue,
+                SlotIdentity::Stamped(stamp) => Some(stamp),
+                SlotIdentity::Stamping => None,
+            };
+            if stamp.is_some_and(|s| s.endpoint_generation != endpoint.generation) {
                 self.stale_generation_rejections
-                    .fetch_add(1, Ordering::Relaxed);
+                    .fetch_add(1, Ordering::Release);
                 return (AckRelease::StaleGeneration, None);
             }
+            let anomaly = Self::classify_release(state, identity, waiter, receive_generation);
+            if is_reserved_state(state) {
+                // The publisher still owns this slot and will commit or cancel it. It verifies the
+                // live receive and commits inside ONE IPC-lock section (IPC-LEASE1), and this
+                // removal holds the same lock, so a removal that lands here precedes that section:
+                // the verify fails and the publisher cancels. Nothing is released.
+                //
+                // IPC-SEAL2: that cancellation is an obligation, so it is recorded in the word: the
+                // first removal to meet the reservation moves it to `Interrupted`, and whoever
+                // resolves the reservation learns it from the same word it exchanges.
+                if state == SLOT_RESERVED {
+                    if slot
+                        .word
+                        .compare_exchange(
+                            observed,
+                            pack(word_generation(observed), SLOT_INTERRUPTED),
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                        )
+                        .is_err()
+                    {
+                        continue;
+                    }
+                    self.interruptions.fetch_add(1, Ordering::Release);
+                }
+                return (AckRelease::NotCommitted, anomaly);
+            }
+            let stamp_waiter = stamp.map(|s| s.waiter);
             // Terminal states are checked BEFORE the waiter compare: a spent lease is reported
             // as spent, never as a foreign one.
             match state {
@@ -1212,8 +1785,8 @@ impl DirectAckStore {
                     // described is gone. The holder's own claim defers it (see
                     // `release_holding`). The count is unchanged in every branch — it is what a
                     // release on a consumed slot has always counted.
-                    if slot.waiter() == waiter
-                        && held_seq != Some(slot.seq.load(Ordering::Relaxed))
+                    if stamp_waiter == Some(waiter)
+                        && held_seq != stamp.map(|s| s.seq)
                         && slot
                             .word
                             .compare_exchange(
@@ -1227,50 +1800,26 @@ impl DirectAckStore {
                         // The word moved under us: re-decide against what the slot holds now.
                         continue;
                     }
-                    self.releases_after_consume.fetch_add(1, Ordering::Relaxed);
-                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
+                    self.releases_after_consume.fetch_add(1, Ordering::Release);
                     return (AckRelease::AlreadyConsumed, anomaly);
                 }
                 SLOT_RETIRED => {
                     // Already consumed and retired: counted as a release on a consumed slot
                     // always was, and nothing is left to retire.
-                    self.releases_after_consume.fetch_add(1, Ordering::Relaxed);
-                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
+                    self.releases_after_consume.fetch_add(1, Ordering::Release);
                     return (AckRelease::AlreadyConsumed, anomaly);
                 }
-                SLOT_RELEASED => {
-                    self.duplicate_release_rejections
-                        .fetch_add(1, Ordering::Relaxed);
-                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
-                    return (AckRelease::AlreadyReleased, anomaly);
-                }
-                SLOT_RESERVED => {
-                    // The publisher still owns this slot and will commit or cancel it. It verifies
-                    // the live receive and commits inside ONE IPC-lock section (IPC-LEASE1), and
-                    // this removal holds the same lock, so a removal that lands here precedes that
-                    // section: the verify fails and the publisher cancels. Nothing is released,
-                    // and the release is still counted and classified (`not_committed`).
-                    self.not_committed_rejections
-                        .fetch_add(1, Ordering::Relaxed);
-                    let anomaly = self.classify_release(slot, state, waiter, receive_generation);
-                    return (AckRelease::NotCommitted, anomaly);
-                }
+                // Already ended. Which receive's lease it was is the class's business.
+                SLOT_RELEASED => return (AckRelease::AlreadyReleased, anomaly),
                 SLOT_COMMITTED => {}
                 _ => return (AckRelease::Absent, None),
             }
-            if slot.waiter() != waiter {
+            if stamp_waiter != Some(waiter) {
                 self.foreign_waiter_rejections
-                    .fetch_add(1, Ordering::Relaxed);
+                    .fetch_add(1, Ordering::Release);
                 return (AckRelease::ForeignWaiter, None);
             }
-            let seq = slot.seq.load(Ordering::Relaxed);
-            // Classified from the observed word's fields BEFORE the exchange: once it lands the
-            // slot may be re-reserved and restamped at once (BL3c).
-            let anomaly = if slot.word() == observed {
-                self.classify_release(slot, state, waiter, receive_generation)
-            } else {
-                None
-            };
+            let seq = stamp.map_or(0, |s| s.seq);
             // Exactly-once, of exactly the incarnation observed: whichever CPU wins this exchange
             // ends the lease; a loser re-reads and reports what it finds.
             if slot
@@ -1291,8 +1840,8 @@ impl DirectAckStore {
                 // NEXT incarnation's freshly stamped waiter. A released slot's fields are inert —
                 // `consume`, `snapshot` and `restore` all refuse `Released` — and the next
                 // reservation overwrites every one of them.
-                self.releases.fetch_add(1, Ordering::Relaxed);
-                self.live.fetch_sub(1, Ordering::Relaxed);
+                self.releases.fetch_add(1, Ordering::Release);
+                self.live.fetch_sub(1, Ordering::Release);
                 return (AckRelease::Released(seq), anomaly);
             }
             // The word moved under us: re-decide against what the slot holds now.
@@ -1319,25 +1868,33 @@ impl DirectAckStore {
             // BL3c: the exchange is of the exact word whose sequence was matched, so a slot
             // recycled in between is never re-armed with a superseded publication.
             let observed = slot.word();
-            if word_state(observed) == SLOT_CONSUMED
-                && slot.seq.load(Ordering::Relaxed) == seq
-                && slot
-                    .word
-                    .compare_exchange(
-                        observed,
-                        pack(word_generation(observed), SLOT_COMMITTED),
-                        Ordering::AcqRel,
-                        Ordering::Acquire,
-                    )
-                    .is_ok()
+            if word_state(observed) != SLOT_CONSUMED || slot.seq.load(Ordering::Relaxed) != seq {
+                continue;
+            }
+            // IPC-SEAL2: bracketed (see `restores_begun`). The fence keeps the exchange from
+            // becoming visible before the count that announces it.
+            self.restores_begun.fetch_add(1, Ordering::Relaxed);
+            fence(Ordering::Release);
+            if slot
+                .word
+                .compare_exchange(
+                    observed,
+                    pack(word_generation(observed), SLOT_COMMITTED),
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                )
+                .is_ok()
             {
+                #[cfg(test)]
+                race_hook::fire("restore_transitioned");
                 // Back from spent to live: the occupancy counter follows the state, and the
                 // re-arm is counted because the lease will reach a terminal edge again
                 // (IPC-ACCOUNT1). Only the exchange that won gets here.
-                self.restores.fetch_add(1, Ordering::Relaxed);
-                self.live.fetch_add(1, Ordering::Relaxed);
+                self.restores.fetch_add(1, Ordering::Release);
+                self.live.fetch_add(1, Ordering::Release);
                 return true;
             }
+            self.restores_lost.fetch_add(1, Ordering::Release);
         }
         false
     }
@@ -1404,6 +1961,7 @@ impl DirectAckStore {
     /// Return one slot to `Vacant`, wiping every identity and invalidating any outstanding
     /// reservation token for it.
     fn release_slot(&self, index: usize) {
+        self.unreserved_generations.fetch_add(1, Ordering::Relaxed);
         self.slots[index].vacate_bumped();
     }
 
@@ -1452,13 +2010,18 @@ impl DirectAckStore {
         endpoint_index: usize,
     ) -> Option<(u64, AckWaiter, u64)> {
         let slot = self.slot_for(endpoint_index)?;
-        if !slot.is_live() {
+        let state = slot.state();
+        if !is_reserved_state(state) && state != SLOT_COMMITTED {
             return None;
         }
         Some((
             slot.endpoint_generation.load(Ordering::Relaxed),
             slot.waiter(),
-            slot.receive_generation.load(Ordering::Relaxed),
+            if state == SLOT_COMMITTED {
+                slot.receive_generation.load(Ordering::Relaxed)
+            } else {
+                0
+            },
         ))
     }
 
@@ -1477,6 +2040,7 @@ impl DirectAckStore {
         match word_state(word) {
             SLOT_VACANT => "vacant",
             SLOT_RESERVED => "reserved",
+            SLOT_INTERRUPTED => "interrupted",
             SLOT_COMMITTED => "committed",
             SLOT_CONSUMED => "consumed",
             SLOT_RELEASED => "released",
@@ -1542,7 +2106,7 @@ impl DirectAckStore {
     pub(crate) fn reserved_count(&self) -> usize {
         self.slots
             .iter()
-            .filter(|slot| slot.state() == SLOT_RESERVED)
+            .filter(|slot| is_reserved_state(slot.state()))
             .count()
     }
 
@@ -1591,10 +2155,11 @@ impl DirectAckStore {
         self.foreign_waiter_rejections.load(Ordering::Acquire)
     }
 
-    /// Consumptions rejected because the pair had not published yet.
-    #[allow(dead_code)]
+    /// Consumptions and releases that met a pair not published yet — the long-standing total,
+    /// now the sum of its classes (IPC-SEAL2), so it cannot disagree with them. Not a verdict: a
+    /// probe, an entitled consumer and a removal mean different things.
     pub(crate) fn not_committed_rejection_count(&self) -> u64 {
-        self.not_committed_rejections.load(Ordering::Acquire)
+        self.observe().not_committed()
     }
 
     /// Consumptions rejected because the pair was already consumed.
@@ -1639,9 +2204,75 @@ impl DirectAckStore {
         self.releases_after_consume.load(Ordering::Acquire)
     }
 
-    /// Releases rejected because the lease had already been released.
+    /// Releases that met a lease already released — the long-standing total, now the sum of its
+    /// classes (IPC-SEAL2). Not a verdict: only a second release of the SAME receive is a defect.
     pub(crate) fn duplicate_release_rejection_count(&self) -> u64 {
-        self.duplicate_release_rejections.load(Ordering::Acquire)
+        self.observe().duplicate_release()
+    }
+
+    /// Read every counter and every slot once.
+    ///
+    /// One pass is not atomic. [`StoreObservation`] states what two equal passes prove and which
+    /// equations then exclude an update that was half recorded. The restore bracket is read at
+    /// the two ends of the pass — completions first, beginnings last — so that equal passes also
+    /// bound every restore.
+    pub(crate) fn observe(&self) -> StoreObservation {
+        let get = |counter: &AtomicU64| counter.load(Ordering::Acquire);
+        let restores = get(&self.restores);
+        let restores_lost = get(&self.restores_lost);
+        let mut slots = SlotCensus::default();
+        for slot in &self.slots {
+            slots.add(slot.word());
+        }
+        StoreObservation {
+            slots,
+            reserves: get(&self.reserves),
+            commits: get(&self.commits),
+            consumes: get(&self.consumes),
+            releases: get(&self.releases),
+            releases_after_consume: get(&self.releases_after_consume),
+            cancels: get(&self.cancels),
+            restores,
+            restores_lost,
+            live: self.live.load(Ordering::Acquire) as u64,
+            high_watermark: self.occupancy_high_watermark.load(Ordering::Acquire) as u64,
+            capacity_refusals: get(&self.capacity_refusals),
+            endpoint_live_refusals: get(&self.endpoint_live_refusals),
+            stale_generation: get(&self.stale_generation_rejections),
+            foreign_waiter: get(&self.foreign_waiter_rejections),
+            duplicate_consume: get(&self.duplicate_consume_rejections),
+            crossed_terminal: get(&self.crossed_terminal_rejections),
+            spent_probes: get(&self.spent_probes),
+            probes_of_reserved: get(&self.probes_of_reserved),
+            entitled_of_reserved: get(&self.entitled_of_reserved),
+            interruptions: get(&self.interruptions),
+            cancels_after_removal: get(&self.cancels_after_removal),
+            commits_after_removal: get(&self.commits_after_removal),
+            release_anomalies: core::array::from_fn(|i| get(&self.release_anomalies[i])),
+            markers_suppressed: get(&self.anomaly_markers_suppressed),
+            unreserved_generations: get(&self.unreserved_generations),
+            restores_begun: get(&self.restores_begun),
+        }
+    }
+
+    /// Whether the slot serving `endpoint_index` names exactly this receive, in whatever state —
+    /// i.e. a publication for it was at least begun. Uncounted; the waiter census uses it to tell
+    /// a lease that was LOST from one whose publisher has not reserved yet.
+    pub(crate) fn names_receive(
+        &self,
+        endpoint: AckEndpoint,
+        waiter: AckWaiter,
+        receive_generation: u64,
+    ) -> bool {
+        let Some(slot) = self.slot_for(endpoint.index) else {
+            return false;
+        };
+        let observed = slot.word();
+        word_state(observed) != SLOT_VACANT
+            && matches!(slot.identity(observed), SlotIdentity::Stamped(s)
+                if s.endpoint_generation == endpoint.generation
+                    && s.waiter == waiter
+                    && s.receive_generation == receive_generation)
     }
 
     /// Consumptions refused because the lease had already ended through the non-direct edge.
@@ -2183,13 +2814,7 @@ mod tests {
             (AckRelease::AlreadyConsumed, None)
         );
         assert!(!s.restore(seq), "and the removal retired it");
-        for class in [
-            ReleaseAnomalyClass::CommittedOtherReceive,
-            ReleaseAnomalyClass::SpentOtherReceive,
-            ReleaseAnomalyClass::DuplicateSameReceive,
-            ReleaseAnomalyClass::DuplicateOtherReceive,
-            ReleaseAnomalyClass::NotCommitted,
-        ] {
+        for class in ReleaseAnomalyClass::ALL {
             assert_eq!(s.release_anomaly_count(class), 0, "{}", class.as_str());
         }
         assert_eq!(s.live_pair_count(), 0);
@@ -2204,9 +2829,9 @@ mod tests {
     fn lease1_release_anomalies_are_classified_without_changing_transitions() {
         let s = store();
         let (e, w) = (ep(5, 1), waiter(20, 3));
-        // A committed publication of ANOTHER receive of the same waiter.
+        // A committed publication of an EARLIER receive of the same waiter.
         let seq = s.commit(s.reserve(e, w).unwrap(), bound(e, w, 9)).unwrap();
-        let (result, anomaly) = s.release_receive(e, w, 8, None);
+        let (result, anomaly) = s.release_receive(e, w, 10, None);
         assert_eq!(result, AckRelease::Released(seq));
         let anomaly = anomaly.expect("classified");
         assert_eq!(anomaly.class, ReleaseAnomalyClass::CommittedOtherReceive);
@@ -2214,7 +2839,7 @@ mod tests {
             (anomaly.slot_seq, anomaly.slot_receive_generation),
             (seq, 9)
         );
-        assert_eq!(anomaly.release_receive_generation, 8);
+        assert_eq!(anomaly.release_receive_generation, 10);
         assert_eq!(s.live_pair_count(), 0);
         // The same receive released twice; then a release naming another receive.
         let (result, anomaly) = s.release_receive(e, w, 9, None);
@@ -2252,7 +2877,8 @@ mod tests {
         assert_eq!(result, AckRelease::NotCommitted);
         assert_eq!(
             anomaly.map(|a| a.class),
-            Some(ReleaseAnomalyClass::NotCommitted)
+            Some(ReleaseAnomalyClass::ReservedUnestablished),
+            "this fixture's reservation names no receive"
         );
         assert_eq!(
             s.not_committed_rejection_count(),
@@ -2271,7 +2897,7 @@ mod tests {
             (ReleaseAnomalyClass::SpentOtherReceive, 1),
             (ReleaseAnomalyClass::DuplicateSameReceive, 1),
             (ReleaseAnomalyClass::DuplicateOtherReceive, 1),
-            (ReleaseAnomalyClass::NotCommitted, 1),
+            (ReleaseAnomalyClass::ReservedUnestablished, 1),
         ] {
             assert_eq!(s.release_anomaly_count(class), n, "{}", class.as_str());
         }
@@ -2290,13 +2916,23 @@ mod tests {
     #[test]
     fn lease1_anomaly_markers_are_bounded() {
         let s = store();
+        let (benign, fatal) = (
+            ReleaseAnomalyClass::ReservedSameReceive,
+            ReleaseAnomalyClass::DuplicateSameReceive,
+        );
         for _ in 0..RELEASE_ANOMALY_MARKERS {
-            assert!(s.take_anomaly_marker());
+            assert!(s.take_anomaly_marker(benign));
         }
-        assert!(!s.take_anomaly_marker());
-        assert!(!s.take_anomaly_marker());
+        assert!(!s.take_anomaly_marker(benign));
+        assert!(!s.take_anomaly_marker(benign));
+        assert_eq!(s.observe().markers_suppressed, 2, "refusals are counted");
+        assert!(
+            s.take_anomaly_marker(fatal),
+            "ordinary markers cannot spend the fatal budget"
+        );
         s.reset();
-        assert!(s.take_anomaly_marker());
+        assert!(s.take_anomaly_marker(benign));
+        assert_eq!(s.observe().markers_suppressed, 0);
     }
 
     /// IPC-LEASE1 (I, J) — slot and endpoint reuse. A publication of an earlier endpoint
@@ -2341,6 +2977,376 @@ mod tests {
         );
         assert_eq!(s.live_pair_count(), 1);
         assert_eq!(s.live_pair_count_scan(), 1);
+    }
+
+    // ── IPC-SEAL2 ────────────────────────────────────────────────────────────────────
+
+    fn leaked() -> &'static DirectAckStore {
+        std::boxed::Box::leak(std::boxed::Box::new(DirectAckStore::new()))
+    }
+
+    fn publish(s: &DirectAckStore, e: AckEndpoint, w: AckWaiter, receive: u64) -> u64 {
+        s.commit(
+            s.reserve_receive(e, w, receive).unwrap(),
+            bound(e, w, receive),
+        )
+        .unwrap()
+    }
+
+    fn class_of(got: (AckRelease, Option<ReleaseAnomaly>)) -> (AckRelease, ReleaseAnomalyClass) {
+        (got.0, got.1.expect("classified").class)
+    }
+
+    /// The shape both failing profiles printed: receive 34's removal beats its own publisher to
+    /// the slot and meets receive 33's ended lease. Nothing is owed; the publisher then cancels.
+    #[test]
+    fn seal2_a_removal_before_the_reservation_meets_only_an_earlier_receive() {
+        let s = store();
+        let (e, w) = (ep(11, 1), waiter(10007, 9));
+        publish(&s, e, w, 33);
+        assert!(matches!(
+            s.release_receive(e, w, 33, None),
+            (AckRelease::Released(_), None)
+        ));
+        assert_eq!(
+            class_of(s.release_receive(e, w, 34, None)),
+            (
+                AckRelease::AlreadyReleased,
+                ReleaseAnomalyClass::DuplicateOtherReceive
+            )
+        );
+        // The late publisher of 34.
+        assert!(s.cancel(s.reserve_receive(e, w, 34).unwrap()));
+        // The same against a consumed-and-retired lease.
+        publish(&s, e, w, 35);
+        assert!(s.consume(e, None).ok().is_some());
+        assert!(s.release_receive(e, w, 35, None).1.is_none());
+        assert_eq!(
+            class_of(s.release_receive(e, w, 36, None)),
+            (
+                AckRelease::AlreadyConsumed,
+                ReleaseAnomalyClass::SpentOtherReceive
+            )
+        );
+        let o = s.observe();
+        assert_eq!((o.fatal_events(), o.benign_events()), (0, 2));
+        assert_eq!(o.duplicate_release(), 1, "the raw total still shows it");
+        assert_eq!(o.unrecorded(), [0; 5]);
+    }
+
+    /// A removal inside the reserve → verify window. The mark is in the word, so the publisher's
+    /// cancellation is known to have resolved the interrupted reservation.
+    #[test]
+    fn seal2_a_removal_during_the_reservation_is_resolved_by_its_cancel() {
+        let s = store();
+        let (e, w) = (ep(11, 1), waiter(10007, 9));
+        let r = s.reserve_receive(e, w, 34).unwrap();
+        assert_eq!(
+            class_of(s.release_receive(e, w, 34, None)),
+            (
+                AckRelease::NotCommitted,
+                ReleaseAnomalyClass::ReservedSameReceive
+            )
+        );
+        // Still the publisher's, for every other operation.
+        assert_eq!(
+            s.reserve(e, w),
+            Err(AckReserveError::EndpointAlreadyLive),
+            "an interrupted reservation is still live"
+        );
+        assert_eq!(s.live_pair_count(), 1);
+        assert_eq!(s.live_pair_count_scan(), 1);
+        let open = s.observe();
+        assert_eq!((open.slots.interrupted, open.interruptions), (1, 1));
+        assert_eq!(
+            open.cancels_after_removal, 0,
+            "the obligation is still open"
+        );
+        // A second removal meets the same reservation: another event, not another obligation.
+        assert_eq!(
+            class_of(s.release_receive(e, waiter(10008, 9), 5, None)).1,
+            ReleaseAnomalyClass::ReservedOtherReceive
+        );
+        assert!(s.cancel(r));
+        let o = s.observe();
+        assert_eq!(o.removals_of_reserved(), 2);
+        assert_eq!((o.interruptions, o.cancels_after_removal), (1, 1));
+        assert_eq!((o.fatal_events(), o.not_committed()), (0, 2));
+        assert_eq!(o.unrecorded(), [0; 5]);
+        assert!(!s.is_claimable(e));
+    }
+
+    /// A publication that commits after the removal of its waiter is an orphan from birth. The
+    /// commit is not refused — accounting must not repair a publisher that skipped its check —
+    /// but no cancel total, and no later release, can hide it.
+    #[test]
+    fn seal2_a_commit_after_the_removal_is_fatal_even_if_released_later() {
+        let s = store();
+        let (e, w) = (ep(11, 1), waiter(10007, 9));
+        let r = s.reserve_receive(e, w, 34).unwrap();
+        let _ = s.release_receive(e, w, 34, None);
+        let seq = s.commit(r, bound(e, w, 34)).unwrap();
+        assert_eq!(
+            s.release_receive(e, w, 34, None),
+            (AckRelease::Released(seq), None)
+        );
+        let o = s.observe();
+        assert_eq!((o.commits_after_removal, o.fatal_events()), (1, 1));
+        assert_eq!(o.unrecorded(), [0; 5], "every total balances regardless");
+    }
+
+    /// The commit's exchange and a removal's mark race for one word; both orders are exact.
+    #[test]
+    fn seal2_a_removal_between_the_commit_check_and_its_exchange_is_recorded() {
+        let s = leaked();
+        let (e, w) = (ep(4, 2), waiter(8, 1));
+        let r = s.reserve_receive(e, w, 3).unwrap();
+        race_hook::arm("commit_entered", move || {
+            let _ = s.release_receive(e, w, 3, None);
+        });
+        assert!(s.commit(r, bound(e, w, 3)).is_ok());
+        assert_eq!(s.observe().commits_after_removal, 1);
+        // And a cancel that has begun wiping: no identity is read from the wiped fields.
+        let _ = s.release_receive(e, w, 3, None);
+        let r = s.reserve_receive(e, w, 4).unwrap();
+        race_hook::arm("cancel_wiped", move || {
+            assert_eq!(
+                class_of(s.release_receive(e, w, 4, None)).1,
+                ReleaseAnomalyClass::ReservedUnestablished
+            );
+        });
+        assert!(s.cancel(r));
+        let o = s.observe();
+        assert_eq!(o.cancels_after_removal, 1);
+        assert_eq!(
+            o.stale_generation, 0,
+            "a wiped generation is not a stale one"
+        );
+    }
+
+    /// `reserve` makes the slot visible before it has stamped it. The previous occupant's fields
+    /// are still there; none of them may be used, not even to call the reservation stale.
+    #[test]
+    fn seal2_an_unstamped_reservation_lends_out_no_identity() {
+        let s = leaked();
+        let w = waiter(8, 1);
+        publish(s, ep(4, 1), w, 3);
+        let _ = s.release_receive(ep(4, 1), w, 3, None);
+        let e = ep(4, 2);
+        race_hook::arm("reserve_transitioned", move || {
+            assert_eq!(s.consume(e, None), AckConsume::NotCommitted);
+            assert_eq!(
+                class_of(s.release_receive(e, w, 3, None)).1,
+                ReleaseAnomalyClass::ReservedUnestablished,
+                "the slot still shows receive 3: that is the previous lease, not this one"
+            );
+        });
+        assert!(s.cancel(s.reserve_receive(e, w, 9).unwrap()));
+        let o = s.observe();
+        assert_eq!((o.stale_generation, o.foreign_waiter), (0, 0));
+        assert_eq!((o.probes_of_reserved, o.removals_of_reserved()), (1, 1));
+        assert_eq!((o.interruptions, o.cancels_after_removal), (1, 1));
+        assert_eq!(o.fatal_events(), 0);
+    }
+
+    /// SF04 — a probe takes nothing and is owed nothing; an entitled consumer is.
+    #[test]
+    fn seal2_a_probe_and_an_entitled_consume_of_a_reservation_are_different_events() {
+        let s = store();
+        let (e, w) = (ep(2, 1), waiter(5, 5));
+        let r = s.reserve_receive(e, w, 1).unwrap();
+        assert_eq!(s.consume(e, None), AckConsume::NotCommitted);
+        let o = s.observe();
+        assert_eq!((o.probes_of_reserved, o.fatal_events()), (1, 0));
+        assert_eq!(s.consume(e, Some(w)), AckConsume::NotCommitted);
+        assert_eq!(s.consume(e, Some(waiter(6, 5))), AckConsume::ForeignWaiter);
+        assert_eq!(s.consume(ep(2, 2), None), AckConsume::StaleGeneration);
+        let o = s.observe();
+        assert_eq!((o.entitled_of_reserved, o.fatal_events()), (1, 1));
+        assert_eq!(o.not_committed(), 2);
+        assert!(s.commit(r, bound(e, w, 1)).is_ok());
+    }
+
+    /// SF05 — same TID everywhere; only the receive tells these apart.
+    #[test]
+    fn seal2_reuse_by_the_same_task_is_told_apart_by_the_receive() {
+        let s = store();
+        let (e, w) = (ep(9, 1), waiter(77, 7));
+        publish(&s, e, w, 5);
+        let _ = s.release_receive(e, w, 5, None);
+        for (receive, class) in [
+            (5, ReleaseAnomalyClass::DuplicateSameReceive),
+            (6, ReleaseAnomalyClass::DuplicateOtherReceive),
+            (4, ReleaseAnomalyClass::LaterReceive),
+        ] {
+            assert_eq!(
+                class_of(s.release_receive(e, w, receive, None)),
+                (AckRelease::AlreadyReleased, class)
+            );
+        }
+        // The endpoint's next receiver, in a different address space with the same TID.
+        assert_eq!(
+            class_of(s.release_receive(e, waiter(77, 8), 5, None)).1,
+            ReleaseAnomalyClass::DuplicateOtherWaiter
+        );
+        // A release that names no receive cannot be acquitted.
+        assert_eq!(s.release(e, w), AckRelease::AlreadyReleased);
+        let o = s.observe();
+        assert_eq!(o.fatal_events(), 3, "same, later and unbound");
+        assert_eq!(o.benign_events(), 2);
+        assert_eq!(
+            o.duplicate_release() + o.anomaly(ReleaseAnomalyClass::LaterReceive),
+            5
+        );
+    }
+
+    /// The verdict does not depend on markers: with every budget spent the classes stay exact.
+    #[test]
+    fn seal2_classes_survive_exhausted_markers() {
+        let s = store();
+        let (e, w) = (ep(9, 1), waiter(77, 7));
+        publish(&s, e, w, 5);
+        let _ = s.release_receive(e, w, 5, None);
+        let mut printed = 0;
+        for i in 0..20 {
+            let (_, a) = s.release_receive(e, w, 6 + i, None);
+            printed += u32::from(s.take_anomaly_marker(a.unwrap().class));
+        }
+        assert_eq!(printed, RELEASE_ANOMALY_MARKERS);
+        for _ in 0..10 {
+            let (_, a) = s.release_receive(e, w, 5, None);
+            printed += u32::from(s.take_anomaly_marker(a.unwrap().class));
+        }
+        assert_eq!(printed, 2 * RELEASE_ANOMALY_MARKERS);
+        let o = s.observe();
+        assert_eq!(o.anomaly(ReleaseAnomalyClass::DuplicateOtherReceive), 20);
+        assert_eq!(o.anomaly(ReleaseAnomalyClass::DuplicateSameReceive), 10);
+        assert_eq!(o.markers_suppressed, 30 - 16);
+    }
+
+    #[test]
+    fn seal2_a_reservation_commits_only_the_receive_it_named() {
+        let s = store();
+        let (e, w) = (ep(1, 1), waiter(3, 3));
+        let r = s.reserve_receive(e, w, 8).unwrap();
+        let err = s.commit(r, bound(e, w, 9)).expect_err("another receive");
+        assert!(matches!(err, AckCommitError::ReceiveMismatch(_)));
+        assert!(s.cancel(err.into_reservation()));
+        // A stale token: the slot has been cancelled and re-reserved since.
+        let stale = s.reserve_receive(e, w, 10).unwrap();
+        assert!(s.release_endpoint_index(1));
+        let next = s.reserve_receive(e, w, 11).unwrap();
+        let err = s.commit(stale, bound(e, w, 10)).expect_err("stale");
+        assert!(!s.cancel(err.into_reservation()), "nor can it cancel");
+        assert!(s.commit(next, bound(e, w, 11)).is_ok());
+        assert_eq!(
+            s.observe().unrecorded(),
+            [0, 1, 0, 0, 0],
+            "the force-dropped reservation never resolved, and the books say so"
+        );
+    }
+
+    /// A field read that straddles a reuse is discarded, not attributed.
+    #[test]
+    fn seal2_an_identity_read_belongs_to_its_word_or_to_nothing() {
+        let s = store();
+        let (e, w) = (ep(1, 1), waiter(3, 3));
+        publish(&s, e, w, 1);
+        let old = s.slots[1].word();
+        assert!(matches!(s.slots[1].identity(old), SlotIdentity::Stamped(i)
+            if i.receive_generation == 1 && i.waiter == w));
+        assert!(s.names_receive(e, w, 1) && !s.names_receive(e, w, 2));
+        let _ = s.release_receive(e, w, 1, None);
+        let _next = s.reserve_receive(ep(1, 2), waiter(4, 4), 9).unwrap();
+        assert!(matches!(s.slots[1].identity(old), SlotIdentity::Moved));
+        assert!(!s.slots[1].still(old));
+    }
+
+    /// Two equal readings do not make an observation: a writer paused after its exchange and before
+    /// its counts holds still for both. Each transition is stopped exactly there, and the slots
+    /// give it away.
+    #[test]
+    fn seal2_every_paused_writer_shows_between_the_slots_and_the_counters() {
+        let s = leaked();
+        let (e, w) = (ep(1, 1), waiter(3, 3));
+        let paused = |site: &'static str, gap: usize| {
+            race_hook::arm(site, move || {
+                let (a, b) = (s.observe(), s.observe());
+                assert_eq!(a, b, "{site}: both readings agree");
+                assert_eq!(a.unrecorded()[gap], 1, "{site}: {:?}", a.unrecorded());
+            });
+        };
+        let settled = || assert_eq!(s.observe().unrecorded(), [0; 5]);
+        paused("reserve_transitioned", 0);
+        let r = s.reserve_receive(e, w, 1).unwrap();
+        settled();
+        paused("cancel_transitioned", 1);
+        assert!(s.cancel(r));
+        settled();
+        let r = s.reserve_receive(e, w, 2).unwrap();
+        paused("commit_transitioned", 1);
+        let seq = s.commit(r, bound(e, w, 2)).unwrap();
+        settled();
+        paused("consume_transitioned", 2);
+        assert!(s.consume(e, None).ok().is_some());
+        settled();
+        paused("restore_transitioned", 3);
+        assert!(s.restore(seq));
+        settled();
+        paused("release_transitioned", 2);
+        assert!(s.release_receive(e, w, 2, None).0.released_seq().is_some());
+        settled();
+    }
+
+    /// Two writers paused at once must not cancel each other out. A consume and a restore move the
+    /// committed population by +1 and −1; a reservation and a cancellation do it to the reserved
+    /// one. Each pair is caught by the term that only one of its members can move.
+    #[test]
+    fn seal2_overlapping_paused_writers_do_not_hide_each_other() {
+        let s = leaked();
+        let w = waiter(3, 3);
+        let (a, b) = (ep(1, 1), ep(2, 1));
+        publish(s, a, w, 1);
+        let seq_b = publish(s, b, w, 1);
+        assert!(s.consume(b, None).ok().is_some());
+        race_hook::arm("consume_transitioned", move || {
+            race_hook::arm("restore_transitioned", move || {
+                let o = s.observe();
+                assert_eq!(o, s.observe());
+                let gaps = o.unrecorded();
+                assert_eq!(gaps[2], 0, "the edge sum alone is fooled: {gaps:?}");
+                assert_eq!(gaps[3], 1, "the restore bracket is not");
+            });
+            assert!(s.restore(seq_b));
+        });
+        assert!(s.consume(a, None).ok().is_some());
+        let r = s.reserve_receive(ep(3, 1), w, 1).unwrap();
+        race_hook::arm("cancel_transitioned", move || {
+            race_hook::arm("reserve_transitioned", move || {
+                let gaps = s.observe().unrecorded();
+                assert_eq!(gaps[1], 0, "the resolution sum alone is fooled: {gaps:?}");
+                assert_eq!(gaps[0], 1, "the slot generations are not");
+            });
+            let _ = s.reserve_receive(ep(4, 1), w, 1);
+        });
+        assert!(s.cancel(r));
+        assert_eq!(s.observe().unrecorded(), [0; 5]);
+    }
+
+    /// A slot that leaves and returns to the same word between two readings (consume, then restore)
+    /// is not "unchanged": the bracket moved.
+    #[test]
+    fn seal2_a_slot_that_returns_to_the_same_word_is_not_unchanged() {
+        let s = store();
+        let (e, w) = (ep(1, 1), waiter(3, 3));
+        let seq = publish(&s, e, w, 1);
+        let before = s.observe();
+        assert!(s.consume(e, None).ok().is_some());
+        assert!(s.restore(seq));
+        let after = s.observe();
+        assert_eq!(before.slots, after.slots, "every slot word is the same");
+        assert_ne!(before, after);
+        assert_eq!(s.observe().unrecorded(), [0; 5]);
     }
 
     #[test]

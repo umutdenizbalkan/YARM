@@ -271,23 +271,15 @@ pub(crate) fn after_done(
         if census_rep.ok() { "ok" } else { "fail" },
         census_req.receive_mismatches + census_rep.receive_mismatches
     );
-    let classes = |s: &crate::kernel::direct_ack_store::DirectAckStore| {
-        [
-            s.release_anomaly_count(C::CommittedOtherReceive),
-            s.release_anomaly_count(C::SpentOtherReceive),
-            s.release_anomaly_count(C::DuplicateSameReceive),
-            s.release_anomaly_count(C::DuplicateOtherReceive),
-            s.release_anomaly_count(C::NotCommitted),
-        ]
-    };
-    let (a, b) = (classes(req), classes(rep));
+    let (req_seen, rep_seen) = (req.observe(), rep.observe());
+    let both = |class: C| req_seen.anomaly(class) + rep_seen.anomaly(class);
     crate::yarm_log!(
         "IPC_LEASE1_WITNESS_ANOMALIES committed_other={} spent_other={} dup_same={} dup_other={} not_committed={} releases_after_consume={}",
-        a[0] + b[0],
-        a[1] + b[1],
-        a[2] + b[2],
-        a[3] + b[3],
-        a[4] + b[4],
+        both(C::CommittedOtherReceive),
+        both(C::SpentOtherReceive),
+        both(C::DuplicateSameReceive),
+        both(C::DuplicateOtherReceive) + both(C::DuplicateOtherWaiter),
+        req_seen.removals_of_reserved() + rep_seen.removals_of_reserved(),
         req.release_after_consume_count() + rep.release_after_consume_count()
     );
 }

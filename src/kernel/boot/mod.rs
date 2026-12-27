@@ -7650,7 +7650,9 @@ pub(crate) struct HeldDirectAckLease {
 
 /// IPC-LEASE1 / IPC-SF05 — one bounded marker for a receive-bound release that met something
 /// other than its own receive's live publication. Rare-path only (never the ordinary release),
-/// and at most [`crate::kernel::direct_ack_store::RELEASE_ANOMALY_MARKERS`] per store per boot.
+/// and at most [`crate::kernel::direct_ack_store::RELEASE_ANOMALY_MARKERS`] per store per boot for
+/// the fatal classes, and as many for the others (IPC-SEAL2). The class counters are exact
+/// whether or not a marker was printed, and an unprinted one is counted as suppressed.
 pub(crate) fn report_direct_ack_release_anomaly(
     store_name: &'static str,
     store: &crate::kernel::direct_ack_store::DirectAckStore,
@@ -7658,7 +7660,7 @@ pub(crate) fn report_direct_ack_release_anomaly(
     endpoint_generation: u64,
     anomaly: crate::kernel::direct_ack_store::ReleaseAnomaly,
 ) {
-    if !store.take_anomaly_marker() {
+    if !store.take_anomaly_marker(anomaly.class) {
         return;
     }
     crate::yarm_log!(
@@ -7743,10 +7745,12 @@ pub mod ipccall_direct_ack {
         endpoint_index: usize,
         endpoint_generation: u64,
         server: ReceiverWaiterIdentity,
+        receive_generation: u64,
     ) -> Result<AckReservation, AckReserveError> {
-        STORE.reserve(
+        STORE.reserve_receive(
             AckEndpoint::new(endpoint_index, endpoint_generation),
             AckWaiter::new(server.tid.0, server.asid.0),
+            receive_generation,
         )
     }
 
@@ -7780,7 +7784,12 @@ pub mod ipccall_direct_ack {
     pub(crate) fn publish(ack: BlockedServerAck) -> u64 {
         #[cfg(feature = "hosted-dev")]
         STORE.release_endpoint_index(ack.endpoint_index);
-        let reservation = match reserve(ack.endpoint_index, ack.endpoint_generation, ack.server) {
+        let reservation = match reserve(
+            ack.endpoint_index,
+            ack.endpoint_generation,
+            ack.server,
+            ack.receive_generation,
+        ) {
             Ok(reservation) => reservation,
             Err(AckReserveError::EndpointAlreadyLive) => {
                 crate::yarm_log!("IPCCALL_DIRECT_ACK_OVERWRITE_FUSE slot=server");
@@ -8060,7 +8069,12 @@ pub(crate) fn publish_ipccall_direct_blocked_server_ack_with(
     // Stage 199D reserve → commit → cancel. RESERVE first: capacity (and a still-live pair
     // on this endpoint) is refused here, before ANY irreversible publication, so a refusal
     // costs nothing to unwind. A reservation is invisible to every consumer until commit.
-    let reservation = match ipccall_direct_ack::reserve(index, generation, server) {
+    //
+    // IPC-SEAL2: the reservation names the receive it is for, so a removal that meets it can tell
+    // whose reservation it met. A receive that is already over has no generation to name (0) and
+    // is cancelled just below, as before.
+    let named_receive = receive_generation.unwrap_or(0);
+    let reservation = match ipccall_direct_ack::reserve(index, generation, server, named_receive) {
         Ok(reservation) => reservation,
         Err(crate::kernel::direct_ack_store::AckReserveError::EndpointAlreadyLive) => {
             crate::yarm_log!("IPCCALL_DIRECT_ACK_OVERWRITE_FUSE slot=server");
@@ -8335,10 +8349,12 @@ pub mod ipcreply_direct_ack {
         endpoint_index: usize,
         endpoint_generation: u64,
         caller: ReceiverWaiterIdentity,
+        receive_generation: u64,
     ) -> Result<AckReservation, AckReserveError> {
-        STORE.reserve(
+        STORE.reserve_receive(
             AckEndpoint::new(endpoint_index, endpoint_generation),
             AckWaiter::new(caller.tid.0, caller.asid.0),
+            receive_generation,
         )
     }
 
@@ -8365,7 +8381,12 @@ pub mod ipcreply_direct_ack {
     pub(crate) fn publish(ack: BlockedCallerAck) -> u64 {
         #[cfg(feature = "hosted-dev")]
         STORE.release_endpoint_index(ack.endpoint_index);
-        let reservation = match reserve(ack.endpoint_index, ack.endpoint_generation, ack.caller) {
+        let reservation = match reserve(
+            ack.endpoint_index,
+            ack.endpoint_generation,
+            ack.caller,
+            ack.receive_generation,
+        ) {
             Ok(reservation) => reservation,
             Err(AckReserveError::EndpointAlreadyLive) => {
                 crate::yarm_log!("IPCREPLY_DIRECT_ACK_OVERWRITE_FUSE slot=caller");
@@ -8611,7 +8632,8 @@ pub(crate) fn publish_ipcreply_direct_blocked_caller_ack_with(
     let caller = ReceiverWaiterIdentity::new(crate::kernel::ipc::ThreadId(receiver_tid), asid);
     // Stage 199D reserve → commit → cancel: capacity is refused here, before any
     // irreversible publication (see the NR6 twin).
-    let reservation = match ipcreply_direct_ack::reserve(index, generation, caller) {
+    let named_receive = receive_generation.unwrap_or(0);
+    let reservation = match ipcreply_direct_ack::reserve(index, generation, caller, named_receive) {
         Ok(reservation) => reservation,
         Err(crate::kernel::direct_ack_store::AckReserveError::EndpointAlreadyLive) => {
             crate::yarm_log!("IPCREPLY_DIRECT_ACK_OVERWRITE_FUSE slot=caller");

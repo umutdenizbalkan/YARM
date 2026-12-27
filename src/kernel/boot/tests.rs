@@ -227902,7 +227902,7 @@ mod ipc_lease1 {
             !ipcreply_direct_ack::is_claimable(fx.eidx, fx.egen),
             "nor in the reply store: no lease outlives the receive it was published for"
         );
-        let next = ipccall_direct_ack::reserve(fx.eidx, fx.egen, fx.server)
+        let next = ipccall_direct_ack::reserve(fx.eidx, fx.egen, fx.server, 0)
             .expect("the endpoint's next receive publishes: no lease of the ended one refuses it");
         assert!(ipccall_direct_ack::cancel(next));
         assert_eq!(ipccall_direct_ack::store().endpoint_live_refusal_count(), 0);
@@ -227937,7 +227937,7 @@ mod ipc_lease1 {
         let store = ipcreply_direct_ack::store();
         assert_eq!(store.live_pair_count(), store.live_pair_count_scan());
         assert_eq!(store.live_pair_count(), 0, "no live lease survives");
-        let next = ipcreply_direct_ack::reserve(fx.reply_eidx, fx.reply_egen, fx.caller)
+        let next = ipcreply_direct_ack::reserve(fx.reply_eidx, fx.reply_egen, fx.caller, 0)
             .expect("the caller's next receive publishes: no lease of the ended one refuses it");
         assert!(ipcreply_direct_ack::cancel(next));
         assert_eq!(store.endpoint_live_refusal_count(), 0);

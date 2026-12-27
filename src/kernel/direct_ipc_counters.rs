@@ -39,6 +39,7 @@
 
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
+use crate::kernel::direct_ack_store::ReleaseAnomalyClass as Class;
 use crate::kernel::syscall::SyscallError;
 
 /// Buckets for `failed_by_error_code`: codes 1..=10 plus a final bucket for `Internal`
@@ -409,6 +410,7 @@ pub(crate) fn quiescent_verdict(
     counters: &DirectPathCounters,
     store: &crate::kernel::direct_ack_store::DirectAckStore,
 ) -> QuiescentVerdict {
+    let seen = store.observe();
     QuiescentVerdict {
         terminals_balance: counters.terminals_balance(),
         eligibility_balances: counters.eligibility_balances(),
@@ -435,8 +437,11 @@ pub(crate) fn quiescent_verdict(
             && store.stale_generation_rejection_count() == 0
             && store.foreign_waiter_rejection_count() == 0
             && store.duplicate_consume_rejection_count() == 0
-            && store.duplicate_release_rejection_count() == 0
-            && store.not_committed_rejection_count() == 0,
+            // IPC-SF04/SF05: `not_committed` and `duplicate_release` are totals over operations
+            // that mean different things. Each event is charged to one class where it is decided,
+            // and the seal refuses the classes that are violations — it neither discards a total
+            // nor subtracts one from another.
+            && seen.fatal_events() == 0,
         no_broad_entry: counters.broad_entries() == 0,
     }
 }
@@ -692,6 +697,39 @@ fn emit_quiescent(
         store.duplicate_release_rejection_count(),
         // Not a fuse — reported so the between-requests population stays visible.
         store.spent_probe_count(),
+    );
+    let seen = store.observe();
+    let count = |class: Class| seen.anomaly(class);
+    // IPC-SEAL2: every event behind the two totals above, by class. The classes on these lines
+    // sum to `not_committed` and `duplicate_release` exactly.
+    crate::yarm_log!(
+        "IPC_DIRECT_PRODUCTION_ACK_BENIGN dir={} probe_reserved={} rsv_same={} rsv_other={} rsv_unstamped={} dup_other={} dup_other_waiter={} spent_other={} unprinted={}",
+        which,
+        seen.probes_of_reserved,
+        count(Class::ReservedSameReceive),
+        count(Class::ReservedOtherReceive),
+        count(Class::ReservedUnestablished),
+        count(Class::DuplicateOtherReceive),
+        count(Class::DuplicateOtherWaiter),
+        count(Class::SpentOtherReceive),
+        seen.markers_suppressed,
+    );
+    crate::yarm_log!(
+        "IPC_DIRECT_PRODUCTION_ACK_FATAL dir={} entitled_reserved={} dup_same={} committed_other={} later={} unbound_reserved={} unbound_released={}",
+        which,
+        seen.entitled_of_reserved,
+        count(Class::DuplicateSameReceive),
+        count(Class::CommittedOtherReceive),
+        count(Class::LaterReceive),
+        count(Class::UnboundReserved),
+        count(Class::UnboundReleased),
+    );
+    crate::yarm_log!(
+        "IPC_DIRECT_PRODUCTION_ACK_INTERRUPTED dir={} interruptions={} cancelled={} committed={}",
+        which,
+        seen.interruptions,
+        seen.cancels_after_removal,
+        seen.commits_after_removal,
     );
 }
 
