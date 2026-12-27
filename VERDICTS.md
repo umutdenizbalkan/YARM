@@ -19,3 +19,14 @@
 - compat-gates 52121542706: 21 of 22 jobs pass; failed: phase5-boundary-gates. Counts are in the logs under `ci/run-52121542706/`.
 - Run: 2026-12-27T14:17:52Z to 2026-12-27T14:23:23Z.
 - The dev branch was not moved.
+
+## Candidate 3: `47bc6cf6728d2d3a862e3a887d59458677c86b01` - QUALIFIED
+
+- compat-gates [52125516381](https://github.com/umutdenizbalkan/YARM/actions/runs/52125516381): 22 of 22 jobs, first attempt, every count as predeclared (`results/grade-52125516381.txt`). Queue 3 to 33 s; 14:50:22 to 14:54:22 UTC (4 min 0 s).
+- core-qemu-smoke [52125515957](https://github.com/umutdenizbalkan/YARM/actions/runs/52125515957): 6 of 6 jobs, first attempt (`results/grade-52125515957.txt`). Queue 25 to 44 s; 14:50:21 to 14:53:53 UTC (3 min 32 s).
+  - x86_64 strict: 74 serviced and re-armed interrupts, ticks 1 to 74, 4 attributed, `seal_ok=1`.
+  - aarch64 strict: ordered core services, mounts, init park, idle PASS; `YARM_INIT_DONE` found.
+  - riscv64 strict: smoke passed; `RISCV_WORKLOAD_CENSUS workload=core ... nrs=none`.
+  - D2 publish-race verdict ok, 0 defects, in all six.
+- The only `skipped` lines are an unused internal step of the pinned toolchain action and the names of passing smoke checks.
+- Grader correction: its first version counted the UI marker twice, because the gate echoes the matching line as `4:USER_LOG ...`. The pattern now matches only the server's own line. The older run 52120654413 shows the same two lines. No CI check or threshold changed.

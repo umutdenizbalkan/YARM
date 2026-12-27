@@ -1,0 +1,49 @@
+jobs=6 success=6 want=6
+x86_64-core-smoke-strict: 1 x 2026-12-27T14:53:35.7603358Z [ok] strict smoke: 74 serviced timer interrupts, all re-armed, tick 1 -> 74
+x86_64-core-smoke-strict: 1 x 2026-12-27T14:53:35.7960942Z [ok] strict smoke: timer contract witness began=1 tid=2 sealed=1 attributed=4 nonmonotonic=0 unarmed=0 seal_ok=1
+x86_64-core-smoke-strict: 1 x 2026-12-27T14:53:35.7961479Z [ok] strict x86_64 smoke: timer IRQ + EOI + scheduler tick progression verified
+aarch64-core-smoke-strict: 1 x 2026-12-27T14:52:51.4531730Z [ok] aarch64 core: core services, /ram, /ext4, init's terminal park, then idle — in order — PASS
+aarch64-core-smoke-strict: 1 x 2026-12-27T14:52:51.4702606Z 626:YARM_INIT_DONE arch=aarch64 phase=initrd_init_elf image_id=0x494e495448454c4f seeded=0 initramfs_handled=1 devfs_handled=0
+riscv64-core-smoke-strict: 1 x 2026-12-27T14:53:04.2591075Z [ok] qemu-riscv64-core-smoke passed (smp=1, qemu_status=124)
+riscv64-core-smoke-strict: 1 x 2026-12-27T14:53:04.2291623Z RISCV_WORKLOAD_CENSUS workload=core nr29_extra=0 nr29_refusals=0 nrs=none
+aarch64-core-smoke 
+      --> src/kernel/direct_ack_census.rs:53:29 
+    [ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected) 
+    [ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=136) 
+    [ok] aarch64 core: core services, /ram, /ext4, init's terminal park, then idle — in order — PASS
+aarch64-core-smoke-strict 
+      --> src/kernel/direct_ack_census.rs:53:29 
+    [ok] U9-RX4: terminal-outcome evaluator self-test passed (10 accepted, 31 rejected) 
+    [ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=138) 
+    [ok] aarch64 core: core services, /ram, /ext4, init's terminal park, then idle — in order — PASS
+x86_64-core-smoke-strict 
+      --> src/kernel/direct_ack_census.rs:53:29 
+    IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok 
+    [ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_RECV_OK 
+    [ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_SEND_OK 
+    [ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=133)
+x86_64-core-smoke 
+      --> src/kernel/direct_ack_census.rs:53:29 
+    IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok 
+    [ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_RECV_OK 
+    [ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_SEND_OK 
+    [ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=133)
+riscv64-core-smoke 
+      --> src/kernel/direct_ack_census.rs:53:29 
+    IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok 
+    [ok] qemu-riscv64-core-smoke passed (smp=1, qemu_status=124)
+riscv64-core-smoke-strict 
+      --> src/kernel/direct_ack_census.rs:53:29 
+    IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok 
+    [ok] qemu-riscv64-core-smoke passed (smp=1, qemu_status=124)
+scan aarch64-core-smoke: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan aarch64-core-smoke: [ok] U9-RX4: the broad dispatcher is skipped for a published block (n=218)
+scan aarch64-core-smoke-strict: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan aarch64-core-smoke-strict: [ok] U9-RX4: the broad dispatcher is skipped for a published block (n=218)
+scan x86_64-core-smoke-strict: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan x86_64-core-smoke-strict: [ok] U9-RX4: the broad dispatcher is skipped for a published block (n=256)
+scan x86_64-core-smoke: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan x86_64-core-smoke: [ok] U9-RX4: the broad dispatcher is skipped for a published block (n=258)
+scan riscv64-core-smoke: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+scan riscv64-core-smoke-strict: ##[end-action id=__dtolnay_rust-toolchain.__run_3;outcome=skipped;conclusion=skipped;duration_ms=0]
+GRADE ok

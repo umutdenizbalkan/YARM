@@ -93,3 +93,11 @@ Any failed, cancelled or skipped job, a count that differs, a missing line above
 One commit may follow, changing only `doc/KERNEL_UNLOCKING.md`. It must get its own complete 22 of 22 compat-gates run with the same counts. The six smoke jobs carry over only if `git diff --name-only FULL_SHA FINAL` is exactly that file. Tests are its only readers (`include_str!` in test code); no build or smoke script reads it. The commit id itself enters the build only as a recorded label.
 
 Then, only if remote dev is still e5189770 and an ancestor of FINAL: a normal fast-forward push of dev. Budget: 45 min per compat run, 90 min smoke, queue reported separately.
+
+---
+
+# Predeclaration 4 (before the push of the final record commit)
+
+- FULL_SHA: 8671981e4e6405cb978893d59b9c49b01e07fadd, one commit above 47bc6cf6. `git diff --name-only` between them is exactly `doc/KERNEL_UNLOCKING.md`.
+- Run: compat-gates started by the push; 22 of 22 and the same counts as predeclaration 3. core-qemu-smoke run 52125515957 carries over under predeclaration 3's rule.
+- Graded by `tools/grade-run.py`.
