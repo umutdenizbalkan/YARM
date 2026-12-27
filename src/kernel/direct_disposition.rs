@@ -415,7 +415,7 @@ mod tests {
     #[test]
     fn variant_tables_are_exhaustive_and_duplicate_free() {
         let req = request_variant_table();
-        assert_eq!(req.len(), 14, "request enum variant count");
+        assert_eq!(req.len(), 15, "request enum variant count");
         for (i, (a, _)) in req.iter().enumerate() {
             for (b, _) in req.iter().skip(i + 1) {
                 assert_ne!(

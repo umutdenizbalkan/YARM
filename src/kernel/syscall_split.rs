@@ -7939,6 +7939,9 @@ fn try_split_ipccall_direct_into_frame(
         tid,
         &payload[..len],
     );
+    // IPC-ACCOUNT1: the acknowledgement is consumed and no lock is held yet.
+    #[cfg(test)]
+    crate::kernel::direct_ack_store::race_hook::fire("drain_entered");
     let drained = shared.drain_direct_request_post_work(cpu, &work);
     let outcome = drained.outcome;
     #[cfg(feature = "ipc-lease1-witness")]
@@ -7980,7 +7983,7 @@ fn try_split_ipccall_direct_into_frame(
         disposition,
         crate::kernel::direct_disposition::DirectDisposition::DeclinedBeforeMutation
     ) {
-        let handoff = crate::kernel::ipccall_direct_txn::DirectToBufferedHandoff {
+        let handoff = DirectToBufferedHandoff {
             tid,
             endpoint: send_eidx,
             endpoint_generation: send_egen,
@@ -7989,7 +7992,7 @@ fn try_split_ipccall_direct_into_frame(
         };
         crate::yarm_log!("{}", handoff);
         #[cfg(test)]
-        crate::kernel::ipccall_direct_txn::handoff_probe::record(&handoff);
+        handoff_probe::record(&handoff);
         return try_split_ipccall_queued_into_frame(
             shared,
             cpu,
@@ -12106,6 +12109,51 @@ fn try_split_yield_into_frame(
     _frame: &mut TrapFrame,
 ) -> SplitDispatchDisposition {
     SplitDispatchDisposition::NotHandled
+}
+
+/// IPC-ACCOUNT1 — the line printed when a pristine direct request moves to the buffered lane: which check
+/// refused it (`reason`) and what became of its acknowledgement (`rearm`). `reason` comes last of
+/// the two because it is the only field without a fixed width.
+#[derive(Debug, Clone, Copy)]
+#[cfg(any(test, not(feature = "hosted-dev")))]
+pub(crate) struct DirectToBufferedHandoff {
+    pub(crate) tid: u64,
+    pub(crate) endpoint: usize,
+    pub(crate) endpoint_generation: u64,
+    pub(crate) rearm: crate::kernel::ipccall_direct_txn::LeaseRearm,
+    pub(crate) reason: Option<crate::kernel::ipccall_direct_txn::IpcCallDirectError>,
+}
+
+#[cfg(any(test, not(feature = "hosted-dev")))]
+impl core::fmt::Display for DirectToBufferedHandoff {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "IPCCALL_DIRECT_TO_BUFFERED tid={} endpoint={} endpoint_generation={} rearm={} reason={:?} result=ok",
+            self.tid,
+            self.endpoint,
+            self.endpoint_generation,
+            self.rearm.as_str(),
+            self.reason
+        )
+    }
+}
+
+/// The hand-off lines this thread's real split calls printed, for the hosted tests.
+#[cfg(test)]
+pub(crate) mod handoff_probe {
+    std::thread_local! {
+        static LINES: std::cell::RefCell<std::vec::Vec<std::string::String>> =
+            const { std::cell::RefCell::new(std::vec::Vec::new()) };
+    }
+
+    pub(crate) fn record(line: &super::DirectToBufferedHandoff) {
+        LINES.with_borrow_mut(|l| l.push(std::format!("{line}")));
+    }
+
+    pub(crate) fn take() -> std::vec::Vec<std::string::String> {
+        LINES.with_borrow_mut(std::mem::take)
+    }
 }
 
 /// IPC-ACCOUNT1 — the real NR 6 / NR 7 split bodies for hosted tests. The hosted dispatcher never

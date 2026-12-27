@@ -14062,28 +14062,6 @@ impl SharedKernel {
         unsafe { KernelState::task_asid_for_tid_from_raw(self.state_ptr() as *const _, tid) }
     }
 
-    /// Test builds only: the hosted twin of the freestanding seam below, with its contract, over
-    /// hosted user memory. It lets hosted tests run the real NR 6 / NR 7 split bodies.
-    #[cfg(all(test, feature = "hosted-dev"))]
-    pub fn copy_from_user_asid_split_read(
-        &self,
-        asid_raw: u64,
-        user_ptr: usize,
-        len: usize,
-    ) -> Option<[u8; crate::kernel::syscall::debug::DEBUG_LOG_MAX_BYTES]> {
-        const MAX: usize = crate::kernel::syscall::debug::DEBUG_LOG_MAX_BYTES;
-        if asid_raw == 0 || len == 0 || len > crate::kernel::ipc::Message::MAX_PAYLOAD {
-            return None;
-        }
-        let asid = crate::kernel::vm::Asid(u16::try_from(asid_raw).ok()?);
-        let bytes = self
-            .with(|state| state.read_user_memory_for_asid(asid, user_ptr, len))
-            .ok()?;
-        let mut out = [0u8; MAX];
-        out[..len].copy_from_slice(&bytes[..len]);
-        Some(out)
-    }
-
     /// Stage 191A (GLOBAL-LOCK-RETIRE class=DebugLog): copy `len` bytes from user VA
     /// `user_ptr` in address space `asid_raw`, reading the VM `user_spaces` subsystem
     /// under the VM lock (rank via `with_vm_user_spaces_split_mut`) and the physical

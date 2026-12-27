@@ -229098,7 +229098,7 @@ mod ipc_lease1 {
         /// The `(rearm, reason)` of every hand-off line this thread's split calls printed since
         /// the last take, parsed from the serialized text as a log reader would.
         fn handoffs(fx: &Fx) -> std::vec::Vec<(&'static str, std::string::String)> {
-            crate::kernel::ipccall_direct_txn::handoff_probe::take()
+            crate::kernel::syscall_split::handoff_probe::take()
                 .iter()
                 .map(|line| {
                     std::println!("ACCOUNT1 {line}");
@@ -229217,7 +229217,8 @@ mod ipc_lease1 {
         #[test]
         fn account1_the_widest_handoff_line_fits_the_console() {
             use crate::kernel::boot::KernelError as K;
-            use crate::kernel::ipccall_direct_txn::{DirectToBufferedHandoff, LeaseRearm};
+            use crate::kernel::ipccall_direct_txn::LeaseRearm;
+            use crate::kernel::syscall_split::DirectToBufferedHandoff;
             use crate::kernel::vm::VmError as V;
             let kernel_errors = [
                 K::VmFull,
@@ -229286,6 +229287,30 @@ mod ipc_lease1 {
             }
             std::println!("ACCOUNT1 widest hand-off line: {widest} bytes");
         }
+    }
+}
+
+impl crate::runtime::SharedKernel {
+    /// Test builds only: the hosted twin of the freestanding seam in `runtime.rs`, with its contract, over
+    /// hosted user memory. It lets hosted tests run the real NR 6 / NR 7 split bodies.
+    #[cfg(all(test, feature = "hosted-dev"))]
+    pub fn copy_from_user_asid_split_read(
+        &self,
+        asid_raw: u64,
+        user_ptr: usize,
+        len: usize,
+    ) -> Option<[u8; crate::kernel::syscall::debug::DEBUG_LOG_MAX_BYTES]> {
+        const MAX: usize = crate::kernel::syscall::debug::DEBUG_LOG_MAX_BYTES;
+        if asid_raw == 0 || len == 0 || len > crate::kernel::ipc::Message::MAX_PAYLOAD {
+            return None;
+        }
+        let asid = crate::kernel::vm::Asid(u16::try_from(asid_raw).ok()?);
+        let bytes = self
+            .with(|state| state.read_user_memory_for_asid(asid, user_ptr, len))
+            .ok()?;
+        let mut out = [0u8; MAX];
+        out[..len].copy_from_slice(&bytes[..len]);
+        Some(out)
     }
 }
 

@@ -196,50 +196,6 @@ pub(crate) struct DirectRequestDrain {
     pub(crate) rearm: LeaseRearm,
 }
 
-/// The line printed when a pristine direct request moves to the buffered lane: which check
-/// refused it (`reason`) and what became of its acknowledgement (`rearm`). `reason` comes last of
-/// the two because it is the only field without a fixed width.
-#[derive(Debug, Clone, Copy)]
-#[cfg_attr(all(feature = "hosted-dev", not(test)), allow(dead_code))]
-pub(crate) struct DirectToBufferedHandoff {
-    pub(crate) tid: u64,
-    pub(crate) endpoint: usize,
-    pub(crate) endpoint_generation: u64,
-    pub(crate) rearm: LeaseRearm,
-    pub(crate) reason: Option<IpcCallDirectError>,
-}
-
-impl core::fmt::Display for DirectToBufferedHandoff {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "IPCCALL_DIRECT_TO_BUFFERED tid={} endpoint={} endpoint_generation={} rearm={} reason={:?} result=ok",
-            self.tid,
-            self.endpoint,
-            self.endpoint_generation,
-            self.rearm.as_str(),
-            self.reason
-        )
-    }
-}
-
-/// The hand-off lines this thread's real split calls printed, for the hosted tests.
-#[cfg(test)]
-pub(crate) mod handoff_probe {
-    std::thread_local! {
-        static LINES: std::cell::RefCell<std::vec::Vec<std::string::String>> =
-            const { std::cell::RefCell::new(std::vec::Vec::new()) };
-    }
-
-    pub(crate) fn record(line: &super::DirectToBufferedHandoff) {
-        LINES.with_borrow_mut(|l| l.push(std::format!("{line}")));
-    }
-
-    pub(crate) fn take() -> std::vec::Vec<std::string::String> {
-        LINES.with_borrow_mut(std::mem::take)
-    }
-}
-
 impl SharedKernel {
     /// Drain one owned direct-request post-work item post-lock: run the accepted
     /// transaction, then reconcile the GLOBAL published-acknowledgement claim with the
@@ -267,9 +223,6 @@ impl SharedKernel {
             )
         )))]
         let _ = executing_cpu;
-        // IPC-ACCOUNT1: the acknowledgement is consumed and no lock is held yet.
-        #[cfg(test)]
-        crate::kernel::direct_ack_store::race_hook::fire("drain_entered");
         let mut lease = AckLease::new_available();
         // The published ack was claimed at trap-entry publication; re-establish the
         // ClaimedByWork token for the transaction.
