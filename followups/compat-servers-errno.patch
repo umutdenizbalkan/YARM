@@ -1,0 +1,13 @@
+--- a/crates/yarm-compat-servers/src/lib.rs	2026-12-27 13:25:56.074795063 +0000
++++ b/crates/yarm-compat-servers/src/lib.rs	2026-12-27 13:50:20.801996912 +0000
+@@ -138,7 +138,9 @@
+             | yarm_user_rt::syscall::SyscallError::InvalidArgs
+             | yarm_user_rt::syscall::SyscallError::InvalidCapability
+             | yarm_user_rt::syscall::SyscallError::WrongObject
+-            | yarm_user_rt::syscall::SyscallError::PageFault => Self::Inval,
++            | yarm_user_rt::syscall::SyscallError::PageFault
++            | yarm_user_rt::syscall::SyscallError::ServerDied
++            | yarm_user_rt::syscall::SyscallError::Unavailable => Self::Inval,
+         }
+     }
+ }

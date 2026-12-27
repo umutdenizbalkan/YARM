@@ -1,0 +1,46 @@
+== default
+SHARED_PROCESS spawn tests alone runs=10 failed_runs=10 distinct_failing_tests=5
+    10 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_a_real_spawner_failed_publication_unwinds_the_admin_delegation_too
+    10 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_admin_endpoint_is_written_to_the_out_address_and_delegated_into_slot_17
+    7 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_endpoint_capacity_for_the_admin_endpoint_fails_the_spawn_and_unwinds
+    5 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_no_out_address_means_no_admin_endpoint_and_slot_17_zero
+    1 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_frame_exhaustion_with_an_admin_endpoint_restores_the_baseline
+SHARED_PROCESS spawn + frame-exhaustion injection runs=10 failed_runs=10 distinct_failing_tests=9
+    10 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_admin_endpoint_is_written_to_the_out_address_and_delegated_into_slot_17
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::the_page_table_pool_is_consumed_and_returned_exactly
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::frame_exhaustion_at_every_position_restores_every_column_on_one_kernel
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::repeated_and_stale_rollback_is_inert_and_takes_no_retired_slot
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::a_capability_mint_failure_rolls_the_whole_provisioning_back
+    8 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_a_real_spawner_failed_publication_unwinds_the_admin_delegation_too
+SHARED_PROCESS ap_sched4_a (per-CPU deferral slots) runs=10 failed_runs=10 distinct_failing_tests=15
+    8 kernel::boot::tests::ap_sched4_a::a_record_reused_after_the_hand_back_settles_the_item_as_stale
+    8 kernel::boot::tests::ap_sched4_a::a_full_queue_at_the_arm_cannot_strand_a_parked_death
+    7 kernel::boot::tests::ap_sched4_a::early_death_reaches_a_timed_in_lock_caller
+    7 kernel::boot::tests::ap_sched4_a::a_full_queue_at_a_split_arm_cannot_strand_a_parked_death
+    6 kernel::boot::tests::ap_sched4_a::a_duplicate_publication_before_the_arm_parks_one_item
+    5 kernel::boot::tests::ap_sched4_a::early_death_reaches_a_timed_split_caller
+ISOLATED tests=103 repetitions=10 runs=1030 failures=0 seconds=123 no_longer_present=[]
+{}
+== posix
+SHARED_PROCESS spawn tests alone runs=10 failed_runs=10 distinct_failing_tests=5
+    10 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_admin_endpoint_is_written_to_the_out_address_and_delegated_into_slot_17
+    9 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_a_real_spawner_failed_publication_unwinds_the_admin_delegation_too
+    6 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_no_out_address_means_no_admin_endpoint_and_slot_17_zero
+    6 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_endpoint_capacity_for_the_admin_endpoint_fails_the_spawn_and_unwinds
+    4 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_frame_exhaustion_with_an_admin_endpoint_restores_the_baseline
+SHARED_PROCESS spawn + frame-exhaustion injection runs=10 failed_runs=10 distinct_failing_tests=9
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::repeated_and_stale_rollback_is_inert_and_takes_no_retired_slot
+    10 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_admin_endpoint_is_written_to_the_out_address_and_delegated_into_slot_17
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::frame_exhaustion_at_every_position_restores_every_column_on_one_kernel
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::a_capability_mint_failure_rolls_the_whole_provisioning_back
+    10 kernel::boot::tests::u9spawnvm2_provision_failure_injection::the_page_table_pool_is_consumed_and_returned_exactly
+    7 kernel::boot::tests::vc1b_spawn_admin_endpoint::vc1b_a_real_spawner_failed_publication_unwinds_the_admin_delegation_too
+SHARED_PROCESS ap_sched4_a (per-CPU deferral slots) runs=10 failed_runs=10 distinct_failing_tests=14
+    8 kernel::boot::tests::ap_sched4_a::a_full_queue_at_the_arm_cannot_strand_a_parked_death
+    8 kernel::boot::tests::ap_sched4_a::any_cpus_drain_accepts_it_and_only_one_does
+    6 kernel::boot::tests::ap_sched4_a::a_duplicate_publication_before_the_arm_parks_one_item
+    6 kernel::boot::tests::ap_sched4_a::a_duplicate_publication_after_the_hand_back_wakes_once
+    6 kernel::boot::tests::ap_sched4_a::early_death_reaches_an_untimed_in_lock_caller
+    5 kernel::boot::tests::ap_sched4_a::a_second_arming_is_already_claimable_not_a_second_owner
+ISOLATED tests=103 repetitions=10 runs=1030 failures=0 seconds=135 no_longer_present=[]
+{}

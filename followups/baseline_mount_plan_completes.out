@@ -1,0 +1,10 @@
+test baseline_mount_plan_completes ... FAILED
+
+--
+thread 'baseline_mount_plan_completes' (18634) panicked at crates/yarm-control-plane-servers/tests/baseline_mount_plan_completes.rs:13:5:
+Err(WrongObject)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p yarm-control-plane-servers --test baseline_mount_plan_completes`
