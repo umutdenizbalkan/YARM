@@ -1,0 +1,9 @@
+D2_PUBLISH_RACE_CHECK verdict=ok races=8 split=8 broad=0 recovered=8 defects=0 unverified=0 lost_records=0
+  race line=334508 tid=10008 route=split wait_gen=174 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=354752 tid=10008 route=split wait_gen=190 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1201145 tid=10008 route=split wait_gen=925 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1817069 tid=10008 route=split wait_gen=1481 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1865615 tid=10008 route=split wait_gen=1518 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1882169 tid=10008 route=split wait_gen=1531 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=2105075 tid=10008 route=split wait_gen=1703 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=3848702 tid=10008 route=split wait_gen=2644 record=None sender=10006 recovered=1 terminal=queued_message_delivered

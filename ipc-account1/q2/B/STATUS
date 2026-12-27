@@ -1,0 +1,1 @@
+T_settle_riscv64 wrapper_rc=0 account_rc=0 secs=3189 ACCOUNT_SCAN kind=lease account=ok nr6_ok=1 nr7_ok=1 full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=8 split=8 broad=0 recovered=8 defects=0 unverified=0 lost_records=0
