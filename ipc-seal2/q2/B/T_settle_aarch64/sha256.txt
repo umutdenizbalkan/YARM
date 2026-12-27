@@ -1,0 +1,3 @@
+7f8cbe97e8f818f0136775dee06a2a2484b24f8f1c83a0217ce20dc178adfafb  /home/user/q2out/B/T_settle_aarch64/boot.log
+de9e32202a8943bcc67f80149047e7c8cf262fa7c9b50cf6ce03b982c3bbc3ad  build-aarch64/yarm-aarch64.bin
+b87ef944e9d665a7d6baeca30b68547913e2ca674724d0a797089dc0419402c4  build-aarch64/initramfs-core.cpio
