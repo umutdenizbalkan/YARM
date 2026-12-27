@@ -57,3 +57,14 @@ workload, grader and bounds unchanged; any change to shared kernel code needs fr
 
 A refused NR 6 park; every inconclusive, unobserved, skipped and failing grade; paused writers; the disabled
 mode; exhausted marker budgets.
+
+---
+
+# Attempt 2, step A8 only
+
+**A8 of attempt 1 failed** and keeps that verdict: every line reads `ok=0`. Cause: `phaseA.sh` looks for
+libtest's per-test lines in the A1 log, and `verified-tests.py` does not print them. The runner is at
+fault; the tests themselves ran in A1. No other step reads those lines.
+
+Same candidate, same twelve filters. `q2/phaseA8.sh` lists each filter's tests from the candidate's own
+binary and runs exactly those by name. Passes when every line ends `result=ok`, with `selected` above 0.
