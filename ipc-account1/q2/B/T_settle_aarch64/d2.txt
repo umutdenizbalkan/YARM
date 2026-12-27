@@ -1,0 +1,20 @@
+D2_PUBLISH_RACE_CHECK verdict=ok races=19 split=19 broad=0 recovered=19 defects=0 unverified=0 lost_records=0
+  race line=147027 tid=10002 route=split wait_gen=183 record=None sender=10008 recovered=1 terminal=queued_message_delivered
+  race line=548093 tid=10002 route=split wait_gen=964 record=None sender=10008 recovered=1 terminal=queued_message_delivered
+  race line=788585 tid=10002 route=split wait_gen=1269 record=None sender=10008 recovered=1 terminal=queued_message_delivered
+  race line=1115019 tid=10002 route=split wait_gen=1798 record=None sender=10008 recovered=1 terminal=queued_message_delivered
+  race line=228427 tid=10008 route=split wait_gen=137 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=286987 tid=10008 route=split wait_gen=201 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=317669 tid=10008 route=split wait_gen=234 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=362027 tid=10008 route=split wait_gen=283 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=379511 tid=10008 route=split wait_gen=302 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=394019 tid=10008 route=split wait_gen=318 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=397491 tid=10008 route=split wait_gen=321 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=420477 tid=10008 route=split wait_gen=346 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1271413 tid=10008 route=split wait_gen=1333 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1425281 tid=10008 route=split wait_gen=1508 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1435727 tid=10008 route=split wait_gen=1519 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1482911 tid=10008 route=split wait_gen=1569 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1539169 tid=10008 route=split wait_gen=1629 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1626149 tid=10008 route=split wait_gen=1721 record=None sender=10006 recovered=1 terminal=queued_message_delivered
+  race line=1967987 tid=10008 route=split wait_gen=2127 record=None sender=10006 recovered=1 terminal=queued_message_delivered
