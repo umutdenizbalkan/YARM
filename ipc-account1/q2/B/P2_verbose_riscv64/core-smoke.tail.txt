@@ -1,0 +1,238 @@
+cpu=0 reason=idle
+D2_RECV_GENUINE_IDLE_PROVENANCE_PUBLISHED cpu=0 tid=2 class=IpcRecv
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+RISCV_BLOCKED_IPC_IDLE_PROVENANCE_OK tid=2 class=IpcRecv
+RISCV_TYPED_IDLE_OUTCOME result=ok reason=BlockedIpcNoRunnable
+RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=4901
+RISCV_S_MODE_TIMER_ACCEPTED tick=4901 origin=supervisor sepc=0x80280e92 spp=1 boundary=armed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=165845 observed_runnable=0 preempt=0 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+RISCV_BLOCKED_RETURN_PUBLISHED tid=2 code=9 stored_a0=9 stored_a1=0 stored_arg0=9 stored_arg1=0 result=ok
+U8_RECV_TIMEOUT_SETTLED arch=riscv64 tid=2 asid=2 wait_generation=35815 deadline=165845 now=165845 broad_lock=0 result=ok
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=2
+TIMER_IDLE_ADVANCE_DEQUEUE_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_CURRENT_SET_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_RUNNING_OK incoming=2
+TIMER_IDLE_ADVANCE_SATP_OK incoming=2 asid=2
+TIMER_IDLE_ADVANCE_SFENCE_OK incoming=2
+TIMER_IDLE_ADVANCE_FRAME_OK incoming=2
+TIMER_IDLE_ADVANCE_SRET_ARMED incoming=2
+TIMER_IDLE_ADVANCE_DRAIN_DONE cpu=0 incoming=2 result=ok
+RISCV_S_MODE_TIMER_REARMED tick=4901 rearms=180537
+RISCV_S_MODE_TIMER_DISPATCH tick=4901 resume_tid=2
+TIMER_SPLIT_TICK_OK cpu=0 tick=165846 preempt=0 rearm=1 current=2
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=17907
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=17907
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(165849)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=35816
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7f9fef5e payload_len=130 meta_ptr=0x7f9fefe0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=35816 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscv64 class=IpcReceiveBlocking
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_IDLE_PROVENANCE_PUBLISHED cpu=0 tid=2 class=IpcRecv
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+RISCV_BLOCKED_IPC_IDLE_PROVENANCE_OK tid=2 class=IpcRecv
+RISCV_TYPED_IDLE_OUTCOME result=ok reason=BlockedIpcNoRunnable
+RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=4902
+RISCV_S_MODE_TIMER_ACCEPTED tick=4902 origin=supervisor sepc=0x80280e92 spp=1 boundary=armed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=165847 observed_runnable=0 preempt=1 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+RISCV_S_MODE_TIMER_REARMED tick=4902 rearms=180539
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=4902 runnable=0
+RISCV_TIMER_TICK count=4903
+RISCV_S_MODE_TIMER_ACCEPTED tick=4903 origin=supervisor sepc=0x80280e96 spp=1 boundary=armed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=165848 observed_runnable=0 preempt=0 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=idle
+TIMER_IDLE_ADVANCE_SETTLED cpu=0 incoming=none reason=idle settlement=kernel_idle
+RISCV_S_MODE_TIMER_REARMED tick=4903 rearms=180540
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=4903 runnable=0
+RISCV_TIMER_TICK count=4904
+RISCV_S_MODE_TIMER_ACCEPTED tick=4904 origin=supervisor sepc=0x80280e96 spp=1 boundary=armed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=165849 observed_runnable=0 preempt=0 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=timer_idle_advance_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+RISCV_BLOCKED_RETURN_PUBLISHED tid=2 code=9 stored_a0=9 stored_a1=0 stored_arg0=9 stored_arg1=0 result=ok
+U8_RECV_TIMEOUT_SETTLED arch=riscv64 tid=2 asid=2 wait_generation=35816 deadline=165849 now=165849 broad_lock=0 result=ok
+TIMER_IDLE_ADVANCE_DRAIN_BEGIN cpu=0
+TIMER_IDLE_ADVANCE_LOCK_DROPPED_OK cpu=0 current_clear=1
+YIELD_DISPATCH_DEQUEUE_OK cpu=0 tid=2
+TIMER_IDLE_ADVANCE_DEQUEUE_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_CURRENT_SET_OK cpu=0 incoming=2
+TIMER_IDLE_ADVANCE_RUNNING_OK incoming=2
+TIMER_IDLE_ADVANCE_SATP_OK incoming=2 asid=2
+TIMER_IDLE_ADVANCE_SFENCE_OK incoming=2
+TIMER_IDLE_ADVANCE_FRAME_OK incoming=2
+TIMER_IDLE_ADVANCE_SRET_ARMED incoming=2
+TIMER_IDLE_ADVANCE_DRAIN_DONE cpu=0 incoming=2 result=ok
+RISCV_S_MODE_TIMER_REARMED tick=4904 rearms=180541
+RISCV_S_MODE_TIMER_DISPATCH tick=4904 resume_tid=2
+TIMER_SPLIT_TICK_OK cpu=0 tick=165850 preempt=0 rearm=1 current=2
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+YARM_RECV_CORE_PLAN plan=UserPlainV2Eligible
+YARM_RECV_CORE_ADAPTER kind=user_plain_v2
+IPC_RECV_TIMED_SPLIT_DECLINE cpu=0 tid=2 reason=empty_endpoint_timed parked=0 deadline_armed=0
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+IPC_RECV_AFTER_CAP_OK tid=2 cap=65539 endpoint=Endpoint { index: 4, generation: 1 }
+YARM_RECV_CORE_ADAPTER kind=legacy_timeout is_kernel_task=false blocking=Deadline(165851)
+SCHED_BLOCK tid=2
+D2_RECV_WAITER_TASK_BLOCKED tid=2 wait_gen=35817
+IPC_RECV_BLOCKED_STATE_SAVE tid=2 cap=65539 payload_ptr=0x7f9fef5e payload_len=130 meta_ptr=0x7f9fefe0 meta_len=40 abi=recv_v2
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
+D2_RECV_WAITER_PUBLISHED tid=2
+IPC_RECV_BLOCK_REGISTER endpoint=4 tid=2
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=blocking_recv_switch_required tid=2 cpu=0
+IPC_RECV_BLOCK_SPLIT_DONE cpu=0 tid=2 endpoint=4 wait_gen=35817 result=blocked
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+YARM_LOCK_SPLIT_STAGE2B path=scheduler_tick_now_split_read
+D2_RECV_GENUINE_GLOBAL_DROPPED cpu=0
+GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscv64 class=IpcReceiveBlocking
+D2_RECV_GENUINE_DISPATCH_REVERIFY_OK tid=2
+D2_RECV_GENUINE_DISPATCH_ENTER cpu=0
+D2_RECV_GENUINE_DISPATCH_STEP_SPLIT cpu=0 result=idle incoming=None
+D2_RECV_GENUINE_DISPATCH_DECLINED cpu=0 reason=idle
+D2_RECV_GENUINE_IDLE_PROVENANCE_PUBLISHED cpu=0 tid=2 class=IpcRecv
+D2_RECV_GENUINE_DISPATCH_DONE result=idle cpu=0
+RISCV_BLOCKED_IPC_IDLE_PROVENANCE_OK tid=2 class=IpcRecv
+RISCV_TYPED_IDLE_OUTCOME result=ok reason=BlockedIpcNoRunnable
+RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=4905
+RISCV_S_MODE_TIMER_ACCEPTED tick=4905 origin=supervisor sepc=0x80280e92 spp=1 boundary=armed
+TIMER_SPLIT_IDLE_ADVANCE_COMMITTED cpu=0 tick=165851 observed_runnable=0 preempt=0 rearm=1 broad_lock=0
+QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpqemu-system-riscv64: terminating on signal 15 from pid 19789 (timeout)
+u=0 reasD2_PUBLISH_RACE_CHECK verdict=unverified races=75 split=75 broad=0 recovered=75 defects=0 unverified=1 lost_records=1
+  race line=5762357 tid=10010 route=split wait_gen=83 record=('14', '22') sender=10011 recovered=1 terminal=reply_direct commit_line=5762621
+  race line=5743527 tid=10011 route=split wait_gen=29 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=5781647 tid=10011 route=split wait_gen=53 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6001461 tid=10011 route=split wait_gen=185 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6004721 tid=10011 route=split wait_gen=189 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6308327 tid=10011 route=split wait_gen=428 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6309211 tid=10011 route=split wait_gen=429 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6408441 tid=10011 route=split wait_gen=541 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6555709 tid=10011 route=split wait_gen=650 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6790575 tid=10011 route=split wait_gen=916 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6939713 tid=10011 route=split wait_gen=1085 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6960617 tid=10011 route=split wait_gen=1109 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=6978087 tid=10011 route=split wait_gen=1129 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7044377 tid=10011 route=split wait_gen=1205 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7051447 tid=10011 route=split wait_gen=1213 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7103413 tid=10011 route=split wait_gen=1273 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7251485 tid=10011 route=split wait_gen=1441 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7297197 tid=10011 route=split wait_gen=1492 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7352373 tid=10011 route=split wait_gen=1555 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7385273 tid=10011 route=split wait_gen=1592 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=7437053 tid=10011 route=split wait_gen=1649 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8711119 tid=10011 route=split wait_gen=1913 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8734365 tid=10011 route=split wait_gen=1940 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8774969 tid=10011 route=split wait_gen=1986 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8816799 tid=10011 route=split wait_gen=2033 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8895589 tid=10011 route=split wait_gen=2121 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8934829 tid=10011 route=split wait_gen=2166 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=8966547 tid=10011 route=split wait_gen=2202 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9054061 tid=10011 route=split wait_gen=2271 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9076055 tid=10011 route=split wait_gen=2290 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9235431 tid=10011 route=split wait_gen=2423 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9329693 tid=10011 route=split wait_gen=2490 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9373571 tid=10011 route=split wait_gen=2525 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9409291 tid=10011 route=split wait_gen=2557 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9456287 tid=10011 route=split wait_gen=2604 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9515329 tid=10011 route=split wait_gen=2672 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9520393 tid=10011 route=split wait_gen=2678 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9529207 tid=10011 route=split wait_gen=2688 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9640101 tid=10011 route=split wait_gen=2816 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9644353 tid=10011 route=split wait_gen=2821 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9713281 tid=10011 route=split wait_gen=2899 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9751699 tid=10011 route=split wait_gen=2937 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9775981 tid=10011 route=split wait_gen=2955 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9791315 tid=10011 route=split wait_gen=2971 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9921897 tid=10011 route=split wait_gen=3111 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9970743 tid=10011 route=split wait_gen=3160 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=9971697 tid=10011 route=split wait_gen=3161 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10023683 tid=10011 route=split wait_gen=3214 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10036111 tid=10011 route=split wait_gen=3224 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10068963 tid=10011 route=split wait_gen=3254 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10130711 tid=10011 route=split wait_gen=3312 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10146721 tid=10011 route=split wait_gen=3329 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10161381 tid=10011 route=split wait_gen=3344 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10163079 tid=10011 route=split wait_gen=3346 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10213521 tid=10011 route=split wait_gen=3397 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10290175 tid=10011 route=split wait_gen=3476 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10328173 tid=10011 route=split wait_gen=3519 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10348353 tid=10011 route=split wait_gen=3542 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10362463 tid=10011 route=split wait_gen=3558 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10372803 tid=10011 route=split wait_gen=3570 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10383175 tid=10011 route=split wait_gen=3582 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10405531 tid=10011 route=split wait_gen=3607 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10426711 tid=10011 route=split wait_gen=3631 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10513661 tid=10011 route=split wait_gen=3726 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10570305 tid=10011 route=split wait_gen=3781 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10590879 tid=10011 route=split wait_gen=3800 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10640103 tid=10011 route=split wait_gen=3847 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10647015 tid=10011 route=split wait_gen=3854 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10749967 tid=10011 route=split wait_gen=3943 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10765005 tid=10011 route=split wait_gen=3956 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10786655 tid=10011 route=split wait_gen=3976 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10923465 tid=10011 route=split wait_gen=4102 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=10959503 tid=10011 route=split wait_gen=4135 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=11016577 tid=10011 route=split wait_gen=4188 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=11100287 tid=10011 route=split wait_gen=4260 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  UNVERIFIED S3: line 7385273 tid=10011: 0 companions before the settle
+[fail] STOP-SHIP: riscv64 D2 publish-race check verdict is not ok (rc=2)

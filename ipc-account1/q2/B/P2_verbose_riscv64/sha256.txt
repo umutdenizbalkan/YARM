@@ -1,0 +1,3 @@
+2400640448dfe0aff519aa18d0de7a485cbd736c684d944814e1eae7e4109d33  /home/user/q/outB/P2_verbose_riscv64/boot.log
+1c0fd046e4e279e2fe63bec393ccdc2ff71e0fd49a691a80b3f378cdfa81f7c0  build-riscv64/yarm-riscv64.bin
+56997c75523f674505942bf38230b491abdfd8829610d8aee33d279aa8a9d8f5  build-riscv64/initramfs-core.cpio

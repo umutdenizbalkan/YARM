@@ -1,0 +1,64 @@
+{
+ "account": "fail",
+ "fails": [
+  "D2: verdict '  race line=16650458 tid=10011 route=split wait_gen=4260 record=None sender=10010 recovered=1 terminal=queued_message_delivered\\n  UNVERIFIED S3: line 11077937 tid=10011: 0 companions before the settle'"
+ ],
+ "notes": [],
+ "directions": {
+  "nr6": {
+   "attempts": 28511,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 28511,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 102748,
+   "restores": 3490,
+   "commit": 102748,
+   "consume": 27841,
+   "release": 78384,
+   "rel_after_consume": 24351,
+   "cancel": 0,
+   "live": 13,
+   "eligible": 13,
+   "fuses": {},
+   "excess_without_restores": 3490,
+   "result": "ok"
+  },
+  "nr7": {
+   "attempts": 28561,
+   "preflight": 19,
+   "pre_txn": 0,
+   "completed": 28492,
+   "failed": 50,
+   "fallback": 0,
+   "reserve": 102748,
+   "restores": 0,
+   "commit": 102748,
+   "consume": 28122,
+   "release": 74613,
+   "rel_after_consume": 28122,
+   "cancel": 0,
+   "live": 13,
+   "eligible": 13,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  }
+ },
+ "handoffs": {
+  "ReverseLinkUnavailable/rearmed": 3490
+ },
+ "handoffs_before_seal": {
+  "rearmed": 3490
+ },
+ "nr7_refusals": {
+  "terminal_or_dead_record": 19
+ },
+ "nr7_reason_refusals_before_seal": 0,
+ "release_anomalies": {},
+ "nr6_ok": "1",
+ "nr7_ok": "1",
+ "census_ok": "1",
+ "full_seal": "ok"
+}
