@@ -1,0 +1,224 @@
+ record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1886122 tid=10011 route=split wait_gen=362 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1918240 tid=10011 route=split wait_gen=460 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1924010 tid=10011 route=split wait_gen=478 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1935655 tid=10011 route=split wait_gen=513 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1941654 tid=10011 route=split wait_gen=532 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1945047 tid=10011 route=split wait_gen=541 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1947665 tid=10011 route=split wait_gen=549 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1979721 tid=10011 route=split wait_gen=605 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=1988912 tid=10011 route=split wait_gen=632 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2005673 tid=10011 route=split wait_gen=681 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2014171 tid=10011 route=split wait_gen=707 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2021516 tid=10011 route=split wait_gen=730 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2026791 tid=10011 route=split wait_gen=747 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2060010 tid=10011 route=split wait_gen=849 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2062542 tid=10011 route=split wait_gen=857 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2063485 tid=10011 route=split wait_gen=860 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2064086 tid=10011 route=split wait_gen=862 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2068516 tid=10011 route=split wait_gen=876 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2101723 tid=10011 route=split wait_gen=977 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2108996 tid=10011 route=split wait_gen=1000 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2110266 tid=10011 route=split wait_gen=1004 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2117983 tid=10011 route=split wait_gen=1028 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2119595 tid=10011 route=split wait_gen=1033 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2145125 tid=10011 route=split wait_gen=1111 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2159541 tid=10011 route=split wait_gen=1155 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2171296 tid=10011 route=split wait_gen=1191 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2194756 tid=10011 route=split wait_gen=1261 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2195345 tid=10011 route=split wait_gen=1263 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2249345 tid=10011 route=split wait_gen=1427 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2324696 tid=10011 route=split wait_gen=1656 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2350358 tid=10011 route=split wait_gen=1735 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2358962 tid=10011 route=split wait_gen=1761 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2363472 tid=10011 route=split wait_gen=1775 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2384276 tid=10011 route=split wait_gen=1838 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2389643 tid=10011 route=split wait_gen=1854 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2679714 tid=10011 route=split wait_gen=1861 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2681915 tid=10011 route=split wait_gen=1868 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2685664 tid=10011 route=split wait_gen=1880 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2694567 tid=10011 route=split wait_gen=1907 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2725975 tid=10011 route=split wait_gen=2006 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2798692 tid=10011 route=split wait_gen=2228 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2826297 tid=10011 route=split wait_gen=2311 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2832939 tid=10011 route=split wait_gen=2330 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2835477 tid=10011 route=split wait_gen=2338 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2837403 tid=10011 route=split wait_gen=2344 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2839916 tid=10011 route=split wait_gen=2352 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2851992 tid=10011 route=split wait_gen=2388 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2853616 tid=10011 route=split wait_gen=2393 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2884045 tid=10011 route=split wait_gen=2484 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2900632 tid=10011 route=split wait_gen=2534 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2917376 tid=10011 route=split wait_gen=2584 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2994149 tid=10011 route=split wait_gen=2821 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=2997892 tid=10011 route=split wait_gen=2833 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3012673 tid=10011 route=split wait_gen=2878 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3032725 tid=10011 route=split wait_gen=2939 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3034328 tid=10011 route=split wait_gen=2944 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3046621 tid=10011 route=split wait_gen=2983 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3054420 tid=10011 route=split wait_gen=3005 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3054774 tid=10011 route=split wait_gen=3006 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3073215 tid=10011 route=split wait_gen=3063 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3096072 tid=10011 route=split wait_gen=3133 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3105243 tid=10011 route=split wait_gen=3161 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3109962 tid=10011 route=split wait_gen=3176 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3110338 tid=10011 route=split wait_gen=3177 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3130033 tid=10011 route=split wait_gen=3236 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3149600 tid=10011 route=split wait_gen=3297 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3153445 tid=10011 route=split wait_gen=3309 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3153688 tid=10011 route=split wait_gen=3310 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3197297 tid=10011 route=split wait_gen=3443 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3199200 tid=10011 route=split wait_gen=3449 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3199780 tid=10011 route=split wait_gen=3451 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3203585 tid=10011 route=split wait_gen=3462 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3244853 tid=10011 route=split wait_gen=3588 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3245460 tid=10011 route=split wait_gen=3590 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3247715 tid=10011 route=split wait_gen=3597 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3248052 tid=10011 route=split wait_gen=3598 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3278023 tid=10011 route=split wait_gen=3691 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3293983 tid=10011 route=split wait_gen=3741 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3324507 tid=10011 route=split wait_gen=3836 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3326467 tid=10011 route=split wait_gen=3842 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3357193 tid=10011 route=split wait_gen=3935 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3360678 tid=10011 route=split wait_gen=3946 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3376605 tid=10011 route=split wait_gen=3995 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3386068 tid=10011 route=split wait_gen=4024 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3418836 tid=10011 route=split wait_gen=4126 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3428124 tid=10011 route=split wait_gen=4154 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3429649 tid=10011 route=split wait_gen=4159 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3452928 tid=10011 route=split wait_gen=4230 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3464698 tid=10011 route=split wait_gen=4267 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3486947 tid=10011 route=split wait_gen=4335 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+  race line=3491420 tid=10011 route=split wait_gen=4349 record=None sender=10010 recovered=1 terminal=queued_message_delivered
+[warn] PM/init IPC sequence absent (user_log! is a no-op in no_std; expected in hosted-dev)
+[ok] Stage2N: x86_64 installed shared trap state count=1
+[ok] Stage2N: x86_64 first shared trap count=1
+[ok] Stage2N: x86_64 fallback count=0
+[ok] L5B: x86_64 current-TID split-read mismatch count=0
+[ok] service entry count: INITRAMFS_SRV_ENTRY=1
+[ok] service entry count: BLKCACHE_SRV_READY=1
+[ok] service entry count: DEVFS_SRV_ENTRY=1
+[ok] service entry count: VFS_SRV_ENTRY=1
+[ok] service entry count: VIRTIO_BLK_SRV_READY=1
+[ok] service entry count: BLKCACHE_SRV_ENTRY=1
+[ok] service entry count: VIRTIO_BLK_SRV_ENTRY=1
+[ok] service entry count: DRIVER_MANAGER_READY=1
+[ok] service entry count: DRIVER_MANAGER_ENTRY=1
+[ok] Phase 3B: PM_ELF_ZC_DONE image_id=7 count=1 zc_pages>0
+[ok] Phase 3B: PM_ELF_ZC_DONE image_id=8 count=1 zc_pages>0
+[ok] Phase 3B: PM_ELF_ZC_DONE image_id=9 count=1 zc_pages>0
+[ok] Phase 3B: PM_ELF_ZC_FAIL count=0
+[ok] Phase 3B: PM_VFS_READ_BULK_DONE image_id=7 count=0 (ZC path active)
+[ok] Phase 3B: PM_VFS_READ_BULK_DONE image_id=8 count=0 (ZC path active)
+[ok] Phase 3B: PM_VFS_READ_BULK_DONE image_id=9 count=0 (ZC path active)
+[ok] Phase 3B: PM_VFS_READ_BULK_PHASE2A_BEGIN count=0
+[ok] Phase 3B summary: PM_ELF_ZC_DONE total=12 zc_pages>0 count=12
+[ok] strict smoke: 2690 serviced timer interrupts, all re-armed, tick 1 -> 1338
+[ok] strict smoke: timer contract witness began=1 tid=2 sealed=1 attributed=4 nonmonotonic=0 unarmed=0 seal_ok=1
+[ok] strict x86_64 smoke: timer IRQ + EOI + scheduler tick progression verified
+[info] FAT smoke marker count: INIT_FAT_SPAWN_BEGIN=0
+[info] FAT smoke marker count: INIT_FAT_SPAWN_SKIPPED=1
+[info] FAT smoke marker count: INIT_FAT_SPAWN_OK=0
+[info] FAT smoke marker count: PM_IMAGE_ID_10_FAT_SRV=0
+[info] FAT smoke marker count: FAT_CONFIG_FOUND=0
+[info] FAT smoke marker count: FAT_BLOCK_BACKEND_STARTUP_CAP=0
+[info] FAT smoke marker count: FAT_MOUNT_READY=0
+[info] FAT smoke marker count: FAT_MOUNT_FAILED=0
+[info] FAT smoke marker count: VFS_MOUNT_REGISTER_FAT_OK=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_BEGIN=1
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_SKIPPED=0
+[info] RAMFS smoke marker count: INIT_RAMFS_SPAWN_OK=1
+[info] RAMFS smoke marker count: PM_IMAGE_ID_11_RAMFS_SRV=8
+[info] RAMFS smoke marker count: RAMFS_CONFIG_FOUND=0
+[info] RAMFS smoke marker count: RAMFS_CONFIG_DEFAULT=8
+[info] RAMFS smoke marker count: RAMFS_MOUNT_READY=8
+[info] RAMFS smoke marker count: RAMFS_MOUNT_FAILED=0
+[info] RAMFS smoke marker count: VFS_MOUNT_REGISTER_RAMFS_OK=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_BEGIN=1
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_SKIPPED=0
+[info] EXT4 smoke marker count: INIT_EXT4_SPAWN_OK=1
+[info] EXT4 smoke marker count: PM_IMAGE_ID_12_EXT4_SRV=1
+[info] EXT4 smoke marker count: EXT4_SRV_READY=2
+[ok] x86_64 core smoke: all 6 service entries present exactly once
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_RECV_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D2_SEND_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D6_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_D3_OK
+[ok] REMOVE-FALLBACKS marker present: UNLOCK_GRADUATED_INVARIANT_OK
+[ok] REMOVE-FALLBACKS: x86_64 -smp1 graduated seams are the only production path (no fallback)
+[info] SMP-LIVE: x86_64 -smp 2 acceptance checks
+[ok] SMP-LIVE: X86_SMP_UNLOCK audit verdict present
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ADMIT_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_GS_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_KERNEL_CR3_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_KERNEL_CR3_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_GDT_LOCAL_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_TSS_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_TIMER_DEFERRED
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_READY
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_CONTEXT_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_PREREQ_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_CR4_SYNC_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDT_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDT_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDT_VECTOR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IST_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_ENABLE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_SVR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_TPR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_ESR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_LAPIC_INTERRUPT_READY
+[ok] SMP-LIVE: AP admission marker present: X86_AP_INTERRUPT_SMOKE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_FIXED_SEND_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_FIXED_ICR_WRITTEN
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_FIXED_SEND_DONE
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_REMOTE_WAKE_SEND
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_REMOTE_WAKE_RECV
+[ok] SMP-LIVE: AP admission marker present: X86_IPI_REMOTE_WAKE_ACK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_INTERRUPT_SMOKE_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_ENTER
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ADMIT_DONE
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_CREATE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_READY
+[ok] SMP-LIVE: AP admission marker present: X86_AP_IDLE_TASK_ACTIVE
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_IDLE_POLL_PTR_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ONLINE_BEGIN
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_ONLINE_OK
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_IDLE_ENTER
+[ok] SMP-LIVE: AP admission marker present: X86_AP_SCHED_IDLE_REENTER
+[ok] SMP-LIVE: AP admission marker present: D6_SMP_REMOTE_WAKE_OK
+[ok] SMP-LIVE: AP admission marker present: X86_SMP_AP_SCHED_ONLINE
+[ok] SMP-LIVE: AP admission marker present: X86_SMP_PLACEMENT_GATED
+[ok] SMP-LIVE: 183.6 marker present: X86_TLB_SHOOTDOWN_SEND
+[ok] SMP-LIVE: 183.6 marker present: X86_TLB_SHOOTDOWN_ACK
+[ok] SMP-LIVE: 183.6 marker present: X86_TLB_SHOOTDOWN_DONE
+[ok] SMP-LIVE: 183.6 marker present: COW_SMP_TLB_ACK_OK
+[ok] SMP-LIVE: 183.6 marker present: VM_UNMAP_SMP_TLB_ACK_OK
+[ok] SMP-LIVE: APs scheduler-online (wake-only at boot) + remote-wake proven under -smp 2
+[ok] SMP-LIVE: 1 secondaries admitted to production dispatch under -smp 2
+[ok] CROSS-ARCH-LIVE: x86_64 cross-arch-live markers present (mode=out_of_lock)
+[ok] U9-RX4: PM receives tid 2's query once, with a minted reply cap and receiver-visible framing
+[ok] U9-RX4: tid 2's query (record_index=0 record_generation=3) was carried by the direct NR 6 route
+[ok] U9-RX4: reply cap 196610 minted by the direct commit before the receive returned it
+[ok] U9-RX4: the direct route's cap is not materialized a second time by a receive
+[ok] U9-RX4: no caller alias exists to revoke on the direct route
+[ok] U9-RX4: PM decodes the lifecycle query
+[ok] U9-RX4: PM replies successfully
+[ok] U9-RX4: PM's cap resolves exactly once
+[ok] U9-RX4: the reply resolves against the live one-shot object (the request's own record)
+[ok] U9-RX4: the replier side of the one-shot is revoked once
+[ok] U9-RX4: the blocked caller resumes exactly once (resume=1 legacy_wake=0)
+[ok] U9-RX4: no reply cap is lost to the u32::MAX sentinel
+[ok] U9-RX4: PM never fails to decode
+[ok] U9-RX4: no writeback rollback on the witnessed path
+[ok] U9-RX4: the reply cap is never used twice
+[ok] U9-RX4: no cap materialization failure
+[ok] U9-RX4: the blocking IpcRecv route publishes and defers (n=68850)
+[ok] U9-RX4: the broad dispatcher is skipped for a published block (n=74940)
+[ok] U9-RX4: the existing D2-recv drain resumes a replacement (n=58132)
+[ok] U9-RX4: no fail-closed settlement on the blocking route
+[ok] U9-RX4: x86_64 queued-plain reply-cap + framing witness chain complete
+[info] U9-PF1-TERM: not armed (set TERMINAL_FAULT_ORACLE=1) -- the x86_64 terminal-fault witness runs in its own cell
+[ok] TERMINAL-ACQUISITION: no broad acquisition exists and no trap reached the bridge unsettled
+[ok] x86_64 boot markers detected

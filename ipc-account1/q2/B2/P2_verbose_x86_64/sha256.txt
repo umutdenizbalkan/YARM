@@ -1,0 +1,3 @@
+0e88650c4a443b4a1fd4c3bede31a915745a1fd553aa71d2e4f863c9412f343b  /home/user/q/outB2/P2_verbose_x86_64/boot.log
+68ac2f76872b8f4213583430cd7f5dcdc52b7a929b8839aab786a39b7015e896  build-x86_64/kernel_boot.elf
+1ccafc8687253912289b940285bb7a5d08520c456d11f9e675db2047446bdb50  build-x86_64/initramfs-core.cpio

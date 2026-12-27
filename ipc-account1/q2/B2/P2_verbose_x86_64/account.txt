@@ -1,0 +1,72 @@
+{
+ "account": "ok",
+ "fails": [],
+ "notes": [
+  "release anomalies / non-gating fuses present, see fields"
+ ],
+ "directions": {
+  "nr6": {
+   "attempts": 28508,
+   "preflight": 0,
+   "pre_txn": 0,
+   "completed": 28508,
+   "failed": 0,
+   "fallback": 0,
+   "reserve": 68831,
+   "restores": 3473,
+   "commit": 68819,
+   "consume": 28408,
+   "release": 43870,
+   "rel_after_consume": 24935,
+   "cancel": 12,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {
+    "not_committed": 7,
+    "duplicate_release": 5
+   },
+   "excess_without_restores": 3473,
+   "result": "fail"
+  },
+  "nr7": {
+   "attempts": 28597,
+   "preflight": 18,
+   "pre_txn": 0,
+   "completed": 28490,
+   "failed": 89,
+   "fallback": 0,
+   "reserve": 68831,
+   "restores": 0,
+   "commit": 68819,
+   "consume": 28219,
+   "release": 40586,
+   "rel_after_consume": 28231,
+   "cancel": 12,
+   "live": 14,
+   "eligible": 14,
+   "fuses": {},
+   "excess_without_restores": 0,
+   "result": "ok"
+  }
+ },
+ "handoffs": {
+  "ReverseLinkUnavailable/rearmed": 3473
+ },
+ "handoffs_before_seal": {
+  "rearmed": 3473
+ },
+ "nr7_refusals": {
+  "terminal_or_dead_record": 18
+ },
+ "nr7_reason_refusals_before_seal": 0,
+ "release_anomalies": {
+  "request:not_committed": 4,
+  "reply:spent_other_receive": 8,
+  "request:duplicate_other_receive": 4
+ },
+ "nr6_ok": "0",
+ "nr7_ok": "1",
+ "census_ok": "1",
+ "full_seal": "fail"
+}
+ACCOUNT_SCAN kind=lease account=ok nr6_ok=0 nr7_ok=1 full_seal=fail

@@ -1,0 +1,1 @@
+features=vfs-perf-witness,timer-contract-witness trace_expect=off console_expect=verbose progress_expect=lanes direct_expect=on ring=0
