@@ -1,0 +1,3 @@
+[info] no kernel VFS layer exists (src/kernel/vfs.rs crates/yarm-kernel/src/kernel/vfs.rs): nothing to scan for concrete service names
+[ok] checked 23 service binaries for arch/kernel/syscall boundary violations
+[ok] service/kernel architecture boundary checks passed

@@ -1,0 +1,12 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index b2392e1..3658822 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -1348,7 +1348,6 @@ impl DirectAckStore {
+             // IPC-SEAL2: a removal ended the endpoint's waiter while this publication was in
+             // flight, and it was published all the same. Counted BEFORE `commits`, so an observer
+             // that sees the reservation resolved also sees how.
+-            self.commits_after_removal.fetch_add(1, Ordering::Release);
+         }
+         self.commits.fetch_add(1, Ordering::Release);
+         Ok(seq)

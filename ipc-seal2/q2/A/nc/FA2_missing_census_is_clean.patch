@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_seal.rs b/src/kernel/direct_ipc_seal.rs
+index 5641d49..e03e8fc 100644
+--- a/src/kernel/direct_ipc_seal.rs
++++ b/src/kernel/direct_ipc_seal.rs
+@@ -336,7 +336,7 @@ fn sample(
+     production_enabled: bool,
+ ) -> SealObservation {
+     let first = sources.pass();
+-    let census = census();
++    let census = Some(census().unwrap_or_default());
+     let second = sources.pass();
+     SealObservation {
+         nr6: second.nr6,

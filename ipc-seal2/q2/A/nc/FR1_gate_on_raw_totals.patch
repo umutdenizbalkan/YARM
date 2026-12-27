@@ -1,0 +1,14 @@
+diff --git a/src/kernel/direct_ipc_counters.rs b/src/kernel/direct_ipc_counters.rs
+index 4113d90..5ba74e8 100644
+--- a/src/kernel/direct_ipc_counters.rs
++++ b/src/kernel/direct_ipc_counters.rs
+@@ -495,7 +495,8 @@ impl QuiescentVerdict {
+                 && store.stale_generation == 0
+                 && store.foreign_waiter == 0
+                 && store.duplicate_consume == 0
+-                && store.fatal_events() == 0,
++                && store.not_committed() == 0
++                && store.duplicate_release() == 0,
+             no_broad_entry: path.broad_entries == 0,
+         }
+     }

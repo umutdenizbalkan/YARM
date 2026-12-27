@@ -1,0 +1,19 @@
+running 1 test
+test kernel::direct_ipc_seal::tests::the_summary_line_fits_the_console_at_its_widest ... FAILED
+
+failures:
+
+---- kernel::direct_ipc_seal::tests::the_summary_line_fits_the_console_at_its_widest stdout ----
+254 IPC_DIRECT_SEAL_SUMMARY v=1 result=inconclusive why=3ff prod=1 cpus=999 samples=10 nr6=5bf nr7=5bf census=11 fatal=2305843009213693951/2305843009213693951 benign=2305843009213693951/2305843009213693951 live=18446744073709551615/18446744073709551615 end=1
+
+thread 'kernel::direct_ipc_seal::tests::the_summary_line_fits_the_console_at_its_widest' (10580) panicked at src/kernel/direct_ipc_seal.rs:981:9:
+IPC_DIRECT_SEAL_SUMMARY v=1 result=inconclusive why=3ff prod=1 cpus=999 samples=10 nr6=5bf nr7=5bf census=11 fatal=2305843009213693951/2305843009213693951 benign=2305843009213693951/2305843009213693951 live=18446744073709551615/18446744073709551615 end=1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    kernel::direct_ipc_seal::tests::the_summary_line_fits_the_console_at_its_widest
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6945 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

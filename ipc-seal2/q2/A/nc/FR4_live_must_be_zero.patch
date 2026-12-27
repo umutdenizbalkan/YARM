@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_counters.rs b/src/kernel/direct_ipc_counters.rs
+index 4113d90..80cba70 100644
+--- a/src/kernel/direct_ipc_counters.rs
++++ b/src/kernel/direct_ipc_counters.rs
+@@ -479,7 +479,7 @@ impl QuiescentVerdict {
+             ack_live_zero: store.live == 0,
+             reserve_resolves: store.reserves == store.commits.wrapping_add(store.cancels),
+             terminal_edges_balance: entered == resolved,
+-            no_orphaned_lease: entered == resolved.wrapping_add(store.live),
++            no_orphaned_lease: entered == resolved,
+             // A consume refused because the lease had already been released is the only way the
+             // two edges can collide; the reverse order (release after consume) is the ordinary
+             // trace of a successful direct delivery and is counted separately, not here.

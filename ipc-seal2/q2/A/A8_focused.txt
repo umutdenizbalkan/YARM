@@ -1,0 +1,12 @@
+ipc_lease1::seal2:: ok=0 notok=0
+direct_ipc_seal:: ok=0 notok=0
+direct_ack_store:: ok=0 notok=0
+direct_ack_census:: ok=0 notok=0
+direct_ipc_counters:: ok=0 notok=0
+ipc_lease1::account1:: ok=0 notok=0
+ipc_lease1:: ok=0 notok=0
+u6 ok=0 notok=0
+blocking_send ok=0 notok=0
+ipccall_direct ok=0 notok=0
+ipcreply_direct ok=0 notok=0
+quiescent ok=0 notok=0

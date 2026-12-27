@@ -1,0 +1,13 @@
+ipc_lease1::seal2:: no test selected result=fail
+direct_ipc_seal:: no test selected result=fail
+direct_ack_store:: no test selected result=fail
+direct_ack_census:: no test selected result=fail
+direct_ipc_counters:: no test selected result=fail
+ipc_lease1::account1:: no test selected result=fail
+ipc_lease1:: no test selected result=fail
+u6 no test selected result=fail
+blocking_send no test selected result=fail
+ipccall_direct no test selected result=fail
+ipcreply_direct no test selected result=fail
+quiescent no test selected result=fail
+A8 head= porcelain=0 result=fail

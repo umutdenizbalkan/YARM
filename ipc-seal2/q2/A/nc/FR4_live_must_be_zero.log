@@ -1,0 +1,20 @@
+running 1 test
+test kernel::direct_ipc_seal::tests::a_settled_system_seals_in_one_sample ... FAILED
+
+failures:
+
+---- kernel::direct_ipc_seal::tests::a_settled_system_seals_in_one_sample stdout ----
+
+thread 'kernel::direct_ipc_seal::tests::a_settled_system_seals_in_one_sample' (10275) panicked at src/kernel/direct_ipc_seal.rs:534:13:
+assertion `left == right` failed
+  left: (Fail, 4, 1)
+ right: (Ok, 0, 1)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    kernel::direct_ipc_seal::tests::a_settled_system_seals_in_one_sample
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6945 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

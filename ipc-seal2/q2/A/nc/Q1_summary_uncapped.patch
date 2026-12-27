@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_seal.rs b/src/kernel/direct_ipc_seal.rs
+index 5641d49..7c6fbc4 100644
+--- a/src/kernel/direct_ipc_seal.rs
++++ b/src/kernel/direct_ipc_seal.rs
+@@ -387,7 +387,7 @@ struct Capped(u64);
+ 
+ impl core::fmt::Display for Capped {
+     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+-        core::fmt::Display::fmt(&self.0.min(999_999_999), f)
++        core::fmt::Display::fmt(&self.0, f)
+     }
+ }
+ 

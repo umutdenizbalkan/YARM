@@ -1,0 +1,25 @@
+diff --git a/src/kernel/direct_ipc_seal.rs b/src/kernel/direct_ipc_seal.rs
+index 5641d49..6eb3b62 100644
+--- a/src/kernel/direct_ipc_seal.rs
++++ b/src/kernel/direct_ipc_seal.rs
+@@ -257,9 +257,9 @@ fn settled_reasons(d: &DirectionObservation, census: Option<LeaseBijection>, oth
+             + c.receive_mismatches
+             + c.duplicate_endpoint_incarnations) as u64;
+         let explained = store.slots.in_flight() + in_flight_attempts.max(0) as u64;
+-        if disagreements > explained {
++        if c.waiters_without_lease != c.leases_without_waiter && disagreements > explained {
+             out |= why::CENSUS;
+-        } else if !c.ok() {
++        } else if c.eligible_waiters != c.live_leases {
+             out |= why::UNSETTLED;
+         }
+     }
+@@ -316,7 +316,7 @@ pub(crate) fn grade(o: &SealObservation) -> SealGrade {
+ impl SealObservation {
+     /// The census was measured and is exact in both directions.
+     pub(crate) fn census_ok(&self) -> bool {
+-        self.census.is_some_and(|(a, b)| a.ok() && b.ok())
++        self.census.is_some()
+     }
+ }
+ 

@@ -1,0 +1,18 @@
+running 1 test
+test kernel::direct_ipc_seal::tests::mutation_after_the_sample_does_not_reach_the_printed_verdict ... FAILED
+
+failures:
+
+---- kernel::direct_ipc_seal::tests::mutation_after_the_sample_does_not_reach_the_printed_verdict stdout ----
+
+thread 'kernel::direct_ipc_seal::tests::mutation_after_the_sample_does_not_reach_the_printed_verdict' (9117) panicked at src/kernel/direct_ipc_seal.rs:956:17:
+fn emit_quiescent( reads REQUEST
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    kernel::direct_ipc_seal::tests::mutation_after_the_sample_does_not_reach_the_printed_verdict
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6945 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

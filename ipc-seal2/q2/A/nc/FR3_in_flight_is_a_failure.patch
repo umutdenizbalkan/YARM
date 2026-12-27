@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_seal.rs b/src/kernel/direct_ipc_seal.rs
+index 5641d49..ee5b8a9 100644
+--- a/src/kernel/direct_ipc_seal.rs
++++ b/src/kernel/direct_ipc_seal.rs
+@@ -201,7 +201,7 @@ pub(crate) struct SealGrade {
+ fn gap_reason(gap: i64, other_cpus: u64) -> u16 {
+     match u64::try_from(gap) {
+         Ok(0) => 0,
+-        Ok(n) if n <= other_cpus => why::UNSETTLED,
++        Ok(n) if n <= other_cpus => why::MISCOUNT,
+         // Negative, or more than the CPUs there are.
+         _ => why::MISCOUNT,
+     }

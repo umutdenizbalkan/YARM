@@ -1,0 +1,20 @@
+A1_suite rc=0 secs=126 head=6e4019fc4c6b porcelain=0
+A2_suite_posix rc=0 secs=112 head=6e4019fc4c6b porcelain=0
+A3_control_plane rc=0 secs=5 head=6e4019fc4c6b porcelain=0
+A4_d2_self_test rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A6_fmt rc=0 secs=4 head=6e4019fc4c6b porcelain=0
+A5_check-current-contracts rc=0 secs=7 head=6e4019fc4c6b porcelain=0
+A5_check-contract-doc-enforcement rc=0 secs=1 head=6e4019fc4c6b porcelain=0
+A5_check-kernel-arch-boundary rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A5_check-service-arch-boundary rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A5_check-service-domain-ownership rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A5_check-tid-allocation-policy rc=0 secs=1 head=6e4019fc4c6b porcelain=0
+A5_check-proc-vfs-codec-freeze rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A7_grade-vfs-perf rc=0 secs=5 head=6e4019fc4c6b porcelain=0
+A7_grade-vfs-ring rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A7_grade-vfs-fd-witness rc=0 secs=1 head=6e4019fc4c6b porcelain=0
+A7_grade-vfs-lifetime-witness rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A7_grade-ipc-lease1-witness rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A7_ipc-seal-summary rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+A7_seal2_scan rc=0 secs=0 head=6e4019fc4c6b porcelain=0
+DONE

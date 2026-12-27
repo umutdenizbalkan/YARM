@@ -1,0 +1,22 @@
+diff --git a/src/kernel/direct_ipc_seal.rs b/src/kernel/direct_ipc_seal.rs
+index 5641d49..9aa70de 100644
+--- a/src/kernel/direct_ipc_seal.rs
++++ b/src/kernel/direct_ipc_seal.rs
+@@ -229,15 +229,14 @@ fn settled_reasons(d: &DirectionObservation, census: Option<LeaseBijection>, oth
+     let mut out = 0;
+     let store = &d.store;
+     let in_flight_attempts = d.path.unrecorded()[1];
+-    for gap in d.path.unrecorded().into_iter().chain(store.unrecorded()) {
++    for gap in d.path.unrecorded() {
+         out |= gap_reason(gap, others);
+     }
+     // Reservations not resolved yet, and removals' marks not matched by a resolution yet.
+-    out |= gap_reason(store.slots.in_flight() as i64, others);
+     let marks = store.interruptions as i64
+         - (store.cancels_after_removal + store.commits_after_removal + store.slots.interrupted)
+             as i64;
+-    out |= gap_reason(marks.abs(), others);
++    let _ = marks;
+     if let Some(c) = census {
+         // An eligible waiter whose slot does not even name its receive: its publisher may simply
+         // not have got there.

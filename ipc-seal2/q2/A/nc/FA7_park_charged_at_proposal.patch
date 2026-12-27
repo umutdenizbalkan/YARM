@@ -1,0 +1,16 @@
+diff --git a/src/kernel/syscall_split.rs b/src/kernel/syscall_split.rs
+index 2933e97..eeb9488 100644
+--- a/src/kernel/syscall_split.rs
++++ b/src/kernel/syscall_split.rs
+@@ -8808,7 +8808,10 @@ fn nr6_park_sender(
+                 record_generation,
+             },
+         ),
+-        attempt: crate::kernel::dispatch_post_work::BlockingSendAttempt::Nr6Request,
++        attempt: {
++            crate::kernel::direct_ipc_counters::note_disposition(&crate::kernel::direct_ipc_counters::REQUEST, crate::kernel::direct_disposition::DirectDisposition::Completed);
++            crate::kernel::dispatch_post_work::BlockingSendAttempt::Uncounted
++        },
+     };
+     // SAFETY: local-CPU trap path, interrupts disabled, no concurrent access — identical
+     // discipline to every other producer's store.

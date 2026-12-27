@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_counters.rs b/src/kernel/direct_ipc_counters.rs
+index 4113d90..cd8696c 100644
+--- a/src/kernel/direct_ipc_counters.rs
++++ b/src/kernel/direct_ipc_counters.rs
+@@ -588,7 +588,7 @@ pub(crate) fn maybe_emit_quiescent_attestation(
+     );
+     emit_seal(&record);
+     // IPC-SF10: the one line that survives `console-quiet`, printed last and in every mode.
+-    crate::yarm_log_always!("{}", crate::kernel::direct_ipc_seal::SummaryLine(&record));
++    crate::yarm_log!("{}", crate::kernel::direct_ipc_seal::SummaryLine(&record));
+     true
+ }
+ 

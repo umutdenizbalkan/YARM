@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_counters.rs b/src/kernel/direct_ipc_counters.rs
+index 4113d90..53ffe75 100644
+--- a/src/kernel/direct_ipc_counters.rs
++++ b/src/kernel/direct_ipc_counters.rs
+@@ -736,7 +736,7 @@ fn emit_quiescent(
+     crate::yarm_log!(
+         "IPC_DIRECT_PRODUCTION_QUIESCENT dir={} attempts={} completed={} failed={} preflight={} pre_txn={} fallback={} not_admitted={} transfer_cap={} arbitrated={} broad_entries={}",
+         which,
+-        path.attempts,
++        REQUEST.attempts(),
+         path.completed,
+         path.failed,
+         path.declined_preflight,

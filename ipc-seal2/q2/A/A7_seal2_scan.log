@@ -1,0 +1,30 @@
+ok    clean, with benign races -
+ok    a true duplicate the kernel sealed over ['FATAL', 'FLAGS', 'MARKERS', 'SUMMARY', 'VERDICT']
+ok    a committed-other the kernel sealed over ['FATAL', 'FLAGS', 'MARKERS', 'SUMMARY', 'VERDICT']
+ok    committed after removal ['FLAGS', 'PENDING', 'SUMMARY', 'VERDICT']
+ok    an interruption never resolved ['PENDING']
+ok    an event of no class ['CLASSES']
+ok    a subtracted event ['CLASSES']
+ok    suppressed detail hidden ['MARKERS']
+ok    a marker of an uncounted class ['MARKERS']
+ok    endpoint_live fuse ['A.FUSES', 'FLAGS', 'SUMMARY', 'VERDICT']
+ok    flag flipped ['FLAGS']
+ok    seal line flipped ['FLAGS']
+ok    lost + extra lease, totals equal ['A.CENSUS', 'FLAGS', 'SUMMARY', 'VERDICT']
+ok    summary disagrees ['SUMMARY']
+ok    summary claims ok over a failure ['A.BROAD', 'FLAGS', 'SUMMARY', 'VERDICT']
+ok    summary clipped ['SUMMARY']
+ok    summary missing ['PRESENT']
+ok    summary twice ['PRESENT']
+ok    no fatal line ['PRESENT', 'VERDICT']
+ok    no census ['A.PRESENT', 'PRESENT', 'VERDICT']
+ok    a failed terminal ['A.TERMINALS', 'FLAGS', 'SUMMARY', 'VERDICT']
+ok    quiet clean
+ok    quiet without a summary
+ok    two
+ok    not quiet
+ok    quiet fail
+ok    quiet inconclusive
+ok    quiet clipped
+ok    verbose lines in a quiet boot
+SEAL2_SCAN_SELF_TEST cases=29 wrong=0 result=ok

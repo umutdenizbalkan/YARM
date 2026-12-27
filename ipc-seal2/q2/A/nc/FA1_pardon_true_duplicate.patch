@@ -1,0 +1,17 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index b2392e1..1f630ba 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -529,11 +529,11 @@ impl ReleaseAnomalyClass {
+     pub(crate) const fn is_fatal(self) -> bool {
+         match self {
+             Self::CommittedOtherReceive
+-            | Self::DuplicateSameReceive
+             | Self::LaterReceive
+             | Self::UnboundReserved
+             | Self::UnboundReleased => true,
+             Self::SpentOtherReceive
++            | Self::DuplicateSameReceive
+             | Self::DuplicateOtherReceive
+             | Self::DuplicateOtherWaiter
+             | Self::ReservedSameReceive

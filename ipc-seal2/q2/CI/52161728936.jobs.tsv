@@ -1,0 +1,6 @@
+161296004696	x86_64-core-smoke	6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22	success
+161296004876	riscv64-core-smoke	6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22	success
+161296004950	x86_64-core-smoke-strict	6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22	success
+161296004990	riscv64-core-smoke-strict	6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22	success
+161296005012	aarch64-core-smoke	6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22	success
+161296005060	aarch64-core-smoke-strict	6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22	success

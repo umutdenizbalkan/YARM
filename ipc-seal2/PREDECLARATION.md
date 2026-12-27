@@ -68,3 +68,13 @@ fault; the tests themselves ran in A1. No other step reads those lines.
 
 Same candidate, same twelve filters. `q2/phaseA8.sh` lists each filter's tests from the candidate's own
 binary and runs exactly those by name. Passes when every line ends `result=ok`, with `selected` above 0.
+
+# Attempt 3, step A8, one filter
+
+**A8 of attempt 2 failed.** Its first run was given the wrong directory and ran nothing
+(`q2/A8-wrong-directory`). In its second (`q2/A8`), eleven filters passed and `ipcreply_direct` selected no
+test: no test path contains it, so the filter was badly chosen. The eleven results stand.
+
+The reply direction's tests are under `direct_reply`. `FILTERS=direct_reply q2/phaseA8.sh`, same candidate; it
+passes when the line ends `result=ok` with `selected` above 0. (37 tests were listed, none run, before this
+was written.)

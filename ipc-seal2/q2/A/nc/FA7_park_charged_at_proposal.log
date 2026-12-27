@@ -1,0 +1,40 @@
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+YARM_LOCK_ORDER_WARN current=vm previous=6
+IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=0 endpoint_generation=1 reply_cap=65542 record_index=4 record_generation=1 result=blocking_publication_pending
+YARM_LOCK_ORDER_WARN current=ipc previous=6
+DISPATCH_RETURN_CHANNEL_READY mode=live
+DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocking_send_commit tid=1 endpoint=0
+DISPATCH_POST_WORK_GLOBAL_DROPPED_OK kind=blocking_send_commit
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=0 endpoint_generation=1 cpu=0 outcome=refused_endpoint_generation_changed
+U6_BLOCKING_SEND_ENVELOPE_RECLAIMED tid=1 handle=65540 taken=1
+U6_BLOCKING_SEND_REPLY_AUTHORITY_RECLAIMED tid=1 reply_cap=65542 record_index=4 record_generation=1 freed=1
+
+thread 'kernel::boot::tests::ipc_lease1::seal2::seal2_a_refused_park_is_one_failure_with_the_error_its_caller_gets' (8680) panicked at src/kernel/boot/tests.rs:228986:13:
+assertion `left == right` failed: one failure, no success
+  left: (5, 5, 0, true)
+ right: (5, 4, 1, true)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    kernel::boot::tests::ipc_lease1::seal2::seal2_a_refused_park_is_one_failure_with_the_error_its_caller_gets
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6945 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `--lib`

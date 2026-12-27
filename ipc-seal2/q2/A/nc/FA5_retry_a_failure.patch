@@ -1,0 +1,13 @@
+diff --git a/src/kernel/direct_ipc_seal.rs b/src/kernel/direct_ipc_seal.rs
+index 5641d49..036110c 100644
+--- a/src/kernel/direct_ipc_seal.rs
++++ b/src/kernel/direct_ipc_seal.rs
+@@ -361,7 +361,7 @@ pub(crate) fn attest(
+     loop {
+         let seen = sample(sources, census, other_cpus, production_enabled);
+         let grade = grade(&seen);
+-        if grade.result != SealResult::Inconclusive || samples == MAX_SAMPLES {
++        if grade.result == SealResult::Ok || samples == MAX_SAMPLES {
+             return SealRecord {
+                 seen,
+                 grade,

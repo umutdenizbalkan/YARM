@@ -1,0 +1,13 @@
+ipc_lease1::seal2:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=5 passed=5 ignored=0 failed=0 seconds=0 result=ok
+direct_ipc_seal:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=14 passed=14 ignored=0 failed=0 seconds=0 result=ok
+direct_ack_store:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=37 passed=37 ignored=0 failed=0 seconds=0 result=ok
+direct_ack_census:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=12 passed=12 ignored=0 failed=0 seconds=0 result=ok
+direct_ipc_counters:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=8 passed=8 ignored=0 failed=0 seconds=0 result=ok
+ipc_lease1::account1:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=15 passed=15 ignored=0 failed=0 seconds=0 result=ok
+ipc_lease1:: VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=44 passed=44 ignored=0 failed=0 seconds=0 result=ok
+u6 VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=73 passed=73 ignored=0 failed=0 seconds=0 result=ok
+blocking_send VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=61 passed=61 ignored=0 failed=0 seconds=0 result=ok
+ipccall_direct VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=29 passed=29 ignored=0 failed=0 seconds=0 result=ok
+ipcreply_direct no test selected result=fail
+quiescent VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=0 result=ok
+A8 head=6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22 porcelain=0 result=fail

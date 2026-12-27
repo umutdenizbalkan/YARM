@@ -1,0 +1,16 @@
+diff --git a/src/kernel/direct_ack_store.rs b/src/kernel/direct_ack_store.rs
+index b2392e1..b311219 100644
+--- a/src/kernel/direct_ack_store.rs
++++ b/src/kernel/direct_ack_store.rs
+@@ -531,10 +531,10 @@ impl ReleaseAnomalyClass {
+             Self::CommittedOtherReceive
+             | Self::DuplicateSameReceive
+             | Self::LaterReceive
++            | Self::DuplicateOtherReceive
+             | Self::UnboundReserved
+             | Self::UnboundReleased => true,
+             Self::SpentOtherReceive
+-            | Self::DuplicateOtherReceive
+             | Self::DuplicateOtherWaiter
+             | Self::ReservedSameReceive
+             | Self::ReservedOtherReceive

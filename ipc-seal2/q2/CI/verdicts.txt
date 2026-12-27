@@ -1,0 +1,74 @@
+## arch-boundary-check (161295946771)
+## ci-workflow-enforcement (161295946930)
+2026-12-27T19:45:26.3889164Z CI_GUARD_CONTROLS cases=110 failed=0 result=ok
+## fs-runtime-entrypoint-boundary-check (161295946971)
+2026-12-27T19:45:10.1495663Z VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=13 result=ok
+## network-runtime-entrypoint-boundary-check (161295947006)
+2026-12-27T19:45:07.5092861Z VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=10 result=ok
+## phase2-driver-gates (161295947040)
+2026-12-27T19:45:25.8110193Z VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=7 passed=7 ignored=0 failed=0 seconds=38 result=ok
+2026-12-27T19:45:28.8737676Z VERIFIED_TESTS mode=cases package=yarm-control-plane-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=3 result=ok
+2026-12-27T19:45:30.2451628Z VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=8 passed=8 ignored=0 failed=0 seconds=1 result=ok
+## driver-runtime-entrypoint-boundary-check (161295947043)
+2026-12-27T19:45:12.2403761Z VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=13 result=ok
+## service-domain-ownership-check (161295947053)
+## ui-runtime-entrypoint-boundary-check (161295947178)
+2026-12-27T19:45:10.6235205Z VERIFIED_TESTS mode=cases package=yarm-ui-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=9 result=ok
+## roadmap-readiness-check (161295947203)
+## service-boundary-check (161295947250)
+## phase5-boundary-gates (161295947306)
+2026-12-27T19:45:38.0510293Z VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=34 result=ok
+2026-12-27T19:45:42.1500822Z VERIFIED_TESTS mode=cases package=yarm-compat-servers features=posix-compat targets=1 selected=5 passed=5 ignored=0 failed=0 seconds=1 result=ok
+## core-profile (161295947325)
+2026-12-27T19:48:03.2858995Z VERIFIED_TESTS mode=suite package=yarm features=default targets=47 selected=7395 passed=7395 ignored=3 failed=0 seconds=166 result=ok
+## control-plane-hosted-suite (161295947341)
+2026-12-27T19:45:05.2379296Z VERIFIED_TESTS mode=suite package=yarm-control-plane-servers features=default targets=1 selected=293 passed=293 ignored=0 failed=0 seconds=14 result=ok
+## tid-allocation-policy-gates (161295947417)
+2026-12-27T19:45:28.3357537Z VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=40 result=ok
+## phase4-ui-smoke-marker (161295947419)
+## storage-contract-fast-lane (161295947423)
+2026-12-27T19:45:03.7363235Z VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=13 result=ok
+2026-12-27T19:45:06.7904345Z VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=7 passed=7 ignored=0 failed=0 seconds=3 result=ok
+## phase4-ui-gates (161295947444)
+2026-12-27T19:45:41.9328006Z VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=51 result=ok
+2026-12-27T19:45:42.2428463Z VERIFIED_TESTS mode=cases package=yarm-ui-servers features=default targets=1 selected=5 passed=5 ignored=0 failed=0 seconds=0 result=ok
+## posix-compat-profile (161295947463)
+2026-12-27T19:47:38.0084877Z VERIFIED_TESTS mode=suite package=yarm features=posix-compat targets=47 selected=7395 passed=7395 ignored=3 failed=0 seconds=129 result=ok
+## phase3-network-gates (161295947471)
+2026-12-27T19:45:42.2807952Z VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=48 result=ok
+2026-12-27T19:45:42.7223404Z VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=11 passed=11 ignored=0 failed=0 seconds=0 result=ok
+2026-12-27T19:45:43.8468220Z VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=1 result=ok
+## kernel-nofp-gates (161295947635)
+2026-12-27T19:45:46.2326243Z VERIFIED_TESTS mode=suite package=yarm features=default targets=4 selected=20 passed=20 ignored=0 failed=0 seconds=38 result=ok
+## mount-failure-matrix-sim-gate (161295947676)
+2026-12-27T19:45:04.3203483Z VERIFIED_TESTS mode=cases package=yarm-control-plane-servers features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=13 result=ok
+2026-12-27T19:45:06.8963935Z VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=3 result=ok
+## phase3-4-strict-runtime-gate (161295947726)
+2026-12-27T19:45:14.5244622Z VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=9 result=ok
+2026-12-27T19:45:15.5072795Z VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=1 result=ok
+## x86_64-core-smoke (161296004696)
+2026-12-27T19:46:40.6288107Z IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok
+2026-12-27T19:46:40.6289039Z IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=1 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=10/10 end=1
+2026-12-27T19:47:38.1148082Z scripts/qemu-x86_64-core-smoke.sh: line 2577: printf: write error: Broken pipe
+2026-12-27T19:47:38.1357599Z scripts/qemu-x86_64-core-smoke.sh: line 2602: printf: write error: Broken pipe
+2026-12-27T19:47:38.2375155Z scripts/qemu-x86_64-core-smoke.sh: line 2615: printf: write error: Broken pipe
+## riscv64-core-smoke (161296004876)
+2026-12-27T19:46:01.7765959Z USER_LOG tid=1 msg=INIT_BLKCACHE_GET_INFO_SMOKE_RETURN ok=1 status=0
+2026-12-27T19:46:02.8034593Z IPC_DIRECT_PRODUCTION_DISABLED_SEAL_SKIPPED reason=production_enabled ordinary_nr6_direct=59 ordinary_nr7_direct=58 result=ok
+2026-12-27T19:46:02.8037270Z IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok
+2026-12-27T19:46:02.8043570Z IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=1 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=10/10 end=1
+2026-12-27T19:46:30.1836266Z [ok] qemu-riscv64-core-smoke passed (smp=1, qemu_status=124)
+## x86_64-core-smoke-strict (161296004950)
+2026-12-27T19:46:50.2764561Z IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=1 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=10/10 end=1
+2026-12-27T19:47:44.7679721Z [ok] strict smoke: timer contract witness began=1 tid=2 sealed=1 attributed=4 nonmonotonic=0 unarmed=0 seal_ok=1
+2026-12-27T19:47:44.9780227Z scripts/qemu-x86_64-core-smoke.sh: line 2577: printf: write error: Broken pipe
+2026-12-27T19:47:45.0014510Z scripts/qemu-x86_64-core-smoke.sh: line 2602: printf: write error: Broken pipe
+2026-12-27T19:47:45.0763733Z scripts/qemu-x86_64-core-smoke.sh: line 2628: printf: write error: Broken pipe
+## riscv64-core-smoke-strict (161296004990)
+2026-12-27T19:46:47.1702894Z USER_LOG tid=1 msg=INIT_BLKCACHE_GET_INFO_SMOKE_RETURN ok=1 status=0
+2026-12-27T19:46:48.8434578Z IPC_DIRECT_PRODUCTION_DISABLED_SEAL_SKIPPED reason=production_enabled ordinary_nr6_direct=59 ordinary_nr7_direct=58 result=ok
+2026-12-27T19:46:48.8438601Z IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL nr6_ok=1 nr7_ok=1 census_ok=1 result=ok
+2026-12-27T19:46:48.8448253Z IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000 prod=1 cpus=1 samples=1 nr6=7ff nr7=7ff census=11 fatal=0/0 benign=0/0 live=10/10 end=1
+2026-12-27T19:47:14.3840843Z [ok] qemu-riscv64-core-smoke passed (smp=1, qemu_status=124)
+## aarch64-core-smoke (161296005012)
+## aarch64-core-smoke-strict (161296005060)

@@ -1,0 +1,1 @@
+[ok] service domain ownership checks passed: 6 domains, 185 sources, 214 cross-domain uses all on the allow-list, edges control-plane->fs, driver->fs
