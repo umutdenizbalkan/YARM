@@ -5,3 +5,4 @@ T_settle_aarch64 wrapper_rc=0 account_rc=0 secs=1066 ACCOUNT_SCAN kind=lease acc
 P2_verbose_x86_64 wrapper_rc=0 account_rc=0 secs=765 ACCOUNT_SCAN kind=lease account=ok nr6_ok=1 nr7_ok=1 full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
 LANE_DONE lane2 2026-12-27T10:50:29Z
 P2_verbose_aarch64 wrapper_rc=0 account_rc=0 secs=951 ACCOUNT_SCAN kind=lease account=ok nr6_ok=1 nr7_ok=1 full_seal=ok D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+LANE_DONE lane1 2026-12-27T10:50:43Z

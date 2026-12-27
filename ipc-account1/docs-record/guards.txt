@@ -1,0 +1,9 @@
+check-current-contracts rc=0
+check-contract-doc-enforcement rc=0
+check-kernel-arch-boundary rc=0
+check-service-arch-boundary rc=0
+check-service-domain-ownership rc=0
+check-tid-allocation-policy rc=0
+check-proc-vfs-codec-freeze rc=0
+fmt rc=0
+head=e5189770fc692b095cb8302a64e259d91bb09724
