@@ -1,0 +1,2 @@
+Q_quiet_riscv64 start=2026-12-27T20:32:42Z lane=lane2 head=6e4019fc4c6bee12bf1fbf5c44eb6894b0d9fb22 porcelain=0
+Q_quiet_riscv64 wrapper_rc=0 independent_rc=0 summary_rc=0 secs=122 SEAL2_SCAN kind=quiet independent=ok full_seal=ok 

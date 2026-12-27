@@ -1,0 +1,3 @@
+6143d6e854d098e7bf2c8bce150d94a5a003cf651d77ed5bb41ac09d57b81b22  /home/user/q2out/B/Q_quiet_riscv64/boot.log
+de64dd86bf937863b979b121d8bda6db9dd5f09e7b5cf850144e0dfba3f91cff  build-riscv64/yarm-riscv64.bin
+062e9872eaff6bc9fa90c1692b76302fbef330b44c2293c58f5fe513c71dcdeb  build-riscv64/initramfs-core.cpio

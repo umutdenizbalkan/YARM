@@ -1,0 +1,332 @@
+_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1528
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1528
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3827
+RISCV_S_MODE_TIMER_ACCEPTED tick=3827 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3827 rearms=6215
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3827 runnable=0
+RISCV_TIMER_TICK count=3828
+RISCV_S_MODE_TIMER_ACCEPTED tick=3828 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3828 rearms=6216
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3828 runnable=0
+RISCV_TIMER_TICK count=3829
+RISCV_S_MODE_TIMER_ACCEPTED tick=3829 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3829 rearms=6217
+RISCV_S_MODE_TIMER_DISPATCH tick=3829 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3830
+RISCV_S_MODE_TIMER_ACCEPTED tick=3830 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3830 rearms=6218
+RISCV_S_MODE_TIMER_DISPATCH tick=3830 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1529
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1529
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3831
+RISCV_S_MODE_TIMER_ACCEPTED tick=3831 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3831 rearms=6219
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3831 runnable=0
+RISCV_TIMER_TICK count=3832
+RISCV_S_MODE_TIMER_ACCEPTED tick=3832 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3832 rearms=6220
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3832 runnable=0
+RISCV_TIMER_TICK count=3833
+RISCV_S_MODE_TIMER_ACCEPTED tick=3833 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3833 rearms=6221
+RISCV_S_MODE_TIMER_DISPATCH tick=3833 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3834
+RISCV_S_MODE_TIMER_ACCEPTED tick=3834 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3834 rearms=6222
+RISCV_S_MODE_TIMER_DISPATCH tick=3834 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1530
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1530
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3835
+RISCV_S_MODE_TIMER_ACCEPTED tick=3835 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3835 rearms=6223
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3835 runnable=0
+RISCV_TIMER_TICK count=3836
+RISCV_S_MODE_TIMER_ACCEPTED tick=3836 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3836 rearms=6224
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3836 runnable=0
+RISCV_TIMER_TICK count=3837
+RISCV_S_MODE_TIMER_ACCEPTED tick=3837 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3837 rearms=6225
+RISCV_S_MODE_TIMER_DISPATCH tick=3837 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3838
+RISCV_S_MODE_TIMER_ACCEPTED tick=3838 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3838 rearms=6226
+RISCV_S_MODE_TIMER_DISPATCH tick=3838 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1531
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1531
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3839
+RISCV_S_MODE_TIMER_ACCEPTED tick=3839 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3839 rearms=6227
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3839 runnable=0
+RISCV_TIMER_TICK count=3840
+RISCV_S_MODE_TIMER_ACCEPTED tick=3840 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3840 rearms=6228
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3840 runnable=0
+RISCV_TIMER_TICK count=3841
+RISCV_S_MODE_TIMER_ACCEPTED tick=3841 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3841 rearms=6229
+RISCV_S_MODE_TIMER_DISPATCH tick=3841 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3842
+RISCV_S_MODE_TIMER_ACCEPTED tick=3842 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3842 rearms=6230
+RISCV_S_MODE_TIMER_DISPATCH tick=3842 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1532
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1532
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3843
+RISCV_S_MODE_TIMER_ACCEPTED tick=3843 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3843 rearms=6231
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3843 runnable=0
+RISCV_TIMER_TICK count=3844
+RISCV_S_MODE_TIMER_ACCEPTED tick=3844 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3844 rearms=6232
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3844 runnable=0
+RISCV_TIMER_TICK count=3845
+RISCV_S_MODE_TIMER_ACCEPTED tick=3845 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3845 rearms=6233
+RISCV_S_MODE_TIMER_DISPATCH tick=3845 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3846
+RISCV_S_MODE_TIMER_ACCEPTED tick=3846 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3846 rearms=6234
+RISCV_S_MODE_TIMER_DISPATCH tick=3846 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1533
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1533
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3847
+RISCV_S_MODE_TIMER_ACCEPTED tick=3847 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3847 rearms=6235
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3847 runnable=0
+RISCV_TIMER_TICK count=3848
+RISCV_S_MODE_TIMER_ACCEPTED tick=3848 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3848 rearms=6236
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3848 runnable=0
+RISCV_TIMER_TICK count=3849
+RISCV_S_MODE_TIMER_ACCEPTED tick=3849 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3849 rearms=6237
+RISCV_S_MODE_TIMER_DISPATCH tick=3849 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3850
+RISCV_S_MODE_TIMER_ACCEPTED tick=3850 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3850 rearms=6238
+RISCV_S_MODE_TIMER_DISPATCH tick=3850 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1534
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1534
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3851
+RISCV_S_MODE_TIMER_ACCEPTED tick=3851 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3851 rearms=6239
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3851 runnable=0
+RISCV_TIMER_TICK count=3852
+RISCV_S_MODE_TIMER_ACCEPTED tick=3852 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3852 rearms=6240
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3852 runnable=0
+RISCV_TIMER_TICK count=3853
+RISCV_S_MODE_TIMER_ACCEPTED tick=3853 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3853 rearms=6241
+RISCV_S_MODE_TIMER_DISPATCH tick=3853 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3854
+RISCV_S_MODE_TIMER_ACCEPTED tick=3854 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3854 rearms=6242
+RISCV_S_MODE_TIMER_DISPATCH tick=3854 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1535
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1535
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3855
+RISCV_S_MODE_TIMER_ACCEPTED tick=3855 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3855 rearms=6243
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3855 runnable=0
+RISCV_TIMER_TICK count=3856
+RISCV_S_MODE_TIMER_ACCEPTED tick=3856 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3856 rearms=6244
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3856 runnable=0
+RISCV_TIMER_TICK count=3857
+RISCV_S_MODE_TIMER_ACCEPTED tick=3857 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3857 rearms=6245
+RISCV_S_MODE_TIMER_DISPATCH tick=3857 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3858
+RISCV_S_MODE_TIMER_ACCEPTED tick=3858 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3858 rearms=6246
+RISCV_S_MODE_TIMER_DISPATCH tick=3858 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1536
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1536
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3859
+RISCV_S_MODE_TIMER_ACCEPTED tick=3859 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3859 rearms=6247
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3859 runnable=0
+RISCV_TIMER_TICK count=3860
+RISCV_S_MODE_TIMER_ACCEPTED tick=3860 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3860 rearms=6248
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3860 runnable=0
+RISCV_TIMER_TICK count=3861
+RISCV_S_MODE_TIMER_ACCEPTED tick=3861 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3861 rearms=6249
+RISCV_S_MODE_TIMER_DISPATCH tick=3861 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3862
+RISCV_S_MODE_TIMER_ACCEPTED tick=3862 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3862 rearms=6250
+RISCV_S_MODE_TIMER_DISPATCH tick=3862 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1537
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1537
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3863
+RISCV_S_MODE_TIMER_ACCEPTED tick=3863 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3863 rearms=6251
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3863 runnable=0
+RISCV_TIMER_TICK count=3864
+RISCV_S_MODE_TIMER_ACCEPTED tick=3864 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3864 rearms=6252
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3864 runnable=0
+RISCV_TIMER_TICK count=3865
+RISCV_S_MODE_TIMER_ACCEPTED tick=3865 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3865 rearms=6253
+RISCV_S_MODE_TIMER_DISPATCH tick=3865 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3866
+RISCV_S_MODE_TIMER_ACCEPTED tick=3866 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3866 rearms=6254
+RISCV_S_MODE_TIMER_DISPATCH tick=3866 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1538
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1538
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3867
+RISCV_S_MODE_TIMER_ACCEPTED tick=3867 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3867 rearms=6255
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3867 runnable=0
+RISCV_TIMER_TICK count=3868
+RISCV_S_MODE_TIMER_ACCEPTED tick=3868 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3868 rearms=6256
+RISCV_S_MODE_TIMER_RESUME_IDLE tick=3868 runnable=0
+RISCV_TIMER_TICK count=3869
+RISCV_S_MODE_TIMER_ACCEPTED tick=3869 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3869 rearms=6257
+RISCV_S_MODE_TIMER_DISPATCH tick=3869 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=3
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_EMPTY
+USER_LOG tid=2 msg=SUPERVISOR_IDLE_WAIT_SELECT mode=control reason=no_managed_records
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_BEGIN timeout=1
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+RISCV_TIMER_TICK count=3870
+RISCV_S_MODE_TIMER_ACCEPTED tick=3870 origin=supervisor sepc=0x8024b05c spp=1 boundary=armed
+RISCV_S_MODE_TIMER_REARMED tick=3870 rearms=6258
+RISCV_S_MODE_TIMER_DISPATCH tick=3870 resume_tid=2
+USER_LOG tid=2 msg=USER_RT_RECV_AFTER_SYSCALL x0=9 x1=0 x2=130 x3=1
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_WAIT_DONE result=empty
+USER_LOG tid=2 msg=SUPERVISOR_TICK_ADVANCE tick=1539
+USER_LOG tid=2 msg=SUPERVISOR_EVENT_LOOP_TICK tick=1539
+USER_LOG tid=2 msg=SUPERVISOR_CONTROL_POLL_BEGIN
+RISCV_TRAP_HALTED reason=kernel_idle_awaiting_io
+qemu-system-riscv64: terminating on signal 15 from pid 30910 (timeout)
+[fail] required marker missing: YARM_BOOT_OK
+[fail] required marker missing: RISCV_KERNEL_BOOT_OK
+[fail] required marker missing: RISCV_SCHEDULER_BSP_ONLY online_cpus=1 reason=riscv_smp_scheduler_not_enabled
+[fail] required marker missing: RISCV_STARTUP_ARGS tid=
+[fail] required marker missing: RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+[fail] required marker missing: CROSS_ARCH_TOPOLOGY_OK arch=riscv64 reason=single_dispatcher
+[fail] required marker missing: CROSS_ARCH_D2_RECV_OK arch=riscv64
+[fail] required marker missing: CROSS_ARCH_D2_SEND_OK arch=riscv64
+[fail] required marker missing: CROSS_ARCH_D6_OK arch=riscv64
+[fail] required marker missing: CROSS_ARCH_D3_OK arch=riscv64
+[fail] required marker missing: CROSS_ARCH_SYSCALL_PARITY_OK arch=riscv64
+[fail] required marker missing: CROSS_ARCH_LIVE_DONE arch=riscv64 result=ok
+[fail] required marker missing: RISCV_SHARED_TRAP_ENTRY_BEGIN cpu=
+[fail] required marker missing: RISCV_GLOBAL_LOCK_DROP_ACTIVE_SET cpu=
+[fail] required marker missing: RISCV_GLOBAL_LOCK_PHASE_DONE cpu=
+[fail] required marker missing: RISCV_GLOBAL_LOCK_DROP_ACTIVE_CLEAR cpu=
+[fail] required marker missing: RISCV_POST_LOCK_DRAIN_BEGIN cpu=
+[fail] required marker missing: RISCV_POST_LOCK_DRAIN_DONE cpu=
+[fail] required marker missing: RISCV_SHARED_TRAP_ENTRY_DONE cpu=
+[fail] required marker missing: YARM_LOCK_SPLIT_STAGE196A_INSTALLED arch=riscv64 shared=1 raw=0
+[fail] required marker missing: RISCV_SPLIT_ABI_IMPORT_OK nr=15
+[fail] required marker missing: YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=15 cpu=0 result=ok
+[fail] required marker missing: GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscv64 class=DebugLog
+[fail] required marker missing: GLOBAL_LOCK_RETIRE_CLASS_DONE arch=riscv64 class=DebugLog result=ok
+[fail] required marker missing: RISCV_SPLIT_FINALIZE_OK nr=15 result=ok
+D2_PUBLISH_RACE_CHECK verdict=ok races=0 split=0 broad=0 recovered=0 defects=0 unverified=0 lost_records=0
+[fail] YARM_BOOT_OK must report present_cpus=2 present_bitmap=0x3 online_cpus=2
+[fail] expected 1x 'RISCV_SCHEDULER_SMP_ONLINE cpu=', saw 0
+[fail] RISCV_SCHEDULER_SMP_ONLINE must report wake_only=1 and every dispatch dimension 0
