@@ -45487,22 +45487,27 @@ mod stage163_sender_wake_proven {
     //     can emit FORK_FAILED instead of misreading a failed fork as the child.
     #[test]
     fn stage163b_fork_reports_failure() {
-        let fork_fn = USER_RT_SRC
-            .split("pub unsafe fn fork()")
-            .nth(1)
-            .and_then(|s| s.split("\n    #[inline]").next())
-            .or_else(|| {
-                USER_RT_SRC
-                    .split("pub unsafe fn fork()")
-                    .nth(1)
-                    .map(|s| &s[..s.len().min(600)])
-            })
-            .expect("fork wrapper must exist");
+        // VM-SHARED2: the decision is `decode_fork_return`, shared by the three ports: x86_64
+        // answers in the error lane, AArch64 and RISC-V answer with a code below every child TID.
+        // Its cases run in crates/yarm-user-rt/tests/fork_epoch.rs.
+        let body = |start: &str| {
+            USER_RT_SRC
+                .split(start)
+                .nth(1)
+                .and_then(|s| s.split("\n    }\n").next())
+                .unwrap_or_else(|| panic!("{start} must exist"))
+        };
+        let fork_fn = body("pub unsafe fn fork()");
         assert!(
             fork_fn.contains("-> Option<u64>")
-                && fork_fn.contains("ret.error != 0")
-                && fork_fn.contains("return None"),
-            "fork must return None on an ABI-flagged failure (x86 error lane)"
+                && fork_fn.contains("decode_fork_return(ret.ret0 as u64, ret.error as u64)"),
+            "fork must hand both lanes to decode_fork_return: {fork_fn}"
+        );
+        let decode = body("pub const fn decode_fork_return(");
+        assert!(
+            decode.contains("if error != 0 || (ret0 != 0 && ret0 < FORK_CHILD_TID_MIN) {")
+                && decode.contains("None"),
+            "a refused fork must be None on every port: {decode}"
         );
     }
 
