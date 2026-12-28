@@ -47,6 +47,7 @@ fragment files unless the canonical owner explicitly does not exist.
 | Kernel scaling profile (fixed-array capacities, `hosted-dev` vs non-hosted) | `doc/KERNEL_SCALING_PROFILE.md` |
 | Signal policy (non-goal stance + revisit prerequisites) | `doc/SIGNAL_POLICY.md` |
 | TLB invalidation policy (per-arch + hosted vs production) | `doc/TLB_INVALIDATION_POLICY.md` |
+| Fork, shared memory and registered I/O: the policy proposal (VM-SHARED1; not implemented) | `doc/VM_SHARED_DESIGN.md` |
 | libc / Linux / musl POSIX compatibility (ABI freeze, dispatcher table, mapping matrix) | **`doc/LIBC_AND_LINUX_COMPAT.md`** |
 | Global unlocking readiness audit | `doc/KERNEL_UNLOCKING.md` §7.1 (single source of truth — do not restate elsewhere) |
 

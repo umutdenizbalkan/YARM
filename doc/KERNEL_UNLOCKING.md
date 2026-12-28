@@ -41996,3 +41996,34 @@ predeclared; the tests themselves had passed.
   concluded about the rate.
 - The known false failures in `doc/IPC.md` remain; each fails closed.
 - Evidence: branch `wip/ipc-seal2-evidence`, `ipc-seal2/`.
+
+### VM-SHARED1 — fork, shared memory and registered I/O: source audit and proposal (from `efc8d1c8`)
+
+Documentation only. **No kernel, ABI, server, runtime, test, checker, CI or build file changes, and no
+behaviour changes.** The proposal is `doc/VM_SHARED_DESIGN.md`; nothing in it is implemented, and the VFS-FORK1
+contract above stays in force.
+
+**Recommendation.** Ordinary memory stays private and copy-on-write. NR 13 object mode gains an immutable
+"fork-excluded" flag on the MemoryObject: fork leaves the parent's pages alone and gives the child neither a
+mapping nor a capability. Memory without the flag keeps the runtime's refusal after a fork.
+
+**Decisive counterexample.** An exclusion on the mapping alone does not hold. A forked child whose mapping was
+removed sends itself the inherited capability and maps the parent's frame writable elsewhere. A hosted probe
+shows this on the base's own code.
+
+**Findings on the base** (none changed here).
+- Fork copies capabilities after the address space, without looking at mappings.
+- Neighbouring pages of two objects share one bookkeeping run, so a policy read from a run's first page would
+  be wrong for the other object.
+- A failed fork restores permissions, not frames. A sibling's write during the fork leaves the parent on a
+  private copy, so the runtime's invalidation after a failed fork is necessary for plain memory.
+- Several ring calls read the control page without a fork check. That is harmless now, but must be fixed
+  before a child can have a hole there.
+- `Window::forged()` always carries the current epoch. Restricting it is a separate follow-up.
+- `doc/SYSCALL_ABI.md` still names a copy-on-write page limit that the code no longer has.
+
+**VF1-F2 and VF1-F3** stay open. The proposal closes VF1-F3 with its kernel stages and VF1-F2 when storage adopts
+the flag; the exact-sector test is specified in §8.2 of the proposal.
+
+**Evidence.** Branch `wip/vm-shared1-evidence`, `vm-shared1/`: predeclaration, model, controls, probes, results
+and failed attempts. The model checks that the proposed rules are consistent. It does not qualify a kernel.
