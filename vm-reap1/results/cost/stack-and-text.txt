@@ -1,0 +1,48 @@
+== x86_64
+base text=1709740 data=218784 bss=41715160
+cand text=1713028 data=218832 bss=41713664
+== aarch64
+base text=1178197 data=174616 bss=107316824
+cand text=1176089 data=174616 bss=107317256
+== riscv64
+base text=941687 data=172384 bss=109257904
+cand text=941815 data=172384 bss=109261192
+== x86_64 base
+1096 <yarm::kernel::syscall::reap_txn::SharedReapOwners as yarm::kernel::syscall::reap_txn::ReapOwners>::reap_process_cspace
+136 yarm::kernel::boot::cnode_state::reap_process_cspace_locked
+1416 <yarm::runtime::SharedKernel>::reap_process_cnode_split
+187512 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+328 yarm::kernel::boot::cnode_state::release_reaped_grant_refs_locked
+376 yarm::kernel::syscall::spawn_txn::cancel_spawn_reservation::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+== x86_64 cand
+120 yarm::kernel::boot::cnode_state::release_reaped_refs_locked
+1320 <yarm::kernel::boot::cnode_state::DetachedCspace>::settle_split
+187672 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+376 yarm::kernel::syscall::spawn_txn::cancel_spawn_reservation::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+440 <yarm::runtime::SharedKernel>::reap_process_cnode_split
+== aarch64 base
+1120 <yarm::kernel::syscall::reap_txn::SharedReapOwners as yarm::kernel::syscall::reap_txn::ReapOwners>::reap_process_cspace
+1440 <yarm::runtime::SharedKernel>::reap_process_cnode_split
+160 yarm::kernel::boot::cnode_state::reap_process_cspace_locked
+187568 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+352 yarm::kernel::boot::cnode_state::release_reaped_grant_refs_locked
+400 yarm::kernel::syscall::spawn_txn::cancel_spawn_reservation::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+== aarch64 cand
+128 yarm::kernel::boot::cnode_state::release_reaped_refs_locked
+1424 <yarm::kernel::boot::cnode_state::DetachedCspace>::settle_split
+187728 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+400 yarm::kernel::syscall::spawn_txn::cancel_spawn_reservation::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+448 <yarm::runtime::SharedKernel>::reap_process_cnode_split
+== riscv64 base
+1120 <yarm::kernel::syscall::reap_txn::SharedReapOwners as yarm::kernel::syscall::reap_txn::ReapOwners>::reap_process_cspace
+1440 <yarm::runtime::SharedKernel>::reap_process_cnode_split
+176 yarm::kernel::boot::cnode_state::reap_process_cspace_locked
+187632 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+352 yarm::kernel::boot::cnode_state::release_reaped_grant_refs_locked
+416 yarm::kernel::syscall::spawn_txn::cancel_spawn_reservation::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+== riscv64 cand
+1360 <yarm::kernel::boot::cnode_state::DetachedCspace>::settle_split
+144 yarm::kernel::boot::cnode_state::release_reaped_refs_locked
+187792 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+416 yarm::kernel::syscall::spawn_txn::cancel_spawn_reservation::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+448 <yarm::runtime::SharedKernel>::reap_process_cnode_split

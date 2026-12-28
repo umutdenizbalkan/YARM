@@ -1,0 +1,487 @@
+[fail] L8: the dead client's two objects
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=193 excluded=1 phys=0x10728000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=194 excluded=1 phys=0x1072a000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=195 excluded=1 phys=0x1072c000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=196 excluded=1 phys=0x1072e000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=197 excluded=1 phys=0x10730000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=198 excluded=1 phys=0x10732000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=199 excluded=1 phys=0x10734000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=200 excluded=1 phys=0x10736000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=201 excluded=1 phys=0x10738000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=202 excluded=1 phys=0x1073a000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=203 excluded=1 phys=0x1073c000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: caps=2, not 1: VS2_OBJECT tag=81 id=204 excluded=1 phys=0x1073e000 pages=2 caps=2 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=204 excluded=1 phys=0x1073e000 pages=2 caps=2 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=232 excluded=1 phys=0x1075b000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=233 excluded=1 phys=0x1075d000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=234 excluded=1 phys=0x1075f000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=235 excluded=1 phys=0x10761000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=236 excluded=1 phys=0x10763000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=237 excluded=1 phys=0x10765000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=238 excluded=1 phys=0x10767000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=239 excluded=1 phys=0x10769000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=240 excluded=1 phys=0x1076b000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=241 excluded=1 phys=0x1076d000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=242 excluded=1 phys=0x1076f000 pages=2 caps=1 maps=0 pins=0
+[fail] L8: caps=2, not 1: VS2_OBJECT tag=81 id=243 excluded=1 phys=0x10771000 pages=2 caps=2 maps=0 pins=0
+[fail] L8: maps=0, not 2: VS2_OBJECT tag=81 id=243 excluded=1 phys=0x10771000 pages=2 caps=2 maps=0 pins=0
+[fail] L8: caps=2, not 1: VS2_OBJECT tag=81 id=252 excluded=1 phys=0x1077b000 pages=1 caps=2 maps=1 pins=0
+[fail] L8: caps=2, not 1: VS2_OBJECT tag=81 id=253 excluded=1 phys=0x1077c000 pages=2 caps=2 maps=2 pins=0
+[fail] L8: they end with the backend's mapping
+[fail] L8: two new owners after
+[fail] L8: only the setup's objects are left
+[fail] TEARDOWN: returned=32, not 35: VS2_TEARDOWN cnode=10019 slots=52 memory=35 distinct=35 excluded=0 returned=32 wrong=3 traced=0
+[fail] TEARDOWN: wrong=3, not 0: VS2_TEARDOWN cnode=10019 slots=52 memory=35 distinct=35 excluded=0 returned=32 wrong=3 traced=0
+[fail] TEARDOWN: returned=32, not 38: VS2_TEARDOWN cnode=10020 slots=55 memory=38 distinct=38 excluded=0 returned=32 wrong=6 traced=0
+[fail] TEARDOWN: wrong=6, not 0: VS2_TEARDOWN cnode=10020 slots=55 memory=38 distinct=38 excluded=0 returned=32 wrong=6 traced=0
+[fail] TEARDOWN: returned=32, not 44: VS2_TEARDOWN cnode=10021 slots=61 memory=44 distinct=44 excluded=0 returned=32 wrong=12 traced=0
+[fail] TEARDOWN: wrong=12, not 0: VS2_TEARDOWN cnode=10021 slots=61 memory=44 distinct=44 excluded=0 returned=32 wrong=12 traced=0
+[fail] TEARDOWN: returned=32, not 53: VS2_TEARDOWN cnode=10022 slots=70 memory=53 distinct=53 excluded=0 returned=32 wrong=21 traced=0
+[fail] TEARDOWN: wrong=21, not 0: VS2_TEARDOWN cnode=10022 slots=70 memory=53 distinct=53 excluded=0 returned=32 wrong=21 traced=0
+[fail] TEARDOWN: returned=32, not 55: VS2_TEARDOWN cnode=10023 slots=72 memory=55 distinct=55 excluded=0 returned=32 wrong=23 traced=0
+[fail] TEARDOWN: wrong=23, not 0: VS2_TEARDOWN cnode=10023 slots=72 memory=55 distinct=55 excluded=0 returned=32 wrong=23 traced=0
+[fail] TEARDOWN: returned=32, not 61: VS2_TEARDOWN cnode=10024 slots=78 memory=61 distinct=61 excluded=0 returned=32 wrong=29 traced=0
+[fail] TEARDOWN: wrong=29, not 0: VS2_TEARDOWN cnode=10024 slots=78 memory=61 distinct=61 excluded=0 returned=32 wrong=29 traced=0
+[fail] TEARDOWN: returned=32, not 70: VS2_TEARDOWN cnode=10025 slots=87 memory=70 distinct=70 excluded=0 returned=32 wrong=38 traced=0
+[fail] TEARDOWN: wrong=38, not 0: VS2_TEARDOWN cnode=10025 slots=87 memory=70 distinct=70 excluded=0 returned=32 wrong=38 traced=0
+[fail] TEARDOWN: returned=32, not 73: VS2_TEARDOWN cnode=10026 slots=90 memory=73 distinct=73 excluded=0 returned=32 wrong=41 traced=0
+[fail] TEARDOWN: wrong=41, not 0: VS2_TEARDOWN cnode=10026 slots=90 memory=73 distinct=73 excluded=0 returned=32 wrong=41 traced=0
+[fail] TEARDOWN: returned=32, not 80: VS2_TEARDOWN cnode=10030 slots=97 memory=80 distinct=80 excluded=0 returned=32 wrong=48 traced=0
+[fail] TEARDOWN: wrong=48, not 0: VS2_TEARDOWN cnode=10030 slots=97 memory=80 distinct=80 excluded=0 returned=32 wrong=48 traced=0
+[fail] TEARDOWN: returned=32, not 121: VS2_TEARDOWN cnode=10031 slots=138 memory=121 distinct=119 excluded=12 returned=32 wrong=87 traced=1
+[fail] TEARDOWN: wrong=87, not 0: VS2_TEARDOWN cnode=10031 slots=138 memory=121 distinct=119 excluded=12 returned=32 wrong=87 traced=1
+[fail] TEARDOWN: returned=32, not 123: VS2_TEARDOWN cnode=10032 slots=140 memory=123 distinct=121 excluded=12 returned=32 wrong=89 traced=1
+[fail] TEARDOWN: wrong=89, not 0: VS2_TEARDOWN cnode=10032 slots=140 memory=123 distinct=121 excluded=12 returned=32 wrong=89 traced=1
+[fail] TEARDOWN: returned=32, not 92: VS2_TEARDOWN cnode=10033 slots=109 memory=92 distinct=92 excluded=2 returned=32 wrong=60 traced=1
+[fail] TEARDOWN: wrong=60, not 0: VS2_TEARDOWN cnode=10033 slots=109 memory=92 distinct=92 excluded=2 returned=32 wrong=60 traced=1
+[fail] TEARDOWN: returned=32, not 90: VS2_TEARDOWN cnode=10034 slots=107 memory=90 distinct=90 excluded=0 returned=32 wrong=58 traced=0
+[fail] TEARDOWN: wrong=58, not 0: VS2_TEARDOWN cnode=10034 slots=107 memory=90 distinct=90 excluded=0 returned=32 wrong=58 traced=0
+[fail] TEARDOWN: returned=32, not 91: VS2_TEARDOWN cnode=10035 slots=108 memory=91 distinct=91 excluded=0 returned=32 wrong=59 traced=0
+[fail] TEARDOWN: wrong=59, not 0: VS2_TEARDOWN cnode=10035 slots=108 memory=91 distinct=91 excluded=0 returned=32 wrong=59 traced=0
+[fail] TEARDOWN: returned=32, not 95: VS2_TEARDOWN cnode=10036 slots=112 memory=95 distinct=95 excluded=0 returned=32 wrong=63 traced=0
+[fail] TEARDOWN: wrong=63, not 0: VS2_TEARDOWN cnode=10036 slots=112 memory=95 distinct=95 excluded=0 returned=32 wrong=63 traced=0
+[fail] TEARDOWN: memory_refs=73, not 70: VS2_LEDGER tag=53 tid=1 cpu=0 ns=19000093162 objects=61 excluded=4 envelopes=1 transfers=3 tasks=16 cnodes=13 slots=212 free_frames=63388 memory_slots=70 memory_refs=73 unmatched=3
+[fail] TEARDOWN: unmatched=3, not 0: VS2_LEDGER tag=53 tid=1 cpu=0 ns=19000093162 objects=61 excluded=4 envelopes=1 transfers=3 tasks=16 cnodes=13 slots=212 free_frames=63388 memory_slots=70 memory_refs=73 unmatched=3
+[fail] TEARDOWN: memory_refs=82, not 73: VS2_LEDGER tag=54 tid=1 cpu=0 ns=19786236825 objects=67 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=215 free_frames=63382 memory_slots=73 memory_refs=82 unmatched=9
+[fail] TEARDOWN: unmatched=9, not 0: VS2_LEDGER tag=54 tid=1 cpu=0 ns=19786236825 objects=67 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=215 free_frames=63382 memory_slots=73 memory_refs=82 unmatched=9
+[fail] TEARDOWN: memory_refs=283, not 110: VS2_LEDGER tag=6 tid=1 cpu=0 ns=30543869609 objects=116 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=252 free_frames=63333 memory_slots=110 memory_refs=283 unmatched=57
+[fail] TEARDOWN: unmatched=57, not 0: VS2_LEDGER tag=6 tid=1 cpu=0 ns=30543869609 objects=116 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=252 free_frames=63333 memory_slots=110 memory_refs=283 unmatched=57
+[fail] TEARDOWN: memory_refs=283, not 110: VS2_LEDGER tag=70 tid=1 cpu=0 ns=30605132607 objects=116 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=252 free_frames=63333 memory_slots=110 memory_refs=283 unmatched=57
+[fail] TEARDOWN: unmatched=57, not 0: VS2_LEDGER tag=70 tid=1 cpu=0 ns=30605132607 objects=116 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=252 free_frames=63333 memory_slots=110 memory_refs=283 unmatched=57
+[fail] TEARDOWN: memory_refs=284, not 111: VS2_LEDGER tag=71 tid=1 cpu=0 ns=30942382758 objects=117 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=253 free_frames=63332 memory_slots=111 memory_refs=284 unmatched=57
+[fail] TEARDOWN: unmatched=57, not 0: VS2_LEDGER tag=71 tid=1 cpu=0 ns=30942382758 objects=117 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=253 free_frames=63332 memory_slots=111 memory_refs=284 unmatched=57
+[fail] TEARDOWN: memory_refs=284, not 111: VS2_LEDGER tag=72 tid=1 cpu=0 ns=31414985180 objects=117 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=253 free_frames=63332 memory_slots=111 memory_refs=284 unmatched=57
+[fail] TEARDOWN: unmatched=57, not 0: VS2_LEDGER tag=72 tid=1 cpu=0 ns=31414985180 objects=117 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=253 free_frames=63332 memory_slots=111 memory_refs=284 unmatched=57
+[fail] TEARDOWN: memory_refs=284, not 111: VS2_LEDGER tag=73 tid=1 cpu=0 ns=31829578789 objects=117 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=253 free_frames=63332 memory_slots=111 memory_refs=284 unmatched=57
+[fail] TEARDOWN: unmatched=57, not 0: VS2_LEDGER tag=73 tid=1 cpu=0 ns=31829578789 objects=117 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=253 free_frames=63332 memory_slots=111 memory_refs=284 unmatched=57
+[fail] TEARDOWN: memory_refs=335, not 114: VS2_LEDGER tag=90 tid=1 cpu=0 ns=32482605450 objects=123 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=256 free_frames=63326 memory_slots=114 memory_refs=335 unmatched=66
+[fail] TEARDOWN: unmatched=66, not 0: VS2_LEDGER tag=90 tid=1 cpu=0 ns=32482605450 objects=123 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=256 free_frames=63326 memory_slots=114 memory_refs=335 unmatched=66
+[fail] TEARDOWN: memory_refs=459, not 238: VS2_LEDGER tag=91 tid=1 cpu=0 ns=33327795806 objects=164 excluded=15 envelopes=0 transfers=6 tasks=17 cnodes=14 slots=397 free_frames=63273 memory_slots=238 memory_refs=459 unmatched=66
+[fail] TEARDOWN: unmatched=66, not 0: VS2_LEDGER tag=91 tid=1 cpu=0 ns=33327795806 objects=164 excluded=15 envelopes=0 transfers=6 tasks=17 cnodes=14 slots=397 free_frames=63273 memory_slots=238 memory_refs=459 unmatched=66
+[fail] TEARDOWN: memory_refs=427, not 117: VS2_LEDGER tag=92 tid=1 cpu=0 ns=33594459830 objects=164 excluded=15 envelopes=0 transfers=4 tasks=16 cnodes=13 slots=259 free_frames=63273 memory_slots=117 memory_refs=427 unmatched=108
+[fail] TEARDOWN: unmatched=108, not 0: VS2_LEDGER tag=92 tid=1 cpu=0 ns=33594459830 objects=164 excluded=15 envelopes=0 transfers=4 tasks=16 cnodes=13 slots=259 free_frames=63273 memory_slots=117 memory_refs=427 unmatched=108
+[fail] TEARDOWN: memory_refs=426, not 116: VS2_LEDGER tag=93 tid=1 cpu=0 ns=33638900127 objects=164 excluded=15 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=258 free_frames=63273 memory_slots=116 memory_refs=426 unmatched=108
+[fail] TEARDOWN: unmatched=108, not 0: VS2_LEDGER tag=93 tid=1 cpu=0 ns=33638900127 objects=164 excluded=15 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=258 free_frames=63273 memory_slots=116 memory_refs=426 unmatched=108
+[fail] TEARDOWN: memory_refs=426, not 116: VS2_LEDGER tag=95 tid=1 cpu=0 ns=33669844319 objects=164 excluded=15 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=258 free_frames=63273 memory_slots=116 memory_refs=426 unmatched=108
+[fail] TEARDOWN: unmatched=108, not 0: VS2_LEDGER tag=95 tid=1 cpu=0 ns=33669844319 objects=164 excluded=15 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=258 free_frames=63273 memory_slots=116 memory_refs=426 unmatched=108
+[fail] TEARDOWN: memory_refs=552, not 242: VS2_LEDGER tag=96 tid=1 cpu=0 ns=34335198852 objects=205 excluded=27 envelopes=0 transfers=6 tasks=17 cnodes=14 slots=401 free_frames=63220 memory_slots=242 memory_refs=552 unmatched=108
+[fail] TEARDOWN: unmatched=108, not 0: VS2_LEDGER tag=96 tid=1 cpu=0 ns=34335198852 objects=205 excluded=27 envelopes=0 transfers=6 tasks=17 cnodes=14 slots=401 free_frames=63220 memory_slots=242 memory_refs=552 unmatched=108
+[fail] TEARDOWN: memory_refs=520, not 119: VS2_LEDGER tag=97 tid=1 cpu=0 ns=34619266832 objects=205 excluded=27 envelopes=0 transfers=4 tasks=16 cnodes=13 slots=261 free_frames=63220 memory_slots=119 memory_refs=520 unmatched=149
+[fail] TEARDOWN: unmatched=149, not 0: VS2_LEDGER tag=97 tid=1 cpu=0 ns=34619266832 objects=205 excluded=27 envelopes=0 transfers=4 tasks=16 cnodes=13 slots=261 free_frames=63220 memory_slots=119 memory_refs=520 unmatched=149
+[fail] TEARDOWN: memory_refs=519, not 118: VS2_LEDGER tag=98 tid=1 cpu=0 ns=34656722626 objects=205 excluded=27 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=260 free_frames=63220 memory_slots=118 memory_refs=519 unmatched=149
+[fail] TEARDOWN: unmatched=149, not 0: VS2_LEDGER tag=98 tid=1 cpu=0 ns=34656722626 objects=205 excluded=27 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=260 free_frames=63220 memory_slots=118 memory_refs=519 unmatched=149
+[fail] TEARDOWN: memory_refs=519, not 118: VS2_LEDGER tag=80 tid=1 cpu=0 ns=34709784576 objects=205 excluded=27 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=260 free_frames=63220 memory_slots=118 memory_refs=519 unmatched=149
+[fail] TEARDOWN: unmatched=149, not 0: VS2_LEDGER tag=80 tid=1 cpu=0 ns=34709784576 objects=205 excluded=27 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=260 free_frames=63220 memory_slots=118 memory_refs=519 unmatched=149
+[fail] TEARDOWN: memory_refs=674, not 213: VS2_LEDGER tag=81 tid=1 cpu=0 ns=35974766310 objects=217 excluded=29 envelopes=0 transfers=5 tasks=17 cnodes=14 slots=372 free_frames=63207 memory_slots=213 memory_refs=674 unmatched=159
+[fail] TEARDOWN: unmatched=159, not 0: VS2_LEDGER tag=81 tid=1 cpu=0 ns=35974766310 objects=217 excluded=29 envelopes=0 transfers=5 tasks=17 cnodes=14 slots=372 free_frames=63207 memory_slots=213 memory_refs=674 unmatched=159
+[fail] TEARDOWN: memory_refs=675, not 214: VS2_LEDGER tag=82 tid=1 cpu=0 ns=36008101358 objects=218 excluded=30 envelopes=0 transfers=5 tasks=17 cnodes=14 slots=373 free_frames=63205 memory_slots=214 memory_refs=675 unmatched=159
+[fail] TEARDOWN: unmatched=159, not 0: VS2_LEDGER tag=82 tid=1 cpu=0 ns=36008101358 objects=218 excluded=30 envelopes=0 transfers=5 tasks=17 cnodes=14 slots=373 free_frames=63205 memory_slots=214 memory_refs=675 unmatched=159
+[fail] TEARDOWN: memory_refs=674, not 213: VS2_LEDGER tag=83 tid=1 cpu=0 ns=36144549295 objects=219 excluded=30 envelopes=0 transfers=3 tasks=17 cnodes=14 slots=372 free_frames=63204 memory_slots=213 memory_refs=674 unmatched=159
+[fail] TEARDOWN: unmatched=159, not 0: VS2_LEDGER tag=83 tid=1 cpu=0 ns=36144549295 objects=219 excluded=30 envelopes=0 transfers=3 tasks=17 cnodes=14 slots=372 free_frames=63204 memory_slots=213 memory_refs=674 unmatched=159
+[fail] TEARDOWN: memory_refs=676, not 215: VS2_LEDGER tag=84 tid=1 cpu=0 ns=36528056356 objects=221 excluded=32 envelopes=0 transfers=3 tasks=17 cnodes=14 slots=374 free_frames=63201 memory_slots=215 memory_refs=676 unmatched=159
+[fail] TEARDOWN: unmatched=159, not 0: VS2_LEDGER tag=84 tid=1 cpu=0 ns=36528056356 objects=221 excluded=32 envelopes=0 transfers=3 tasks=17 cnodes=14 slots=374 free_frames=63201 memory_slots=215 memory_refs=676 unmatched=159
+[fail] TEARDOWN: memory_refs=641, not 122: VS2_LEDGER tag=85 tid=1 cpu=0 ns=36869712546 objects=218 excluded=29 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=264 free_frames=63206 memory_slots=122 memory_refs=641 unmatched=161
+[fail] TEARDOWN: unmatched=161, not 0: VS2_LEDGER tag=85 tid=1 cpu=0 ns=36869712546 objects=218 excluded=29 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=264 free_frames=63206 memory_slots=122 memory_refs=641 unmatched=161
+[fail] TEARDOWN: memory_refs=771, not 130: VS2_LEDGER tag=9 tid=1 cpu=0 ns=39015380939 objects=232 excluded=29 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=272 free_frames=63192 memory_slots=130 memory_refs=771 unmatched=174
+[fail] TEARDOWN: unmatched=174, not 0: VS2_LEDGER tag=9 tid=1 cpu=0 ns=39015380939 objects=232 excluded=29 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=272 free_frames=63192 memory_slots=130 memory_refs=771 unmatched=174
+[fail] TEARDOWN: memory_refs=735, not 94: VS2_LEDGER tag=10 tid=1 cpu=0 ns=39229276634 objects=208 excluded=26 envelopes=0 transfers=0 tasks=15 cnodes=12 slots=218 free_frames=63222 memory_slots=94 memory_refs=735 unmatched=174
+[fail] TEARDOWN: unmatched=174, not 0: VS2_LEDGER tag=10 tid=1 cpu=0 ns=39229276634 objects=208 excluded=26 envelopes=0 transfers=0 tasks=15 cnodes=12 slots=218 free_frames=63222 memory_slots=94 memory_refs=735 unmatched=174
+[fail] TEARDOWN: object 72 of 10031: {'id': 72, 'slot': 49, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 32, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 79 of 10031: {'id': 79, 'slot': 50, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 33, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 80 of 10031: {'id': 80, 'slot': 51, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 34, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 81 of 10031: {'id': 81, 'slot': 52, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 35, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 82 of 10031: {'id': 82, 'slot': 53, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 36, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 83 of 10031: {'id': 83, 'slot': 54, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 37, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 84 of 10031: {'id': 84, 'slot': 55, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 38, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 88 of 10031: {'id': 88, 'slot': 56, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 39, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 90 of 10031: {'id': 90, 'slot': 57, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 40, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 91 of 10031: {'id': 91, 'slot': 58, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 41, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 107 of 10031: {'id': 107, 'slot': 59, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 42, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 97 of 10031: {'id': 97, 'slot': 60, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 43, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 100 of 10031: {'id': 100, 'slot': 61, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 44, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 101 of 10031: {'id': 101, 'slot': 62, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 45, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 102 of 10031: {'id': 102, 'slot': 63, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 46, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 103 of 10031: {'id': 103, 'slot': 64, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 47, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 104 of 10031: {'id': 104, 'slot': 65, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 48, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 105 of 10031: {'id': 105, 'slot': 66, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 49, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 106 of 10031: {'id': 106, 'slot': 67, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 50, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 118 of 10031: {'id': 118, 'slot': 68, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 51, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 113 of 10031: {'id': 113, 'slot': 69, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 52, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 114 of 10031: {'id': 114, 'slot': 70, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 53, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 115 of 10031: {'id': 115, 'slot': 71, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 54, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 116 of 10031: {'id': 116, 'slot': 72, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 55, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 117 of 10031: {'id': 117, 'slot': 73, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 56, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 139 of 10031: {'id': 139, 'slot': 74, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 57, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 124 of 10031: {'id': 124, 'slot': 75, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 58, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 125 of 10031: {'id': 125, 'slot': 76, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 59, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 129 of 10031: {'id': 129, 'slot': 77, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 60, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 132 of 10031: {'id': 132, 'slot': 78, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 61, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 133 of 10031: {'id': 133, 'slot': 79, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 62, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 134 of 10031: {'id': 134, 'slot': 80, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 63, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 135 of 10031: {'id': 135, 'slot': 81, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 64, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 136 of 10031: {'id': 136, 'slot': 82, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 65, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 137 of 10031: {'id': 137, 'slot': 83, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 66, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 138 of 10031: {'id': 138, 'slot': 84, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 67, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 150 of 10031: {'id': 150, 'slot': 85, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 68, 'was': (3, 1, 0), 'now': (3, 1, 0)}
+[fail] TEARDOWN: object 145 of 10031: {'id': 145, 'slot': 86, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 69, 'was': (4, 0, 0), 'now': (4, 0, 0)}
+[fail] TEARDOWN: object 146 of 10031: {'id': 146, 'slot': 87, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 70, 'was': (4, 0, 0), 'now': (4, 0, 0)}
+[fail] TEARDOWN: object 147 of 10031: {'id': 147, 'slot': 88, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 71, 'was': (4, 1, 0), 'now': (4, 1, 0)}
+[fail] TEARDOWN: object 148 of 10031: {'id': 148, 'slot': 89, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 72, 'was': (3, 1, 0), 'now': (3, 1, 0)}
+[fail] TEARDOWN: object 149 of 10031: {'id': 149, 'slot': 90, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 73, 'was': (3, 1, 0), 'now': (3, 1, 0)}
+[fail] TEARDOWN: object 158 of 10031: {'id': 158, 'slot': 91, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 74, 'was': (3, 1, 0), 'now': (3, 1, 0)}
+[fail] TEARDOWN: object 156 of 10031: {'id': 156, 'slot': 92, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 75, 'was': (3, 0, 0), 'now': (3, 0, 0)}
+[fail] TEARDOWN: object 157 of 10031: {'id': 157, 'slot': 93, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 76, 'was': (3, 0, 0), 'now': (3, 0, 0)}
+[fail] TEARDOWN: object 159 of 10031: {'id': 159, 'slot': 94, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 77, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 160 of 10031: {'id': 160, 'slot': 95, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 78, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 161 of 10031: {'id': 161, 'slot': 96, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 79, 'was': (2, 1, 0), 'now': (2, 1, 0)}
+[fail] TEARDOWN: object 167 of 10031: {'id': 167, 'slot': 97, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 80, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 168 of 10031: {'id': 168, 'slot': 98, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 81, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 169 of 10031: {'id': 169, 'slot': 99, 'owed': 2, 'excluded': 0, 'pages': 1, 'at': 82, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 170 of 10031: {'id': 170, 'slot': 100, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 83, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 171 of 10031: {'id': 171, 'slot': 101, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 84, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 172 of 10031: {'id': 172, 'slot': 102, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 85, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 173 of 10031: {'id': 173, 'slot': 103, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 86, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 174 of 10031: {'id': 174, 'slot': 104, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 87, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 175 of 10031: {'id': 175, 'slot': 105, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 88, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 176 of 10031: {'id': 176, 'slot': 106, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 89, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 177 of 10031: {'id': 177, 'slot': 107, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 90, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 178 of 10031: {'id': 178, 'slot': 108, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 91, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 179 of 10031: {'id': 179, 'slot': 109, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 92, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 180 of 10031: {'id': 180, 'slot': 110, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 93, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 181 of 10031: {'id': 181, 'slot': 111, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 94, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 182 of 10031: {'id': 182, 'slot': 112, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 95, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 183 of 10031: {'id': 183, 'slot': 113, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 96, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 184 of 10031: {'id': 184, 'slot': 114, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 97, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 185 of 10031: {'id': 185, 'slot': 115, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 98, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 186 of 10031: {'id': 186, 'slot': 116, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 99, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 187 of 10031: {'id': 187, 'slot': 117, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 100, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 188 of 10031: {'id': 188, 'slot': 118, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 101, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 189 of 10031: {'id': 189, 'slot': 119, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 102, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 190 of 10031: {'id': 190, 'slot': 120, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 103, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 191 of 10031: {'id': 191, 'slot': 121, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 104, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 192 of 10031: {'id': 192, 'slot': 122, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 105, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 193 of 10031: {'id': 193, 'slot': 123, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 106, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 194 of 10031: {'id': 194, 'slot': 124, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 107, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 195 of 10031: {'id': 195, 'slot': 125, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 108, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 196 of 10031: {'id': 196, 'slot': 126, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 109, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 197 of 10031: {'id': 197, 'slot': 127, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 110, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 198 of 10031: {'id': 198, 'slot': 128, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 111, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 199 of 10031: {'id': 199, 'slot': 129, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 112, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 200 of 10031: {'id': 200, 'slot': 130, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 113, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 201 of 10031: {'id': 201, 'slot': 131, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 114, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 202 of 10031: {'id': 202, 'slot': 132, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 115, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 203 of 10031: {'id': 203, 'slot': 133, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 116, 'was': (2, 2, 0), 'now': (2, 2, 0)}
+[fail] TEARDOWN: object 204 of 10031: {'id': 204, 'slot': 134, 'owed': 2, 'excluded': 1, 'pages': 2, 'at': 117, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 205 of 10031: {'id': 205, 'slot': 135, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 118, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: V's ordinary objects are gone
+[fail] TEARDOWN: init's share: [{'id': 193, 'slot': 123, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 106, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 194, 'slot': 124, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 107, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 195, 'slot': 125, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 108, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 196, 'slot': 126, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 109, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 197, 'slot': 127, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 110, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 198, 'slot': 128, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 111, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 199, 'slot': 129, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 112, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 200, 'slot': 130, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 113, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 201, 'slot': 131, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 114, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 202, 'slot': 132, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 115, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 203, 'slot': 133, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 116, 'was': (2, 2, 0), 'now': (2, 2, 0)}, {'id': 204, 'slot': 134, 'owed': 2, 'excluded': 1, 'pages': 2, 'at': 117, 'was': (2, 0, 0), 'now': (2, 0, 0)}]
+[fail] TEARDOWN: and went with init's release
+[fail] TEARDOWN: round 0: objects 123 -> 164 with 2 copies
+[fail] TEARDOWN: round 0: free_frames 63326 -> 63273 with 2 copies
+[fail] TEARDOWN: excluded=15, not 3: VS2_LEDGER tag=93 tid=1 cpu=0 ns=33638900127 objects=164 excluded=15 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=258 free_frames=63273 memory_slots=116 memory_refs=426 unmatched=108
+[fail] TEARDOWN: object 72 of 10032: {'id': 72, 'slot': 49, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 32, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 79 of 10032: {'id': 79, 'slot': 50, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 33, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 80 of 10032: {'id': 80, 'slot': 51, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 34, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 81 of 10032: {'id': 81, 'slot': 52, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 35, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 82 of 10032: {'id': 82, 'slot': 53, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 36, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 83 of 10032: {'id': 83, 'slot': 54, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 37, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 84 of 10032: {'id': 84, 'slot': 55, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 38, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 88 of 10032: {'id': 88, 'slot': 56, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 39, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 90 of 10032: {'id': 90, 'slot': 57, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 40, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 91 of 10032: {'id': 91, 'slot': 58, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 41, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 107 of 10032: {'id': 107, 'slot': 59, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 42, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 97 of 10032: {'id': 97, 'slot': 60, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 43, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 100 of 10032: {'id': 100, 'slot': 61, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 44, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 101 of 10032: {'id': 101, 'slot': 62, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 45, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 102 of 10032: {'id': 102, 'slot': 63, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 46, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 103 of 10032: {'id': 103, 'slot': 64, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 47, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 104 of 10032: {'id': 104, 'slot': 65, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 48, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 105 of 10032: {'id': 105, 'slot': 66, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 49, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 106 of 10032: {'id': 106, 'slot': 67, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 50, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 118 of 10032: {'id': 118, 'slot': 68, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 51, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 113 of 10032: {'id': 113, 'slot': 69, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 52, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 114 of 10032: {'id': 114, 'slot': 70, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 53, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 115 of 10032: {'id': 115, 'slot': 71, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 54, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 116 of 10032: {'id': 116, 'slot': 72, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 55, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 117 of 10032: {'id': 117, 'slot': 73, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 56, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 139 of 10032: {'id': 139, 'slot': 74, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 57, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 124 of 10032: {'id': 124, 'slot': 75, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 58, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 125 of 10032: {'id': 125, 'slot': 76, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 59, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 129 of 10032: {'id': 129, 'slot': 77, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 60, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 132 of 10032: {'id': 132, 'slot': 78, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 61, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 133 of 10032: {'id': 133, 'slot': 79, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 62, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 134 of 10032: {'id': 134, 'slot': 80, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 63, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 135 of 10032: {'id': 135, 'slot': 81, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 64, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 136 of 10032: {'id': 136, 'slot': 82, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 65, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 137 of 10032: {'id': 137, 'slot': 83, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 66, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 138 of 10032: {'id': 138, 'slot': 84, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 67, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 150 of 10032: {'id': 150, 'slot': 85, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 68, 'was': (4, 1, 0), 'now': (4, 1, 0)}
+[fail] TEARDOWN: object 145 of 10032: {'id': 145, 'slot': 86, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 69, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 146 of 10032: {'id': 146, 'slot': 87, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 70, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 147 of 10032: {'id': 147, 'slot': 88, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 71, 'was': (5, 1, 0), 'now': (5, 1, 0)}
+[fail] TEARDOWN: object 148 of 10032: {'id': 148, 'slot': 89, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 72, 'was': (4, 1, 0), 'now': (4, 1, 0)}
+[fail] TEARDOWN: object 149 of 10032: {'id': 149, 'slot': 90, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 73, 'was': (4, 1, 0), 'now': (4, 1, 0)}
+[fail] TEARDOWN: object 158 of 10032: {'id': 158, 'slot': 91, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 74, 'was': (4, 1, 0), 'now': (4, 1, 0)}
+[fail] TEARDOWN: object 156 of 10032: {'id': 156, 'slot': 92, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 75, 'was': (4, 0, 0), 'now': (4, 0, 0)}
+[fail] TEARDOWN: object 157 of 10032: {'id': 157, 'slot': 93, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 76, 'was': (4, 0, 0), 'now': (4, 0, 0)}
+[fail] TEARDOWN: object 159 of 10032: {'id': 159, 'slot': 94, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 77, 'was': (3, 0, 0), 'now': (3, 0, 0)}
+[fail] TEARDOWN: object 160 of 10032: {'id': 160, 'slot': 95, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 78, 'was': (3, 0, 0), 'now': (3, 0, 0)}
+[fail] TEARDOWN: object 161 of 10032: {'id': 161, 'slot': 96, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 79, 'was': (3, 1, 0), 'now': (3, 1, 0)}
+[fail] TEARDOWN: object 165 of 10032: {'id': 165, 'slot': 97, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 80, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 166 of 10032: {'id': 166, 'slot': 98, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 81, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 206 of 10032: {'id': 206, 'slot': 99, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 82, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 207 of 10032: {'id': 207, 'slot': 100, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 83, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 208 of 10032: {'id': 208, 'slot': 101, 'owed': 2, 'excluded': 0, 'pages': 1, 'at': 84, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 209 of 10032: {'id': 209, 'slot': 102, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 85, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 210 of 10032: {'id': 210, 'slot': 103, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 86, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 211 of 10032: {'id': 211, 'slot': 104, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 87, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 212 of 10032: {'id': 212, 'slot': 105, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 88, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 213 of 10032: {'id': 213, 'slot': 106, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 89, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 214 of 10032: {'id': 214, 'slot': 107, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 90, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 215 of 10032: {'id': 215, 'slot': 108, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 91, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 216 of 10032: {'id': 216, 'slot': 109, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 92, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 217 of 10032: {'id': 217, 'slot': 110, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 93, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 218 of 10032: {'id': 218, 'slot': 111, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 94, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 219 of 10032: {'id': 219, 'slot': 112, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 95, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 220 of 10032: {'id': 220, 'slot': 113, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 96, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 221 of 10032: {'id': 221, 'slot': 114, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 97, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 222 of 10032: {'id': 222, 'slot': 115, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 98, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 223 of 10032: {'id': 223, 'slot': 116, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 99, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 224 of 10032: {'id': 224, 'slot': 117, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 100, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 225 of 10032: {'id': 225, 'slot': 118, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 101, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 226 of 10032: {'id': 226, 'slot': 119, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 102, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 227 of 10032: {'id': 227, 'slot': 120, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 103, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 228 of 10032: {'id': 228, 'slot': 121, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 104, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 229 of 10032: {'id': 229, 'slot': 122, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 105, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 230 of 10032: {'id': 230, 'slot': 123, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 106, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 231 of 10032: {'id': 231, 'slot': 124, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 107, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 232 of 10032: {'id': 232, 'slot': 125, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 108, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 233 of 10032: {'id': 233, 'slot': 126, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 109, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 234 of 10032: {'id': 234, 'slot': 127, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 110, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 235 of 10032: {'id': 235, 'slot': 128, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 111, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 236 of 10032: {'id': 236, 'slot': 129, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 112, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 237 of 10032: {'id': 237, 'slot': 130, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 113, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 238 of 10032: {'id': 238, 'slot': 131, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 114, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 239 of 10032: {'id': 239, 'slot': 132, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 115, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 240 of 10032: {'id': 240, 'slot': 133, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 116, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 241 of 10032: {'id': 241, 'slot': 134, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 117, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 242 of 10032: {'id': 242, 'slot': 135, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 118, 'was': (2, 2, 0), 'now': (2, 2, 0)}
+[fail] TEARDOWN: object 243 of 10032: {'id': 243, 'slot': 136, 'owed': 2, 'excluded': 1, 'pages': 2, 'at': 119, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 244 of 10032: {'id': 244, 'slot': 137, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 120, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: V's ordinary objects are gone
+[fail] TEARDOWN: init's share: [{'id': 232, 'slot': 125, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 108, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 233, 'slot': 126, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 109, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 234, 'slot': 127, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 110, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 235, 'slot': 128, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 111, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 236, 'slot': 129, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 112, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 237, 'slot': 130, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 113, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 238, 'slot': 131, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 114, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 239, 'slot': 132, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 115, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 240, 'slot': 133, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 116, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 241, 'slot': 134, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 117, 'was': (1, 0, 0), 'now': (1, 0, 0)}, {'id': 242, 'slot': 135, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 118, 'was': (2, 2, 0), 'now': (2, 2, 0)}, {'id': 243, 'slot': 136, 'owed': 2, 'excluded': 1, 'pages': 2, 'at': 119, 'was': (2, 0, 0), 'now': (2, 0, 0)}]
+[fail] TEARDOWN: and went with init's release
+[fail] TEARDOWN: round 1: objects 164 -> 205 with 2 copies
+[fail] TEARDOWN: round 1: free_frames 63273 -> 63220 with 2 copies
+[fail] TEARDOWN: excluded=27, not 15: VS2_LEDGER tag=98 tid=1 cpu=0 ns=34656722626 objects=205 excluded=27 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=260 free_frames=63220 memory_slots=118 memory_refs=519 unmatched=149
+[fail] TEARDOWN: object 72 of 10033: {'id': 72, 'slot': 49, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 32, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 79 of 10033: {'id': 79, 'slot': 50, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 33, 'was': (13, 0, 0), 'now': (13, 0, 0)}
+[fail] TEARDOWN: object 80 of 10033: {'id': 80, 'slot': 51, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 34, 'was': (13, 0, 0), 'now': (13, 0, 0)}
+[fail] TEARDOWN: object 81 of 10033: {'id': 81, 'slot': 52, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 35, 'was': (13, 0, 0), 'now': (13, 0, 0)}
+[fail] TEARDOWN: object 82 of 10033: {'id': 82, 'slot': 53, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 36, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 83 of 10033: {'id': 83, 'slot': 54, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 37, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 84 of 10033: {'id': 84, 'slot': 55, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 38, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 88 of 10033: {'id': 88, 'slot': 56, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 39, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 90 of 10033: {'id': 90, 'slot': 57, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 40, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 91 of 10033: {'id': 91, 'slot': 58, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 41, 'was': (12, 0, 0), 'now': (12, 0, 0)}
+[fail] TEARDOWN: object 107 of 10033: {'id': 107, 'slot': 59, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 42, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 97 of 10033: {'id': 97, 'slot': 60, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 43, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 100 of 10033: {'id': 100, 'slot': 61, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 44, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 101 of 10033: {'id': 101, 'slot': 62, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 45, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 102 of 10033: {'id': 102, 'slot': 63, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 46, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 103 of 10033: {'id': 103, 'slot': 64, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 47, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 104 of 10033: {'id': 104, 'slot': 65, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 48, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 105 of 10033: {'id': 105, 'slot': 66, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 49, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 106 of 10033: {'id': 106, 'slot': 67, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 50, 'was': (11, 0, 0), 'now': (11, 0, 0)}
+[fail] TEARDOWN: object 118 of 10033: {'id': 118, 'slot': 68, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 51, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 113 of 10033: {'id': 113, 'slot': 69, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 52, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 114 of 10033: {'id': 114, 'slot': 70, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 53, 'was': (10, 0, 0), 'now': (10, 0, 0)}
+[fail] TEARDOWN: object 115 of 10033: {'id': 115, 'slot': 71, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 54, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 116 of 10033: {'id': 116, 'slot': 72, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 55, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 117 of 10033: {'id': 117, 'slot': 73, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 56, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 139 of 10033: {'id': 139, 'slot': 74, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 57, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 124 of 10033: {'id': 124, 'slot': 75, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 58, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 125 of 10033: {'id': 125, 'slot': 76, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 59, 'was': (9, 0, 0), 'now': (9, 0, 0)}
+[fail] TEARDOWN: object 129 of 10033: {'id': 129, 'slot': 77, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 60, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 132 of 10033: {'id': 132, 'slot': 78, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 61, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 133 of 10033: {'id': 133, 'slot': 79, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 62, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 134 of 10033: {'id': 134, 'slot': 80, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 63, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 135 of 10033: {'id': 135, 'slot': 81, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 64, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 136 of 10033: {'id': 136, 'slot': 82, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 65, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 137 of 10033: {'id': 137, 'slot': 83, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 66, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 138 of 10033: {'id': 138, 'slot': 84, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 67, 'was': (8, 0, 0), 'now': (8, 0, 0)}
+[fail] TEARDOWN: object 150 of 10033: {'id': 150, 'slot': 85, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 68, 'was': (6, 2, 0), 'now': (6, 2, 0)}
+[fail] TEARDOWN: object 145 of 10033: {'id': 145, 'slot': 86, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 69, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 146 of 10033: {'id': 146, 'slot': 87, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 70, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 147 of 10033: {'id': 147, 'slot': 88, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 71, 'was': (7, 0, 0), 'now': (7, 0, 0)}
+[fail] TEARDOWN: object 148 of 10033: {'id': 148, 'slot': 89, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 72, 'was': (6, 2, 0), 'now': (6, 2, 0)}
+[fail] TEARDOWN: object 149 of 10033: {'id': 149, 'slot': 90, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 73, 'was': (6, 2, 0), 'now': (6, 2, 0)}
+[fail] TEARDOWN: object 158 of 10033: {'id': 158, 'slot': 91, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 74, 'was': (6, 2, 0), 'now': (6, 2, 0)}
+[fail] TEARDOWN: object 156 of 10033: {'id': 156, 'slot': 92, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 75, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 157 of 10033: {'id': 157, 'slot': 93, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 76, 'was': (6, 0, 0), 'now': (6, 0, 0)}
+[fail] TEARDOWN: object 159 of 10033: {'id': 159, 'slot': 94, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 77, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 160 of 10033: {'id': 160, 'slot': 95, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 78, 'was': (5, 0, 0), 'now': (5, 0, 0)}
+[fail] TEARDOWN: object 161 of 10033: {'id': 161, 'slot': 96, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 79, 'was': (5, 2, 0), 'now': (5, 2, 0)}
+[fail] TEARDOWN: object 165 of 10033: {'id': 165, 'slot': 97, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 80, 'was': (4, 0, 0), 'now': (4, 0, 0)}
+[fail] TEARDOWN: object 166 of 10033: {'id': 166, 'slot': 98, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 81, 'was': (4, 0, 0), 'now': (4, 0, 0)}
+[fail] TEARDOWN: object 245 of 10033: {'id': 245, 'slot': 99, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 82, 'was': (3, 0, 0), 'now': (3, 0, 0)}
+[fail] TEARDOWN: object 246 of 10033: {'id': 246, 'slot': 100, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 83, 'was': (3, 0, 0), 'now': (3, 0, 0)}
+[fail] TEARDOWN: object 247 of 10033: {'id': 247, 'slot': 101, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 84, 'was': (3, 1, 0), 'now': (3, 1, 0)}
+[fail] TEARDOWN: object 250 of 10033: {'id': 250, 'slot': 102, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 85, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 251 of 10033: {'id': 251, 'slot': 103, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 86, 'was': (2, 0, 0), 'now': (2, 0, 0)}
+[fail] TEARDOWN: object 252 of 10033: {'id': 252, 'slot': 104, 'owed': 1, 'excluded': 1, 'pages': 1, 'at': 87, 'was': (2, 1, 0), 'now': (2, 1, 0)}
+[fail] TEARDOWN: object 253 of 10033: {'id': 253, 'slot': 105, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 88, 'was': (2, 2, 0), 'now': (2, 2, 0)}
+[fail] TEARDOWN: object 254 of 10033: {'id': 254, 'slot': 106, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 89, 'was': (2, 1, 0), 'now': (2, 1, 0)}
+[fail] TEARDOWN: object 255 of 10033: {'id': 255, 'slot': 107, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 90, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: object 257 of 10033: {'id': 257, 'slot': 108, 'owed': 1, 'excluded': 0, 'pages': 1, 'at': 91, 'was': (1, 0, 0), 'now': (1, 0, 0)}
+[fail] TEARDOWN: Q's objects: [{'id': 252, 'slot': 104, 'owed': 1, 'excluded': 1, 'pages': 1, 'at': 87, 'was': (2, 1, 0), 'now': (2, 1, 0)}, {'id': 253, 'slot': 105, 'owed': 1, 'excluded': 1, 'pages': 2, 'at': 88, 'was': (2, 2, 0), 'now': (2, 2, 0)}]
+[fail] LEDGER: excluded=26, not 0: VS2_LEDGER tag=10 tid=1 cpu=0 ns=39229276634 objects=208 excluded=26 envelopes=0 transfers=0 tasks=15 cnodes=12 slots=218 free_frames=63222 memory_slots=94 memory_refs=735 unmatched=174
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=169 excluded=0 phys=0x10710000 pages=1 caps=2 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=170 excluded=0 phys=0x10711000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=171 excluded=0 phys=0x10712000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=172 excluded=0 phys=0x10713000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=173 excluded=0 phys=0x10714000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=174 excluded=0 phys=0x10715000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=175 excluded=0 phys=0x10716000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=176 excluded=0 phys=0x10717000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=177 excluded=0 phys=0x10718000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=178 excluded=0 phys=0x10719000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=179 excluded=0 phys=0x1071a000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=180 excluded=0 phys=0x1071b000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=181 excluded=0 phys=0x1071c000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=182 excluded=0 phys=0x1071d000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=183 excluded=0 phys=0x1071e000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=184 excluded=0 phys=0x1071f000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=185 excluded=0 phys=0x10720000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=186 excluded=0 phys=0x10721000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=187 excluded=0 phys=0x10722000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=188 excluded=0 phys=0x10723000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=189 excluded=0 phys=0x10724000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=190 excluded=0 phys=0x10725000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=191 excluded=0 phys=0x10726000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=192 excluded=0 phys=0x10727000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=193 excluded=1 phys=0x10728000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=193 excluded=1 phys=0x10728000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=193 excluded=1 phys=0x10728000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=194 excluded=1 phys=0x1072a000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=194 excluded=1 phys=0x1072a000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=194 excluded=1 phys=0x1072a000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=195 excluded=1 phys=0x1072c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=195 excluded=1 phys=0x1072c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=195 excluded=1 phys=0x1072c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=196 excluded=1 phys=0x1072e000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=196 excluded=1 phys=0x1072e000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=196 excluded=1 phys=0x1072e000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=197 excluded=1 phys=0x10730000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=197 excluded=1 phys=0x10730000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=197 excluded=1 phys=0x10730000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=198 excluded=1 phys=0x10732000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=198 excluded=1 phys=0x10732000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=198 excluded=1 phys=0x10732000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=199 excluded=1 phys=0x10734000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=199 excluded=1 phys=0x10734000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=199 excluded=1 phys=0x10734000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=200 excluded=1 phys=0x10736000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=200 excluded=1 phys=0x10736000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=200 excluded=1 phys=0x10736000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=201 excluded=1 phys=0x10738000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=201 excluded=1 phys=0x10738000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=201 excluded=1 phys=0x10738000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=202 excluded=1 phys=0x1073a000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=202 excluded=1 phys=0x1073a000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=202 excluded=1 phys=0x1073a000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=203 excluded=1 phys=0x1073c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=203 excluded=1 phys=0x1073c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=203 excluded=1 phys=0x1073c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=204 excluded=1 phys=0x1073e000 pages=2 caps=2 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=204 excluded=1 phys=0x1073e000 pages=2 caps=2 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=204 excluded=1 phys=0x1073e000 pages=2 caps=2 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=208 excluded=0 phys=0x10743000 pages=1 caps=2 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=209 excluded=0 phys=0x10744000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=210 excluded=0 phys=0x10745000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=211 excluded=0 phys=0x10746000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=212 excluded=0 phys=0x10747000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=213 excluded=0 phys=0x10748000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=214 excluded=0 phys=0x10749000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=215 excluded=0 phys=0x1074a000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=216 excluded=0 phys=0x1074b000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=217 excluded=0 phys=0x1074c000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=218 excluded=0 phys=0x1074d000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=219 excluded=0 phys=0x1074e000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=220 excluded=0 phys=0x1074f000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=221 excluded=0 phys=0x10750000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=222 excluded=0 phys=0x10751000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=223 excluded=0 phys=0x10752000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=224 excluded=0 phys=0x10753000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=225 excluded=0 phys=0x10754000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=226 excluded=0 phys=0x10755000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=227 excluded=0 phys=0x10756000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=228 excluded=0 phys=0x10757000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=229 excluded=0 phys=0x10758000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=230 excluded=0 phys=0x10759000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=231 excluded=0 phys=0x1075a000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=232 excluded=1 phys=0x1075b000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=232 excluded=1 phys=0x1075b000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=232 excluded=1 phys=0x1075b000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=233 excluded=1 phys=0x1075d000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=233 excluded=1 phys=0x1075d000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=233 excluded=1 phys=0x1075d000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=234 excluded=1 phys=0x1075f000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=234 excluded=1 phys=0x1075f000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=234 excluded=1 phys=0x1075f000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=235 excluded=1 phys=0x10761000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=235 excluded=1 phys=0x10761000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=235 excluded=1 phys=0x10761000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=236 excluded=1 phys=0x10763000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=236 excluded=1 phys=0x10763000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=236 excluded=1 phys=0x10763000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=237 excluded=1 phys=0x10765000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=237 excluded=1 phys=0x10765000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=237 excluded=1 phys=0x10765000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=238 excluded=1 phys=0x10767000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=238 excluded=1 phys=0x10767000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=238 excluded=1 phys=0x10767000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=239 excluded=1 phys=0x10769000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=239 excluded=1 phys=0x10769000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=239 excluded=1 phys=0x10769000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=240 excluded=1 phys=0x1076b000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=240 excluded=1 phys=0x1076b000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=240 excluded=1 phys=0x1076b000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=241 excluded=1 phys=0x1076d000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=241 excluded=1 phys=0x1076d000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=241 excluded=1 phys=0x1076d000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=242 excluded=1 phys=0x1076f000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=242 excluded=1 phys=0x1076f000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=242 excluded=1 phys=0x1076f000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=243 excluded=1 phys=0x10771000 pages=2 caps=2 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=243 excluded=1 phys=0x10771000 pages=2 caps=2 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=243 excluded=1 phys=0x10771000 pages=2 caps=2 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=252 excluded=1 phys=0x1077b000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=252 excluded=1 phys=0x1077b000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=253 excluded=1 phys=0x1077c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=253 excluded=1 phys=0x1077c000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=253 excluded=1 phys=0x1077c000 pages=2 caps=1 maps=0 pins=0
+TEARDOWN_PROOF cnode=10031 references=121 distinct=119 past_cutoff=87 past_cutoff_gone=0 excluded_past_cutoff=12 example=object:193,slot:123,before:1/0/0,after:1/0/0 returned=32
+TEARDOWN_PROOF cnode=10032 references=123 distinct=121 past_cutoff=89 past_cutoff_gone=0 excluded_past_cutoff=12 example=object:232,slot:125,before:1/0/0,after:1/0/0 returned=32
+TEARDOWN_PROOF cnode=10033 references=92 distinct=92 past_cutoff=60 past_cutoff_gone=0 excluded_past_cutoff=2 example=object:252,slot:104,before:2/1/0,after:2/1/0 returned=32
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=L8,LEDGER,TEARDOWN

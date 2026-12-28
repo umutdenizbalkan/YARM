@@ -1,0 +1,2 @@
+LIVE arch=x86_64 control=old_limit rule=TEARDOWN rc=0 secs=130 rules_failed=L8,LEDGER,TEARDOWN result=ok control_detected=1
+LIVE_DONE x86_64

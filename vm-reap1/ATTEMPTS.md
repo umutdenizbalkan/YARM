@@ -24,3 +24,9 @@ Nothing here was rerun until it passed. Each failure has a cause and a change.
 
 All ten hosted controls and the live one failed the assertion they were written for (`dev/control-trials/`). In the live
 one L8 failed as well: it now runs under pressure, and its dead client's objects leaked.
+
+## Qualification
+
+| Attempt | Outcome |
+|---|---|
+| 1, 2026-12-28 10:56 to 11:09 UTC, candidate `2c2f24e3` | every expectation held; no step was repeated |

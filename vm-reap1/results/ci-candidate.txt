@@ -1,0 +1,55 @@
+RUN 52280101238 compatibility-gates head=2c2f24e3f5d0e70dc79fab44de6a198cf22f37f1 event=push attempt=1 conclusion=success
+JOB 161678004795 phase5-boundary-gates success
+JOB 161678005111 phase2-driver-gates success
+JOB 161678005118 driver-runtime-entrypoint-boundary-check success
+JOB 161678005197 fs-runtime-entrypoint-boundary-check success
+JOB 161678005209 service-boundary-check success
+JOB 161678005220 core-profile success
+JOB 161678005241 ui-runtime-entrypoint-boundary-check success
+JOB 161678005331 network-runtime-entrypoint-boundary-check success
+JOB 161678005468 ci-workflow-enforcement success
+JOB 161678005471 tid-allocation-policy-gates success
+JOB 161678005472 service-domain-ownership-check success
+JOB 161678005549 kernel-nofp-gates success
+JOB 161678005641 mount-failure-matrix-sim-gate success
+JOB 161678005651 control-plane-hosted-suite success
+JOB 161678005661 arch-boundary-check success
+JOB 161678005678 phase3-network-gates success
+JOB 161678005679 phase4-ui-smoke-marker success
+JOB 161678005703 posix-compat-profile success
+JOB 161678005782 phase4-ui-gates success
+JOB 161678005786 storage-contract-fast-lane success
+JOB 161678005844 roadmap-readiness-check success
+JOB 161678005981 phase3-4-strict-runtime-gate success
+RUN 52280194556 core-qemu-smoke head=2c2f24e3f5d0e70dc79fab44de6a198cf22f37f1 event=workflow_dispatch attempt=1 conclusion=success
+JOB 161678314818 riscv64-core-smoke-strict success
+JOB 161678315232 x86_64-core-smoke success
+JOB 161678315276 aarch64-core-smoke-strict success
+JOB 161678315299 aarch64-core-smoke success
+JOB 161678315317 riscv64-core-smoke success
+JOB 161678315514 x86_64-core-smoke-strict success
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=37 result=ok
+VERIFIED_TESTS mode=cases package=yarm-compat-servers features=posix-compat targets=1 selected=5 passed=5 ignored=0 failed=0 seconds=1 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=7 passed=7 ignored=0 failed=0 seconds=43 result=ok
+VERIFIED_TESTS mode=cases package=yarm-control-plane-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=4 result=ok
+VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=8 passed=8 ignored=0 failed=0 seconds=2 result=ok
+VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=16 result=ok
+VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=11 result=ok
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7451 passed=7451 ignored=3 failed=0 seconds=143 result=ok
+VERIFIED_TESTS mode=cases package=yarm-ui-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=10 result=ok
+VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=9 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=53 result=ok
+VERIFIED_TESTS mode=suite package=yarm features=default targets=4 selected=20 passed=20 ignored=0 failed=0 seconds=45 result=ok
+VERIFIED_TESTS mode=cases package=yarm-control-plane-servers features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=13 result=ok
+VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=2 result=ok
+VERIFIED_TESTS mode=suite package=yarm-control-plane-servers features=default targets=1 selected=293 passed=293 ignored=0 failed=0 seconds=13 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=45 result=ok
+VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=11 passed=11 ignored=0 failed=0 seconds=0 result=ok
+VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=1 result=ok
+VERIFIED_TESTS mode=suite package=yarm features=posix-compat targets=48 selected=7451 passed=7451 ignored=3 failed=0 seconds=254 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=40 result=ok
+VERIFIED_TESTS mode=cases package=yarm-ui-servers features=default targets=1 selected=5 passed=5 ignored=0 failed=0 seconds=0 result=ok
+VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=14 result=ok
+VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=7 passed=7 ignored=0 failed=0 seconds=3 result=ok
+VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=9 result=ok
+VERIFIED_TESTS mode=cases package=yarm-network-servers features=default targets=1 selected=1 passed=1 ignored=0 failed=0 seconds=1 result=ok

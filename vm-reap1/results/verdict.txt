@@ -1,0 +1,52 @@
+ok   x86_64 source
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 ring-quiet
+ok   x86_64 storage
+ok   x86_64 no other step
+ok   x86_64 L1-L9 grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 source
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 ring-quiet
+ok   aarch64 no other step
+ok   aarch64 L1-L9 grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 source
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 ring-quiet
+ok   riscv64 no other step
+ok   riscv64 L1-L9 grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   x86_64 over the old limit references/distinct/past/gone 121/119/87/38 123/121/89/38 92/92/60/2
+ok   x86_64 no refused debit
+ok   aarch64 over the old limit references/distinct/past/gone 114/112/80/37 117/115/83/37 88/88/56/2
+ok   aarch64 no refused debit
+ok   riscv64 over the old limit references/distinct/past/gone 115/113/81/38 118/116/84/38 90/90/58/3
+ok   riscv64 no refused debit
+ok   control x86_64 old_limit -> TEARDOWN rules_failed=L8,LEDGER,TEARDOWN
+ok   hosted unpatched
+ok   hosted old_limit thirty_three_objects
+ok   hosted count_once thirty_two_objects
+ok   hosted omit_one one_object
+ok   hosted extra_debit each_hold_alone_keeps_the_object
+ok   hosted free_borrowed borrowed_backing_never_reaches_the_allocator
+ok   hosted early_reuse each_hold_alone_keeps_the_object
+ok   hosted window_ignored a_window_capability_is_a_reference_too
+ok   hosted stale_pair a_stale_or_shared_identity_takes_nothing
+ok   hosted saturate a_debit_that_is_not_covered_changes_nothing
+ok   hosted not_the_last only_the_last_thread_and_only_once
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=4 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=8 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=4 resul
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=3 result=ok
+ok   guards
+VERDICT candidate=2c2f24e3f5d0e70dc79fab44de6a198cf22f37f1 failures=0 result=ok

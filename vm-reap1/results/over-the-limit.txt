@@ -1,0 +1,16 @@
+== x86_64
+TEARDOWN_PROOF cnode=10031 references=121 distinct=119 past_cutoff=87 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:193,slot:123,before:1/0/0,after:gone returned=121
+TEARDOWN_PROOF cnode=10032 references=123 distinct=121 past_cutoff=89 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:234,slot:125,before:1/0/0,after:gone returned=123
+TEARDOWN_PROOF cnode=10033 references=92 distinct=92 past_cutoff=60 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:252,slot:104,before:2/1/0,after:1/1/0 returned=92
+== aarch64
+TEARDOWN_PROOF cnode=10031 references=114 distinct=112 past_cutoff=80 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:185,slot:117,before:1/0/0,after:gone returned=114
+TEARDOWN_PROOF cnode=10032 references=117 distinct=115 past_cutoff=83 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:229,slot:120,before:1/0/0,after:gone returned=117
+TEARDOWN_PROOF cnode=10033 references=88 distinct=88 past_cutoff=56 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:247,slot:100,before:2/1/0,after:1/1/0 returned=88
+== riscv64
+TEARDOWN_PROOF cnode=10031 references=115 distinct=113 past_cutoff=81 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:185,slot:118,before:1/0/0,after:gone returned=115
+TEARDOWN_PROOF cnode=10032 references=118 distinct=116 past_cutoff=84 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:227,slot:121,before:1/0/0,after:gone returned=118
+TEARDOWN_PROOF cnode=10033 references=90 distinct=90 past_cutoff=58 past_cutoff_gone=3 excluded_past_cutoff=2 example=object:246,slot:101,before:2/1/0,after:1/1/0 returned=90
+== x86_64, control old_limit
+TEARDOWN_PROOF cnode=10031 references=121 distinct=119 past_cutoff=87 past_cutoff_gone=0 excluded_past_cutoff=12 example=object:193,slot:123,before:1/0/0,after:1/0/0 returned=32
+TEARDOWN_PROOF cnode=10032 references=123 distinct=121 past_cutoff=89 past_cutoff_gone=0 excluded_past_cutoff=12 example=object:232,slot:125,before:1/0/0,after:1/0/0 returned=32
+TEARDOWN_PROOF cnode=10033 references=92 distinct=92 past_cutoff=60 past_cutoff_gone=0 excluded_past_cutoff=2 example=object:252,slot:104,before:2/1/0,after:2/1/0 returned=32

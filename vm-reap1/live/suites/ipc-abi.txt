@@ -1,0 +1,6 @@
+   Compiling yarm-ipc-abi v0.1.0 (/home/user/qr1/tree-hosted/crates/yarm-ipc-abi)
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 2.06s
+[info] lib: 229 tests, 0 ignored
+[info] slowest: irqmux_abi::tests::irqmux_response_roundtrip 0.0s, irqmux_abi::tests::irqmux_request_roundtrip 0.0s, vfs_abi::tests::vc1a_limits_follow_the_reply_and_request_layouts 0.0s
+[info] doctests: passed=0 ignored=0 ok=True
+VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=3 result=ok
