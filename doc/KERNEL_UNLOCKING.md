@@ -42220,6 +42220,11 @@ children make one each. The kernel half reports each attempt, its pages before a
 where the trap path prints no NR 18 line. Any refused NR 18 of the whole boot fails the rule. The witness's clock helper
 used to repeat a refused reading up to 2,000 times. It now asks once.
 
+**Qualified** at `6517c59c` (`vm-copyout1/` on `wip/vm-copyout1-evidence`): on x86_64, AArch64 and RISC-V with two CPUs
+all seven calls succeeded on their only attempt, both forced overlaps took place, and L1 to L9 and TEARDOWN passed.
+Eleven hosted and three live controls failed for the reason each was written for. The live one that restores the old
+refusal was caught as a refused call.
+
 **Other syscall outputs** (read from the source, not tested; none was changed). All use the ordinary copy, which refuses a
 copy-on-write page:
 
