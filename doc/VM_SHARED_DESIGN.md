@@ -114,7 +114,9 @@ Status 0 with `file=1` or `dest=1` is the defect.
 
 A failed fork restores the parent's permissions, not its frames [S: A4]. If a sibling thread wrote a page
 after the clone and before the failure, the parent stays on its private copy [P]. So the runtime is right to
-invalidate plain windows after a failed fork: the memory may really have moved.
+invalidate plain windows after a failed fork: the memory may really have moved. Since VM-COW-ORDER1 permissions
+come back only on pages that are still the failed fork's alone: if another thread forked in the meantime, the pages
+stay copy-on-write.
 
 The rollback also ignores the result of its second shootdown [S: A5]. That is safe. A stale translation
 there is only more restrictive, and the fault handler answers a write fault on a writable page with a retry.
@@ -480,16 +482,16 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 
 | Id | File and line | Text on that line |
 |---|---|---|
-| A1 | `src/kernel/boot/cow_clone.rs:262` | `fn clone_address_space_cow_locked(` |
-| A2 | `src/kernel/boot/cow_clone.rs:319` | `shared_flags.write = false;` |
-| A3 | `src/runtime.rs:9088` | `self.copy_cow_frame_contents_split(asid` |
-| A4 | `src/kernel/boot/cow_clone.rs:477` | `restore_page_range_flags_in_place(run.virt` |
+| A1 | `src/kernel/boot/cow_clone.rs:284` | `fn clone_address_space_cow_locked(` |
+| A2 | `src/kernel/boot/cow_clone.rs:348` | `shared_flags.write = false;` |
+| A3 | `src/runtime.rs:9109` | `self.copy_cow_frame_contents_split(asid` |
+| A4 | `src/kernel/boot/cow_clone.rs:565` | `restore_page_range_flags_in_place(at(first)` |
 | A5 | `src/kernel/syscall/fork_txn.rs:581` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
 | A6 | `src/kernel/syscall/fork_txn.rs:648` | `fn fork_should_inherit_capability(` |
 | A7 | `src/kernel/syscall/fork_txn.rs:323` | `owners.snapshot_inheritable_caps(parent_tid)` |
 | A8 | `src/runtime.rs:4778` | `fn snapshot_inheritable_caps_split(` |
 | A9 | `src/runtime.rs:4894` | `fn complete_cow_write_protect_shootdown_split(` |
-| A10 | `src/kernel/boot/cow_clone.rs:504` | `fn mark_cow_page_locked(` |
+| A10 | `src/kernel/boot/cow_clone.rs:592` | `fn mark_cow_page_locked(` |
 | A11 | `src/kernel/boot/memory_lifecycle_state.rs:228` | `fn reclaim_memory_object_if_unreferenced_locked(` |
 | A12 | `src/kernel/syscall/vm_txn.rs:366` | `fn vm_anon_object_mode(` |
 | A13 | `src/kernel/syscall/xfer_txn.rs:309` | `fn run_transfer_release_transaction<` |
@@ -498,7 +500,7 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 | A16 | `src/kernel/boot/mod.rs:199` | `const MAX_MEMORY_OBJECTS: usize = 512;` |
 | A17 | `src/kernel/boot/mod.rs:10653` | `const MAX_TRANSFER_ENVELOPES: usize = 64;` |
 | A18 | `src/kernel/boot/mod.rs:10664` | `const MAX_DELEGATED_CAPABILITY_LINKS: usize = 2048;` |
-| A19 | `src/kernel/vm.rs:430` | `fn run_precedes_page(` |
+| A19 | `src/kernel/vm.rs:472` | `fn run_precedes_page(` |
 | A20 | `crates/yarm-user-rt/src/lib.rs:648` | `static FORK_EPOCH:` |
 | A21 | `crates/yarm-user-rt/src/file_session.rs:611` | `pub unsafe fn map(` |
 | A22 | `crates/yarm-user-rt/src/file_session.rs:632` | `pub unsafe fn adopt(` |
@@ -520,7 +522,7 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 | A38 | `crates/yarm-driver-servers/src/drivers/blkcache/cache.rs:571` | `fn fence<` |
 | A39 | `crates/yarm-control-plane-servers/src/control_plane/init/storage_transport_witness.rs:1074` | `fn owner_exit(` |
 | A40 | `src/kernel/boot/memory_lifecycle_state.rs:299` | `fn frame_owner_slot_locked(` |
-| A41 | `src/kernel/syscall_split.rs:11166` | `fn try_split_fork_into_frame(` |
+| A41 | `src/kernel/syscall_split.rs:11168` | `fn try_split_fork_into_frame(` |
 | A42 | `src/kernel/syscall/recv_shared_region_split.rs:87` | `fn complete_recv_boundary_shared_region(` |
 
 ## 13. As implemented (VM-SHARED2, ABI v17)

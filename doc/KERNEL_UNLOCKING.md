@@ -28934,7 +28934,8 @@ the requester writes the VA, then bumps `tlb_req_gen`, sends 0xF1 and polls `tlb
 (read-only) for `AP_READY_POLL_ITERS`; the target's stub reads generation then VA, invalidates,
 records the interrupted privilege level, then publishes the ACK. With two CPUs a target has only
 one possible requester, so the single-outstanding-request rule holds by topology; it does not at
-three or more CPUs (two requesters could overwrite one mailbox) — out of scope. Target set:
+three or more CPUs (two requesters could overwrite one mailbox) — out of scope here, repaired by VM-COW-ORDER1:
+a requester takes the target's mailbox first. Target set:
 `live_cpu_bitmap_for_asid_split(asid) & !requester` — online, not wake-only, current task holds
 the ASID. The VM owner installs with the displaced object PINNED, releases every lock, completes
 the shootdown, and only on `true` settles (unpins, reclaims by identity); on `false` the pin stays.
@@ -42239,9 +42240,94 @@ copy-on-write page:
 
 **Limits.**
 - The page-fault route's own private copy still does not wait for other CPUs before it reads the page. A sibling that
-  stores through an old translation in that window can lose the store. This is old, needs two threads and a fork, and was
-  not reproduced; it would add an invalidation to every copy-on-write fault.
+  stores through an old translation in that window can lose the store. *(Reproduced and repaired by VM-COW-ORDER1, below. An
+  ordinary fault pays nothing for it.)*
 - Read from the source only: if two threads fork at once and the first fork then fails, its rollback can make a page
-  writable that the second child shares.
+  writable that the second child shares. *(Reproduced and repaired by VM-COW-ORDER1.)*
 - Another process thread that forks or unmaps in each of 16 consecutive copies makes the call fail with `WouldBlock`.
 - Each private copy leaves its process an object and a capability until it exits, as each store does.
+
+### VM-COW-ORDER1 — private pages through a store fault and an overlapping fork (from `cffc1446`)
+
+VM-COPYOUT1 left two concerns from its source review. Both are real. Each was reproduced on the base with production
+code and a forced order, and is repaired.
+
+**How a fork orders its work.** The clone runs in one hold of ranks 5 and 6: it maps the child, takes write permission
+from the parent's pages and marks them copy-on-write. *With no lock held* it then has every CPU drop its old translation.
+After that come the pending-transfer check, the publication of the child and its enqueue. Any of these steps can still
+fail, and rollback takes the clone back. Nothing keeps two threads of one process from being in this sequence at once.
+
+**A. A store fault could lose a sibling's store.** Between the clone and the last answer, another CPU can still write
+through its old translation. A store fault in that window copied the page without asking anyone. A store that a sibling
+finished after the copy was missing from the parent's private page, and the child saw it. The invalidation after the
+install came too late to help.
+
+| Port | Is there such a window? |
+|---|---|
+| x86_64 | yes: other CPUs are asked by interrupt, after the locks are released |
+| RISC-V | yes: the firmware's remote fence is called after the locks are released |
+| AArch64 | no: the clone's `tlbi … is` and `dsb ish` finish on every CPU before it releases rank 5 |
+
+There was a second way on every port. The fault compared the mapping before it installed its copy, but not the counter
+of write protections. If the page became writable and was protected by a second fork between copy and install, its mapping
+looked the same and an older copy went over newer bytes.
+
+*Repair.* Each address space counts its forks and those whose invalidation every CPU has completed
+(`fork_protection_pending`, `vm.rs`). The clone counts the fork in the hold that protects the pages; the last answer
+completes it, checked against the address space's incarnation. A private copy completes an invalidation of its page
+first if a fork is pending, and every private copy compares the counter of write protections in the hold that installs
+it. A copy that was overtaken is given back, and the instruction runs again. That can repeat only as often as another
+thread completes a copy or a fork. A CPU that does not answer *before* the copy stops the kernel as one that does not
+answer after the install already did: the fault has no caller to report to, and going on would lose data. No page
+has been touched and no frame released by then.
+
+**B. A failed fork could write to another fork's child.** Fork A protects a page, B clones the same parent and
+its child runs. If A then failed, its rollback made the page writable and unmarked in the parent. The parent's next store
+went into the frame that B's child was reading. Rollback also restored whatever was mapped at the address by then: a
+private copy, or a new read-only mapping. And B could publish its child while a CPU still had a writable translation of
+a page that only A had protected, because B's own invalidation left out pages that were copy-on-write already.
+
+*Repair.*
+- A failed fork gives a page back only if no later fork of this address space has come and the page is mapped as its
+  clone left it: same frame, protected flags, marked. Otherwise the page stays read-only and copy-on-write, and the
+  parent's next store takes a private copy, as after any fork.
+- A fork that clones while an earlier one is pending invalidates the copy-on-write pages it shares as well. It relies on
+  nothing the other fork still has to do.
+- There is no fork lock, nobody waits for a fork, and no fork is refused because of another. No error code is new.
+
+**Two more defects on the way.**
+- *A mark that outlived its page.* The NR 13 installer kept the copy-on-write mark of a page that had been unmapped at
+  the address. A store then made a new read-only page writable. It now always clears the mark. (VM-COPYOUT1 repaired the
+  other two installers.)
+- *One TLB mailbox, two requesters.* With three or more x86_64 CPUs, a forking and a faulting CPU could write to one
+  target's mailbox at once. One address was then lost and both read one acknowledgement. A requester now takes the
+  mailbox first, for at most the bound of one acknowledgement, and answers its own requests while it waits.
+  This was read from the source. It runs in the three-CPU boot, but no test forces the collision.
+
+**Tests.** `src/kernel/boot/cow_order_tests/`: 12 hosted tests on the production owners. A model of each CPU's
+translations stores through them, and pauses at the real steps force each order. They cover both sides of a missing
+answer, an exhausted allocation, address-space reuse, both outcomes of A at every step after its clone, private, replaced and
+already shared pages, and two real threads that fork and store. The tests written for a defect fail on the base. Hosted user bytes are kept per address space, so isolation is asserted on frames.
+
+**Live.** The witness of VM-SHARED2 has a new case and grader rule `ORDER`. A sibling on CPU 1 acts while init's fork is
+held on CPU 0:
+- `store`: a user store faults after the clone and before any CPU was told. It asks before it copies (x86_64, RISC-V).
+- `early`, `late`: the sibling makes a whole fork inside init's, which then fails as if a CPU had not answered, or at the
+  child's enqueue. Init's stores make copies and the sibling's child sees none of them.
+- `race`, with three CPUs (x86_64 only): the sibling's copy is finished and kept in hand; a third thread on CPU 2, which
+  wrote to the page before the fork, stores to it. The store has to fault, and both stores must be in the page.
+
+The third case is the exact order of concern A. With the repair taken out, the third thread's store is lost and
+appears in the child. On two CPUs, and on RISC-V, that order is covered by the hosted tests only.
+
+**Cost.** An ordinary store fault asks other CPUs once, after the install, as before. While a fork of the same process
+is between clone and last answer it asks twice. A successful fork takes one more short hold of ranks 5 and 6 on ports
+with remote work. A fork inside another's window also invalidates every copy-on-write page it shares, one request each.
+The new kernel state is 16 bytes in each address space and, on x86_64, one byte per CPU.
+
+**Limits.**
+- After a failed fork that another one overlapped, the parent pays one private copy for each page it stores to.
+- If a fork fails for a missing answer after another has overlapped it, the address space can count as pending until its
+  next complete fork. Its store faults then ask twice. That is safe.
+- Two CPUs asking one x86_64 target at once are not forced by a test.
+- Receives and the other syscalls that write to user memory still refuse a copy-on-write page (table above).
