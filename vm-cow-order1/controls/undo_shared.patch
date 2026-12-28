@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/cow_clone.rs b/src/kernel/boot/cow_clone.rs
+index 070664e..d5e01e9 100644
+--- a/src/kernel/boot/cow_clone.rs
++++ b/src/kernel/boot/cow_clone.rs
+@@ -530,7 +530,7 @@ pub(crate) fn rollback_cow_clone_locked(
+     //   may not have marked every page yet, and nothing can have changed.)
+     let page_sz = PAGE_SIZE as u64;
+     let forks = vm.get(token.parent_asid).map_or(0, |space| space.forks());
+-    let (later_fork, unfinished) = (forks > token.fork, forks < token.fork);
++    let (later_fork, unfinished) = (false && forks > token.fork, forks < token.fork);
+     let mut restored_runs = 0;
+     let mut complete = true;
+     for run in token.wp.iter().rev().filter(|_| !later_fork) {

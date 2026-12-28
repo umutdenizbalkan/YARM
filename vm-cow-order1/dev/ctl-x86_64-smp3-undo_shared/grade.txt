@@ -1,0 +1,18 @@
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=ORDER ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] ORDER: good=2, not 4: USER_LOG tid=1 msg=VS2_ORDER_END cases=4 good=2 released=1
+[fail] ORDER: child_saw=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10033 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: child_kept=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10033 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10033 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: early: init can write a page the sibling's child has: [(('1', '0'), '10730000'), (('1', '0'), '10727000')]
+[fail] ORDER: early: a frame twice: ['10730000', '10727000'] [(('1', '0'), '10730000'), (('1', '0'), '10727000')] [(('1', '0'), '1073a000'), (('1', '0'), '1073b000')]
+[fail] ORDER: child_saw=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10035 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: child_kept=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10035 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10035 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: late: init can write a page the sibling's child has: [(('1', '0'), '10730000'), (('1', '0'), '10727000')]
+[fail] ORDER: late: a frame twice: ['10730000', '10727000'] [(('1', '0'), '10730000'), (('1', '0'), '10727000')] [(('1', '0'), '10742000'), (('1', '0'), '10743000')]
+TEARDOWN_PROOF cnode=10041 references=188 distinct=186 past_cutoff=154 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:294,slot:190,before:1/0/0,after:gone returned=188
+TEARDOWN_PROOF cnode=10042 references=190 distinct=188 past_cutoff=156 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:337,slot:192,before:1/0/0,after:gone returned=190
+TEARDOWN_PROOF cnode=10043 references=159 distinct=159 past_cutoff=127 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:355,slot:171,before:2/1/0,after:1/1/0 returned=159
+VM_SHARED2_GRADE arch=x86_64 smp=3 result=fail rules_failed=DONE,ORDER

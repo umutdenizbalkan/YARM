@@ -1,0 +1,13 @@
+diff --git a/src/kernel/syscall/fork_txn.rs b/src/kernel/syscall/fork_txn.rs
+index f07edd7..13e70a5 100644
+--- a/src/kernel/syscall/fork_txn.rs
++++ b/src/kernel/syscall/fork_txn.rs
+@@ -354,7 +354,7 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
+             Err(_)
+                 if owners
+                     .snapshot_inheritable_caps(parent_tid)
+-                    .is_ok_and(|now| now.iter().all(|(listed, _)| *listed != cap)) => {}
++                    .is_ok_and(|now| false && now.iter().all(|(listed, _)| *listed != cap)) => {}
+             Err(err) => {
+                 unwind(
+                     owners,

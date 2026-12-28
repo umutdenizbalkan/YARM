@@ -1,0 +1,13 @@
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs b/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
+index ba88961..044aa4e 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
+@@ -1025,6 +1025,8 @@ fn sibling_job() {
+                 up: w[3] as usize,
+                 down: w[4] as usize,
+             };
++            command(12, 0, 0);
++            ok &= until(|| !fork_is_held());
+             let t0 = now();
+             // SAFETY: the child runs `child`, which uses no other thread and none of P's locks.
+             let r = unsafe { sys::fork() };

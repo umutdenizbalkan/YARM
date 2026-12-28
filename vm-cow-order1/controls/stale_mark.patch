@@ -1,0 +1,12 @@
+diff --git a/src/kernel/syscall/vm.rs b/src/kernel/syscall/vm.rs
+index 2c32f14..f2dbff0 100644
+--- a/src/kernel/syscall/vm.rs
++++ b/src/kernel/syscall/vm.rs
+@@ -309,7 +309,6 @@ pub(crate) fn install_and_account_locked(
+         }
+         // An unmap can leave a copy-on-write mark behind at this address. It belonged to the page
+         // before: left here, a store would make a read-only page writable (VM-COW-ORDER1).
+-        KernelState::clear_cow_page_locked(memory, asid, record.virt);
+     }
+     Ok(())
+ }

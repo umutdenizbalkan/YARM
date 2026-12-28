@@ -1,0 +1,21 @@
+[vm-shared2-witness] building aarch64 artifacts with vm-shared2-witness
+[vm-shared2-witness] booting QEMU -smp 2
+[fail] DONE: one line per case
+[fail] RETURN: no other fork line
+[fail] L7: VS2_FAULT_INJECTED {'step': 'Shootdown'}: 2 lines, not 1
+[fail] L7: FORK_TXN_UNWOUND {'phase': 'shootdown'}: 2 lines, not 1
+[fail] L7: (no FORK_TXN_UNWOUND)
+[fail] L7: reservation_restored=None, not 1: (no FORK_TXN_UNWOUND)
+[fail] L7: VS2_FAULT_INJECTED {'step': 'Enqueue'}: 2 lines, not 1
+[fail] L7: FORK_TXN_UNWOUND_PUBLISHED {'phase': 'enqueue'}: 2 lines, not 1
+[fail] L7: (no FORK_TXN_UNWOUND_PUBLISHED)
+[fail] L7: task_removed=None, not 1: (no FORK_TXN_UNWOUND_PUBLISHED)
+[fail] L7: cnode_reaped=None, not 1: (no FORK_TXN_UNWOUND_PUBLISHED)
+[fail] L7: three injected failures
+[fail] TEARDOWN: spaces ['10010', '10012', '10013', '10014', '10015', '10016', '10017', '10018', '10019', '10020', '10021', '10022', '10023', '10024', '10025', '10026', '10027', '10028', '10029', '10030', '10031', '10032', '10033', '10034', '10035', '10036', '10037', '10038', '10039', '10040', '10041', '10042', '10043', '10044'], not ['10010', '10012', '10013', '10014', '10015', '10016', '10017', '10018', '10019', '10020', '10021', '10022', '10023', '10024', '10025', '10026', '10027', '10028', '10029', '10036', '10038', '10039', '10040', '10041', '10042', '10043', '10044', '?', '?']
+[fail] INJECTED: 138 refused probes, not the 123 owed: [(('10030', 973078528), 1), (('10030', 974131200), 1), (('10030', 974135296), 1), (('10030', 974139392), 1)]
+TEARDOWN_PROOF cnode=10039 references=173 distinct=171 past_cutoff=139 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:269,slot:176,before:1/0/0,after:gone returned=173
+TEARDOWN_PROOF cnode=10040 references=176 distinct=174 past_cutoff=142 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:313,slot:179,before:1/0/0,after:gone returned=176
+TEARDOWN_PROOF cnode=10041 references=147 distinct=147 past_cutoff=115 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:331,slot:159,before:2/1/0,after:1/1/0 returned=147
+VM_SHARED2_GRADE arch=aarch64 smp=2 result=fail rules_failed=DONE,INJECTED,L7,RETURN,TEARDOWN
+VM_SHARED2_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=fail grade_rc=1

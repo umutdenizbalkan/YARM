@@ -1,0 +1,10 @@
+HOSTED control=none rc=0 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 9.44s :: 
+HOSTED control=no_fence rc=101 test result: FAILED. 9 passed; 3 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.62s :: a_store_through_an_old_translation_is_in_the_private_copy an_unanswered_invalidation_fails_closed_at_each_side_of_the_copy only_a_fault_during_a_fork_asks_before_it_copies 
+HOSTED control=no_stamp rc=101 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.26s :: a_fault_does_not_install_a_copy_older_than_a_second_protection 
+HOSTED control=undo_shared rc=101 test result: FAILED. 8 passed; 4 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 6.08s :: a_forks_child_stays_private_when_an_overlapping_fork_fails a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone overlapping_forks_and_stores_on_real_threads two_failed_forks_leave_no_child_and_no_wrong_permission 
+HOSTED control=undo_any_frame rc=101 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 8.28s :: a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone 
+HOSTED control=rely_on_pending rc=101 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.87s :: a_child_is_not_published_while_a_page_it_inherits_can_be_written 
+HOSTED control=always_fence rc=101 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.59s :: only_a_fault_during_a_fork_asks_before_it_copies 
+HOSTED control=stale_mark rc=101 test result: FAILED. 10 passed; 2 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.55s :: a_page_mapped_where_a_shared_one_was_is_not_copy_on_write a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone 
+HOSTED control=unanswered_is_done rc=101 test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.44s :: an_unanswered_invalidation_fails_closed_at_each_side_of_the_copy 
+HOSTED_DONE

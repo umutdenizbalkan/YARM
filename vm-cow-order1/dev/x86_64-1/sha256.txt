@@ -1,0 +1,3 @@
+bfd698a220f599c1396c7d6636bcae1f841c04f05d00a59346fbe8d35d23056b  /home/user/build/co1/live1/x86_64/boot.log
+2791d10a3346cbc45002014c587d6079be2e08539d00ebca2e9922f4b1793bb4  build-x86_64/kernel_boot.elf
+4421bea922b5b38391eed4dc8cdcefedc4fa4a2c758cdcad4aad6b35db7f6233  build-x86_64/initramfs-core.cpio

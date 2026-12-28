@@ -1,0 +1,12 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index cd25b0f..723cb58 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9021,6 +9021,7 @@ impl SharedKernel {
+         // (3b) no lock — nothing has changed yet, so an unanswered request refuses cleanly.
+         if (fence_writers || pending)
+             && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)
++            && false
+         {
+             return R::RefusedInvalidation;
+         }

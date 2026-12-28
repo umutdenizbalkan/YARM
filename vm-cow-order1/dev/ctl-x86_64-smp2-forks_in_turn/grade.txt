@@ -1,0 +1,8 @@
+[fail] RETURN: epoch=3, not 4: USER_LOG tid=1 msg=VS2_FORK why=ORDER_early child=-1 epoch=3
+[fail] RETURN: epoch=3, not 4: USER_LOG tid=1 msg=VS2_FORK why=ORDER_late child=-1 epoch=3
+[fail] ORDER: early: not inside the hold: USER_LOG tid=10011 msg=VS2_ORDER_FORK child=10032 t0=14743827427 t1=15110447899
+[fail] ORDER: late: not inside the hold: USER_LOG tid=10011 msg=VS2_ORDER_FORK child=10034 t0=15275785889 t1=15439055430
+TEARDOWN_PROOF cnode=10039 references=186 distinct=184 past_cutoff=152 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:287,slot:188,before:1/0/0,after:gone returned=186
+TEARDOWN_PROOF cnode=10040 references=188 distinct=186 past_cutoff=154 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:328,slot:190,before:1/0/0,after:gone returned=188
+TEARDOWN_PROOF cnode=10041 references=157 distinct=157 past_cutoff=125 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:346,slot:169,before:2/1/0,after:1/1/0 returned=157
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=ORDER,RETURN

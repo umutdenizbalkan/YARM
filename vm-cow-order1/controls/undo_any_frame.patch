@@ -1,0 +1,18 @@
+diff --git a/src/kernel/boot/cow_clone.rs b/src/kernel/boot/cow_clone.rs
+index 070664e..f974984 100644
+--- a/src/kernel/boot/cow_clone.rs
++++ b/src/kernel/boot/cow_clone.rs
+@@ -547,12 +547,7 @@ pub(crate) fn rollback_cow_clone_locked(
+         while p < run.pages {
+             let first = p;
+             while p < run.pages
+-                && space.resolve(at(p))
+-                    == Some(Mapping {
+-                        phys: PhysAddr(run.phys.0 + p as u64 * page_sz),
+-                        flags: protected,
+-                    })
+-                && (unfinished || is_cow_page_locked(memory, token.parent_asid, at(p)))
++                && (space.resolve(at(p)).is_some() || protected.write || unfinished)
+             {
+                 p += 1;
+             }
