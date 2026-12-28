@@ -42087,3 +42087,45 @@ three ports. Kernel text grows by 4 to 6 KB. No timing was measured.
 - One boot per port and case. Nothing is claimed about rates or speed.
 - Trying out the controls beforehand found two blind spots, both closed before the candidate was fixed: no hosted test noticed the
   check and the publication being separated, and L2 did not look at the child.
+
+### VM-REAP1 — a process teardown returns every memory-object reference (from `d9d2282d`)
+
+**Defect.** The teardown of a process's CNode walked its slots into a table of 32 distinct memory objects, dropped the
+CNode, and then returned the references in the table. A reference to any further object was only counted, so nobody
+knew afterwards which object to debit. Those objects, their registry slots and their frames were never freed. A
+`DmaRegion` capability is charged to its object like any other, but the walk did not look at it, so its reference was
+lost at any count. Nothing was ever freed early.
+
+Affected in production: NR 31 (`SharedReapOwners::reap_process_cspace`) and the spawn and fork rollback
+(`SharedKernel::reap_process_cnode_split`), and the broad twins of both. `mark_task_dead` was not: it revokes each
+capability first.
+
+**Repair** (`src/kernel/boot/cnode_state.rs`).
+- `detach_process_cspace_locked` (rank 4) checks that the process record still names that CNode, removes the record and
+  *moves* the space out of the registry with `Option::take`. A space that another record names stays. No slot is copied.
+- The space's own slots are then the exact list of what is owed. `DetachedCspace::settle` holds no lock between steps.
+  It releases Notification references and IRQ lines first (rank 3), as before. Then it returns the memory references
+  (rank 6) in batches of 32 distinct objects, clearing each slot as it enters a batch, until no slot is left.
+- *Exactly once.* A capability leaves the registry and becomes a debt in one rank-4 hold. A second teardown finds
+  neither the record nor the space, and a racing revoke finds either the slot or nothing. The detached owner can only
+  be consumed by the settlement, which has no failure and no early return.
+- *Bounds.* Rank 4 is held for two table scans and one move, whatever the CNode's size. Each rank-6 hold does at most 32
+  registry lookups. The number of batches is bounded by the slots (65,536 at most). Nothing allocates.
+- *A debit is checked before it is made.* If the object is missing or its count is smaller than what the slots stand
+  for, it is left as it is and `REAP_GRANT_REFS_REFUSED` reports it.
+
+Lock order, the last-thread rule, the release and backing rules, ABI v17, copy-on-write and fork exclusion are unchanged.
+
+**Tests.** `src/kernel/boot/teardown_refs_tests/` compares, for each object, the slots that name it over all CNodes with
+its reference count, on all five teardown routes.
+
+**Live.** `scripts/qemu-vm-shared2-witness-smoke.sh` keeps L1 to L9 and adds the grader rule `TEARDOWN`. Between L7 and
+L8 a child makes 24 ordinary and 12 excluded objects of its own, holds two of them twice, shares one with init and
+exits; this runs twice. The kernel half lists the detached space object by object, before and after. L8 used to run
+first to stay below the limit. It now runs after all of that, so its dead client holds many more than 32 objects. At
+every checkpoint each live object's count must equal the slots that name it.
+
+**VM-SHARED2's archived numbers explained.** At its last checkpoint the capability counts added up to more than twice
+the occupied slots (449 against 214 on x86_64). The first sum covered only the objects made during the cell. The second
+covered every occupied slot of every type. So the difference was not a leak size. The excess itself was real:
+references of children already gone, whose teardowns had stopped at `released=32`.

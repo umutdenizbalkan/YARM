@@ -482,13 +482,13 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 |---|---|---|
 | A1 | `src/kernel/boot/cow_clone.rs:262` | `fn clone_address_space_cow_locked(` |
 | A2 | `src/kernel/boot/cow_clone.rs:319` | `shared_flags.write = false;` |
-| A3 | `src/runtime.rs:9069` | `self.copy_cow_frame_contents_split(asid` |
+| A3 | `src/runtime.rs:9059` | `self.copy_cow_frame_contents_split(asid` |
 | A4 | `src/kernel/boot/cow_clone.rs:477` | `restore_page_range_flags_in_place(run.virt` |
 | A5 | `src/kernel/syscall/fork_txn.rs:581` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
 | A6 | `src/kernel/syscall/fork_txn.rs:648` | `fn fork_should_inherit_capability(` |
 | A7 | `src/kernel/syscall/fork_txn.rs:323` | `owners.snapshot_inheritable_caps(parent_tid)` |
-| A8 | `src/runtime.rs:4788` | `fn snapshot_inheritable_caps_split(` |
-| A9 | `src/runtime.rs:4904` | `fn complete_cow_write_protect_shootdown_split(` |
+| A8 | `src/runtime.rs:4778` | `fn snapshot_inheritable_caps_split(` |
+| A9 | `src/runtime.rs:4894` | `fn complete_cow_write_protect_shootdown_split(` |
 | A10 | `src/kernel/boot/cow_clone.rs:504` | `fn mark_cow_page_locked(` |
 | A11 | `src/kernel/boot/memory_lifecycle_state.rs:228` | `fn reclaim_memory_object_if_unreferenced_locked(` |
 | A12 | `src/kernel/syscall/vm_txn.rs:366` | `fn vm_anon_object_mode(` |
@@ -574,8 +574,8 @@ there as a child's TID. It now returns `None`: error codes are at most 255, and 
 
 - The guarantee covers only objects created with the flag. VF1-F3 is closed for those and stays open for every
   registration in use today. VF1-F2 waits for stage 4.
-- *Existing teardown bound.* An exiting process returns its references for at most 32 distinct memory objects;
-  further ones keep their reference and are never freed (`CspaceMemoryRefs`, `src/kernel/boot/cnode_state.rs`).
-  Each fork followed by writes leaves the parent some extra ordinary objects, so a process that forks often can
-  reach the bound. This leaks memory. It never frees a frame early. It applies to excluded objects too and
-  matters before a long-lived service adopts them.
+- *Teardown bound: removed by VM-REAP1.* VM-SHARED2 recorded here that an exiting process returned its references for
+  at most 32 distinct memory objects and leaked the rest, excluded objects included. A teardown now returns every one
+  (`DetachedCspace`, `src/kernel/boot/cnode_state.rs`; record in `doc/KERNEL_UNLOCKING.md`). What remains is growth in
+  a *living* process: each fork followed by writes leaves the parent some extra ordinary objects, one capability each,
+  until it exits.
