@@ -42330,6 +42330,10 @@ is between clone and last answer it asks twice. A successful fork takes one more
 with remote work. A fork inside another's window also invalidates every copy-on-write page it shares, one request each.
 The new kernel state is 16 bytes in each address space and, on x86_64, one byte per CPU.
 
+**Qualified** at `ecbe2c36`: strict two-CPU witness on each port and three CPUs on x86_64, with ORDER, L1 to L9, TEARDOWN
+and CLOCK; the one-CPU core smoke, optional filesystems, rings and storage; nine hosted and three live controls; CI.
+Evidence: `wip/vm-cow-order1-evidence`, `vm-cow-order1/`.
+
 **Limits.**
 - After a failed fork that another one overlapped, the parent pays one private copy for each page it stores to.
 - If a fork fails for a missing answer after another has overlapped it, the address space can count as pending until its
