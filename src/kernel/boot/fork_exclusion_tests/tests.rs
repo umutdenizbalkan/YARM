@@ -1709,6 +1709,54 @@ fn no_transfer_can_be_published_between_the_check_and_the_child() {
     });
 }
 
+/// The same, seen from the other end and on both routes: at the instant the section that asked the
+/// question lets its locks go, the child already exists. A check in a section of its own would be
+/// left while the child is still `Reserved`, with room for a transfer nobody would answer for.
+#[test]
+fn the_child_exists_when_the_section_that_checked_is_left() {
+    for split in [false, true] {
+        big_stack(move || {
+            let k: &'static SharedKernel = std::boxed::Box::leak(std::boxed::Box::new(parent()));
+            object(k, 0x60_0000, 1, EXCLUDED);
+            endpoint(k);
+            let statuses = move || -> Vec<(u64, TaskStatus)> {
+                // SAFETY: read on the forking thread itself, between two of its own steps; no
+                // other thread runs, and the broad route forbids taking the kernel lock here.
+                unsafe {
+                    let raw = SharedKernel::state_ptr_for_construction(
+                        k as *const SharedKernel as *mut SharedKernel,
+                    );
+                    let (_, tcbs) = KernelState::task_split_mut_ptrs_from_raw(raw);
+                    let tcbs = crate::kernel::boot::kernel_ref(&*tcbs);
+                    tcbs.iter().flatten().map(|t| (t.tid.0, t.status)).collect()
+                }
+            };
+            let before = statuses();
+            let checked = std::rc::Rc::new(core::cell::Cell::new(0u32));
+            let seen = checked.clone();
+            section_hook::arm(std::boxed::Box::new(move || {
+                section_hook::arm_left(std::boxed::Box::new(move || {
+                    let new: Vec<_> = statuses()
+                        .into_iter()
+                        .filter(|(tid, _)| before.iter().all(|(t, _)| t != tid))
+                        .collect();
+                    assert!(
+                        new.len() == 1 && new[0].1 != TaskStatus::Reserved,
+                        "split={split}: the section was left before the child existed: {new:?}"
+                    );
+                    seen.set(1);
+                }));
+            }));
+            fork_by(k, split).expect("no transfer was pending");
+            assert_eq!(
+                checked.get(),
+                1,
+                "split={split}: the check ran in the section"
+            );
+        });
+    }
+}
+
 /// The scan's own bound and its two early exits.
 #[test]
 fn the_scan_is_bounded_and_free_without_excluded_memory() {

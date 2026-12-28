@@ -2390,11 +2390,17 @@ impl KernelState {
         let _ipc_guard = self.ipc_state_lock.lock();
         Self::debug_lock_order_note("memory");
         let _mem_guard = self.memory_state_lock.lock();
-        f(
+        let out = f(
             kernel_mut(&mut self.tcbs),
             kernel_ref(&self.ipc),
             kernel_ref(&self.memory),
-        )
+        );
+        #[cfg(test)]
+        {
+            drop((_mem_guard, _ipc_guard, _task_guard));
+            super::fork_exclusion::section_hook::left();
+        }
+        out
     }
 
     pub(crate) fn with_task_futex_mut<R>(

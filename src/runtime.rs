@@ -5172,11 +5172,17 @@ impl SharedKernel {
         let tcbs = unsafe { &mut *tcbs };
         let ipc = unsafe { &*ipc };
         let memory = unsafe { &*memory };
-        f(
+        let out = f(
             kernel_mut(tcbs).as_mut_slice(),
             crate::kernel::boot::kernel_ref(ipc),
             crate::kernel::boot::kernel_ref(memory),
-        )
+        );
+        #[cfg(test)]
+        {
+            drop((_memory_guard, _ipc_guard, _task_guard));
+            crate::kernel::boot::fork_exclusion::section_hook::left();
+        }
+        out
     }
 
     /// FUTEX-REQUEUE1 — the split twin of `KernelState::with_task_futex_then_vm_memory_mut`: the

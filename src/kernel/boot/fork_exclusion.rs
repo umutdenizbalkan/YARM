@@ -258,19 +258,30 @@ pub(crate) fn classify_parent_runs_locked(
     Ok(runs)
 }
 
-/// Tests only: run a closure INSIDE the publication's critical section, once.
+/// Tests only: run a closure INSIDE the publication's critical section, once, and another the first
+/// time a task -> IPC -> memory section is left after that — where a gap between the check and the
+/// publication would be.
 #[cfg(test)]
 pub(crate) mod section_hook {
     extern crate std;
     type Hook = alloc::boxed::Box<dyn FnOnce()>;
     std::thread_local! {
-        static HOOK: core::cell::RefCell<Option<Hook>> = const { core::cell::RefCell::new(None) };
+        static INSIDE: core::cell::RefCell<Option<Hook>> = const { core::cell::RefCell::new(None) };
+        static LEFT: core::cell::RefCell<Option<Hook>> = const { core::cell::RefCell::new(None) };
     }
     pub(crate) fn arm(hook: Hook) {
-        HOOK.with(|h| *h.borrow_mut() = Some(hook));
+        INSIDE.with(|h| *h.borrow_mut() = Some(hook));
+    }
+    pub(crate) fn arm_left(hook: Hook) {
+        LEFT.with(|h| *h.borrow_mut() = Some(hook));
     }
     pub(crate) fn run() {
-        if let Some(hook) = HOOK.with(|h| h.borrow_mut().take()) {
+        if let Some(hook) = INSIDE.with(|h| h.borrow_mut().take()) {
+            hook();
+        }
+    }
+    pub(crate) fn left() {
+        if let Some(hook) = LEFT.with(|h| h.borrow_mut().take()) {
             hook();
         }
     }
