@@ -25,3 +25,22 @@ Nothing here was rerun until it passed. Each failure has a cause and a change.
 
 All fifteen hosted controls (`dev/controls-*`) failed the assertion they were written for (`dev/controls-verdict.txt`).
 A first reading, before the last one had finished, reported that one as missing.
+
+## Qualification
+
+| Attempt | Outcome |
+|---|---|
+| 1, candidate `548cb066`, 21:08:56 to 21:20:46 UTC | every step and every control as expected; `results/verdict.txt`: failures=0 |
+
+During the run I counted the invalidations in a three-CPU boot that had not finished (76), and compared them with the
+archived boot (386). The finished log has 362. This was a reading error; nothing was run again.
+
+## Afterwards
+
+| Attempt | Outcome | Cause and change |
+|---|---|---|
+| sizes 1 | stopped by me | I took a worktree for a clean copy of the base. It was at `main` with a modified linker script. I moved it to the base commit, saw the modification, and put it back to its commit with the modification intact |
+| sizes 2 | **invalid** | the base's AArch64 and RISC-V builds took under a second: cargo took a reused build directory for fresh, and the kernels were those of one pass earlier. They showed a growth of 512 bytes that does not exist. `tools/sizes.sh` now refuses an existing directory |
+| sizes 3 | `results/sizes.txt` | – |
+
+The qualification is not affected by that: its lanes build in new directories, and the core smokes compare the images with the source.

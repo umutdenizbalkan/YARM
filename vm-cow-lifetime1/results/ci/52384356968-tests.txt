@@ -1,0 +1,8 @@
+== posix-compat-profile (162032709054)
+VERIFIED_TESTS mode=suite package=yarm features=posix-compat targets=48 selected=7498 passed=7498 ignored=3 failed=0 seconds=169 result=ok
+== core-profile (162032709539)
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7498 passed=7498 ignored=3 failed=0 seconds=343 result=ok
+== control-plane-hosted-suite (162032709576)
+VERIFIED_TESTS mode=suite package=yarm-control-plane-servers features=default targets=1 selected=293 passed=293 ignored=0 failed=0 seconds=16 result=ok
+== kernel-nofp-gates (162032709735)
+VERIFIED_TESTS mode=suite package=yarm features=default targets=4 selected=20 passed=20 ignored=0 failed=0 seconds=42 result=ok

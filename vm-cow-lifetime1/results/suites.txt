@@ -1,0 +1,4 @@
+SUITE user-rt rc=0
+SUITE ipc-abi rc=0
+SUITE fs rc=0
+SUITE driver rc=0

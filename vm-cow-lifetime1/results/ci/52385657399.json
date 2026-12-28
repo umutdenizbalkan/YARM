@@ -1,0 +1,1 @@
+{"conclusion":"success","event":"workflow_dispatch","head_branch":"wip/vm-cow-lifetime1","head_sha":"548cb06644fff78dbf3a13941cc08b7778153e0d","html_url":"https://github.com/umutdenizbalkan/YARM/actions/runs/52385657399","id":52385657399,"name":"core-qemu-smoke","run_started_at":"2026-12-28T21:06:44Z","status":"completed","updated_at":"2026-12-28T21:12:37Z"}

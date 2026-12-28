@@ -1,0 +1,1 @@
+ANCHORS rows=42 stale=0 result=ok
