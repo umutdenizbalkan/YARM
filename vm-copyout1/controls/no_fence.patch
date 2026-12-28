@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 261e7f6..bb1af4d 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9003,7 +9003,7 @@ impl SharedKernel {
+             return R::RefusedIdentityChanged;
+         }
+         // (3b) no lock — nothing has changed yet, so an unanswered request refuses cleanly.
+-        if fence_writers && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page) {
++        if false && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page) {
+             return R::RefusedInvalidation;
+         }
+         #[cfg(test)]

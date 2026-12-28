@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/vm_image_locked.rs b/src/kernel/boot/vm_image_locked.rs
+index 71fea7f..12e1d90 100644
+--- a/src/kernel/boot/vm_image_locked.rs
++++ b/src/kernel/boot/vm_image_locked.rs
+@@ -646,7 +646,7 @@ pub(crate) fn write_user_all_or_nothing_locked(
+ ) -> Result<Option<VirtAddr>, KernelError> {
+     let start = va.0 as usize;
+     let mut shared = None;
+-    super::user_memory_state::walk_user_range_by_page(start, bytes.len(), |addr| {
++    super::user_memory_state::walk_user_range_by_page(start, 1, |addr| {
+         let page = VirtAddr(addr as u64).page_align_down();
+         if page_for_write_locked(vm, memory, asid, page)? == PageForWrite::NeedsPrivateCopy
+             && shared.is_none()

@@ -1,0 +1,23 @@
+diff --git a/src/kernel/boot/user_memory_state.rs b/src/kernel/boot/user_memory_state.rs
+index 7f4c345..0f5a578 100644
+--- a/src/kernel/boot/user_memory_state.rs
++++ b/src/kernel/boot/user_memory_state.rs
+@@ -754,11 +754,13 @@ impl crate::runtime::SharedKernel {
+         for _ in 0..COPY_OUT_ATTEMPTS {
+             #[cfg(test)]
+             super::cow_hook::at(super::cow_hook::Step::BeforeWrite);
+-            let shared = self.with_vm_then_memory_split_mut(|vm, memory| {
+-                super::vm_image_locked::write_user_all_or_nothing_locked(
+-                    vm, memory, asid, va, bytes,
+-                )
+-            })?;
++            let mut shared = None;
++            for (at, half) in [(0, &bytes[..8]), (8, &bytes[8..])] {
++                let va = VirtAddr(va.0 + at);
++                shared = shared.or(self.with_vm_then_memory_split_mut(|vm, memory| {
++                    super::vm_image_locked::write_user_all_or_nothing_locked(vm, memory, asid, va, half)
++                })?);
++            }
+             let Some(page) = shared else {
+                 return Ok(());
+             };

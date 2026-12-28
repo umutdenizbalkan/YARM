@@ -1,0 +1,56 @@
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=CLOCK ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: USER_LOG tid=10011 msg=VS2_CLOCK_FAIL err=PageFault
+[fail] DONE: USER_LOG tid=10011 msg=VS2_CLOCK_FAIL err=PageFault
+[fail] DONE: USER_LOG tid=10011 msg=VS2_CLOCK_FAIL err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10011 cpu=1 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10011 cpu=1 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=1 cpu=0 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=1 cpu=0 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10027 cpu=0 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10011 cpu=1 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10028 cpu=0 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10011 cpu=1 err=PageFault
+[fail] CLOCK: a clock call was refused: VS2_CLOCK_REFUSED tid=10029 cpu=0 err=PageFault
+[fail] CLOCK: err=8, not 0: USER_LOG tid=1 msg=VS2_CLOCK_CALL label=one at=0x3a680040 t0=13384921439 t1=13392819235 ret0=0 err=8 sec=18067970219793458273 nsec=13110726308462370372
+[fail] CLOCK: result=refused, not ok: VS2_CLOCK tid=1 cpu=0 asid=1 clock=1 ptr=0x3a680040 hold=0 begin_ns=13385090060 end_ns=13392263094 before=0/1/106f4000,0/1/106f5000 after=0/1/106f4000,0/1/106f5000 result=refused
+[fail] CLOCK: one by 1: 18067970232904184581462370372 is not a time in 13384921439..13392819235
+[fail] CLOCK: one by 1: page 0 is not private after it: ('0', '1', '106f4000') -> ('0', '1', '106f4000')
+[fail] CLOCK: one by 1: page 0: 0 copies
+[fail] CLOCK: err=8, not 0: USER_LOG tid=1 msg=VS2_CLOCK_CALL label=mixed at=0x3a680ff8 t0=13393256484 t1=13393656937 ret0=0 err=8 sec=14574788756263036061 nsec=18425457791954475729
+[fail] CLOCK: result=refused, not ok: VS2_CLOCK tid=1 cpu=0 asid=1 clock=1 ptr=0x3a680ff8 hold=0 begin_ns=13393331468 end_ns=13393383284 before=0/1/106f4000,0/1/106f5000 after=0/1/106f4000,0/1/106f5000 result=refused
+[fail] CLOCK: mixed by 1: 14574788774688493852954475729 is not a time in 13393256484..13393656937
+[fail] CLOCK: mixed by 1: the pages were [('0', '1', '106f4000'), ('0', '1', '106f5000')]
+[fail] CLOCK: mixed by 1: page 1 is not private after it: ('0', '1', '106f5000') -> ('0', '1', '106f5000')
+[fail] CLOCK: mixed by 1: page 1: 0 copies
+[fail] CLOCK: err=8, not 0: USER_LOG tid=10027 msg=VS2_CLOCK_CALL label=child at=0x3a680080 t0=13412904402 t1=13419984063 ret0=0 err=8 sec=10959214757781446978 nsec=6518202880768818654
+[fail] CLOCK: result=refused, not ok: VS2_CLOCK tid=10027 cpu=0 asid=29 clock=1 ptr=0x3a680080 hold=0 begin_ns=13413053858 end_ns=13413224883 before=0/1/106f4000,0/1/106f5000 after=0/1/106f4000,0/1/106f5000 result=refused
+[fail] CLOCK: child by 10027: 10959214764299649858768818654 is not a time in 13412904402..13419984063
+[fail] CLOCK: child by 10027: page 0 is not private after it: ('0', '1', '106f4000') -> ('0', '1', '106f4000')
+[fail] CLOCK: child by 10027: page 0: 0 copies
+[fail] CLOCK: sibling by 10011: 13552208971 is not a time in 13552104351..0
+[fail] CLOCK: err=8, not 0: USER_LOG tid=10028 msg=VS2_CLOCK_CALL label=child at=0x3a680080 t0=13771199769 t1=13771471299 ret0=0 err=8 sec=5746914277099304597 nsec=10205888119395379721
+[fail] CLOCK: result=refused, not ok: VS2_CLOCK tid=10028 cpu=0 asid=30 clock=1 ptr=0x3a680080 hold=0 begin_ns=13771263799 end_ns=13771333932 before=0/1/106fb000,0/1/106fc000 after=0/1/106fb000,0/1/106fc000 result=refused
+[fail] CLOCK: child by 10028: 5746914287305192716395379721 is not a time in 13771199769..13771471299
+[fail] CLOCK: child by 10028: page 0 is not private after it: ('0', '1', '106fb000') -> ('0', '1', '106fb000')
+[fail] CLOCK: child by 10028: page 0: 0 copies
+[fail] CLOCK: err=8, not 0: USER_LOG tid=10011 msg=VS2_CLOCK_CALL label=sibling at=0x3a680ff8 t0=13892524261 t1=13900321341 ret0=0 err=8 sec=17545237026831556004 nsec=14307189466691757032
+[fail] CLOCK: result=refused, not ok: VS2_CLOCK tid=10011 cpu=1 asid=1 clock=1 ptr=0x3a680ff8 hold=8 begin_ns=13892562889 end_ns=13892613706 before=0/1/10704000,0/1/10705000 after=0/1/10704000,0/1/10705000 result=refused
+[fail] CLOCK: sibling by 10011: 17545237041138745470691757032 is not a time in 13892524261..13900321341
+[fail] CLOCK: sibling by 10011: page 0 is not private after it: ('0', '1', '10704000') -> ('0', '1', '10704000')
+[fail] CLOCK: sibling by 10011: page 0: 0 copies
+[fail] CLOCK: sibling by 10011: page 1 is not private after it: ('0', '1', '10705000') -> ('0', '1', '10705000')
+[fail] CLOCK: sibling by 10011: page 1: 0 copies
+[fail] CLOCK: err=8, not 0: USER_LOG tid=10029 msg=VS2_CLOCK_CALL label=child at=0x3a680080 t0=13945276617 t1=13945541800 ret0=0 err=8 sec=11614725133866965115 nsec=7155225596163654887
+[fail] CLOCK: result=refused, not ok: VS2_CLOCK tid=10029 cpu=0 asid=31 clock=1 ptr=0x3a680080 hold=0 begin_ns=13945332170 end_ns=13945382387 before=0/1/10704000,0/1/10705000 after=0/1/10704000,0/1/10705000 result=refused
+[fail] CLOCK: child by 10029: 11614725141022190711163654887 is not a time in 13945276617..13945541800
+[fail] CLOCK: child by 10029: page 0 is not private after it: ('0', '1', '10704000') -> ('0', '1', '10704000')
+[fail] CLOCK: child by 10029: page 0: 0 copies
+[fail] CLOCK: ok=0, not 1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=alone child=10027 ready=1 kept=-1 still=1 view=before child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: ok=0, not 1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=during child=10029 ready=1 kept=-1 still=1 view=before child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: good=1, not 3: USER_LOG tid=1 msg=VS2_CLOCK_END good=1 released=1
+TEARDOWN_PROOF cnode=10034 references=144 distinct=142 past_cutoff=110 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:227,slot:146,before:1/0/0,after:gone returned=144
+TEARDOWN_PROOF cnode=10035 references=146 distinct=144 past_cutoff=112 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:268,slot:148,before:1/0/0,after:gone returned=146
+TEARDOWN_PROOF cnode=10036 references=115 distinct=115 past_cutoff=83 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:286,slot:127,before:2/1/0,after:1/1/0 returned=115
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=CLOCK,DONE

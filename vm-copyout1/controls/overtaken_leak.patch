@@ -1,0 +1,12 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 261e7f6..b7c054b 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9145,7 +9145,6 @@ impl SharedKernel {
+         let (old_entry, hold) = match installed {
+             Install::Done(old_entry, hold) => (old_entry, hold),
+             Install::Overtaken => {
+-                rollback(self);
+                 return R::RefusedOvertaken;
+             }
+             Install::Failed(e) => {

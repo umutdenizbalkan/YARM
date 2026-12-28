@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/fault_state.rs b/src/kernel/boot/fault_state.rs
+index 7a8aac5..69d043b 100644
+--- a/src/kernel/boot/fault_state.rs
++++ b/src/kernel/boot/fault_state.rs
+@@ -797,7 +797,7 @@ pub(crate) fn evaluate_page_fault_class(facts: PageFaultFacts) -> PageFaultClass
+     // sibling's fault, or a syscall that wrote to the page, finished its private copy between this
+     // access and this reading. The stale-translation owner re-reads the mapping under its lock,
+     // drops the translation and returns to the instruction. Demand-backed pages already had this.
+-    if matches!(facts.access, FaultAccess::Write) && facts.mapping_present && facts.mapping_writable
++    if false && matches!(facts.access, FaultAccess::Write) && facts.mapping_present && facts.mapping_writable
+     {
+         return PageFaultClass::DemandCandidate;
+     }

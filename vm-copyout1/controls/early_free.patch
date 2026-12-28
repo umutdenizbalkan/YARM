@@ -1,0 +1,19 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 261e7f6..9603d3f 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9159,7 +9159,13 @@ impl SharedKernel {
+ 
+         // (9) The shootdown, with NO domain lock held. VM-INVALIDATION1: the requester is the CPU
+         // that took the fault (`facts.cpu`, from the trap), never the ambient scheduler field.
+-        let shootdown_acked = self.complete_unmap_shootdown_from_split(facts.cpu, asid, page);
++        let answered = self.complete_unmap_shootdown_from_split(facts.cpu, asid, page);
++        if let Some(object_id) = hold.filter(|_| !answered) {
++            self.with_memory_split_mut(|memory| {
++                crate::kernel::syscall::vm::settle_displaced_hold_locked(memory, object_id, old_phys)
++            });
++        }
++        let shootdown_acked = answered;
+ 
+         // (10) rank 6 — settle the OLD frame's hold, only after the acknowledgement: release it
+         // and reclaim its object if that was the last reference, by identity. Guarded, so the

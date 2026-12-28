@@ -1,0 +1,13 @@
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs b/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
+index 515e98e..7aa039e 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
+@@ -386,6 +386,8 @@ fn fork_is_held() -> bool {
+ fn clock_call(label: &str, at: usize) -> [u64; 2] {
+     let t0 = now();
+     // SAFETY: `at` is in the CLK pages.
++    let _ = unsafe { sys::clock_gettime_raw(sys::CLOCK_MONOTONIC, at) };
++    // SAFETY: as above.
+     let (ret0, err) = unsafe { sys::clock_gettime_raw(sys::CLOCK_MONOTONIC, at) };
+     let t1 = now();
+     let got = words_at(at);

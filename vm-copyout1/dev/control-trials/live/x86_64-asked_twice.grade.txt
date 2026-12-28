@@ -1,0 +1,5 @@
+[fail] CLOCK: one attempt each and in order, not [('1', '0x3a680040'), ('1', '0x3a680040'), ('1', '0x3a680ff8'), ('1', '0x3a680ff8'), ('10027', '0x3a680080'), ('10027', '0x3a680080'), ('10011', '0x3a680ff8'), ('10011', '0x3a680ff8'), ('10028', '0x3a680080'), ('10028', '0x3a680080'), ('10011', '0x3a680ff8'), ('10011', '0x3a680ff8'), ('10029', '0x3a680080'), ('10029', '0x3a680080')]
+TEARDOWN_PROOF cnode=10034 references=148 distinct=146 past_cutoff=114 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:234,slot:150,before:1/0/0,after:gone returned=148
+TEARDOWN_PROOF cnode=10035 references=150 distinct=148 past_cutoff=116 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:275,slot:152,before:1/0/0,after:gone returned=150
+TEARDOWN_PROOF cnode=10036 references=119 distinct=119 past_cutoff=87 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:293,slot:131,before:2/1/0,after:1/1/0 returned=119
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=CLOCK

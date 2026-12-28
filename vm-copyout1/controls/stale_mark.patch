@@ -1,0 +1,15 @@
+diff --git a/src/kernel/boot/vm_image_locked.rs b/src/kernel/boot/vm_image_locked.rs
+index 71fea7f..26169cb 100644
+--- a/src/kernel/boot/vm_image_locked.rs
++++ b/src/kernel/boot/vm_image_locked.rs
+@@ -371,7 +371,9 @@ pub(crate) fn map_user_page_in_asid_raw_locked(
+     // Copy-on-write marks are kept per virtual address, and not every unmap clears one. A mark an
+     // earlier page left here says nothing about this one: kept, it would let a write into a page
+     // that was mapped read-only. A clone marks its pages after it has mapped them.
+-    KernelState::clear_cow_page_locked(memory, asid, virt);
++    if mapping.flags.write {
++        KernelState::clear_cow_page_locked(memory, asid, virt);
++    }
+     KernelState::note_mapping_inserted_locked(memory, mapping.phys);
+     Ok(old)
+ }

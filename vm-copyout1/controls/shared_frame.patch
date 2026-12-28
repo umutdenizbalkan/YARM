@@ -1,0 +1,14 @@
+diff --git a/src/kernel/boot/vm_image_locked.rs b/src/kernel/boot/vm_image_locked.rs
+index 71fea7f..73d4def 100644
+--- a/src/kernel/boot/vm_image_locked.rs
++++ b/src/kernel/boot/vm_image_locked.rs
+@@ -621,7 +621,8 @@ pub(crate) fn page_for_write_locked(
+             && space.fork_policy_at(page) == Some(ForkPolicy::Ordinary)
+     });
+     if shared && super::cow_clone::is_cow_page_locked(memory, asid, page) {
+-        Ok(PageForWrite::NeedsPrivateCopy)
++        let mapping = space.resolve(page).ok_or(refusal)?;
++        Ok(PageForWrite::Writable(mapping.phys))
+     } else {
+         Err(refusal)
+     }

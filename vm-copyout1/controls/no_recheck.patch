@@ -1,0 +1,14 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 261e7f6..4859c23 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9113,8 +9113,7 @@ impl SharedKernel {
+             let Some(space) = vm.get_mut(asid) else {
+                 return Install::Failed(crate::kernel::vm::VmError::InvalidAsid);
+             };
+-            if space.resolve(page) != Some(old_mapping)
+-                || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
++            if false && space.resolve(page) != Some(old_mapping)
+                 || (fence_writers && protections != Some(space.write_protections()))
+             {
+                 return Install::Overtaken;

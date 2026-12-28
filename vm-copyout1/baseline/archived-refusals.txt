@@ -1,0 +1,16 @@
+live/x86_64/vm-shared2/boot.log.gz L5..L6 lines [21029] [30117] nr18 dispatches 653 refused 3 in the boot 3
+    YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=x86_64 nr=18 cpu=1 result=handled_err code=8
+live/aarch64/vm-shared2/boot.log.gz L5..L6 lines [77569] [101737] nr18 dispatches 725 refused 5 in the boot 5
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+live/riscv64/vm-shared2/boot.log.gz L5..L6 lines [83922] [118422] nr18 dispatches 0 refused 0 in the boot 0
+dev/live-aarch642/boot.log.gz L5..L6 lines [82306] [100028] nr18 dispatches 527 refused 4 in the boot 4
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8
+    YARM_LOCK_SPLIT_DISPATCH arch=aarch64 nr=18 cpu=1 result=handled_err code=8

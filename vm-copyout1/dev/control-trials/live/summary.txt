@@ -1,0 +1,4 @@
+LIVE arch=x86_64 control=old_refusal rule=CLOCK rc=0 secs=98 rules_failed=CLOCK,DONE result=ok control_detected=1
+LIVE arch=x86_64 control=shared_frame rule=CLOCK rc=0 secs=73 rules_failed=CLOCK,DONE result=ok control_detected=1
+LIVE arch=x86_64 control=asked_twice rule=CLOCK rc=0 secs=79 rules_failed=CLOCK result=ok control_detected=1
+LIVE_DONE x86_64

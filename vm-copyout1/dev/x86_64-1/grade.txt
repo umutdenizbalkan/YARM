@@ -1,0 +1,14 @@
+[fail] DONE: one line per case
+[fail] RETURN: no other fork line
+[fail] TEARDOWN: spaces ['10010', '10012', '10013', '10014', '10015', '10016', '10017', '10018', '10019', '10020', '10021', '10022', '10023', '10024', '10025', '10026', '10027', '10028', '10029', '10030', '10031', '10032', '10033', '10034', '10035', '10036', '10037', '10038', '10039'], not ['10010', '10012', '10013', '10014', '10015', '10016', '10017', '10018', '10019', '10020', '10021', '10022', '10023', '10024', '10025', '10026', '10030', '10031', '10032', '10033', '10034', '10035', '10036', '10037', '10038', '10039']
+[fail] INJECTED: 123 refused probes, not the 108 owed: [(('10027', 973078528), 1), (('10027', 974131200), 1), (('10027', 974135296), 1), (('10027', 974139392), 1)]
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=97 excluded=0 phys=0x106d5000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=166 excluded=0 phys=0x106fe000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=167 excluded=0 phys=0x106ff000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=173 excluded=0 phys=0x10701000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=186 excluded=0 phys=0x1070a000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=187 excluded=0 phys=0x1070b000 pages=1 caps=1 maps=0 pins=0
+TEARDOWN_PROOF cnode=10034 references=147 distinct=145 past_cutoff=113 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:231,slot:149,before:1/0/0,after:gone returned=147
+TEARDOWN_PROOF cnode=10035 references=149 distinct=147 past_cutoff=115 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:272,slot:151,before:1/0/0,after:gone returned=149
+TEARDOWN_PROOF cnode=10036 references=118 distinct=118 past_cutoff=86 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:290,slot:130,before:2/1/0,after:1/1/0 returned=118
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=DONE,INJECTED,LEDGER,RETURN,TEARDOWN

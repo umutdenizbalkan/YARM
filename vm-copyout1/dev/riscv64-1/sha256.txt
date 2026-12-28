@@ -1,0 +1,3 @@
+7cdf9d1a11b92152310f1e035aa9bd93fc5ca9950a7db8b77a902f9d89a23119  /home/user/build/vc1/out/riscv64-1/boot.log
+ee60471974acd4426d9972cbf36e3ec749814f357f15743fab9252178874fae3  build-riscv64/yarm-riscv64.bin
+6619b37af92e32345d1009ffc2e6d212dd80e59be67d07a8b6eb1f5653b30108  build-riscv64/initramfs-core.cpio
