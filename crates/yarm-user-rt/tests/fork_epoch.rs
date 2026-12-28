@@ -250,3 +250,18 @@ fn fork_k_a_fork_racing_a_sibling_threads_io() {
     );
     assert!(refused.load(Ordering::SeqCst) > 0, "and met forks");
 }
+
+/// VM-SHARED2: every way NR 12 returns, on ports with and without an error lane.
+#[test]
+fn a_refused_fork_is_not_a_child() {
+    use sys::{FORK_CHILD_TID_MIN, decode_fork_return};
+    assert_eq!(decode_fork_return(0, 0), Some(0), "the child");
+    for tid in [FORK_CHILD_TID_MIN, FORK_CHILD_TID_MIN + 1, u32::MAX as u64] {
+        assert_eq!(decode_fork_return(tid, 0), Some(tid), "the parent");
+    }
+    for code in (1..=11).chain([255]) {
+        assert_eq!(decode_fork_return(code, 0), None, "AArch64, RISC-V: {code}");
+        assert_eq!(decode_fork_return(0, code), None, "x86_64: {code}");
+        assert_eq!(decode_fork_return(code, code), None);
+    }
+}

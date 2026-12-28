@@ -631,20 +631,6 @@ pub mod syscall {
         Ok(())
     }
 
-    /// Stage 163 proof-only: `Fork` (NR 12). Returns the new child's TID to the
-    /// parent and `0` to the child (POSIX-style; the kernel sets the child's
-    /// return register to 0 via `child.user_context.arg0 = 0`). The child inherits
-    /// a COW copy of the parent address space and its ordinary userspace IPC caps,
-    /// so it can reuse the parent's proof endpoint caps with no manual stack/TLS
-    /// bootstrap. Reuses the existing `Fork` syscall — no ABI change.
-    ///
-    /// Returns `None` on a fork failure that the ABI can flag (x86_64 sets the
-    /// separate error lane), `Some(0)` in the child, and `Some(child_tid)` in the
-    /// parent. On AArch64/riscv64 there is no separate error lane, so a failure
-    /// there cannot be distinguished from a child TID and is returned as
-    /// `Some(value)`; the proof-only caller must therefore still tolerate a missing
-    /// child (bounded coordination poll, never an unbounded wait). Reuses the
-    /// existing `Fork` syscall — no ABI change.
     /// VFS-RING1 / VFS-FORK1 — this runtime's fork epoch. [`fork`] and [`fork_raw`] advance it
     /// twice: once before entering NR 12 and once after it returns (in the parent, and in the
     /// child, which inherits the first advance), whether the fork succeeded or not.
@@ -655,7 +641,7 @@ pub mod syscall {
     /// neither side's writes reach a backend's mapping of that memory any more. The advance before
     /// the syscall makes a sibling thread's check fail from the moment a fork starts; the advance
     /// after it makes memory mapped while the fork was in progress stale too. A failed fork moves
-    /// the epoch as well (no error lane on AArch64 and RISC-V; conservative everywhere).
+    /// the epoch as well, whether or not it was refused by the kernel (conservative everywhere).
     ///
     /// Runtime-only: an NR 12 issued without these wrappers does not move the epoch, and the
     /// kernel enforces none of this.
@@ -672,6 +658,31 @@ pub mod syscall {
         FORK_EPOCH.fetch_add(1, core::sync::atomic::Ordering::AcqRel);
     }
 
+    /// The lowest TID the kernel gives a fork child: its `INITIAL_DYNAMIC_TID`, the floor its
+    /// allocator starts from and wraps back to.
+    pub const FORK_CHILD_TID_MIN: u64 = 10_000;
+
+    /// What a `Fork` (NR 12) returned: `Some(0)` in the child, `Some(child_tid)` in the parent,
+    /// `None` when there is no child.
+    ///
+    /// AArch64 and RISC-V have no error lane: a refusal is the error code in the first return
+    /// lane. Codes are 1..=11 and 255 and a child TID is never below [`FORK_CHILD_TID_MIN`], so
+    /// the lane alone tells them apart. x86_64 also has the error lane, and the same rule holds.
+    pub const fn decode_fork_return(ret0: u64, error: u64) -> Option<u64> {
+        if error != 0 || (ret0 != 0 && ret0 < FORK_CHILD_TID_MIN) {
+            None
+        } else {
+            Some(ret0)
+        }
+    }
+
+    /// Fork this process: `Some(0)` in the child, `Some(child_tid)` in the parent, `None` if the
+    /// kernel refused and no child exists (see [`decode_fork_return`]; [`fork_raw`] keeps the
+    /// lanes and so the reason).
+    ///
+    /// # Safety
+    /// The child is a copy of the calling thread alone: it must not rely on any other thread of
+    /// this process, nor touch memory excluded from fork.
     #[inline]
     pub unsafe fn fork() -> Option<u64> {
         let args = [0usize; 6];
@@ -679,11 +690,7 @@ pub mod syscall {
         // SAFETY: Uses architecture syscall ABI to enter kernel.
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_FORK_NR, args) };
         note_fork_boundary();
-        #[cfg(target_arch = "x86_64")]
-        if ret.error != 0 {
-            return None;
-        }
-        Some(ret.ret0 as u64)
+        decode_fork_return(ret.ret0 as u64, ret.error as u64)
     }
 
     /// All raw return lanes from a `Fork` (NR 12) syscall, exposed without lossy

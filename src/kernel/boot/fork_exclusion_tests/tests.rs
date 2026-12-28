@@ -1764,3 +1764,49 @@ fn the_scan_is_bounded_and_free_without_excluded_memory() {
         });
     });
 }
+
+/// The user runtime tells a refused fork from a child by value alone on AArch64 and RISC-V. That
+/// is sound because no error code reaches the lowest TID a child can have, and it names the same
+/// lowest TID as the allocator.
+#[test]
+fn a_refused_fork_cannot_look_like_a_child() {
+    use crate::kernel::syscall::SyscallError;
+    const RT: &str = include_str!("../../../../crates/yarm-user-rt/src/lib.rs");
+    let floor: u64 = RT
+        .split("pub const FORK_CHILD_TID_MIN: u64 = ")
+        .nth(1)
+        .and_then(|s| s.split(';').next())
+        .expect("the runtime's floor")
+        .replace('_', "")
+        .parse()
+        .expect("a number");
+    assert_eq!(floor, super::INITIAL_DYNAMIC_TID);
+    // Every error code, from the enum's own source, so that a new one is covered.
+    const SYSCALL: &str = include_str!("../../syscall.rs");
+    let body = SYSCALL
+        .split("pub enum SyscallError {")
+        .nth(1)
+        .and_then(|s| s.split("\n}").next())
+        .expect("SyscallError");
+    let codes: Vec<u64> = body
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .filter_map(|l| {
+            l.split('=')
+                .nth(1)?
+                .trim()
+                .trim_end_matches(',')
+                .parse()
+                .ok()
+        })
+        .collect();
+    assert!(codes.contains(&(SyscallError::WouldBlock as u64)) && codes.len() >= 12);
+    assert!(codes.iter().all(|c| *c != 0 && *c < floor), "{codes:?}");
+    // Every path that names a fork child draws from the dynamic allocator, which never goes below
+    // its floor, also after it wraps.
+    big_stack(|| {
+        let k = parent();
+        assert!(fork_split(&k).expect("fork") >= super::INITIAL_DYNAMIC_TID);
+        assert!(fork_broad(&k).expect("fork") >= super::INITIAL_DYNAMIC_TID);
+    });
+}
