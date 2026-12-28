@@ -1,6 +1,7 @@
-4e8c8ff641051e33847306d8a84ac0cfedcc7edc0f6b436f0b799717106a9e04  ./README.md
+13c2e753e9b4e9a958af695000a1c47692b1c15ce3634a0a475ac7800c993519  ./README.md
 4859ed4478617ff4ed4e1cdaecd53213e47fe14d87f1cc6ea55006319f3ed745  ./vm-shared2/ATTEMPTS.md
 da5f2b79aed921b9829584247d4751cae63fdfea30b7c30e518aff2403b7cef2  ./vm-shared2/AUDIT.md
+14d9545255633e8990c0f81a7673fa794594037b630e503f491797e856129913  ./vm-shared2/DELIVERY.md
 b3f0c13816f3e119c867e308e12c17eebd4cee49a66615c620e86c1859ec0011  ./vm-shared2/FINDINGS.md
 67056889e075a1bd31528ef601f3064d2e1869d54a382ab6619919a7a6ed3e74  ./vm-shared2/PREDECLARATION.md
 67edfe9050f80197e92c2dd5b19d3ef96d5858054d15600e134350faa92ca62f  ./vm-shared2/RESULTS.md
@@ -362,6 +363,7 @@ aaa5203bd328b49d08ba1673c471f59ee61fc966b6c07e84beb781f8b62af3b2  ./vm-shared2/l
 47ec13e3326446c4151e922e7ce8fce7a7e4792d731b6bb702102a4488ad8319  ./vm-shared2/live/x86_64/vm-shared2/smoke.log.gz
 00e85b2ede932bdd77b44fdb324692c078d476033e274f45d5ddb190b20786a4  ./vm-shared2/live/x86_64/vm-shared2/stop.txt
 f67fc561a8090ea020ecf6d22ee60ab4fa074caa1e64015a412af91143a9a108  ./vm-shared2/results/ci-candidate.txt
+049d2461b0c8e705e9d3fcaf3156e073684e175c752ba889569149de5ca859fd  ./vm-shared2/results/ci-delivery.txt
 7721aa723462c8aecd8d8847edc3c1c17808d363cac73daa5d2eac37a6ce5ae5  ./vm-shared2/results/cost/README.md
 33bae20dcf706807defbe9ac7d1220287839330531a488f60972b024030b5486  ./vm-shared2/results/cost/size-probe.patch
 d857b6ccbf5495c749e315d0c0d1f29d4a655567ee039fea0fe9f601b7ca005d  ./vm-shared2/results/cost/sizes.txt

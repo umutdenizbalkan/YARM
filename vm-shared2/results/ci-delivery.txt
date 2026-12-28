@@ -1,0 +1,32 @@
+RUN id=52246220228 name=compatibility-gates head=d9d2282da1b821a18883c03f0c4daefc4afc2a82 conclusion=success
+  success service-boundary-check
+  success phase3-network-gates
+  success kernel-nofp-gates
+  success service-domain-ownership-check
+  success ci-workflow-enforcement
+  success phase4-ui-smoke-marker
+  success fs-runtime-entrypoint-boundary-check
+  success driver-runtime-entrypoint-boundary-check
+  success arch-boundary-check
+  success phase5-boundary-gates
+  success storage-contract-fast-lane
+  success phase2-driver-gates
+  success roadmap-readiness-check
+  success tid-allocation-policy-gates
+  success posix-compat-profile
+  success control-plane-hosted-suite
+  success mount-failure-matrix-sim-gate
+  success network-runtime-entrypoint-boundary-check
+  success ui-runtime-entrypoint-boundary-check
+  success core-profile
+  success phase3-4-strict-runtime-gate
+  success phase4-ui-gates
+RUN id=52246218824 name=core-qemu-smoke head=d9d2282da1b821a18883c03f0c4daefc4afc2a82 conclusion=success
+  success aarch64-core-smoke-strict
+  success x86_64-core-smoke-strict
+  success aarch64-core-smoke
+  success riscv64-core-smoke
+  success x86_64-core-smoke
+  success riscv64-core-smoke-strict
+LOCAL head=d9d2282da1b821a18883c03f0c4daefc4afc2a82
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7429 passed=7429 ignored=3 failed=0 seconds=125 result=ok
