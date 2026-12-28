@@ -33,6 +33,12 @@ all fail the rule that needs it.
   L6       six forks, two at each of three points, each held on CPU 0 until the sibling on CPU 1 had
            created, registered, written out, read back, unregistered and released one object
            inside it: by its capability, its request ids and its clock readings.
+  CLOCK    seven NR 18 into two pages a fork shares: by init alone, by the sibling on CPU 1 while a
+           fork is held on CPU 0 (before the clone; after it and before any invalidation), and by
+           each child. Each is one call and one attempt with both error lanes 0 and a normalized
+           time between two other readings; the pages it found, its private copies and the pages it
+           left agree by frame; the child has all of an earlier answer or none of a later one. No
+           NR 18 of the boot was refused.
   L7       three forks failed at three steps while a READ was accepted: unwound completely, no task,
            CNode, envelope or excluded object more or less, every request exact, and the READ
            completed after them.
@@ -62,13 +68,13 @@ import sys
 from pathlib import Path
 
 RING, X1, X2 = 0x3A000000, 0x3A101000, 0x3A103000
-CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9"]
+CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "CLOCK", "L7", "L8", "L9"]
 CHILD_FORKS = ["L1", "L2", "L5_region_drained", "L5_capability_drained", "L5_ordinary_pending",
-               "L5_send_only_pending", "L7_after", "L8_child", "L9"]
+               "L5_send_only_pending", "CLOCK_alone", "CLOCK_first", "CLOCK_during", "L7_after", "L8_child", "L9"]
 REFUSED_FORKS = ["L5_region", "L5_capability", "shootdown", "reservation", "enqueue"]
 BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "VS2_BACKEND_BAD",
        "VS2_BACKEND_RECV_FAIL", "VS2_CHILD_MUTE", "VS2_TOUCH_SURVIVED", "VS2_COMMAND_UNKNOWN",
-       "VS2_PROVISION_FAIL")
+       "VS2_PROVISION_FAIL", "VS2_CLOCK_FAIL")
 # Two logs can share a line under SMP: a marker is a record only at the start of one, or after the
 # user runtime's prefix.
 RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE)\w*)(?: |$)(.*)$")
@@ -290,6 +296,9 @@ def grade(text, core_rc, arch, smp=2):
              v._line[:200])
     rounds("L6", "after_overlap")
 
+    # CLOCK
+    clock_case(need, holds, one, get, num, setup.s, child)
+
     # L7
     before = ledger("L7", 70)
     gone = []
@@ -378,13 +387,91 @@ def grade(text, core_rc, arch, smp=2):
     end = ledger("LEDGER", 10)
     holds("LEDGER", end, excluded=0, envelopes=0, transfers=zero.transfers,
           tasks=num(zero, "tasks") - 1, cnodes=num(zero, "cnodes") - 1)
-    copies = {r.new_pa for r in get("VM_COW_SPLIT_COMMITTED") if r._n > zero._n}
+    copies = {r.new_pa for r in get("VM_COW_SPLIT_COMMITTED") + get("VS2_CLOCK_COPY", outcome="committed")
+              if r._n > zero._n}
     left = objects(10)
     for r in left:
         holds("LEDGER", r, excluded=0, pages=1, pins=0)
         need("LEDGER", r.phys in copies, f"not a copy-on-write page: {r._line}")
     need("LEDGER", num(end, "objects") - len(left) <= num(zero, "objects"), "an object unaccounted for")
     return fails
+
+
+CLK, PAGE = 0x3A680000, 4096
+ONE, CHILD, EDGE = CLK + 64, CLK + 128, CLK + PAGE - 8
+SHARED, PRIVATE = ("0", "1"), ("1", "0")  # writable, copy-on-write
+
+
+def clock_case(need, holds, one, get, num, s, child):
+    """VM-COPYOUT1: seven NR 18 into pages a fork shares or has just been about to share, each made
+    once and answered once. The kernel half says what each found and left; the caller, the bytes."""
+    rule = "CLOCK"
+    for r in get("VS2_CLOCK_REFUSED"):
+        need(rule, False, f"a clock call was refused: {r._line[:160]}")
+    kids = [child.get(why, "?") for why in ("CLOCK_alone", "CLOCK_first", "CLOCK_during")]
+    # label, caller, CPU (None: not fixed), address, the two pages before, the pages it makes private
+    owed = [("one", "1", 0, ONE, (SHARED, SHARED), {0}),
+            ("mixed", "1", 0, EDGE, (PRIVATE, SHARED), {1}),
+            ("child", kids[0], None, CHILD, (SHARED, SHARED), {0}),
+            ("sibling", s, 1, EDGE, (PRIVATE, PRIVATE), set()),
+            ("child", kids[1], None, CHILD, (SHARED, SHARED), {0}),
+            ("sibling", s, 1, EDGE, (SHARED, SHARED), {0, 1}),
+            ("child", kids[2], None, CHILD, (SHARED, SHARED), {0})]
+    calls, traces = get("VS2_CLOCK_CALL"), get("VS2_CLOCK")
+    shape = [(o[0], o[1], hex(o[3])) for o in owed]
+    need(rule, [(r.label, r._tid, r.at) for r in calls] == shape,
+         f"one call each and in order, not {[(r.label, r._tid, r.at) for r in calls]}")
+    need(rule, [(r.tid, r.ptr) for r in traces] == [o[1:] for o in shape],
+         f"one attempt each and in order, not {[(r.tid, r.ptr) for r in traces]}")
+    held = get("VS2_CLOCK_HOLD")
+    need(rule, [h.phase for h in held] == ["BeforeClone", "Protected"], f"holds {[h.phase for h in held]}")
+    for h in held:
+        holds(rule, h, cpu=0, parent=1, end="observed", sibling_cpu=1)
+    if len(calls) != len(owed) or len(traces) != len(owed):
+        return
+    windows, given = {3: 0, 5: 1}, None
+    for n, ((label, tid, cpu, at, before, makes), call, t) in enumerate(zip(owed, calls, traces)):
+        what = f"{label} by {tid}"
+        holds(rule, call, ret0=0, err=0)
+        holds(rule, t, result="ok", clock=1, **({} if cpu is None else {"cpu": cpu}))
+        nsec, value = num(call, "nsec"), num(call, "sec") * 10**9 + num(call, "nsec")
+        need(rule, 0 <= nsec < 10**9 and 0 < num(call, "t0") <= value <= num(call, "t1"),
+             f"{what}: {value} is not a time in {call.t0}..{call.t1}")
+        try:
+            was, now = ([tuple(p.split("/")) for p in t[k].split(",")] for k in ("before", "after"))
+            assert len(was) == len(now) == 2 and all(len(p) == 3 for p in was + now)
+        except (KeyError, AssertionError):
+            need(rule, False, f"{what}: malformed: {t._line[:200]}")
+            continue
+        need(rule, tuple(p[:2] for p in was) == before, f"{what}: the pages were {was}")
+        for page in (0, 1):
+            made = get("VS2_CLOCK_COPY", tid=tid, va=hex(CLK + page * PAGE), outcome="committed")
+            made = [m for m in made if traces[n - 1]._n < m._n < t._n or n == 0 and m._n < t._n]
+            if page in makes:
+                need(rule, now[page][:2] == PRIVATE and now[page][2] != was[page][2],
+                     f"{what}: page {page} is not private after it: {was[page]} -> {now[page]}")
+                need(rule, len(made) == 1 and made[0].old_pa == "0x" + was[page][2]
+                     and made[0].new_pa == "0x" + now[page][2], f"{what}: page {page}: {len(made)} copies")
+            else:
+                need(rule, now[page] == was[page] and not made, f"{what}: page {page} changed: {now[page]}")
+        # A child still has the frames its parent had at the fork.
+        if label == "child":
+            need(rule, given == [p[2] for p in was], f"{what}: {given} at the fork, {was} at its call")
+        elif label != "mixed":
+            given = [p[2] for p in was]
+        if n not in windows:
+            holds(rule, t, hold=0)
+        elif windows[n] < len(held):
+            h = held[windows[n]]
+            holds(rule, t, hold=h.id)
+            need(rule, num(h, "open_ns") <= num(t, "begin_ns") <= num(t, "end_ns") <= num(h, "close_ns"),
+                 f"{what}: outside {h._line[:160]}")
+    cases = get("VS2_CLOCK_CASE")
+    need(rule, [(r.label, r.child) for r in cases] == list(zip(("alone", "first", "during"), kids)),
+         f"cases {[(r.label, r.child) for r in cases]}")
+    for r, view in zip(cases, ("before", "answer", "before")):
+        holds(rule, r, ready=1, kept=-1, still=1, view=view, child_kept="-1/-1", reaped=1, ok=1)
+    holds(rule, one(rule, "VS2_CLOCK_END"), good=3, released=1)
 
 
 CUTOFF = 32  # the distinct objects a teardown used to give back
@@ -457,7 +544,8 @@ def teardowns(need, holds, one, get, ledger, excluded, num, tasks, q, init_side)
         need(rule, set(excluded(t + 3)) == others, "and went with init's release")
         # Capacity: what is left over is init's side's own copy-on-write pages, to the frame.
         first, last = ledger(rule, t), ledger(rule, t + 3)
-        copies = [c for c in get("VM_COW_SPLIT_COMMITTED") if first._n < c._n < last._n and c.tid in init_side]
+        copies = [c for c in get("VM_COW_SPLIT_COMMITTED") + get("VS2_CLOCK_COPY", outcome="committed")
+                  if first._n < c._n < last._n and c.tid in init_side]
         for key, sign in (("objects", 1), ("slots", 1), ("free_frames", -1)):
             need(rule, sign * (num(last, key) - num(first, key)) == len(copies),
                  f"round {r.round}: {key} {first.get(key)} -> {last.get(key)} with {len(copies)} copies")
@@ -519,6 +607,30 @@ MUTATIONS = [
     ("L6", "the sibling on the same CPU", r"(VS2_HOLD .*sibling_cpu=)1", r"\g<1>0"),
     ("L6", "a cycle outside its hold", r"(VS2_HOLD .*close_ns=)\d+", r"\g<1>1"),
     ("L6", "a cycle not exact", r"(VS2_S .*ok=)1", r"\g<1>0"),
+    ("CLOCK", "refused, as before the repair", r"(VS2_CLOCK tid=1 .*result=)ok\n", r"\1refused\nVS2_CLOCK_REFUSED tid=1 cpu=0 err=PageFault\n"),
+    ("CLOCK", "a refusal hidden by a retry", r"(USER_LOG tid=\d+ msg=VS2_S n=)", r"VS2_CLOCK_REFUSED tid=10001 cpu=1 err=PageFault\n\1"),
+    ("CLOCK", "an attempt lost", r"VS2_CLOCK tid=.*\n", ""),
+    ("CLOCK", "an attempt twice", r"(VS2_CLOCK tid=.*\n)", r"\1\1"),
+    ("CLOCK", "a call lost", r"USER_LOG tid=1 msg=VS2_CLOCK_CALL label=mixed .*\n", ""),
+    ("CLOCK", "a call twice", r"(USER_LOG tid=1 msg=VS2_CLOCK_CALL label=one .*\n)", r"\1\1"),
+    ("CLOCK", "a line cut short", r"(VS2_CLOCK tid=.*? after=\d/\d)/.*\n", "\\1\n"),
+    ("CLOCK", "by another task", r"(VS2_CLOCK tid=)1 ", r"\g<1>3 "),
+    ("CLOCK", "the page was writable already", r"(VS2_CLOCK tid=1 .*before=)0/1", r"\g<1>1/0"),
+    ("CLOCK", "only read-only, not copy-on-write", r"(VS2_CLOCK tid=1 .*before=)0/1", r"\g<1>0/0"),
+    ("CLOCK", "written in the shared frame", r"(VS2_CLOCK tid=1 .*before=0/1/)([0-9a-f]+)(,.* after=)1/0/[0-9a-f]+", r"\1\2\g<3>1/0/\2"),
+    ("CLOCK", "no real copy", r"VS2_CLOCK_COPY .*va=0x3a680000 .*\n", ""),
+    ("CLOCK", "another frame than the copy's", r"(VS2_CLOCK_COPY .*va=0x3a680000 .*new_pa=)0x[0-9a-f]+", r"\g<1>0x1000"),
+    ("CLOCK", "an error lane", r"(VS2_CLOCK_CALL label=one .*ret0=)0", r"\g<1>8"),
+    ("CLOCK", "not normalized", r"(VS2_CLOCK_CALL label=one .*nsec=)\d+", r"\g<1>1000000000"),
+    ("CLOCK", "outside its interval", r"(VS2_CLOCK_CALL label=one .*sec=)\d+( nsec)", r"\g<1>0\2"),
+    ("CLOCK", "the child saw a part", r"(VS2_CLOCK_CASE label=during .*view=)before", r"\1torn"),
+    ("CLOCK", "the child saw the later write", r"(VS2_CLOCK_CASE label=during .*view=)before", r"\1answer"),
+    ("CLOCK", "the child missed the earlier write", r"(VS2_CLOCK_CASE label=first .*view=)answer", r"\1before"),
+    ("CLOCK", "the child's other bytes", r"(VS2_CLOCK_CASE label=alone .*child_kept=)-1", r"\g<1>4088"),
+    ("CLOCK", "a hold ended by its bound", r"(VS2_CLOCK_HOLD .*end=)observed", r"\1bound"),
+    ("CLOCK", "the call was not in the hold", r"(VS2_CLOCK_HOLD .*open_ns=)\d+", r"\g<1>99999999999999"),
+    ("CLOCK", "both on one CPU", r"(VS2_CLOCK_HOLD .*sibling_cpu=)1", r"\g<1>0"),
+    ("CLOCK", "an overlap missing", r"VS2_CLOCK_HOLD .*phase=Protected.*\n", ""),
     ("L7", "a partial child", r"(VS2_LEDGER tag=73 .*cnodes=)\d+", r"\g<1>99"),
     ("L7", "an unwind missing", r"FORK_TXN_UNWOUND_PUBLISHED .*\n", ""),
     ("L8", "reused too early", r"(VS2_LEDGER tag=82 .*\n(?:VS2_OBJECT tag=82 .*\n)*VS2_OBJECT tag=82 .*phys=)0x[0-9a-f]+", None),

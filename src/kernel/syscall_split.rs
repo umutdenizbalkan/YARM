@@ -7229,7 +7229,17 @@ fn try_split_clock_into_frame(
     };
     let r = match syscall {
         Syscall::ClockGetTime => {
-            crate::kernel::syscall::clock::clock_gettime_split(shared, tid, frame)
+            #[cfg(feature = "vm-shared2-witness")]
+            let call = crate::kernel::vm_shared2_witness::clock_begins(
+                shared,
+                tid,
+                frame.arg(0),
+                frame.arg(1),
+            );
+            let r = crate::kernel::syscall::clock::clock_gettime_split(shared, cpu, tid, frame);
+            #[cfg(feature = "vm-shared2-witness")]
+            crate::kernel::vm_shared2_witness::clock_ended(shared, cpu, tid, call, &r);
+            r
         }
         _ => crate::kernel::syscall::clock::clock_set_realtime_split(shared, tid, frame),
     };

@@ -210,6 +210,28 @@ pub(crate) struct PageFaultFacts {
     pub demand_region: bool,
 }
 
+/// VM-COPYOUT1 — the page a private copy is made of, and the running task it is made for. A page
+/// fault has one in its facts; a syscall that writes to its caller's memory names its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CowPage {
+    /// The CPU executing the operation: the trap's, never the ambient scheduler field.
+    pub cpu: crate::kernel::scheduler::CpuId,
+    pub tid: u64,
+    pub asid: crate::kernel::vm::Asid,
+    pub page: crate::kernel::vm::VirtAddr,
+}
+
+impl PageFaultFacts {
+    pub(crate) fn cow_page(self) -> CowPage {
+        CowPage {
+            cpu: self.cpu,
+            tid: self.tid,
+            asid: self.asid,
+            page: self.page,
+        }
+    }
+}
+
 /// U9-COW1 §3 — the outcome of the owner-local private-copy COW recovery.
 ///
 /// The split is deliberately three-way, not two-way, because "declined" and "failed" have
@@ -257,6 +279,12 @@ pub(crate) enum CowRecovery {
     RefusedNoCnode,
     /// Pre-mutation: no frame, no object slot, or no cnode slot. Nothing was left allocated.
     RefusedAllocation,
+    /// VM-COPYOUT1 — another owner changed the page while it was being copied. This copy was given
+    /// back and the page is as that owner left it, so the write is judged again.
+    RefusedOvertaken,
+    /// VM-COPYOUT1 — pre-mutation: a CPU did not acknowledge the invalidation that has to come
+    /// before the copy. Only a writer that asks for that invalidation sees this; a fault does not.
+    RefusedInvalidation,
     /// Post-allocation: the freshly minted cap did not resolve to the frame it was minted for.
     /// The allocation is rolled back.
     ///
@@ -283,6 +311,8 @@ impl CowRecovery {
                 | Self::RefusedNotCowMarked
                 | Self::RefusedNoCnode
                 | Self::RefusedAllocation
+                | Self::RefusedOvertaken
+                | Self::RefusedInvalidation
         )
     }
 
@@ -290,6 +320,8 @@ impl CowRecovery {
     pub(crate) fn reason(self) -> &'static str {
         match self {
             Self::Committed { .. } => "committed",
+            Self::RefusedOvertaken => "overtaken",
+            Self::RefusedInvalidation => "invalidation_refused",
             Self::RefusedIdentityChanged => "identity_changed",
             Self::RefusedMappingAbsent => "mapping_absent",
             Self::RefusedAlreadyWritable => "already_writable",
@@ -327,6 +359,12 @@ impl CowRecovery {
             Self::RefusedNoCnode => {
                 S::ResourceFailure(crate::kernel::boot::KernelError::InvalidCapability)
             }
+            // The page changed under the copy and nothing of the copy is left. The instruction
+            // either succeeds against what the other owner left or takes a fresh fault.
+            Self::RefusedOvertaken => S::RetryInstruction,
+            Self::RefusedInvalidation => {
+                S::ResourceFailure(crate::kernel::boot::KernelError::WouldBlock)
+            }
             // `alloc_anonymous_memory_object` exhaustion, in the broad arm's own spelling.
             Self::RefusedAllocation => {
                 S::ResourceFailure(crate::kernel::boot::KernelError::MemoryObjectFull)
@@ -337,6 +375,27 @@ impl CowRecovery {
             | Self::FailedClosedRemap(_)
             | Self::FailedClosedInvalidation { .. } => return None,
         })
+    }
+
+    /// VM-COPYOUT1 — the outcome for a syscall that needed the page private. `Ok`: the page was
+    /// made private, or another owner changed it; the syscall judges it again either way, and that
+    /// judgement, not this one, refuses a page that has gone. `Err`: the copy cannot be made.
+    pub(crate) fn for_syscall(self) -> Result<(), crate::kernel::boot::KernelError> {
+        use crate::kernel::boot::KernelError as E;
+        match self {
+            Self::Committed { .. }
+            | Self::RefusedOvertaken
+            | Self::RefusedAlreadyWritable
+            | Self::RefusedNotCowMarked
+            | Self::RefusedMappingAbsent => Ok(()),
+            Self::RefusedIdentityChanged => Err(E::TaskMissing),
+            Self::RefusedNoCnode => Err(E::InvalidCapability),
+            Self::RefusedAllocation => Err(E::MemoryObjectFull),
+            Self::RefusedInvalidation | Self::FailedClosedInvalidation { .. } => Err(E::WouldBlock),
+            Self::FailedClosedResolve(e)
+            | Self::FailedClosedCopy(e)
+            | Self::FailedClosedRemap(e) => Err(e),
+        }
     }
 
     /// The error a post-allocation failure carries. `None` for every outcome that is not one —
@@ -732,6 +791,15 @@ pub(crate) fn evaluate_page_fault_class(facts: PageFaultFacts) -> PageFaultClass
     // COW is attempted FIRST and ONLY for writes, mirroring the broad arm.
     if matches!(facts.access, FaultAccess::Write) && facts.cow_marked {
         return PageFaultClass::CowCandidate;
+    }
+    // VM-COPYOUT1 — a write to a page that is present and writable NOW is no violation, wherever
+    // the page is. The CPU used a translation from before another owner made it writable: a
+    // sibling's fault, or a syscall that wrote to the page, finished its private copy between this
+    // access and this reading. The stale-translation owner re-reads the mapping under its lock,
+    // drops the translation and returns to the instruction. Demand-backed pages already had this.
+    if matches!(facts.access, FaultAccess::Write) && facts.mapping_present && facts.mapping_writable
+    {
+        return PageFaultClass::DemandCandidate;
     }
     // The demand screen, mirroring `try_handle_demand_page_fault`'s pre-mutation checks:
     // execute faults decline, the address must be demand-backed, and a PRESENT mapping only
@@ -1443,7 +1511,7 @@ impl KernelState {
             page,
             access: fault.access,
             mapping_present: mapping.is_some(),
-            mapping_writable: mapping.map(|m| m.flags.write).unwrap_or(false),
+            mapping_writable: mapping.is_some_and(|m| m.flags.user && m.flags.write),
             cow_marked,
             demand_region,
         };
@@ -1467,14 +1535,18 @@ impl KernelState {
         if page.0 >= crate::kernel::vm::KERNEL_SPACE_BASE {
             return Ok(false);
         }
-        if !self.fault_addr_in_demand_backed_region(tid, page.0) {
-            return Ok(false);
-        }
         let existing = self
             .user_spaces
             .get(asid)
             .ok_or(KernelError::Vm(crate::kernel::vm::VmError::InvalidAsid))?
             .resolve(page);
+        // VM-COPYOUT1: a write to a page that is writable now is a stale translation in any
+        // region. Everything else here needs the demand-region rule.
+        let stale_write = matches!(fault.access, FaultAccess::Write)
+            && existing.is_some_and(|mapping| mapping.flags.user && mapping.flags.write);
+        if !stale_write && !self.fault_addr_in_demand_backed_region(tid, page.0) {
+            return Ok(false);
+        }
         if let Some(mapping) = existing {
             // Stage 163G fix: the page is already in the address space. Only treat
             // this as a demand fault (stale-TLB re-walk) if the EXISTING mapping

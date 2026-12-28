@@ -4,9 +4,9 @@
 //! VM-SHARED2 — the kernel half of the live fork-exclusion witness (`vm-shared2-witness`, default
 //! off, never shipped).
 //!
-//! It decides nothing about a mapping, a capability or a transfer. It does five things. Four are for init's
+//! It decides nothing about a mapping, a capability or a transfer. It does six things. Four are for init's
 //! cell (`init/vm_shared2_witness.rs`), each asked for by a `CapRelinquish` of a capability value
-//! that names nothing ([`MAGIC`]) and is refused like any other, and a fifth of its own accord:
+//! that names nothing ([`MAGIC`]) and is refused like any other, and two of its own accord:
 //!
 //! * **print** the objects, frames, CNodes and tasks (`ledger`), and one process's view of
 //!   excluded memory: every page of its address space and every slot of its CNode, compared with
@@ -23,7 +23,10 @@
 //!   done), the reservation's commit, or the child's enqueue;
 //! * **account for** every process teardown since checkpoint 0 (VM-REAP1): what the slots of the
 //!   detached space name, in slot order, and what each of those objects counted before and after
-//!   the settlement. A process that asked for it ([`TRACED`]) is listed object by object.
+//!   the settlement. A process that asked for it ([`TRACED`]) is listed object by object;
+//! * **report** every NR 18 whose pointer lies in the two pages init names (VM-COPYOUT1): the state
+//!   of both pages before and after it, its raw result, and the hold it ran in. Each private copy a
+//!   clock call makes, and each clock call that is refused, is reported wherever it happens.
 
 use crate::kernel::boot::KernelError;
 use crate::kernel::capabilities::CapObject;
@@ -46,7 +49,11 @@ pub(crate) enum Phase {
     BeforeClone = 1,
     AfterClone = 2,
     BeforePublish = 3,
+    /// The parent's pages are write-protected and shared, and no CPU has been told.
+    Protected = 4,
 }
+/// In a hold command: the hold ends with a clock call on another CPU, not with a registration.
+const ENDS_WITH_CLOCK: u32 = 0x10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
@@ -81,6 +88,9 @@ static SEEN_FIRST: AtomicU32 = AtomicU32::new(NONE);
 static SEEN_CAP: AtomicU64 = AtomicU64::new(0);
 static SEEN_CPU: AtomicU32 = AtomicU32::new(NONE);
 static SEEN_RELEASE: AtomicU32 = AtomicU32::new(NONE);
+/// The two pages whose clock calls are reported, and whether one has ended inside the open hold.
+static WATCHED: AtomicU64 = AtomicU64::new(0);
+static CLOCK_SEEN: AtomicU32 = AtomicU32::new(NONE);
 /// The fork in progress on each CPU: its parent's TID, so a spawn on the same CPU is not taken
 /// for it.
 static FORKING: [AtomicU64; crate::kernel::scheduler::MAX_CPUS] =
@@ -129,6 +139,9 @@ pub(crate) fn command(shared: &SharedKernel, cpu: CpuId, tid: u64, cap: u64) -> 
             let state = (list.len() as u64) << 48 | (used as u64) << 32 | free as u64;
             return LAST_STATE.swap(state, SeqCst) == state;
         }
+        10 if tid == INIT_TID => WATCHED.store(arg, SeqCst),
+        // Is a fork held now?
+        11 => return OPEN.load(SeqCst) != NONE,
         _ => crate::yarm_log!("VS2_COMMAND_UNKNOWN tid={} op={} arg={}", tid, op, arg),
     }
     false
@@ -144,22 +157,27 @@ pub(crate) fn fork_begins(shared: &SharedKernel, cpu: CpuId, parent: u64) {
 
 /// Hold this fork here if init asked for it. No lock is held.
 pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase) {
+    let asked = HOLD_AT.load(SeqCst);
+    let clock = asked & ENDS_WITH_CLOCK != 0;
     if parent != INIT_TID
+        || asked & !ENDS_WITH_CLOCK != phase as u32
         || HOLD_AT
-            .compare_exchange(phase as u32, NONE, SeqCst, SeqCst)
+            .compare_exchange(asked, NONE, SeqCst, SeqCst)
             .is_err()
     {
         return;
     }
+    let ended = if clock { &CLOCK_SEEN } else { &SEEN_RELEASE };
     let id = NEXT_HOLD.fetch_add(1, SeqCst);
     SEEN_FIRST.store(NONE, SeqCst);
     SEEN_CAP.store(0, SeqCst);
     SEEN_CPU.store(NONE, SeqCst);
     SEEN_RELEASE.store(NONE, SeqCst);
+    CLOCK_SEEN.store(NONE, SeqCst);
     OPEN_CPU.store(cpu.0 as u32 + 1, SeqCst);
     let opened = now();
     OPEN.store(id, SeqCst);
-    while SEEN_RELEASE.load(SeqCst) == NONE && now().saturating_sub(opened) < HOLD_BOUND_NS {
+    while ended.load(SeqCst) == NONE && now().saturating_sub(opened) < HOLD_BOUND_NS {
         // The sibling's release waits for this CPU to drop its translation, and this CPU has
         // interrupts masked: answer from here, as a CPU waiting in a shootdown of its own does.
         #[cfg(target_arch = "x86_64")]
@@ -168,6 +186,24 @@ pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase
     }
     OPEN.store(NONE, SeqCst);
     let closed = now();
+    if clock {
+        crate::yarm_log!(
+            "VS2_CLOCK_HOLD id={} phase={:?} cpu={} parent={} open_ns={} close_ns={} end={} sibling_cpu={}",
+            id,
+            phase,
+            cpu.0,
+            parent,
+            opened,
+            closed,
+            if ended.load(SeqCst) != NONE {
+                "observed"
+            } else {
+                "bound"
+            },
+            i64::from(ended.load(SeqCst)) - 1
+        );
+        return;
+    }
     crate::yarm_log!(
         "VS2_HOLD id={} phase={:?} cpu={} parent={} open_ns={} close_ns={} end={} sibling_cpu={} sibling_cap={}",
         id,
@@ -205,6 +241,130 @@ pub(crate) fn released(cpu: CpuId, cap: u64) {
     {
         SEEN_RELEASE.store(1, SeqCst);
     }
+}
+
+/// A page as its owner's address space has it: writable, copy-on-write, frame.
+type PageState = (bool, bool, u64);
+
+/// One reported clock call.
+pub(crate) struct ClockCall {
+    asid: Option<crate::kernel::vm::Asid>,
+    ptr: u64,
+    clock: usize,
+    began: u64,
+    hold: u32,
+    pages: [PageState; 2],
+}
+
+fn watched_pages(shared: &SharedKernel, asid: Option<crate::kernel::vm::Asid>) -> [PageState; 2] {
+    let base = WATCHED.load(SeqCst);
+    shared.with_vm_then_memory_split_mut(|vm, memory| {
+        core::array::from_fn(|n| {
+            let page = crate::kernel::vm::VirtAddr(base + (n * PAGE_SIZE) as u64);
+            let state = asid.and_then(|asid| {
+                let mapping = vm.get(asid)?.resolve(page)?;
+                let cow = crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page);
+                Some((mapping.flags.write, cow, mapping.phys.0))
+            });
+            state.unwrap_or((false, false, 0))
+        })
+    })
+}
+
+/// An NR 18 has entered and done nothing yet.
+pub(crate) fn clock_begins(
+    shared: &SharedKernel,
+    tid: u64,
+    clock: usize,
+    ptr: usize,
+) -> Option<ClockCall> {
+    let (base, ptr) = (WATCHED.load(SeqCst), ptr as u64);
+    if base == 0 || ptr < base || ptr >= base + 2 * PAGE_SIZE as u64 {
+        return None;
+    }
+    let asid = shared.task_asid_option_split_read(tid);
+    Some(ClockCall {
+        asid,
+        ptr,
+        clock,
+        began: now(),
+        hold: OPEN.load(SeqCst),
+        pages: watched_pages(shared, asid),
+    })
+}
+
+/// It is about to return `result`.
+pub(crate) fn clock_ended(
+    shared: &SharedKernel,
+    cpu: CpuId,
+    tid: u64,
+    call: Option<ClockCall>,
+    result: &Result<(), crate::kernel::syscall::SyscallError>,
+) {
+    if let Err(e) = result {
+        crate::yarm_log!("VS2_CLOCK_REFUSED tid={} cpu={} err={:?}", tid, cpu.0, e);
+    }
+    let Some(call) = call else {
+        return;
+    };
+    let ended = now();
+    let [a, b] = call.pages;
+    let [c, d] = watched_pages(shared, call.asid);
+    let show = |p: PageState| (u8::from(p.0), u8::from(p.1), p.2);
+    let (a, b, c, d) = (show(a), show(b), show(c), show(d));
+    crate::yarm_log!(
+        "VS2_CLOCK tid={} cpu={} asid={} clock={} ptr=0x{:x} hold={} begin_ns={} end_ns={} before={}/{}/{:x},{}/{}/{:x} after={}/{}/{:x},{}/{}/{:x} result={}",
+        tid,
+        cpu.0,
+        call.asid.map_or(0, |asid| asid.0),
+        call.clock,
+        call.ptr,
+        call.hold,
+        call.began,
+        ended,
+        a.0,
+        a.1,
+        a.2,
+        b.0,
+        b.1,
+        b.2,
+        c.0,
+        c.1,
+        c.2,
+        d.0,
+        d.1,
+        d.2,
+        if result.is_ok() { "ok" } else { "refused" }
+    );
+    if call.hold != NONE
+        && OPEN.load(SeqCst) == call.hold
+        && OPEN_CPU.load(SeqCst) != cpu.0 as u32 + 1
+    {
+        CLOCK_SEEN.store(cpu.0 as u32 + 1, SeqCst);
+    }
+}
+
+/// A clock call has asked for a private copy of `page`.
+pub(crate) fn clock_copied(
+    page: crate::kernel::boot::CowPage,
+    outcome: crate::kernel::boot::CowRecovery,
+) {
+    let (old, new) = match outcome {
+        crate::kernel::boot::CowRecovery::Committed { old_phys, new_phys } => {
+            (old_phys.0, new_phys.0)
+        }
+        _ => (0, 0),
+    };
+    crate::yarm_log!(
+        "VS2_CLOCK_COPY tid={} cpu={} asid={} va=0x{:x} outcome={} old_pa=0x{:x} new_pa=0x{:x}",
+        page.tid,
+        page.cpu.0,
+        page.asid.0,
+        page.page.0,
+        outcome.reason(),
+        old,
+        new
+    );
 }
 
 /// Is `fault` asked of this fork? Consumed when it is.

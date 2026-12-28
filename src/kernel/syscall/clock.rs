@@ -6,8 +6,11 @@
 //! * **NR 18 `ClockGetTime(clock_id, ts_ptr)`** — writes one coherent [`Timespec`] (16 bytes,
 //!   8-aligned) for `CLOCK_REALTIME` (0) or `CLOCK_MONOTONIC` (1) to `ts_ptr` in the caller's
 //!   address space; returns `0`. Errors: `InvalidArgs` (unknown clock, null or misaligned
-//!   pointer), `PageFault` (any of the 16 bytes not a writable user mapping; nothing written),
-//!   `Unavailable` (realtime not initialized, or no monotonic source).
+//!   pointer), `Unavailable` (realtime not initialized, or no monotonic source), `PageFault` (any
+//!   of the 16 bytes is not writable by the caller). A page a fork left copy-on-write is writable:
+//!   the caller gets its private copy first, as a store would (VM-COPYOUT1), and if that copy
+//!   cannot be made the call fails with `Internal` (no memory, object or capability slot) or
+//!   `WouldBlock` (a CPU did not acknowledge an invalidation). Nothing is written on any error.
 //! * **NR 19 `ClockSetRealtime(ts_ptr)`** — the authorized control-plane initialization of
 //!   `CLOCK_REALTIME` from the [`Timespec`] at `ts_ptr` (UTC since the Unix epoch). Policy: a
 //!   `SystemServer` caller only, else `MissingRight` with nothing changed. `InvalidArgs` for an
@@ -233,9 +236,11 @@ pub(crate) fn handle_clock_set_realtime(
 }
 
 /// Split route: NR 18, off the broad lock. Same decode, same errors; the clock read takes no
-/// lock, the copy-out takes only the caller's VM / memory seams (rank 5 / 6).
+/// lock, the copy-out takes the caller's VM and memory seams (rank 5 / 6), and only for a
+/// copy-on-write page the owners of a private copy. `cpu` is the CPU the trap entered on.
 pub(crate) fn clock_gettime_split(
     shared: &crate::runtime::SharedKernel,
+    cpu: crate::kernel::scheduler::CpuId,
     tid: u64,
     frame: &mut TrapFrame,
 ) -> Result<(), SyscallError> {
@@ -248,7 +253,9 @@ pub(crate) fn clock_gettime_split(
     }
     let ts = clock_gettime_value(clock)?;
     shared
-        .copy_to_user_split_all_or_nothing(
+        .copy_out_all_or_nothing_split(
+            cpu,
+            tid,
             crate::kernel::vm::Asid(asid as u16),
             ptr,
             &ts.to_bytes(),

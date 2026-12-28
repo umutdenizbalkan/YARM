@@ -5,6 +5,11 @@ use super::{KernelError, KernelState};
 use crate::kernel::ipc::Message;
 use crate::kernel::vm::{Asid, VirtAddr, VmError};
 
+/// How often an all-or-nothing copy-out judges its pages. One round per copy-on-write page is
+/// ordinary. Each further round needs another thread of the same process to fork, or to change the
+/// page, inside the few microseconds of one private copy, so this bound is not a wait.
+const COPY_OUT_ATTEMPTS: usize = 16;
+
 impl KernelState {
     #[cfg(feature = "hosted-dev")]
     fn write_user_byte(&mut self, asid: Asid, va: VirtAddr, value: u8) -> Result<(), KernelError> {
@@ -89,21 +94,29 @@ impl KernelState {
     }
 
     /// SCHED-TIME-FOUNDATION1 B — [`Self::copy_to_user`] that writes NOTHING unless every byte
-    /// of the range is a writable user mapping (a range across two pages is validated on both
-    /// before the first byte is written), so a fault never leaves a torn value behind.
+    /// of the range is writable by the user, so a fault never leaves a torn value behind.
+    ///
+    /// VM-COPYOUT1: the broad twin of [`crate::runtime::SharedKernel::copy_out_all_or_nothing_split`],
+    /// with the same judgement and the same single-hold write. The private copy is the broad COW
+    /// owner's. Production answers NR 18 on the split route.
     pub(crate) fn copy_to_user_all_or_nothing(
         &mut self,
         asid: Asid,
         va: VirtAddr,
         bytes: &[u8],
     ) -> Result<(), KernelError> {
-        for i in 0..bytes.len() {
-            let addr = (va.0 as usize)
-                .checked_add(i)
-                .ok_or(KernelError::UserMemoryFault)?;
-            self.validate_user_access_for_asid(asid, addr, true)?;
+        for _ in 0..COPY_OUT_ATTEMPTS {
+            let shared = self.with_vm_then_memory_mut(|vm, memory| {
+                super::vm_image_locked::write_user_all_or_nothing_locked(
+                    vm, memory, asid, va, bytes,
+                )
+            })?;
+            let Some(page) = shared else {
+                return Ok(());
+            };
+            self.try_handle_cow_fault(asid, page)?;
         }
-        self.copy_to_user(asid, va, bytes)
+        Err(KernelError::WouldBlock)
     }
 
     pub fn copy_from_user(
@@ -718,21 +731,49 @@ impl crate::runtime::SharedKernel {
         Ok(out)
     }
 
-    /// SCHED-TIME-FOUNDATION1 B — [`Self::copy_to_user_split`] that writes NOTHING unless every
-    /// byte of the range validates as a writable user mapping first.
-    pub(crate) fn copy_to_user_split_all_or_nothing(
+    /// VM-COPYOUT1 — write all of `bytes` into `tid`'s own memory at `va`, or none of them, making
+    /// private any page a fork left copy-on-write. `cpu` and `tid` are the trap's.
+    ///
+    /// The judgement and the write are one hold of ranks 5 and 6
+    /// ([`super::vm_image_locked::write_user_all_or_nothing_locked`]), and that hold is where this
+    /// write is ordered against a fork. The private copy runs between two such holds with no lock
+    /// held while it waits for another CPU. Whatever happens to the pages in between, the next
+    /// hold judges them afresh, so a copy that was overtaken costs a round and never a byte.
+    ///
+    /// The ordinary case takes one hold and nothing else. On an error no byte was written; a page
+    /// that was made private by then stays private, with the same bytes and the caller's
+    /// capability to it, exactly as if the caller had stored to it.
+    pub(crate) fn copy_out_all_or_nothing_split(
         &self,
+        cpu: crate::kernel::scheduler::CpuId,
+        tid: u64,
         asid: Asid,
         va: VirtAddr,
         bytes: &[u8],
     ) -> Result<(), KernelError> {
-        for i in 0..bytes.len() {
-            let addr = (va.0 as usize)
-                .checked_add(i)
-                .ok_or(KernelError::UserMemoryFault)?;
-            self.validate_user_access_for_asid_split(asid, addr, true)?;
+        for _ in 0..COPY_OUT_ATTEMPTS {
+            #[cfg(test)]
+            super::cow_hook::at(super::cow_hook::Step::BeforeWrite);
+            let shared = self.with_vm_then_memory_split_mut(|vm, memory| {
+                super::vm_image_locked::write_user_all_or_nothing_locked(
+                    vm, memory, asid, va, bytes,
+                )
+            })?;
+            let Some(page) = shared else {
+                return Ok(());
+            };
+            let page = super::CowPage {
+                cpu,
+                tid,
+                asid,
+                page,
+            };
+            let outcome = self.cow_private_copy_split(page, true);
+            #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+            crate::kernel::vm_shared2_witness::clock_copied(page, outcome);
+            outcome.for_syscall()?;
         }
-        self.copy_to_user_split(asid, va, bytes)
+        Err(KernelError::WouldBlock)
     }
 
     /// Rank-5/6-seam mirror of `KernelState::copy_to_user`. No IPC/cap/scheduler

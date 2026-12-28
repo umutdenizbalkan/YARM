@@ -153235,8 +153235,12 @@ mod u9ft2_one_evaluator {
                                 access, present, writable, cow, demand,
                             ));
                             // The broad arm's order, restated independently.
+                            // VM-COPYOUT1: a write the mapping now permits is a stale
+                            // translation wherever the page is.
                             let want = if matches!(access, Write) && cow {
                                 PageFaultClass::CowCandidate
+                            } else if matches!(access, Write) && present && writable {
+                                PageFaultClass::DemandCandidate
                             } else if !matches!(access, Execute) && demand {
                                 let write_satisfied = !matches!(access, Write) || writable;
                                 if !present || write_satisfied {
@@ -156335,7 +156339,7 @@ mod u9cow2_route {
         let first_mutation = at(&t, "alloc_contiguous(1)");
         for check in [
             "task_cnode_split(facts.tid)",
-            "spaces.get(asid).and_then(|space| space.resolve(page))",
+            "space.and_then(|space| space.resolve(page))",
             "old_mapping.flags.write",
             "cow_pages",
             "current_tid_split_read(facts.cpu)",
@@ -156433,10 +156437,19 @@ mod u9cow2_route {
             );
         }
         assert_eq!(
-            failure_returns, 5,
-            "resolve (mismatch + error), copy, and remap (error + no-aspace) are the five \
-             post-allocation failure arms"
+            failure_returns, 4,
+            "resolve (mismatch + error), copy, and remap (error or no-aspace, one arm since \
+             VM-COPYOUT1) are the post-allocation failure returns"
         );
+        // VM-COPYOUT1: so does the one post-allocation ending that is not a failure.
+        let overtaken = at(after, "return R::RefusedOvertaken;");
+        assert!(
+            after[..overtaken]
+                .trim_end()
+                .ends_with("Install::Overtaken => {\n                rollback(self);"),
+            "an overtaken copy is given back before the refusal"
+        );
+        assert_eq!(after.matches("RefusedOvertaken").count(), 1);
         // The inverse itself: revoke the slot + drop the mint refcount, then reclaim the frame
         // once the object is unreferenced.
         let rb = after
@@ -156463,9 +156476,11 @@ mod u9cow2_route {
         // hold, and the reclaim is that hold's settlement.
         let book = at(&t, "retire_mapping_to_hold_locked");
         // VM-INVALIDATION1: the requester is the faulting CPU, never the ambient field.
+        // VM-COPYOUT1: the ACK the reclaim waits for is the one requested after the replacement;
+        // the optional one before the copy covers other CPUs' writes, not the old frame.
         let shoot = at(
             &t,
-            "complete_unmap_shootdown_from_split(facts.cpu, asid, page)",
+            "let shootdown_acked = self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)",
         );
         let reclaim = at(&t, "settle_displaced_hold_locked(");
         assert!(
@@ -168218,7 +168233,7 @@ mod u9a64cow2_split_route {
         }
         // VM-INVALIDATION1: the requester is the faulting CPU (`facts.cpu`).
         let shootdown = txn
-            .find("self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)")
+            .find("let shootdown_acked = self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)")
             .expect("the shootdown");
         let reclaim = txn
             .find("settle_displaced_hold_locked(")
@@ -200966,9 +200981,11 @@ mod shared_region_lifetime1 {
         for (name, sig, shoot) in [
             (
                 "COW private copy",
-                "pub(crate) fn cow_recover_private_copy_split(",
+                // VM-COPYOUT1: the transaction a fault shares with a syscall's copy-out. Its other
+                // invalidation comes before the copy and releases nothing.
+                "pub(crate) fn cow_private_copy_split(",
                 // VM-INVALIDATION1: the requester is the faulting CPU, never the ambient field.
-                "self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)",
+                "let shootdown_acked = self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)",
             ),
             (
                 "two-phase unmap",
@@ -224381,7 +224398,13 @@ mod sched_time_foundation1_b_clock {
         let k = crate::runtime::SharedKernel::new(s);
         counter(42_000_000_017);
         let mut f = TrapFrame::new(SYSCALL_CLOCK_GETTIME_NR, [1, VA, 0, 0, 0, 0]);
-        crate::kernel::syscall::clock::clock_gettime_split(&k, 1, &mut f).expect("split");
+        crate::kernel::syscall::clock::clock_gettime_split(
+            &k,
+            crate::kernel::scheduler::CpuId(0),
+            1,
+            &mut f,
+        )
+        .expect("split");
         assert_eq!(
             k.with(|s| read_ts(s, asid, VA)),
             Timespec { sec: 42, nsec: 17 }
@@ -224394,7 +224417,12 @@ mod sched_time_foundation1_b_clock {
         ] {
             let mut f = TrapFrame::new(SYSCALL_CLOCK_GETTIME_NR, args);
             assert_eq!(
-                crate::kernel::syscall::clock::clock_gettime_split(&k, 1, &mut f),
+                crate::kernel::syscall::clock::clock_gettime_split(
+                    &k,
+                    crate::kernel::scheduler::CpuId(0),
+                    1,
+                    &mut f
+                ),
                 Err(err),
                 "{args:?}"
             );

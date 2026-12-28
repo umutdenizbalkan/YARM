@@ -368,12 +368,10 @@ pub(crate) fn map_user_page_in_asid_raw_locked(
         KernelState::note_mapping_removed_locked(memory, old_mapping.phys);
         KernelState::reclaim_memory_object_for_phys_locked(memory, old_mapping.phys);
     }
-    // Copy-on-write marks are kept per virtual address. A mark an earlier page left here says
-    // nothing about excluded memory, which is never copy-on-write, so it goes even for a
-    // read-only page.
-    if mapping.flags.write || policy == ForkPolicy::Excluded {
-        KernelState::clear_cow_page_locked(memory, asid, virt);
-    }
+    // Copy-on-write marks are kept per virtual address, and not every unmap clears one. A mark an
+    // earlier page left here says nothing about this one: kept, it would let a write into a page
+    // that was mapped read-only. A clone marks its pages after it has mapped them.
+    KernelState::clear_cow_page_locked(memory, asid, virt);
     KernelState::note_mapping_inserted_locked(memory, mapping.phys);
     Ok(old)
 }
@@ -401,14 +399,12 @@ pub(crate) fn map_user_page_holding_displaced_locked(
         .map_page_with_policy(virt, mapping, policy)
         .map_err(KernelError::Vm)?;
     let displaced = old.map(|old_mapping| {
-        KernelState::clear_cow_page_locked(memory, asid, virt);
         let hold =
             crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_mapping.phys);
         (old_mapping, hold)
     });
-    if mapping.flags.write || policy == ForkPolicy::Excluded {
-        KernelState::clear_cow_page_locked(memory, asid, virt);
-    }
+    // As above: whatever mark is here belongs to an earlier page.
+    KernelState::clear_cow_page_locked(memory, asid, virt);
     KernelState::note_mapping_inserted_locked(memory, mapping.phys);
     Ok(displaced)
 }
@@ -582,6 +578,106 @@ pub(crate) fn copy_to_user_locked(
         write_user_byte_locked(memory, asid, VirtAddr(phys), byte)?;
     }
     Ok(())
+}
+
+/// What one page of a kernel write into user memory needs before the write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PageForWrite {
+    /// A writable user page: a write to it lands at this physical page.
+    Writable(PhysAddr),
+    /// The page is writable to its owner, but a fork left it shared and read-only. It needs a
+    /// private copy first.
+    NeedsPrivateCopy,
+}
+
+/// VM-COPYOUT1 — can the kernel write to the user page at `page`?
+///
+/// A read-only page qualifies for a private copy only when the copy-on-write set, which is the
+/// authority, names it, and the page is present, readable by the user, ordinary memory, and the
+/// page table and the address space agree on its frame. Anything else that is not writable is
+/// refused with the error an ordinary copy raises.
+pub(crate) fn page_for_write_locked(
+    vm: &AddressSpaceManager,
+    memory: &MemorySubsystem,
+    asid: Asid,
+    page: VirtAddr,
+) -> Result<PageForWrite, KernelError> {
+    let refusal = match validate_user_access_for_asid_locked(vm, asid, page.0 as usize, true) {
+        Ok(phys) => {
+            #[cfg(not(feature = "hosted-dev"))]
+            KernelState::phys_to_direct_map_ptr(phys + PAGE_SIZE as u64 - 1)
+                .ok_or(KernelError::UserMemoryFault)?;
+            return Ok(PageForWrite::Writable(PhysAddr(phys)));
+        }
+        Err(refusal) => refusal,
+    };
+    let present = validate_user_access_for_asid_locked(vm, asid, page.0 as usize, false);
+    let space = vm.get(asid).ok_or(refusal)?;
+    let shared = space.resolve(page).is_some_and(|mapping| {
+        mapping.flags.user
+            && mapping.flags.read
+            && !mapping.flags.write
+            && present == Ok(mapping.phys.0)
+            && space.fork_policy_at(page) == Some(ForkPolicy::Ordinary)
+    });
+    if shared && super::cow_clone::is_cow_page_locked(memory, asid, page) {
+        Ok(PageForWrite::NeedsPrivateCopy)
+    } else {
+        Err(refusal)
+    }
+}
+
+/// VM-COPYOUT1 — write all of `bytes` at `va`, or none of them.
+///
+/// Every page of the range is judged before the first byte is written, and the judgement and the
+/// write share one hold of ranks 5 and 6. A fork's clone and its rollback, an unmap, a remap and
+/// another writer's private copy all change the mapping under rank 5, so the mapping each byte goes
+/// through is the one that was judged. A clone holds both ranks for its whole body: the child gets
+/// the bytes from before this write, or all of the write, never a part of it.
+///
+/// `Ok(Some(page))`: nothing was written, because `page` needs a private copy first and no page of
+/// the range is refused.
+pub(crate) fn write_user_all_or_nothing_locked(
+    vm: &AddressSpaceManager,
+    memory: &mut MemorySubsystem,
+    asid: Asid,
+    va: VirtAddr,
+    bytes: &[u8],
+) -> Result<Option<VirtAddr>, KernelError> {
+    let start = va.0 as usize;
+    let mut shared = None;
+    super::user_memory_state::walk_user_range_by_page(start, bytes.len(), |addr| {
+        let page = VirtAddr(addr as u64).page_align_down();
+        if page_for_write_locked(vm, memory, asid, page)? == PageForWrite::NeedsPrivateCopy
+            && shared.is_none()
+        {
+            shared = Some(page);
+        }
+        Ok(())
+    })?;
+    if shared.is_some() {
+        return Ok(shared);
+    }
+    super::user_memory_state::walk_user_range_by_page(start, bytes.len(), |addr| {
+        let page = VirtAddr(addr as u64).page_align_down();
+        let PageForWrite::Writable(phys) = page_for_write_locked(vm, memory, asid, page)? else {
+            return Err(KernelError::UserMemoryFault);
+        };
+        let offset = addr - page.0 as usize;
+        for (i, &byte) in bytes[addr - start..]
+            .iter()
+            .take(PAGE_SIZE - offset)
+            .enumerate()
+        {
+            let at = VirtAddr(phys.0 + (offset + i) as u64);
+            #[cfg(feature = "hosted-dev")]
+            write_user_byte_locked(memory, asid, at, byte);
+            #[cfg(not(feature = "hosted-dev"))]
+            write_user_byte_locked(memory, asid, at, byte)?;
+        }
+        Ok(())
+    })?;
+    Ok(None)
 }
 
 /// THE user-stack allocator, in rank-local form.

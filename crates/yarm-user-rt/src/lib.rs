@@ -2839,6 +2839,20 @@ pub mod syscall {
         Ok(ts)
     }
 
+    /// VM-COPYOUT1 witness-only: one NR 18 that writes at `at`, with its raw return lanes
+    /// `(ret0, error)`. Unlike [`clock_gettime`] it touches no byte of the destination itself, so
+    /// what the kernel finds there is what the caller left.
+    ///
+    /// # Safety
+    /// If `at` names writable memory of this process, those 16 bytes are overwritten.
+    #[doc(hidden)]
+    pub unsafe fn clock_gettime_raw(clock: usize, at: usize) -> (u64, u64) {
+        // SAFETY: Uses architecture syscall ABI; the kernel validates `at`.
+        let ret =
+            unsafe { crate::arch::raw_syscall(SYSCALL_CLOCK_GETTIME_NR, [clock, at, 0, 0, 0, 0]) };
+        (ret.ret0 as u64, ret.error as u64)
+    }
+
     /// SCHED-TIME-FOUNDATION1 — NR 19: initialize `CLOCK_REALTIME` to `utc` (seconds and
     /// nanoseconds since the Unix epoch). Authorized control-plane callers only
     /// (`Err(MissingRight)` otherwise); the caller is the authority for the value.

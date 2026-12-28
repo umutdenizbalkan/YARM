@@ -8877,7 +8877,7 @@ impl SharedKernel {
             page,
             access: fault.access,
             mapping_present: mapping.is_some(),
-            mapping_writable: mapping.map(|m| m.flags.write).unwrap_or(false),
+            mapping_writable: mapping.is_some_and(|m| m.flags.user && m.flags.write),
             cow_marked: fs::evaluate_cow_marked(cow_in_set),
             demand_region: fs::evaluate_demand_backed_region(brk_bounds, user_stack_top, page.0),
         };
@@ -8911,7 +8911,7 @@ impl SharedKernel {
     ///      task. It cannot legitimately disagree with the address we just allocated, and if it
     ///      does the transaction fails closed rather than mapping an unverified frame.
     /// 6.   **Copy**, with no lock held — the destination is not reachable by anything yet.
-    /// 7.   **Replace the mapping** (rank 5). `map_page` writes the PTE and the arch backend
+    /// 7.   **Replace the mapping** (rank 5), if it is still the one that was copied. `map_page` writes the PTE and the arch backend
     ///      issues the local invalidation immediately after, so PTE replacement precedes
     ///      invalidation by construction rather than by a separate call this could forget.
     /// 8.   **Refcounts and the COW mark** (rank 6): the old frame loses a map reference, the new
@@ -8924,13 +8924,30 @@ impl SharedKernel {
     ///      unacknowledged shootdown leaves it unreclaimed rather than recycling memory a remote
     ///      CPU may still translate. That is the fail-safe direction §14.4 requires.
     ///
-    /// No two domain locks are ever held at once: every phase acquires and releases its own.
+    /// Steps 7 and 8 share one hold of ranks 5 and 6 (VM-COPYOUT1), so no one sees the new mapping
+    /// with the old mark or the old count. Every other phase acquires and releases one lock.
     ///
     /// VM-INVALIDATION1: compiled into the hosted build as well, so the deterministic suite drives
     /// this production transaction rather than a stand-in; only the frame copy has a hosted body.
     pub(crate) fn cow_recover_private_copy_split(
         &self,
         facts: crate::kernel::boot::PageFaultFacts,
+    ) -> crate::kernel::boot::CowRecovery {
+        self.cow_private_copy_split(facts.cow_page(), false)
+    }
+
+    /// The transaction above for any writer of the page: the fault route, or a syscall that writes
+    /// to its caller's memory (VM-COPYOUT1). It is a VM operation only. It reads no trap, returns
+    /// to no instruction, moves no task and prints no fault marker.
+    ///
+    /// `fence_writers`: before the copy, complete an invalidation of the page. A fork that has
+    /// write-protected it may still be waiting for another CPU to drop a writable translation. A
+    /// sibling's store through that translation after the copy would be missing from the private
+    /// page. The fault route passes `false` and behaves as before.
+    pub(crate) fn cow_private_copy_split(
+        &self,
+        facts: crate::kernel::boot::CowPage,
+        fence_writers: bool,
     ) -> crate::kernel::boot::CowRecovery {
         use crate::kernel::boot::{CowRecovery as R, KernelState as KS};
         use crate::kernel::capabilities::{CapObject, Capability};
@@ -8946,9 +8963,14 @@ impl SharedKernel {
         // (2) rank 5 — the mapping, re-read. It must still be present and still NOT writable:
         // a writable mapping is the broad path's `already_writable` arm, which this route does
         // not admit, and an absent one is a different fault entirely.
-        let Some(old_mapping) = self.with_vm_user_spaces_split_mut(|spaces| {
-            spaces.get(asid).and_then(|space| space.resolve(page))
-        }) else {
+        let (old_mapping, protections) = self.with_vm_user_spaces_split_mut(|spaces| {
+            let space = spaces.get(asid);
+            (
+                space.and_then(|space| space.resolve(page)),
+                space.map(|space| space.write_protections()),
+            )
+        });
+        let Some(old_mapping) = old_mapping else {
             // U9-PAGEFAULT2 §3: three distinct states, three distinct refusals. They used to
             // share `RefusedMappingChanged`, which made their settlements indistinguishable —
             // and they are not the same at all: an absent mapping is an error, an
@@ -8980,6 +9002,12 @@ impl SharedKernel {
         {
             return R::RefusedIdentityChanged;
         }
+        // (3b) no lock — nothing has changed yet, so an unanswered request refuses cleanly.
+        if fence_writers && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page) {
+            return R::RefusedInvalidation;
+        }
+        #[cfg(test)]
+        crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeCopy);
 
         // ── FIRST MUTATION. Broad fallback is forbidden from here on. ───────────────────────
         // (4a) rank 6 — one frame.
@@ -9061,41 +9089,50 @@ impl SharedKernel {
             return R::FailedClosedCopy(e);
         }
 
-        // (7) rank 5 — replace the mapping with the private writable copy. Permissions are the
-        // ORIGINAL flags with `write` set, exactly as the broad path derives them: nothing else
-        // is widened, so an executable or shared-region invariant cannot be relaxed here.
+        #[cfg(test)]
+        crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeInstall);
+
+        // (7) rank 5 → 6, ONE acquisition — replace the mapping with the private writable copy.
+        // Permissions are the ORIGINAL flags with `write` set, exactly as the broad path derives
+        // them: nothing else is widened, so an executable or shared-region invariant cannot be
+        // relaxed here.
+        //
+        // VM-COPYOUT1: first, is the page still the one that was copied? No lock was held during
+        // the copy. A competing writer that finished in between owns a newer private page, a
+        // failed fork may have made the page writable again, and an unmap or a remap took it away.
+        // Installing this copy over any of those would lose what was written since. With
+        // `fence_writers`, a page that became writable and read-only again counts as changed too.
         let mut flags = old_mapping.flags;
         flags.write = true;
-        let replaced = self.with_vm_user_spaces_split_mut(|spaces| {
-            spaces.get_mut(asid).map(|space| {
-                space.map_page(
-                    page,
-                    Mapping {
-                        phys: new_phys,
-                        flags,
-                    },
-                )
-            })
-        });
-        let old_entry = match replaced {
-            Some(Ok(old)) => old,
-            Some(Err(e)) => {
-                rollback(self);
-                return R::FailedClosedRemap(KernelError::Vm(e));
+        enum Install {
+            Done(Option<Mapping>, Option<u64>),
+            Overtaken,
+            Failed(crate::kernel::vm::VmError),
+        }
+        let installed = self.with_vm_then_memory_split_mut(|vm, memory| {
+            let Some(space) = vm.get_mut(asid) else {
+                return Install::Failed(crate::kernel::vm::VmError::InvalidAsid);
+            };
+            if space.resolve(page) != Some(old_mapping)
+                || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
+                || (fence_writers && protections != Some(space.write_protections()))
+            {
+                return Install::Overtaken;
             }
-            None => {
-                rollback(self);
-                return R::FailedClosedRemap(KernelError::Vm(
-                    crate::kernel::vm::VmError::InvalidAsid,
-                ));
-            }
-        };
-
-        // (8) rank 6 — the refcount transition and the COW-mark clear, in ONE acquisition.
-        // SHARED-REGION-LIFETIME1: the old frame's reference becomes an identity hold here, so
-        // its owner — any page of it, interior pages included — survives until (10).
-        let old_phys = old_entry.map(|m| m.phys).unwrap_or(old_mapping.phys);
-        let hold = self.with_memory_split_mut(|memory| {
+            let old_entry = match space.map_page(
+                page,
+                Mapping {
+                    phys: new_phys,
+                    flags,
+                },
+            ) {
+                Ok(old_entry) => old_entry,
+                Err(e) => return Install::Failed(e),
+            };
+            // (8) rank 6 — the refcount transition and the COW-mark clear.
+            // SHARED-REGION-LIFETIME1: the old frame's reference becomes an identity hold here, so
+            // its owner — any page of it, interior pages included — survives until (10).
+            let old_phys = old_entry.map(|m| m.phys).unwrap_or(old_mapping.phys);
             let hold = if old_entry.is_some() {
                 crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_phys)
             } else {
@@ -9103,8 +9140,22 @@ impl SharedKernel {
             };
             KS::clear_cow_page_locked(memory, asid, page);
             KS::note_mapping_inserted_locked(memory, new_phys);
-            hold
+            Install::Done(old_entry, hold)
         });
+        let (old_entry, hold) = match installed {
+            Install::Done(old_entry, hold) => (old_entry, hold),
+            Install::Overtaken => {
+                rollback(self);
+                return R::RefusedOvertaken;
+            }
+            Install::Failed(e) => {
+                rollback(self);
+                return R::FailedClosedRemap(KernelError::Vm(e));
+            }
+        };
+        let old_phys = old_entry.map(|m| m.phys).unwrap_or(old_mapping.phys);
+        #[cfg(test)]
+        crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::Installed);
 
         // (9) The shootdown, with NO domain lock held. VM-INVALIDATION1: the requester is the CPU
         // that took the fault (`facts.cpu`, from the trap), never the ambient scheduler field.
@@ -9511,8 +9562,10 @@ impl SharedKernel {
         let page = facts.page;
         let write = matches!(facts.access, FaultAccess::Write);
 
-        // (1) The demand-region rule, through the ONE owner both classification forms call.
-        if !self.fault_addr_in_demand_backed_region_split_read(facts.tid, page.0) {
+        // (1) The demand-region rule, through the ONE owner both classification forms call. A write
+        // does not need it: (3) admits a write only to a page that is present and writable, and
+        // that is a stale translation in any region (VM-COPYOUT1).
+        if !write && !self.fault_addr_in_demand_backed_region_split_read(facts.tid, page.0) {
             return S::Raced;
         }
         // (2) rank 1/2 — the exact incarnation, still current on the CPU that classified it.
@@ -9536,6 +9589,9 @@ impl SharedKernel {
             let Some(mapping) = spaces.get(asid).and_then(|space| space.resolve(page)) else {
                 return false;
             };
+            if !mapping.flags.user {
+                return false;
+            }
             if write && !mapping.flags.write {
                 return false;
             }

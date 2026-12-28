@@ -2,7 +2,7 @@
 // Copyright 2026 Umut Deniz Balkan
 
 //! VM-SHARED2 — init's live fork-exclusion witness (`vm-shared2-witness`, default off), cases
-//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, and VM-REAP1's process teardown.
+//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, VM-REAP1's process teardown and VM-COPYOUT1's clock.
 //!
 //! The processes and threads, all real, over real syscalls only:
 //!
@@ -60,6 +60,12 @@ const FILE_PAGES: usize = 16;
 const V_OWN: usize = 0x3A60_0000;
 const V_TWICE: usize = 0x3A70_0000;
 const KEPT: usize = 0x3A78_0000;
+/// Two ordinary pages, an object each, for answers of NR 18, and the one address of three that has
+/// half its answer in each.
+const CLK: usize = 0x3A68_0000;
+const CLK_ONE: usize = CLK + 64;
+const CLK_CHILD: usize = CLK + 128;
+const CLK_EDGE: usize = CLK + PAGE - 8;
 const V_ORDINARY: usize = 24;
 const V_EXCLUDED: usize = 12;
 const V_OBJECTS: usize = V_ORDINARY + V_EXCLUDED;
@@ -93,23 +99,16 @@ fn differs(va: usize, len: usize, seed: u32) -> i64 {
     -1
 }
 
-/// NR 18 cannot write its answer into a page a fork on the other CPU has just made copy-on-write:
-/// it returns `PageFault` (existing behaviour). Each attempt stores to the page first, which copies
-/// it, unless this CPU still holds the old translation; that ends when it takes the fork's
-/// shootdown. So a refused reading is taken again. The bound is never reached unless the clock is
-/// broken, and a reading of 0 then fails the case that uses it.
+/// The clock, asked once. A refusal is a failure of the run (VM-COPYOUT1): a fork on the other CPU
+/// may just have made this stack page copy-on-write, and that is the kernel's to resolve.
 fn now() -> u64 {
-    (0..2_000)
-        .find_map(|_| {
-            let t = sys::clock_gettime(sys::CLOCK_MONOTONIC)
-                .ok()
-                .and_then(|t| t.as_ns());
-            if t.is_none() {
-                (0..5_000).for_each(|_| core::hint::spin_loop());
-            }
-            t
-        })
-        .unwrap_or(0)
+    match sys::clock_gettime(sys::CLOCK_MONOTONIC) {
+        Ok(t) => t.as_ns().unwrap_or(0),
+        Err(e) => {
+            yarm_user_rt::user_log!("VS2_CLOCK_FAIL err={:?}", e);
+            0
+        }
+    }
 }
 
 const BOUND_NS: u64 = 60_000_000_000;
@@ -369,6 +368,60 @@ fn trace_my_teardown() {
 }
 fn next_child_on(cpu: u64) {
     command(3, 0, cpu);
+}
+
+/// Report every NR 18 into the two pages at `va` (0: none).
+fn watch_clock(va: usize) {
+    command(10, 0, va as u64);
+}
+/// Is a fork held at this moment?
+fn fork_is_held() -> bool {
+    ask(11, 0)
+}
+
+// ── NR 18 into memory a fork shares ─────────────────────────────────────────────────────────
+
+/// One NR 18 at `at`, which nothing in this process has touched since the last fork, between two
+/// readings into memory of its own. Returns the 16 bytes it finds there.
+fn clock_call(label: &str, at: usize) -> [u64; 2] {
+    let t0 = now();
+    // SAFETY: `at` is in the CLK pages.
+    let (ret0, err) = unsafe { sys::clock_gettime_raw(sys::CLOCK_MONOTONIC, at) };
+    let t1 = now();
+    let got = words_at(at);
+    yarm_user_rt::user_log!(
+        "VS2_CLOCK_CALL label={} at={:#x} t0={} t1={} ret0={} err={} sec={} nsec={}",
+        label,
+        at,
+        t0,
+        t1,
+        ret0,
+        err,
+        got[0],
+        got[1]
+    );
+    got
+}
+
+fn words_at(at: usize) -> [u64; 2] {
+    // SAFETY: mapped, and 8-byte aligned.
+    core::array::from_fn(|i| unsafe { core::ptr::read_volatile((at + 8 * i) as *const u64) })
+}
+
+/// What `fill(CLK, TWO, seed)` left at `at`.
+fn filled_at(at: usize, seed: u32) -> [u64; 2] {
+    core::array::from_fn(|i| {
+        u64::from_le_bytes(core::array::from_fn(|b| byte(seed, at - CLK + 8 * i + b)))
+    })
+}
+
+/// The first byte of the CLK pages that is not `seed`'s, answers at `answers` left out.
+fn clk_differs(seed: u32, answers: &[usize]) -> i64 {
+    (0..TWO)
+        .filter(|i| !answers.iter().any(|a| (*a..*a + 16).contains(&(CLK + i))))
+        // SAFETY: both pages are mapped.
+        .find(|i| unsafe { core::ptr::read_volatile((CLK + i) as *const u8) } != byte(seed, *i))
+        .map_or(-1, |i| i as i64)
 }
 
 // ── the backend ─────────────────────────────────────────────────────────────────────────────
@@ -655,6 +708,7 @@ const OVERLAY: i64 = 2;
 const NAMES: i64 = 3;
 const TOUCH: i64 = 4;
 const EXIT: i64 = 5;
+const CLOCK: i64 = 6;
 
 /// Everything a child needs, computed by its parent before the fork.
 #[derive(Clone, Copy)]
@@ -703,6 +757,15 @@ fn child(f: &Family, names: [u64; 2]) -> ! {
                         a[2 + i] = differs(va, 2 * PAGE, 0xC0 + i as u32);
                     }
                 }
+            }
+            CLOCK => {
+                // What it was given; then its own answer, in a page it has only read.
+                let seed = order[1] as u32;
+                a[0] = clk_differs(seed, &[CLK_EDGE]);
+                a[1..3].copy_from_slice(&words_at(CLK_EDGE).map(|w| w as i64));
+                clock_call("child", CLK_CHILD);
+                a[3] = clk_differs(seed, &[CLK_EDGE, CLK_CHILD]);
+                a[4..6].copy_from_slice(&words_at(CLK_EDGE).map(|w| w as i64));
             }
             NAMES => a = try_names(own, f.g0, names, [order[1] as u32, order[2] as u32]),
             TOUCH => {
@@ -796,6 +859,12 @@ static S_IDLE: AtomicU32 = AtomicU32::new(1);
 static S_CYCLES: AtomicU32 = AtomicU32::new(0);
 static S_BAD: AtomicU32 = AtomicU32::new(0);
 static S_SEND: AtomicU64 = AtomicU64::new(0);
+/// The clock case's use of S: asked for, ready for the fork, done; and the answer S saw.
+static S_CLOCK: AtomicU32 = AtomicU32::new(0);
+const CLOCK_ASKED: u32 = 1;
+const CLOCK_READY: u32 = 2;
+const CLOCK_DONE: u32 = 3;
+static S_CLOCK_GOT: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 const S_SLOTS: usize = 4;
 const S_REG: u32 = 40;
 const S_FILE: usize = 8 * PAGE;
@@ -868,6 +937,26 @@ fn sibling_cycle(c: &Client, n: u32) {
     );
 }
 
+/// S's part of the clock case. It writes to both pages, so that CPU 1 has writable translations of
+/// them, waits until P's fork is held, and asks for the time across the boundary, once.
+fn sibling_clock() {
+    for at in [CLK_ONE, CLK_ONE + PAGE] {
+        // SAFETY: P's pages; the byte is the one that is there.
+        unsafe {
+            let p = at as *mut u8;
+            core::ptr::write_volatile(p, core::ptr::read_volatile(p));
+        }
+    }
+    S_CLOCK.store(CLOCK_READY, SeqCst);
+    if until(fork_is_held) {
+        let got = clock_call("sibling", CLK_EDGE);
+        S_CLOCK_GOT[0].store(got[0], SeqCst);
+        S_CLOCK_GOT[1].store(got[1], SeqCst);
+    }
+    S_RUN.store(0, SeqCst);
+    S_CLOCK.store(CLOCK_DONE, SeqCst);
+}
+
 extern "C" fn sibling() -> ! {
     let c = Client {
         ring: RING,
@@ -880,6 +969,10 @@ extern "C" fn sibling() -> ! {
             let _ = sys::futex_wait(S_RUN.as_ptr(), 0, FutexScope::Private);
         }
         S_IDLE.store(0, SeqCst);
+        if S_CLOCK.load(SeqCst) == CLOCK_ASKED {
+            sibling_clock();
+            continue;
+        }
         sibling_cycle(&c, S_CYCLES.fetch_add(1, SeqCst));
     }
 }
@@ -1430,6 +1523,92 @@ fn l6(w: &mut W) {
     w.case("L6", running && good == FORKS && bad == 0 && idle && rounds);
 }
 
+/// VM-COPYOUT1: NR 18 answers on its first call into pages a fork has made copy-on-write. Alone, by
+/// P, into one shared page and then across a private and a shared one; and by S on CPU 1 across two
+/// pages while P's fork is held on CPU 0: before the clone, which then takes the whole answer
+/// along, and after it but before any CPU was told, when the child keeps what was there. Each child
+/// then writes an answer of its own into a page it has only read.
+fn clock(w: &mut W) {
+    let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
+    watch_clock(CLK);
+    let mut good = 0;
+    for (n, (label, phase)) in [("alone", 0u64), ("first", 1), ("during", 4)]
+        .into_iter()
+        .enumerate()
+    {
+        let seed = 0xC0 + n as u32;
+        fill(CLK, TWO, seed);
+        let mut ready = true;
+        if phase != 0 {
+            S_CLOCK.store(CLOCK_ASKED, SeqCst);
+            S_RUN.store(1, SeqCst);
+            let _ = sys::futex_wake(S_RUN.as_ptr(), 1, FutexScope::Private);
+            ready = until(|| S_CLOCK.load(SeqCst) == CLOCK_READY);
+            // Held there until a clock call on another CPU has ended.
+            command(4, 0, 0x10 | phase);
+        }
+        let Some(tid) = w.born(["CLOCK_alone", "CLOCK_first", "CLOCK_during"][n]) else {
+            continue;
+        };
+        let was = filled_at(CLK_EDGE, seed);
+        let mut own = [0; 2];
+        let mine = if phase == 0 {
+            own = clock_call("one", CLK_ONE);
+            clock_call("mixed", CLK_EDGE)
+        } else {
+            ready &=
+                until(|| S_CLOCK.load(SeqCst) == CLOCK_DONE) && until(|| S_IDLE.load(SeqCst) == 1);
+            [0, 1].map(|i| S_CLOCK_GOT[i].load(SeqCst))
+        };
+        let answers = if phase == 0 {
+            &[CLK_ONE, CLK_EDGE][..]
+        } else {
+            &[CLK_EDGE][..]
+        };
+        let a = w
+            .order_with(CLOCK, [seed, 0])
+            .unwrap_or([-9; WORDS])
+            .map(|w| w as u64);
+        // The child has written by now, and none of it is here.
+        let kept = clk_differs(seed, answers);
+        let still = words_at(CLK_EDGE) == mine && (phase != 0 || words_at(CLK_ONE) == own);
+        // The whole of it or the whole of the other, never a part.
+        let view = match [a[1], a[2]] {
+            v if v == was => "before",
+            v if v == mine => "answer",
+            _ => "torn",
+        };
+        let child_ok = a[0] as i64 == -1 && a[3] as i64 == -1 && a[1..3] == a[4..6];
+        w.dismiss();
+        let gone = w.reaped(tid);
+        let ok = ready
+            && kept == -1
+            && still
+            && child_ok
+            && gone
+            && mine != was
+            && view == if phase == 1 { "answer" } else { "before" };
+        good += ok as u32;
+        yarm_user_rt::user_log!(
+            "VS2_CLOCK_CASE label={} child={} ready={} kept={} still={} view={} child_kept={}/{} reaped={} ok={}",
+            label,
+            tid,
+            ready as u8,
+            kept,
+            still as u8,
+            view,
+            a[0] as i64,
+            a[3] as i64,
+            gone as u8,
+            ok as u8
+        );
+    }
+    watch_clock(0);
+    let released = release(objects[0], CLK, 1) & release(objects[1], CLK + PAGE, 1);
+    yarm_user_rt::user_log!("VS2_CLOCK_END good={} released={}", good, released as u8);
+    w.case("CLOCK", good == 3 && released);
+}
+
 /// L7: three forks that fail at three steps, with a READ accepted before the first and carried out
 /// after the last.
 fn l7(w: &mut W) {
@@ -1934,6 +2113,7 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
     l5(&mut w);
     l6(&mut w);
     ledger(6);
+    clock(&mut w);
     l7(&mut w);
     for round in 0..2 {
         teardown(&mut w, round);

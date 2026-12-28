@@ -377,9 +377,19 @@ pub struct AddressSpace {
     asid: Option<Asid>,
     entries: [Option<Entry>; MAX_MAPPINGS],
     len: usize,
+    /// VM-COPYOUT1 — how many runs have been write-protected in place, wrapping. See
+    /// [`Self::write_protections`].
+    write_protections: u32,
 }
 
 impl AddressSpace {
+    /// VM-COPYOUT1 — a stamp that changes whenever a fork takes write permission away from pages
+    /// of this space. Between two equal readings no page went from writable to read-only that way,
+    /// so an invalidation completed after the first still covers every page at the second.
+    pub(crate) fn write_protections(&self) -> u32 {
+        self.write_protections
+    }
+
     fn find_entry_index(&self, virt: VirtAddr) -> Result<usize, usize> {
         let mut lo = 0usize;
         let mut hi = self.len;
@@ -492,6 +502,7 @@ impl AddressSpace {
             asid: None,
             entries: [None; MAX_MAPPINGS],
             len: 0,
+            write_protections: 0,
         }
     }
 
@@ -501,6 +512,7 @@ impl AddressSpace {
             asid: None,
             entries: [None; MAX_MAPPINGS],
             len: 0,
+            write_protections: 0,
         }
     }
 
@@ -510,6 +522,7 @@ impl AddressSpace {
             asid: Some(asid),
             entries: [None; MAX_MAPPINGS],
             len: 0,
+            write_protections: 0,
         }
     }
 
@@ -1026,6 +1039,7 @@ impl AddressSpace {
             }
         }
         self.entries[idx].as_mut().expect("entry").mapping.flags = new;
+        self.write_protections = self.write_protections.wrapping_add(1);
         Ok(old)
     }
 

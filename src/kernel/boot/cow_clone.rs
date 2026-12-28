@@ -528,3 +528,38 @@ pub(crate) fn is_cow_page_locked(memory: &MemorySubsystem, asid: Asid, virt: Vir
         .get(&asid.0)
         .is_some_and(|set| set.contains(&virt.0))
 }
+
+/// VM-COPYOUT1 — tests act as "another CPU" at the points of a private copy and of the write that
+/// follows it where no lock is held. The hook is per thread and a step taken inside it runs none.
+#[cfg(test)]
+pub(crate) mod cow_hook {
+    extern crate std;
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum Step {
+        /// A copy-out is about to judge its pages.
+        BeforeWrite,
+        /// The page was found shared; its bytes are not read yet.
+        BeforeCopy,
+        /// The bytes are copied; the private page is not installed.
+        BeforeInstall,
+        /// Installed; the old translation's invalidation is not requested yet.
+        Installed,
+    }
+    type Hook = alloc::boxed::Box<dyn FnMut(Step)>;
+    std::thread_local! {
+        static HOOK: core::cell::RefCell<Option<Hook>> = const { core::cell::RefCell::new(None) };
+    }
+    pub(crate) fn arm(hook: Hook) {
+        HOOK.with(|h| *h.borrow_mut() = Some(hook));
+    }
+    pub(crate) fn disarm() {
+        HOOK.with(|h| *h.borrow_mut() = None);
+    }
+    pub(crate) fn at(step: Step) {
+        let Some(mut hook) = HOOK.with(|h| h.borrow_mut().take()) else {
+            return;
+        };
+        hook(step);
+        HOOK.with(|h| *h.borrow_mut() = Some(hook));
+    }
+}

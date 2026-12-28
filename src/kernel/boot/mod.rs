@@ -29,6 +29,8 @@ mod capacity_state;
 pub(crate) mod cnode_state;
 /// U9-FORK1 §2 — THE copy-on-write address-space clone, as one rank-local transaction.
 pub(crate) mod cow_clone;
+#[cfg(test)]
+pub(crate) use cow_clone::cow_hook;
 pub(crate) mod defs;
 mod delegation_state;
 mod driver_state;
@@ -53,7 +55,7 @@ mod fault_state;
 // re-deriving the policy against the split seams.
 #[cfg_attr(feature = "hosted-dev", allow(unused_imports))]
 pub(crate) use fault_state::{
-    BufferedFaultAdmission, BufferedFaultCommit, CowNonPrivateSettlement, CowRecovery,
+    BufferedFaultAdmission, BufferedFaultCommit, CowNonPrivateSettlement, CowPage, CowRecovery,
     DemandRecovery, DemandStaleTranslation, FaultReportFailure, FaultReportOutcome,
     FaultReportTarget, IrqDeliveryOutcome, PageFaultClass, PageFaultClassifyRefusal,
     PageFaultFacts, PageFaultRoute, PreMutationSettlement, SUPERVISOR_FAULT_REPORT_WIRE_LEN,
@@ -10739,6 +10741,9 @@ mod tests;
 #[cfg(test)]
 #[path = "cap_relinquish_tests/tests.rs"]
 mod cap_relinquish_tests;
+#[cfg(test)]
+#[path = "clock_copyout_tests/tests.rs"]
+mod clock_copyout_tests;
 #[cfg(test)]
 #[path = "d2_settle_tests/tests.rs"]
 mod d2_settle_tests;

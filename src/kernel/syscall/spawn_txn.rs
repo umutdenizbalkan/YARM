@@ -2139,6 +2139,13 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
         &mut self,
         plan: &crate::kernel::boot::cow_clone::CowShootdownPlan,
     ) -> bool {
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        crate::kernel::vm_shared2_witness::hold(
+            self.shared,
+            self.cpu,
+            self.spawner_tid.unwrap_or(0),
+            crate::kernel::vm_shared2_witness::Phase::Protected,
+        );
         // VM-INVALIDATION1: the CPU this fork's trap entered on is the requester — the one CPU
         // the write-protection's shootdown may exclude.
         let complete = self
