@@ -42411,6 +42411,11 @@ space, a copy that commits takes rank 6 four times (seven before) and rank 4 onc
 longer: it now also fills an object and a capability slot, with ranks 4 and 5 held. The source frame lives until the
 copy that reads it ends.
 
+**Qualified at** `548cb06644fff78dbf3a13941cc08b7778153e0d` (2026-12-28, one attempt, 11 min 50 s): strict two-CPU witness on
+each port and three CPUs on x86_64 under the corrected grader, 7498 of 7498 `yarm` tests in each of two CI profiles,
+15 of 15 hosted controls. The boots show that nothing earlier is lost; the two lifetimes are shown by the hosted
+tests, because neither defect leaves a trace in a boot log. Evidence: `wip/vm-cow-lifetime1-evidence`.
+
 **Limits.**
 - A frame without an object that every sharer has replaced by a private copy is not given back until the machine restarts, as before.
 - An ordinary delegation fills the child's slot (rank 4) before it counts the reference (rank 6). A release in between was
