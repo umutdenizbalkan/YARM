@@ -25,6 +25,7 @@ use crate::kernel::task::{TaskClass, ThreadGroupId};
 use crate::kernel::vm::{Asid, PAGE_SIZE, PhysAddr, VirtAddr};
 extern crate std;
 use core::cell::{Cell, RefCell};
+use core::sync::atomic::Ordering::SeqCst;
 use std::boxed::Box;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -776,72 +777,211 @@ fn a_fork_takes_no_reference_to_an_object_that_is_gone() {
     });
 }
 
+/// What a thread did, in the order in which it happened: each entry is made at the step itself.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Did {
+    /// The fork that will fail has cloned the parent.
+    FailingCloned,
+    /// It is about to fail: from here on it unwinds.
+    FailingUnwinds,
+    KeeperCloned,
+    KeeperPublished,
+    /// The writer's copy has found its page shared.
+    CopyBegan,
+    /// It is installed.
+    CopyDone,
+}
+
+/// Between its clone and its unwind the failing fork met: another fork's clone or publication, and
+/// a private copy that both began and was installed. Nothing before or after it counts.
+fn met(did: &[Did]) -> (bool, bool) {
+    let at = |what| did.iter().position(|d| *d == what);
+    let (Some(from), Some(to)) = (at(Did::FailingCloned), at(Did::FailingUnwinds)) else {
+        return (false, false);
+    };
+    let during = &did[from.min(to)..to];
+    let began = during.iter().position(|d| *d == Did::CopyBegan);
+    (
+        during
+            .iter()
+            .any(|d| matches!(d, Did::KeeperCloned | Did::KeeperPublished)),
+        began.is_some_and(|began| during[began..].contains(&Did::CopyDone)),
+    )
+}
+
+/// How the three threads of a round run.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pace {
+    /// At once. The failing fork does not unwind before it has met the other two.
+    Together(usize),
+    /// One after the other, the failing fork last: nothing overlaps.
+    InTurn,
+}
+
+/// One round of three real threads: two forks of the same process, one of which always fails, and
+/// a store to a shared page. Returns what they did, and what the count that this test used to
+/// rely on says: another fork's clone is alive or done, or a copy was made at some time.
+fn round(pace: Pace) -> (Vec<Did>, bool) {
+    let k = world();
+    thread(&k, FORKER);
+    thread(&k, WRITER);
+    run_on(&k, WRITER, CPU1);
+    run_on(&k, FORKER, CPU2);
+    every_cpu_answers();
+    let shared: &crate::runtime::SharedKernel = &k;
+    let log = &std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let did = |what| log.lock().expect("log").push(what);
+    let has_met = || met(&[&log.lock().expect("log")[..], &[Did::FailingUnwinds]].concat());
+    // How many of the threads that go first have ended, and whether the failing fork has.
+    let (ended, over) = (
+        &std::sync::atomic::AtomicUsize::new(0),
+        &std::sync::atomic::AtomicBool::new(false),
+    );
+    let until = |done: &dyn Fn() -> bool| {
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !done() && std::time::Instant::now() < limit {
+            std::thread::yield_now();
+        }
+    };
+    let gate = &std::sync::Barrier::new(3);
+    let together = pace != Pace::InTurn;
+    let (count, kept, stored) = std::thread::scope(|scope| {
+        let failing = scope.spawn(move || {
+            let mut count = 0;
+            every_cpu_answers();
+            gate.wait();
+            if !together {
+                until(&|| ended.load(SeqCst) == 2);
+            }
+            let (r, _, _) =
+                fork_paused_by(shared, FORKER, CPU2, Some(Fault::Publish), &mut |step| {
+                    if step == Step::Cloned {
+                        did(Did::FailingCloned);
+                        count = shared.with_vm_user_spaces_split_mut(|v| {
+                            v.get(asid_in(shared)).expect("parent").forks()
+                        });
+                    }
+                    if step == Step::BeforePublish {
+                        if let Pace::Together(n) = pace {
+                            until(&|| has_met() == (true, true));
+                            for _ in 0..n * 400 {
+                                core::hint::spin_loop();
+                            }
+                        }
+                        did(Did::FailingUnwinds);
+                    }
+                });
+            over.store(true, SeqCst);
+            assert!(r.is_err());
+            count
+        });
+        let keeping = scope.spawn(move || {
+            every_cpu_answers();
+            gate.wait();
+            if let Pace::Together(n) = pace {
+                // Every other time this fork is the older one of the two.
+                if n % 2 == 0 {
+                    until(&|| log.lock().expect("log").contains(&Did::FailingCloned));
+                }
+            }
+            let (r, _, _) = fork_paused_by(shared, PARENT, CPU0, None, &mut |step| match step {
+                Step::Cloned => did(Did::KeeperCloned),
+                Step::BeforePublish if together => {
+                    until(&|| log.lock().expect("log").contains(&Did::FailingCloned));
+                }
+                Step::AfterPublish => did(Did::KeeperPublished),
+                _ => {}
+            });
+            ended.fetch_add(1, SeqCst);
+            r.expect("commits")
+        });
+        gate.wait();
+        if !together {
+            until(&|| ended.load(SeqCst) == 1);
+        } else {
+            // The page is copied once; that copy has to begin inside.
+            until(&|| log.lock().expect("log").contains(&Did::FailingCloned));
+        }
+        let mut stored = 0;
+        let began = log.clone();
+        cow_hook::arm(Box::new(move |step| {
+            if step == Copy::BeforeCopy {
+                began.lock().expect("log").push(Did::CopyBegan);
+            }
+        }));
+        let mut tries = 0;
+        while tries < 200 || (together && !over.load(SeqCst)) {
+            tries += 1;
+            if let CowRecovery::Committed { .. } =
+                shared.cow_recover_private_copy_split(facts_of(asid_in(shared), WRITER, CPU1))
+            {
+                did(Did::CopyDone);
+                stored += 1;
+            }
+        }
+        cow_hook::disarm();
+        ended.fetch_add(1, SeqCst);
+        (
+            failing.join().expect("failing"),
+            keeping.join().expect("keeping"),
+            stored,
+        )
+    });
+    assert_isolated(&k, "after the round");
+    for va in [P - PG, P, P + PG] {
+        assert_eq!(load(&k, kept, va + 8, 1), [old(va + 8)]);
+        Tlb::default().store(&k, PARENT, CPU0, va + 8, 0x3C);
+    }
+    assert_isolated(&k, "after the stores");
+    assert_reconciled(&k, &[]);
+    (log.lock().expect("log").clone(), count > 1 || stored > 0)
+}
+
 /// Real threads: two fork the same process at once, over and over, and one of them always fails;
-/// a third stores to the shared pages. After every round no writable frame is shared, and no
-/// child has a byte from after its fork.
+/// a third stores to a shared page. In every round the other fork cloned or published, and a copy
+/// was made from beginning to end, before the failing one began to unwind. Afterwards no writable
+/// frame is shared, and no child has a byte from after its fork.
 #[test]
 fn overlapping_forks_and_stores_on_real_threads() {
     run(|| {
-        let mut overlapped = 0;
-        for round in 0..24usize {
-            let k = world();
-            thread(&k, FORKER);
-            thread(&k, WRITER);
-            run_on(&k, WRITER, CPU1);
-            run_on(&k, FORKER, CPU2);
-            every_cpu_answers();
-            let shared: &crate::runtime::SharedKernel = &k;
-            let gate = &std::sync::Barrier::new(3);
-            let (failed, kept, stored) = std::thread::scope(|scope| {
-                let failing = scope.spawn(move || {
-                    let mut pending = Vec::new();
-                    every_cpu_answers();
-                    gate.wait();
-                    let (r, _, _) =
-                        fork_paused_by(shared, FORKER, CPU2, Some(Fault::Publish), &mut |step| {
-                            if step == Step::Cloned {
-                                for _ in 0..round * 400 {
-                                    core::hint::spin_loop();
-                                }
-                                pending.push(shared.with_vm_user_spaces_split_mut(|v| {
-                                    v.get(asid_in(shared)).expect("parent").forks()
-                                }));
-                            }
-                        });
-                    assert!(r.is_err());
-                    pending
-                });
-                let keeping = scope.spawn(move || {
-                    every_cpu_answers();
-                    gate.wait();
-                    let (r, _, _) = fork_paused_by(shared, PARENT, CPU0, None, &mut |_| ());
-                    r.expect("commits")
-                });
-                gate.wait();
-                let mut stored = 0;
-                for _ in 0..200 {
-                    if let CowRecovery::Committed { .. } = shared
-                        .cow_recover_private_copy_split(facts_of(asid_in(shared), WRITER, CPU1))
-                    {
-                        stored += 1;
-                    }
-                }
-                (
-                    failing.join().expect("failing"),
-                    keeping.join().expect("keeping"),
-                    stored,
-                )
-            });
-            overlapped += usize::from(failed.iter().any(|forks| *forks > 1) || stored > 0);
-            assert_isolated(&k, "after the round");
-            for va in [P - PG, P, P + PG] {
-                assert_eq!(load(&k, kept, va + 8, 1), [old(va + 8)]);
-                Tlb::default().store(&k, PARENT, CPU0, va + 8, 0x3C);
-            }
-            assert_isolated(&k, "after the stores");
-            assert_reconciled(&k, &[]);
+        for n in 0..24 {
+            let (did, _) = round(Pace::Together(n));
+            assert_eq!(met(&did), (true, true), "round {n}: {did:?}");
         }
-        assert!(overlapped > 0, "the threads met at least once");
+    });
+}
+
+/// The same three, one after the other. The old count takes this for an overlap; [`met`] does not.
+#[test]
+fn threads_that_take_turns_do_not_count_as_overlapping() {
+    run(|| {
+        let (did, old_count) = round(Pace::InTurn);
+        assert!(did.contains(&Did::KeeperPublished) && did.contains(&Did::CopyDone));
+        assert!(old_count, "the count this replaces is satisfied: {did:?}");
+        assert_eq!(met(&did), (false, false), "{did:?}");
+        // Nor does a copy that only began or only ended inside.
+        use Did::*;
+        assert_eq!(
+            met(&[
+                KeeperCloned,
+                CopyBegan,
+                FailingCloned,
+                CopyDone,
+                CopyBegan,
+                FailingUnwinds
+            ]),
+            (false, false)
+        );
+        assert_eq!(
+            met(&[
+                FailingCloned,
+                FailingUnwinds,
+                KeeperCloned,
+                CopyBegan,
+                CopyDone
+            ]),
+            (false, false)
+        );
     });
 }
 
