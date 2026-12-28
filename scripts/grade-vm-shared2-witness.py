@@ -64,6 +64,7 @@ all fail the rule that needs it.
            checkpoint the count of every live object is the number of slots, in all spaces, that
            name it.
   L9       one unhandled fault in the whole boot: that child, that address; everyone else went on.
+  FIELDS   no line gives a field twice.
   INJECTED the lines the runner excuses from a core smoke's scan are exactly the ones the cases
            cause: each probe of an excluded address by the child that owed it, no other
            UserMemoryFault from NR 9 anywhere, and L7's one refused publication.
@@ -87,7 +88,7 @@ BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "V
        "VS2_PROVISION_FAIL", "VS2_CLOCK_FAIL")
 # Two logs can share a line under SMP: a marker is a record only at the start of one, or after the
 # user runtime's prefix.
-RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE)\w*)(?: |$)(.*)$")
+RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE|SPAWN_RESERV)\w*)(?: |$)(.*)$")
 
 
 class Rec(dict):
@@ -102,8 +103,9 @@ def records(text):
         if m:
             if m.group(2) == "FUTEX_WAIT_SPLIT_DONE" and "err=UserMemoryFault" not in line:
                 continue
-            r = Rec(re.findall(r"(\w+)=(\S+)", m.group(3)))
-            r.update(_n=n, _tid=m.group(1), _name=m.group(2), _line=line.strip())
+            fields = re.findall(r"(\w+)=(\S+)", m.group(3))
+            r = Rec(fields)
+            r.update(_n=n, _twice=sorted({k for k, _ in fields if [f[0] for f in fields].count(k) > 1}), _tid=m.group(1), _name=m.group(2), _line=line.strip())
             out.append(r)
     return out
 
@@ -163,6 +165,10 @@ def grade(text, core_rc, arch, smp=2):
             holds(rule, v, present=1, excluded_pages=0, marked_pages=0, excluded_caps=0)
 
     need("CORE", core_rc == 0, f"core smoke rc={core_rc}")
+
+    # A line that gives a field twice says two things, and which one is read is chance.
+    for r in recs:
+        need("FIELDS", not r._twice, f"{r._twice} twice: {r._line[:200]}")
 
     # SETUP
     setup = one("SETUP", "VS2_SETUP")
@@ -505,8 +511,10 @@ def clock_case(need, holds, one, get, num, s, child):
 
 
 def order_case(need, holds, one, get, num, s, t, child, arch):
-    """VM-COW-ORDER1: returns the children of init's two failed forks. Every fault, copy and page of
-    a case lies between its line and the one before."""
+    """VM-COW-ORDER1: returns the children of init's two failed forks. Every line of a case lies
+    between its line and the one before, and each is bound to the case's hold, tasks, CPUs, address
+    spaces and addresses. Who is who comes from the log: S and T from the placement, each child and
+    both address spaces from the kernel's own line about the fork that made it."""
     rule = "ORDER"
     labels = ["store", "early", "late"] + (["race"] if t else [])
     kids = [child.get(k, "?") for k in ["ORDER_store"] + OVERLAPPED + (["ORDER_race"] if t else [])]
@@ -519,60 +527,103 @@ def order_case(need, holds, one, get, num, s, t, child, arch):
     phases = ["Protected", "Protected", "AfterClone", "Protected"][: len(labels)]
     if not need(rule, [h.phase for h in held] == phases, f"holds {[h.phase for h in held]}"):
         return []
+    # A hold has a number and an interval of its own, whichever case it is for.
+    every = sorted(get("VS2_HOLD") + get("VS2_CLOCK_HOLD") + held, key=lambda h: h._n)
+    ids = [num(h, "id") for h in every]
+    need(rule, ids == list(range(ids[0], ids[0] + len(ids))), f"hold numbers {ids}")
+    for a, b in zip(every, every[1:]):
+        need(rule, num(a, "open_ns") < num(a, "close_ns") <= num(b, "open_ns") < num(b, "close_ns"),
+             f"holds {a.id} and {b.id} are at the same time")
     start, gone = one(rule, "VS2_CLOCK_END")._n, []
     for case, label, kid, h in zip(cases, labels, kids, held):
         def inside(name, **kw):
             return [r for r in get(name, **kw) if start < r._n < case._n]
 
-        def page(tag, tid):
-            got = inside("VS2_PAGES", tag=tag, tid=tid)
-            m = re.fullmatch(r"([01])/([01])/([0-9a-f]+),([01])/([01])/([0-9a-f]+)", got[0].pages) if len(got) == 1 else None
-            need(rule, m, f"{label}: the pages {tag} of {tid}: {len(got)} lines")
-            m = m.groups() if m else "??????"
-            return [(m[:2], m[2]), (m[3:5], m[5])]
+        def only(name, **kw):
+            got = inside(name, **kw)
+            need(rule, len(got) == 1, f"{label}: {name} {kw}: {len(got)} lines, not 1")
+            return got[0] if len(got) == 1 else Rec(_n=-1, _line=f"(no {name} {kw})")
 
-        def copies(tid, n):
-            """The private copies `tid` made of page n in this case, and that its fault route did."""
-            made = inside("VM_COW_SPLIT_COMMITTED", tid=tid, va=hex(CLK + n * PAGE))
-            done = inside("VS2_STORE_FAULT", tid=tid, va=hex(CLK + n * PAGE), outcome="committed")
-            need(rule, len(made) == len(done), f"{label}: {len(made)} copies by {tid}, {len(done)} faults")
-            return [(m.old_pa[2:], m.new_pa[2:]) for m in made]
+        def in_order(*recs):
+            for a, b in zip(recs, recs[1:]):
+                need(rule, 0 <= a._n < b._n, f"{label}: out of order: {a._line[:120]} -- {b._line[:120]}")
+
+        def page(tag, tid, **kw):
+            got = only("VS2_PAGES", tag=tag, tid=tid)
+            holds(rule, got, **kw)
+            m = re.fullmatch(r"([01])/([01])/([0-9a-f]+),([01])/([01])/([0-9a-f]+)", got.pages)
+            need(rule, m, f"{label}: the pages {tag} of {tid}: {got._line[:160]}")
+            m = m.groups() if m else "??????"
+            return got, [(m[:2], m[2]), (m[3:5], m[5])]
+
+        def store(tid, n, **kw):
+            """The one private copy that a store by `tid` made of page n, on both lines about it."""
+            who = dict(tid=tid, va=hex(CLK + n * PAGE))
+            fault, copy = only("VS2_STORE_FAULT", **who), only("VM_COW_SPLIT_COMMITTED", **who)
+            holds(rule, fault, outcome="committed", **kw)
+            holds(rule, copy, acked=1, cpu=kw["cpu"], asid=kw["asid"])
+            in_order(fault, copy)
+            return fault, copy
 
         holds(rule, case, ready=1, refused=1, lost=-1, kept=-1, child_saw=-1, child_kept=-1, reaped=1, ok=1)
         holds(rule, h, cpu=0, parent=1, end="observed", sibling_cpu=1)
-        need(rule, start < h._n < case._n, f"{label}: the hold is not in its case")
-        # Which frames the child was given, and what the parent has when the fork is over.
-        now = page(3, "1")
-        fenced = inside("VS2_FENCED")
-        asked = {"store": [(s, "1", hex(CLK + PAGE))], "race": None}.get(label, [])
-        if arch == "aarch64":
-            asked = []  # nothing is left to ask: the clone broadcast it
+        # The fork that made the case's child: init's, or S's while init's is held.
+        overlapped = "ORDER_" + label in OVERLAPPED
+        born = only("FORK_TXN_COMMITTED", child_tid=kid)
+        holds(rule, born, parent_tid=s if overlapped else 1)
+        parent, theirs = born.parent_asid, born.child_asid
+        need(rule, num(born, "parent_asid") > 0 and num(born, "child_asid") > 0 and parent != theirs,
+             f"{label}: {born._line[:160]}")
+        ours = one(rule, "VS2_FORK", why="ORDER_" + label)
+        view, now = page(3, "1", cpu=0, asid=parent, hold=0)
+        first, after = page(4, "1", cpu=0, asid=parent, hold=0)
+        last, own = page(2, kid, cpu=born.cpu, asid=theirs, hold=0)
+        torn = only("VS2_TEARDOWN", cnode=kid)
+        holds(rule, torn, wrong=0)
+        in_order(h, ours, view, first, last, torn, case)
+
+        def fenced(tid, cpu, n):
+            """The invalidation before a copy. On AArch64 nothing is left to ask: the clone
+            broadcast it, and the line must not be there."""
+            if arch == "aarch64":
+                return []
+            got = only("VS2_FENCED", tid=tid, va=hex(CLK + n * PAGE))
+            holds(rule, got, cpu=cpu, hold=h.id, pending=1)
+            return [got]
+
+        asked = {"store": 1, "race": 2}.get(label, 0) if arch != "aarch64" else 0
+        need(rule, len(inside("VS2_FENCED")) == asked, f"{label}: invalidations before a copy, not {asked}")
+        sibling = dict(cpu=1, asid=parent, hold=h.id)
+        copies = []
         if label == "store":
-            seen = page(1, s)
-            made = copies(s, 1)
-            need(rule, len(made) == 1 and seen == now and now[1] == (PRIVATE, made[0][1])
-                 and now[0][0] == SHARED, f"{label}: {made} and then {now}")
-            given = [now[0][1], made[0][0] if made else "?"]
-            for r in inside("VS2_STORE_FAULT", tid=s) + inside("VS2_PAGES", tag=1):
-                holds(rule, r, cpu=1, hold=h.id)
+            fault, copy = store(s, 1, **sibling)
+            seen_at, seen = page(1, s, **sibling)
+            in_order(*fenced(s, 1, 1), fault, copy, seen_at, h, born, ours)
+            copies = [copy]
+            need(rule, seen == now and now[1] == (PRIVATE, copy.new_pa[2:]) and now[0][0] == SHARED,
+                 f"{label}: {copy._line[:160]} and then {now}")
+            given = [now[0][1], copy.old_pa[2:]]
         elif label == "race":
-            seen = page(1, s)
-            both = copies(s, 0) + copies(t, 0)
-            need(rule, len(both) == 1 and seen == now and now[0] == (PRIVATE, both[0][1])
-                 and now[1][0] == SHARED, f"{label}: {both} and then {now}")
-            given = [both[0][0] if both else "?", now[1][1]]
+            # T's store faulted, was copied and is done while the copy for S's was in hand.
+            fault, copy = store(t, 0, cpu=2, asid=parent, hold=h.id)
             hand = one(rule, "VS2_IN_HAND")
             holds(rule, hand, tid=s, cpu=1, va=hex(CLK), hold=h.id, stored_cpu=2)
-            # The one copy is the third thread's: its store faulted while the other was in hand.
-            stored = inside("VS2_STORE_FAULT", tid=t)
-            need(rule, len(stored) == 1 and stored[0]._n < hand._n, f"{label}: {len(stored)} faults of the third")
-            late = [r.outcome for r in inside("VS2_STORE_FAULT", tid=s)]
-            need(rule, late in (["overtaken"], ["already_writable"]), f"{label}: the sibling's copy: {late}")
-            for r in stored:
-                holds(rule, r, cpu=2, hold=h.id)
             need(rule, num(h, "open_ns") <= num(hand, "begin_ns") < num(hand, "end_ns") <= num(h, "close_ns"),
                  f"{label}: outside the hold: {hand._line[:160]}")
-            asked = [(s, "1", hex(CLK)), (t, "2", hex(CLK))]
+            # S's copy was past the check for a page that is private already, so only the last one,
+            # with the page in hand, can have sent it back.
+            lost = only("VS2_STORE_FAULT", tid=s)
+            holds(rule, lost, va=hex(CLK), outcome="overtaken", **sibling)
+            refused = [r for r in inside("VM_COW_SPLIT_REFUSED", tid=s) if "va" in r]
+            need(rule, len(refused) == 1, f"{label}: {len(refused)} refused copies of the sibling's")
+            back = refused[0] if refused else Rec(_n=-1, _line="(none)")
+            holds(rule, back, cpu=1, va=hex(CLK), reason="overtaken")
+            seen_at, seen = page(1, s, **sibling)
+            in_order(*fenced(s, 1, 0), *fenced(t, 2, 0), fault, copy, hand, lost, back, seen_at, h, born, ours)
+            copies = [copy]
+            need(rule, seen == now and now[0] == (PRIVATE, copy.new_pa[2:]) and now[1][0] == SHARED,
+                 f"{label}: {copy._line[:160]} and then {now}")
+            given = [copy.old_pa[2:], now[1][1]]
         else:
             given = [p[1] for p in now]
             need(rule, [p[0] for p in now] == [SHARED, SHARED],
@@ -584,23 +635,55 @@ def order_case(need, holds, one, get, num, s, t, child, arch):
                  f"{label}: not inside the hold: {made._line[:160]}")
             step, name, phase = (("Shootdown", "FORK_TXN_UNWOUND", "shootdown"),
                                  ("Enqueue", "FORK_TXN_UNWOUND_PUBLISHED", "enqueue"))[n]
-            need(rule, [r.step for r in inside("VS2_FAULT_INJECTED")] == [step], f"{label}: the failure")
-            u = inside(name, phase=phase)
-            if need(rule, len(u) == 1 and u[0]._n > h._n, f"{label}: {len(u)} unwinds after the hold"):
-                gone.append(u[0].child_tid)
-                need(rule, "Restored {" in u[0]._line and u[0].child_tid != kid, u[0]._line[:200])
-        need(rule, sorted((r.tid, r.cpu, r.va) for r in fenced) == sorted(asked or []),
-             f"{label}: invalidations before a copy: {[r._line for r in fenced]}")
-        for r in fenced:
-            holds(rule, r, hold=h.id, pending=1)
+            failed = only("VS2_FAULT_INJECTED")
+            holds(rule, failed, parent=1, step=step)
+            u = only(name)
+            dead = u.child_tid
+            gone.append(dead)
+            holds(rule, u, phase=phase)
+            need(rule, re.search(r"Restored \{ child_runs: \d+, wp_runs: 0 \}", u._line) and dead != kid, u._line[:200])
+            back = only("FORK_SPLIT_COW_ROLLBACK", parent_asid=parent)
+            need(rule, "Restored {" in back._line and num(back, "child_asid") > 0
+                 and back.child_asid not in (parent, theirs), back._line[:200])
+            buried = only("VS2_TEARDOWN", cnode=dead)
+            holds(rule, buried, wrong=0)
+            if n == 0:
+                # The unwind's line can be cut at 192 bytes, before its last value; the kernel says
+                # on a line of its own that the reservation is cancelled, and which one it was.
+                holds(rule, u, delegations_released=0, reservation_restored=1)
+                need(rule, u.get("reservation_cancelled", "1") == "1", u._line[:200])
+                kept, off = only("SPAWN_RESERVE_OK", tid=dead), only("SPAWN_RESERVATION_CANCELLED")
+                holds(rule, off, tid=dead, pid=dead, generation=kept.generation, cnode_reaped=1)
+                in_order(kept, h, failed, back, buried, off, u, ours)
+            else:
+                holds(rule, u, task_removed=1, cnode_reaped=1)
+                need(rule, num(u, "delegations_released") > 0, u._line[:200])
+                out, hidden = only("FORK_CHILD_PUBLISHED_SPLIT", tid=dead), only("FORK_CHILD_UNPUBLISHED_SPLIT")
+                holds(rule, hidden, tid=dead, removed=1)
+                in_order(h, out, failed, hidden, back, buried, u, ours)
+            in_order(born, made, h)
         # Init stores to both, and the child after it: each to a frame of its own.
-        after, own = page(4, "1"), page(2, kid)
-        for who, was, then in (("1", now, after), (kid, [(SHARED, g) for g in given], own)):
+        for who, was, then, kw, edge in (("1", now, after, dict(cpu=0, asid=parent, hold=0), (view, first)),
+                                         (kid, [(SHARED, g) for g in given], own,
+                                          dict(cpu=born.cpu, asid=theirs, hold=0), (first, last))):
             for n in (0, 1):
-                got = copies(who, n)
-                want = [(was[n][1], then[n][1])] if was[n][0] == SHARED else []
-                need(rule, then[n][0] == PRIVATE and got == want and (want or then[n] == was[n]),
+                if was[n][0] == SHARED:
+                    fault, copy = store(who, n, **kw)
+                    in_order(edge[0], fault, copy, edge[1])
+                    copies.append(copy)
+                    got = (copy.old_pa[2:], copy.new_pa[2:])
+                else:
+                    got = (was[n][1], then[n][1])
+                need(rule, then[n][0] == PRIVATE and got == (was[n][1], then[n][1])
+                     and (was[n][0] == SHARED) == (then[n] != was[n]),
                      f"{label}: page {n} of {who}: {got}, {was[n]} -> {then[n]}")
+        # Nobody else touched either page, and nothing was asked twice.
+        two = [hex(CLK), hex(CLK + PAGE)]
+        listed = [r for r in inside("VM_COW_SPLIT_COMMITTED") if r.va in two]
+        need(rule, len(listed) == len(copies), f"{label}: {len(listed)} copies of the two pages, not {len(copies)}")
+        need(rule, len(inside("VS2_STORE_FAULT")) == len(copies) + (label == "race"),
+             f"{label}: {len(inside('VS2_STORE_FAULT'))} faults on the two pages")
+        need(rule, len(inside("VS2_PAGES")) == 3 + (label in ("store", "race")), f"{label}: views of the two pages")
         need(rule, len({f for p in (after, own) for _, f in p} | set(given)) == 6,
              f"{label}: a frame twice: {given} {after} {own}")
         start = case._n
@@ -781,6 +864,25 @@ MUTATIONS = [
     ("ORDER", "its unwind is missing", r"FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*\n", ""),
     ("ORDER", "a case lost", r"USER_LOG tid=1 msg=VS2_ORDER_CASE label=late .*\n", ""),
     ("ORDER", "a case twice", r"(USER_LOG tid=1 msg=VS2_ORDER_CASE label=late .*\n)", r"\1\1"),
+    ("FIELDS", "a field twice", r"(VS2_PAGES tag=4 tid=1 )(cpu=\d )", r"\1cpu=7 \2"),
+    ("ORDER", "a copy that not every CPU answered", r"@(VM_COW_SPLIT_COMMITTED .*va=0x3a681000 .*acked=)1", r"\g<1>0"),
+    ("ORDER", "a copy in another space", r"@(VM_COW_SPLIT_COMMITTED cpu=\d tid=\d+ asid=)\d+( va=0x3a681000 )", r"\g<1>99\2"),
+    ("ORDER", "a copy on another CPU", r"@(VM_COW_SPLIT_COMMITTED cpu=)\d( tid=\d+ asid=\d+ va=0x3a681000 )", r"\g<1>3\2"),
+    ("ORDER", "a fault in another space", r"@(VS2_STORE_FAULT tid=\d+ cpu=1 asid=)\d+", r"\g<1>99"),
+    ("ORDER", "a fault after its copy", r"@(VS2_STORE_FAULT tid=1 .*\n)((?:(?!VM_COW_SPLIT_COMMITTED cpu=0 tid=1 ).*\n)*VM_COW_SPLIT_COMMITTED cpu=0 tid=1 .*\n)", r"\2\1"),
+    ("ORDER", "a page view of another space", r"@(VS2_PAGES tag=2 tid=\d+ cpu=\d asid=)\d+", r"\g<1>99"),
+    ("ORDER", "the pages seen before the stores", r"@((?:VS2_STORE_FAULT tid=1 .*\n(?:.*\n)*?))(VS2_PAGES tag=4 tid=1 .*\n)", r"\2\1"),
+    ("ORDER", "two holds with one number", r"@(VS2_ORDER_HOLD id=)\d+( phase=AfterClone )", r"\g<1>1\2"),
+    ("ORDER", "two holds at once", r"@(VS2_ORDER_HOLD .*phase=AfterClone .*open_ns=)\d+", r"\g<1>1"),
+    ("ORDER", "the reservation not given back", r"@(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*reservation_restored=)1", r"\g<1>0"),
+    ("ORDER", "the reservation not cancelled", r"@SPAWN_RESERVATION_CANCELLED .*\n(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\1"),
+    ("ORDER", "another reservation cancelled", r"@(SPAWN_RESERVATION_CANCELLED tid=\d+ generation=)\d+( .*\nFORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\g<1>7\2"),
+    ("ORDER", "unwound before it is cancelled", r"@(SPAWN_RESERVATION_CANCELLED .*\n)(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*\n)", r"\2\1"),
+    ("ORDER", "the child not removed", r"@(FORK_TXN_UNWOUND_PUBLISHED .*task_removed=)1", r"\g<1>0"),
+    ("ORDER", "the child's space not removed", r"@(FORK_TXN_UNWOUND_PUBLISHED .*cnode_reaped=)1", r"\g<1>0"),
+    ("ORDER", "its teardown lost", r"@VS2_TEARDOWN cnode=\d+ .*\n(SPAWN_RESERVATION_CANCELLED .*\nFORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\1"),
+    ("ORDER", "a partial undo that writes", r"@(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*wp_runs: )0", r"\g<1>3"),
+    ("ORDER", "the child is someone else's", r"@(FORK_TXN_COMMITTED parent_tid=)(?!1 )\d+", r"\g<1>1"),
     ("ORDER", "pages cut short", r"(VS2_PAGES tag=4 .*),.*\n", "\\1\n"),
     ("L7", "a partial child", r"(VS2_LEDGER tag=73 .*cnodes=)\d+", r"\g<1>99"),
     ("L7", "an unwind missing", r"(VS2_LEDGER tag=70 .*\n(?:.*\n)*?)FORK_TXN_UNWOUND_PUBLISHED .*\n", r"\1"),
@@ -821,11 +923,25 @@ THREE = [
     ("ORDER", "the older copy was installed", r"(VS2_STORE_FAULT tid=\d+ cpu=1 asid=1 va=0x3a680000 .*outcome=)overtaken", r"\1committed"),
     ("ORDER", "no invalidation before the copy", r"VS2_FENCED tid=\d+ cpu=1 va=0x3a680000 .*\n", ""),
     ("ORDER", "the fork was over", r"(VS2_FENCED tid=\d+ cpu=1 va=0x3a680000 .*pending=)1", r"\g<1>0"),
+    ("ORDER", "the copy in hand was sent back by an earlier check", r"@(VS2_STORE_FAULT tid=\d+ cpu=1 .*outcome=)overtaken", r"\1already_writable"),
+    ("ORDER", "the refusal is missing", r"@VM_COW_SPLIT_REFUSED .*reason=overtaken .*\n", ""),
+    ("ORDER", "the copy in hand belongs to another hold", r"@(VS2_STORE_FAULT tid=\d+ cpu=1 asid=1 va=0x3a680000 hold=)\d+", r"\g<1>11"),
+    ("ORDER", "its copy not answered", r"@(VM_COW_SPLIT_COMMITTED cpu=2 tid=\d+ asid=1 va=0x3a680000 .*acked=)1", r"\g<1>0"),
+    ("ORDER", "its copy in another space", r"@(VM_COW_SPLIT_COMMITTED cpu=2 tid=\d+ asid=)1( va=0x3a680000 )", r"\g<1>99\2"),
+    ("ORDER", "its copy on another CPU", r"@(VM_COW_SPLIT_COMMITTED cpu=)2( tid=\d+ asid=1 va=0x3a680000 )", r"\g<1>0\2"),
+    ("ORDER", "its fault in another space", r"@(VS2_STORE_FAULT tid=\d+ cpu=2 asid=)1( va=0x3a680000 )", r"\g<1>99\2"),
+    ("ORDER", "its invalidation came after its copy", r"@(VS2_FENCED tid=\d+ cpu=2 .*\n)(VS2_STORE_FAULT tid=\d+ cpu=2 .*\n)", r"\2\1"),
+    ("ORDER", "its copy came after the one in hand", r"@(VM_COW_SPLIT_COMMITTED cpu=2 tid=\d+ asid=1 va=0x3a680000 .*\n)(VS2_IN_HAND .*\n)", r"\2\1"),
+    ("FIELDS", "two outcomes", r"@(VS2_STORE_FAULT tid=\d+ cpu=2 asid=1 va=0x3a680000 hold=\d+ )(outcome=committed)", r"\1outcome=overtaken \2"),
     ("ORDER", "the third thread is elsewhere", r"(VS2_PLACE parent=1 tid=\d+ want=2 home=)2", r"\g<1>1"),
 ]
 
 
 def mutate(text, why, pattern, new):
+    if pattern.startswith("@"):  # the first match after the clock cases, which use the same page
+        at = text.index("VS2_CLOCK_END")
+        out = mutate(text[at:], why, pattern[1:], new)
+        return out and text[:at] + out
     if new is not None:
         out, n = re.subn(pattern, new, text, count=1)
         return out if n else None
