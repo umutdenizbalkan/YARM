@@ -1,0 +1,2 @@
+SCOPE src/kernel/vm.rs
+DOC_CHECK files=4 anchors=42 cited=36 callers=3 sections=26 result=fail

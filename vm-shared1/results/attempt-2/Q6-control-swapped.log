@@ -1,0 +1,9 @@
+FOREIGN /home/user/build/a2/cand/debug/build/yarm/60f66819dd19d071/out/yarm-60f66819dd19d071
+UNPROVEN /home/user/build/a2/cand/debug/build/yarm/60f66819dd19d071/out/yarm-60f66819dd19d071
+FOREIGN /home/user/build/a2/cand/debug/build/yarm/2a2944d157ad568a/out/broad_lock_census_guard-2a2944d157ad568a
+FOREIGN /home/user/build/a2/cand/debug/build/yarm/b393ec197a54e7be/out/doc_fragmentation_guard-b393ec197a54e7be
+FOREIGN /home/user/build/a2/srv/debug/build/yarm-fs-servers/2bf6f111961de125/out/yarm_fs_servers-2bf6f111961de125
+FOREIGN /home/user/build/a2/srv/debug/build/yarm-user-rt/49e3482a9666e605/out/fork_epoch-49e3482a9666e605
+FOREIGN /home/user/build/a2/srv/debug/build/yarm-driver-servers/a4c25686858d8a84/out/yarm_driver_servers-a4c25686858d8a84
+FOREIGN /home/user/build/a2/probe/debug/build/yarm/60f66819dd19d071/out/yarm-60f66819dd19d071
+PROVENANCE binaries=7 result=fail
