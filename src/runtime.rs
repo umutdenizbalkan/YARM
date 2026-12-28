@@ -8911,9 +8911,10 @@ impl SharedKernel {
     ///      task. It cannot legitimately disagree with the address we just allocated, and if it
     ///      does the transaction fails closed rather than mapping an unverified frame.
     /// 6.   **Copy**, with no lock held — the destination is not reachable by anything yet.
-    /// 7.   **Replace the mapping** (rank 5), if it is still the one that was copied. `map_page` writes the PTE and the arch backend
-    ///      issues the local invalidation immediately after, so PTE replacement precedes
-    ///      invalidation by construction rather than by a separate call this could forget.
+    /// 7.   **Replace the mapping** (rank 5), if it is still the one that was copied. `map_page`
+    ///      writes the PTE and the arch backend issues the local invalidation immediately after, so
+    ///      PTE replacement precedes invalidation by construction rather than by a separate call
+    ///      this could forget.
     /// 8.   **Refcounts and the COW mark** (rank 6): the old frame loses a map reference, the new
     ///      frame gains one, and the page stops being COW. Exactly what
     ///      `map_user_page_in_asid_raw` does after a replacement, minus the reclaim.

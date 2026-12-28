@@ -42168,7 +42168,7 @@ CPUs a sibling's fork was enough: the store the runtime makes to its local `Time
 old translation. Both NR 18 routes did it. They alone use the all-or-nothing copy-out.
 
 A second defect was in the same helper: it checked the 16 bytes one at a time, and then looked up and wrote each byte
-again, 32 lock acquisitions in all. A fork between two of them gave the child half an answer.
+again, with a hold of the VM lock for each of the 32 lookups. A fork between two of them gave the child half an answer.
 
 **Repair.**
 - *One judgement, one write, one hold.* `write_user_all_or_nothing_locked` (`vm_image_locked.rs`) judges both pages before
@@ -42201,8 +42201,10 @@ own. An unacknowledged second invalidation leaves the private page in place and 
 **Waiting.** Both invalidations run with no domain lock held. A CPU that waits for one answers its own requests on
 x86_64; AArch64 broadcasts in hardware and RISC-V asks the firmware. The witness has both CPUs in this at once.
 
-**Cost.** A writable buffer takes one lock pair instead of 32 single VM acquisitions and 16 memory acquisitions, and no
+**Cost.** A writable buffer takes one acquisition of the VM and memory locks instead of 32 of the VM lock, and no
 allocation. A copy-on-write buffer costs what a store there costs, plus one invalidation and one judgement per page.
+In the ordinary build the three clock frames down to the private copy add up to 648 bytes of stack on x86_64 and 736 on
+AArch64. The only new kernel state is a counter of four bytes in each address space.
 ABI v17, lock ranks and error numbers are unchanged. NR 18 can now return `Internal` and `WouldBlock`
 (`doc/SYSCALL_ABI.md`).
 
