@@ -438,8 +438,9 @@ backend's owner check or the hole, never a stale success.
 
 Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 
-- **Hosted probes** run the base's real kernel code with three added tests, on the evidence branch only: the
-  child regains the frame; two objects share one run; a failed fork leaves the parent on a private frame.
+- **Hosted probes** run the base's real kernel code with four added tests, on the evidence branch only: the
+  child regains the frame through its inherited capability; without that capability it is refused; two objects
+  share one run; a failed fork leaves the parent on a private frame.
 - **A deterministic model** of frames, objects, mappings, capabilities, translations, forks and transfers
   covers the proposed rules and one-change-at-a-time controls. Its assumptions are written beside it. It
   checks that the *rules* are consistent. It cannot qualify a kernel: it has no page tables, no real
@@ -460,6 +461,7 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 
 - It protects only memory created with the flag.
 - It does not stop a process from sending an excluded region to its child.
+  After the fork, a send to an endpoint whose receive right the child inherited counts as such a send.
 - A hole inside the child's heap or stack window is filled with zeroes on touch, not a fault. No data leaks,
   but tests must use an address outside those ranges.
 - A backend that maps a region can always copy it.
