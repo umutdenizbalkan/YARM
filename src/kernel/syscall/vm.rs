@@ -305,15 +305,11 @@ pub(crate) fn install_and_account_locked(
             // reference goes — and its frame reusable — while this transaction still owes it a
             // shootdown acknowledgement.
             record.displaced_pinned = pin_object_for_phys_locked(memory, old.phys);
-            KernelState::clear_cow_page_locked(memory, asid, record.virt);
             KernelState::note_mapping_removed_locked(memory, old.phys);
-        } else if KernelState::fork_policy_of_frame_locked(memory, record.phys)
-            == ForkPolicy::Excluded
-        {
-            // An unmap can leave a copy-on-write mark behind at this address; excluded memory is
-            // never copy-on-write.
-            KernelState::clear_cow_page_locked(memory, asid, record.virt);
         }
+        // An unmap can leave a copy-on-write mark behind at this address. It belonged to the page
+        // before: left here, a store would make a read-only page writable (VM-COW-ORDER1).
+        KernelState::clear_cow_page_locked(memory, asid, record.virt);
     }
     Ok(())
 }

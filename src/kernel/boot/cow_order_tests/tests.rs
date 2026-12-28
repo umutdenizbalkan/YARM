@@ -17,16 +17,16 @@ use super::clock_copyout_tests::{
     fault_facts, load, map, map_read_only, old, owned, page, run, store, unmap, world,
 };
 use super::cow_hook::{self, Step as Copy};
-use super::fork_exclusion_tests::{Step, fork_paused_by};
+use super::fork_exclusion_tests::{Fault, Step, fork_paused_by};
 use super::{CowRecovery, KernelError, PageFaultFacts, PreMutationSettlement};
 use crate::kernel::scheduler::CpuId;
 use crate::kernel::syscall::vm_txn::{VM_ANON_F_FORK_EXCLUDED, VM_ANON_F_OBJECT};
 use crate::kernel::task::{TaskClass, ThreadGroupId};
-use crate::kernel::vm::{Asid, ForkPolicy, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
+use crate::kernel::vm::{Asid, PAGE_SIZE, PhysAddr, VirtAddr};
 extern crate std;
 use core::cell::{Cell, RefCell};
 use std::boxed::Box;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::vec::Vec;
 
@@ -431,4 +431,344 @@ fn a_completed_plan_does_not_speak_for_another_fork_or_another_space() {
         assert!(k.complete_cow_write_protect_shootdown_split(CPU0, &second.shootdown));
         assert!(!pending(asid));
     });
+}
+
+// ── B. One fork fails while another needs the same protection ────────────────────────────────
+
+/// Every point of fork A at which another thread of the same process can fork, and every way A can
+/// still end after it.
+fn overlaps() -> Vec<(Step, Option<Fault>)> {
+    let mut all = Vec::new();
+    for at in [
+        Step::Cloned,
+        Step::BeforeCapSnapshot,
+        Step::AfterCapSnapshot,
+        Step::BeforePublish,
+        Step::AfterPublish,
+    ] {
+        for fault in [
+            None,
+            Some(Fault::Shootdown),
+            Some(Fault::Publish),
+            Some(Fault::Enqueue),
+        ] {
+            let reached = match fault {
+                Some(Fault::Shootdown) => at == Step::Cloned,
+                Some(Fault::Publish) => at != Step::AfterPublish,
+                _ => true,
+            };
+            if reached {
+                all.push((at, fault));
+            }
+        }
+    }
+    all
+}
+
+/// THE schedule of concern B. Two threads of one process are both let into the fork transaction.
+/// B's child is live; A fails late. What B's child shares must stay protected.
+#[test]
+fn a_forks_child_stays_private_when_an_overlapping_fork_fails() {
+    run(|| {
+        for (at, fault) in overlaps() {
+            let k = world();
+            thread(&k, FORKER);
+            let frame = page(&k, PARENT, P).expect("mapped").phys;
+            let _answers = Tlb::new();
+            run_on(&k, FORKER, CPU2);
+            let mut b = None;
+            let (a, _, _) = fork_paused_by(&k, FORKER, CPU2, fault, &mut |step| {
+                if step == at {
+                    let (r, _, _) = fork_paused_by(&k, PARENT, CPU0, None, &mut |_| ());
+                    b = Some(r.expect("B is let in and commits while A is pending"));
+                }
+            });
+            let why = std::format!("B at {at:?}, A ends {fault:?}");
+            assert_eq!(a.is_err(), fault.is_some(), "{why}: {a:?}");
+            let b = b.expect("B ran");
+            assert_isolated(&k, &why);
+            assert_eq!(assert_shared(&k, b, P), frame);
+            assert_eq!(assert_shared(&k, PARENT, P), frame, "{why}");
+            Tlb::default().store(&k, PARENT, CPU0, P + 8, 0x3C);
+            assert_private(&k, PARENT, P, frame);
+            for child in [Some(b), a.ok()].into_iter().flatten() {
+                assert_eq!(page(&k, child, P).map(|m| m.phys), Some(frame));
+                assert_eq!(load(&k, child, P + 8, 1), [old(P + 8)], "{why}");
+            }
+            // And a fork after all of it.
+            let (c, _, _) = fork_paused_by(&k, PARENT, CPU0, None, &mut |_| ());
+            let c = c.expect("a later fork");
+            assert_eq!(load(&k, c, P + 8, 1), [0x3C]);
+            assert_isolated(&k, &why);
+            assert_reconciled(&k, &[]);
+        }
+    });
+}
+
+/// B shares pages that A has protected but not yet told the other CPUs about. B's child may not
+/// become runnable while a CPU can still write them.
+#[test]
+fn a_child_is_not_published_while_a_page_it_inherits_can_be_written() {
+    run(|| {
+        for silent in [false, true] {
+            let k = world();
+            for tid in [FORKER, WRITER] {
+                thread(&k, tid);
+            }
+            let tlb = Tlb::new();
+            run_on(&k, WRITER, CPU1);
+            run_on(&k, FORKER, CPU2);
+            for va in [P - PG, P, P + PG] {
+                tlb.holds(&k, CPU1, va);
+            }
+            let (a, _, _) = fork_paused_by(&k, FORKER, CPU2, None, &mut |step| {
+                if step != Step::Cloned {
+                    return;
+                }
+                tlb.silent.set(if silent { 1 << 1 } else { 0 });
+                let mut published = false;
+                let (b, _, _) = fork_paused_by(&k, PARENT, CPU0, None, &mut |step| {
+                    if step == Step::AfterPublish {
+                        published = true;
+                        assert!(
+                            tlb.writable.borrow().is_empty(),
+                            "B's child is published and CPU 1 can still write its pages"
+                        );
+                    }
+                });
+                tlb.silent.set(0);
+                assert_eq!(b.is_ok(), !silent, "{b:?}");
+                if silent {
+                    assert_eq!(b, Err(KernelError::WouldBlock));
+                    assert!(!published);
+                }
+            });
+            a.expect("A is not harmed");
+            assert!(tlb.writable.borrow().is_empty());
+            assert_isolated(&k, "after");
+            assert_reconciled(&k, &[]);
+        }
+    });
+}
+
+/// While A is pending a sibling changes what is mapped at a page A protected, and in half of the
+/// cases another fork then shares the new page. A's rollback owns neither.
+#[test]
+fn a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone() {
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Now {
+        PrivateCopy,
+        Hole,
+        ReadOnly,
+        Fresh,
+        Excluded,
+    }
+    run(|| {
+        for now in [
+            Now::PrivateCopy,
+            Now::Hole,
+            Now::ReadOnly,
+            Now::Fresh,
+            Now::Excluded,
+        ] {
+            for shared_again in [false, true] {
+                let k = world();
+                let neighbours = [P - PG, P + PG].map(|va| state(&k, va));
+                let a = clone_of(&k);
+                match now {
+                    Now::PrivateCopy => {
+                        Tlb::default().store(&k, PARENT, CPU0, P + 8, 0x3C);
+                    }
+                    Now::Hole => unmap(&k, P),
+                    Now::ReadOnly => {
+                        unmap(&k, P);
+                        map_read_only(&k, P);
+                    }
+                    Now::Fresh => {
+                        unmap(&k, P);
+                        map(&k, P, VM_ANON_F_OBJECT);
+                    }
+                    Now::Excluded => {
+                        unmap(&k, P);
+                        map(&k, P, VM_ANON_F_OBJECT | VM_ANON_F_FORK_EXCLUDED);
+                    }
+                }
+                let b = shared_again.then(|| clone_of(&k));
+                let before = state(&k, P);
+                k.rollback_cow_clone_split(&a);
+                let why = std::format!("{now:?}, shared again: {shared_again}");
+                assert_eq!(state(&k, P), before, "{why}: the page is not A's");
+                assert_isolated(&k, &why);
+                if let Some(b) = b {
+                    for va in [P - PG, P + PG] {
+                        assert_shared(&k, PARENT, va);
+                    }
+                    k.rollback_cow_clone_split(&b);
+                    assert_isolated(&k, &why);
+                } else {
+                    assert_eq!(
+                        [P - PG, P + PG].map(|va| state(&k, va)),
+                        neighbours,
+                        "{why}"
+                    );
+                }
+                assert_reconciled(&k, &[]);
+            }
+        }
+    });
+}
+
+/// Two forks that both fail, in either order. Last in, first out gives every page back exactly as
+/// it was. In the other order the first to fail may not give back what the second still shares;
+/// those pages stay copy-on-write, and a store makes them the parent's again.
+#[test]
+fn two_failed_forks_leave_no_child_and_no_wrong_permission() {
+    run(|| {
+        for last_first in [true, false] {
+            let k = world();
+            let was: Vec<_> = (0..4).map(|n| state(&k, P - PG + n * PG)).collect();
+            let before = owned(&k);
+            let a = clone_of(&k);
+            Tlb::default().store(&k, PARENT, CPU0, P + 8, 0x3C);
+            let private = state(&k, P);
+            let b = clone_of(&k);
+            let (first, second) = if last_first { (&b, &a) } else { (&a, &b) };
+            k.rollback_cow_clone_split(first);
+            assert_isolated(&k, "one undone");
+            k.rollback_cow_clone_split(second);
+            assert_isolated(&k, "both undone");
+            assert_eq!(state(&k, P), private, "the private copy survives both");
+            for (n, was) in was.iter().enumerate().filter(|(n, _)| *n != 1) {
+                let va = P - PG + n * PG;
+                if last_first {
+                    assert_eq!(state(&k, va), *was);
+                } else {
+                    let frame = assert_shared(&k, PARENT, va);
+                    assert_eq!(Some(frame), was.map(|w| w.0));
+                    Tlb::default().store(&k, PARENT, CPU0, va + 8, 0x3C);
+                    assert_private(&k, PARENT, va, frame);
+                }
+            }
+            assert_eq!(load(&k, PARENT, P + 8, 1), [0x3C]);
+            let kept = if last_first { 0 } else { 3 };
+            assert_eq!(owned(&k), before.plus(1 + kept));
+            assert_reconciled(&k, &[]);
+            // Twice is once.
+            let state_now = (0..4)
+                .map(|n| state(&k, P - PG + n * PG))
+                .collect::<Vec<_>>();
+            k.rollback_cow_clone_split(&a);
+            assert_eq!(
+                state_now,
+                (0..4)
+                    .map(|n| state(&k, P - PG + n * PG))
+                    .collect::<Vec<_>>()
+            );
+        }
+    });
+}
+
+/// NR 13 maps a read-only page where a shared page was unmapped. The old page's mark must not
+/// make a store to it succeed.
+#[test]
+fn a_page_mapped_where_a_shared_one_was_is_not_copy_on_write() {
+    use crate::kernel::syscall::Syscall;
+    use crate::kernel::trapframe::TrapFrame;
+    run(|| {
+        for mode in [0, VM_ANON_F_OBJECT] {
+            let k = world();
+            let _child = clone_of(&k);
+            unmap(&k, P);
+            let mut f = TrapFrame::new(Syscall::VmAnonMap as usize, [0, P, PG, 0x1, mode, 0]);
+            crate::kernel::syscall_split::try_split_vm_anon_map_into_frame(&k, CPU0, &mut f)
+                .expect("served")
+                .expect("mapped");
+            assert_eq!(f.error_code(), None);
+            let (frame, write, marked) = state(&k, P).expect("mapped");
+            assert!(!write && !marked, "the mark belonged to the page before");
+            assert_eq!(fault(&k, PARENT, CPU0, P), CowRecovery::RefusedNotCowMarked);
+            assert_eq!(state(&k, P), Some((frame, false, false)));
+        }
+    });
+}
+
+/// Real threads: two fork the same process at once, over and over, and one of them always fails;
+/// a third stores to the shared pages. After every round no writable frame is shared, and no
+/// child has a byte from after its fork.
+#[test]
+fn overlapping_forks_and_stores_on_real_threads() {
+    run(|| {
+        let mut overlapped = 0;
+        for round in 0..24usize {
+            let k = world();
+            thread(&k, FORKER);
+            let shared: &crate::runtime::SharedKernel = &k;
+            let gate = &std::sync::Barrier::new(3);
+            let (failed, kept, stored) = std::thread::scope(|scope| {
+                let failing = scope.spawn(move || {
+                    let mut pending = Vec::new();
+                    gate.wait();
+                    let (r, _, _) =
+                        fork_paused_by(shared, FORKER, CPU2, Some(Fault::Publish), &mut |step| {
+                            if step == Step::Cloned {
+                                for _ in 0..round * 400 {
+                                    core::hint::spin_loop();
+                                }
+                                pending.push(shared.with_vm_user_spaces_split_mut(|v| {
+                                    v.get(asid_in(shared)).expect("parent").forks()
+                                }));
+                            }
+                        });
+                    assert!(r.is_err());
+                    pending
+                });
+                let keeping = scope.spawn(move || {
+                    gate.wait();
+                    let (r, _, _) = fork_paused_by(shared, PARENT, CPU0, None, &mut |_| ());
+                    r.expect("commits")
+                });
+                gate.wait();
+                let mut stored = 0;
+                for _ in 0..200 {
+                    if let CowRecovery::Committed { .. } =
+                        shared.cow_recover_private_copy_split(facts_of(asid_in(shared), P))
+                    {
+                        stored += 1;
+                    }
+                }
+                (
+                    failing.join().expect("failing"),
+                    keeping.join().expect("keeping"),
+                    stored,
+                )
+            });
+            overlapped += usize::from(failed.iter().any(|forks| *forks > 1) || stored > 0);
+            assert_isolated(&k, "after the round");
+            for va in [P - PG, P, P + PG] {
+                assert_eq!(load(&k, kept, va + 8, 1), [old(va + 8)]);
+                Tlb::default().store(&k, PARENT, CPU0, va + 8, 0x3C);
+            }
+            assert_isolated(&k, "after the stores");
+            assert_reconciled(&k, &[]);
+        }
+        assert!(overlapped > 0, "the threads met at least once");
+    });
+}
+
+fn asid_in(k: &crate::runtime::SharedKernel) -> Asid {
+    k.task_asid_option_split_read(PARENT).expect("asid")
+}
+
+fn facts_of(asid: Asid, va: usize) -> PageFaultFacts {
+    PageFaultFacts {
+        cpu: CPU0,
+        tid: PARENT,
+        asid,
+        page: VirtAddr(va as u64),
+        access: crate::kernel::trap::FaultAccess::Write,
+        mapping_present: true,
+        mapping_writable: false,
+        cow_marked: true,
+        demand_region: false,
+    }
 }

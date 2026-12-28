@@ -112,6 +112,8 @@ impl CowCloneError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CowWpRun {
     pub(crate) virt: VirtAddr,
+    /// The frames it was mapped to: rollback restores these pages and no others.
+    pub(crate) phys: PhysAddr,
     /// The run head's flags BEFORE this attempt touched them. Rollback restores exactly these.
     pub(crate) original: PageFlags,
     pub(crate) pages: usize,
@@ -195,6 +197,9 @@ pub(crate) struct CowCloneToken {
     /// Monotonic, stamped by the caller. Never derived from either ASID, so a token for an earlier
     /// occupant of a recycled ASID pair cannot match a later clone.
     pub(crate) generation: u64,
+    /// VM-COW-ORDER1 — the parent's incarnation, and this fork's number in it.
+    pub(crate) parent_incarnation: Option<u64>,
+    pub(crate) fork: u64,
     /// Parent runs write-protected by THIS attempt.
     pub(crate) wp: Vec<CowWpRun>,
     /// Runs mapped into the child by THIS attempt.
@@ -240,7 +245,9 @@ impl CowCloneToken {
 /// What a rollback did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CowCloneRollback {
-    /// The child is gone and every parent run this attempt changed is back to its original flags.
+    /// The child is gone, and every parent page this attempt changed that is still its own is back
+    /// to its original flags. `wp_runs` counts the runs given back whole: fewer than the token's
+    /// when a later fork shares the pages or something else is mapped there now.
     Restored { child_runs: usize, wp_runs: usize },
     /// Nothing to do: the child address space is already gone. Repeat-inert.
     AlreadyGone,
@@ -288,6 +295,10 @@ pub(crate) fn clone_address_space_cow_locked(
         ));
     };
     let parent_mappings_before = parent.mappings();
+    // An earlier fork of this parent may still be waiting for other CPUs (VM-COW-ORDER1).
+    let earlier_pending = parent.fork_protection_pending();
+    let fork = parent.forks() + 1;
+    let parent_incarnation = vm.generation(parent_asid);
 
     // ── 1. Preflight. Memory excluded from fork is set aside before anything is written: no child
     //       mapping, no write-protection, no copy-on-write mark and no invalidation.
@@ -311,6 +322,8 @@ pub(crate) fn clone_address_space_cow_locked(
         parent_asid,
         child_asid,
         generation,
+        parent_incarnation,
+        fork,
         wp: Vec::new(),
         child_runs: Vec::new(),
         inherited_cow: Vec::new(),
@@ -399,6 +412,7 @@ pub(crate) fn clone_address_space_cow_locked(
             };
             token.wp.push(CowWpRun {
                 virt,
+                phys,
                 original,
                 pages,
             });
@@ -434,6 +448,16 @@ pub(crate) fn clone_address_space_cow_locked(
                         ));
                     }
                     token.inherited_cow.push(pv);
+                    // The child shares this page too, and the fork that protected it may not have
+                    // told every CPU yet. This fork may not rely on that one: it can still fail.
+                    if earlier_pending {
+                        match token.shootdown.runs.last_mut() {
+                            Some(run) if run.virt.0 + run.pages as u64 * page_sz == pv.0 => {
+                                run.pages += 1
+                            }
+                            _ => token.shootdown.runs.push(CowRun { virt: pv, pages: 1 }),
+                        }
+                    }
                 }
             }
         }
@@ -442,10 +466,9 @@ pub(crate) fn clone_address_space_cow_locked(
     // ── 4. This fork's number in the parent, taken in the acquisition that protected the pages.
     //       What other CPUs still have to do for it is pending until the plan is completed.
     let owed = remote_write_protect_work_is_owed() && !token.shootdown.is_empty();
-    let incarnation = vm.generation(parent_asid);
     if let Some(parent) = vm.get_mut(parent_asid) {
         parent.note_fork(owed);
-        token.shootdown.fork = incarnation.filter(|_| owed).map(|i| (i, parent.forks()));
+        token.shootdown.fork = parent_incarnation.filter(|_| owed).map(|i| (i, fork));
     }
 
     Ok(token)
@@ -462,8 +485,8 @@ pub(crate) fn clone_address_space_cow_locked(
 ///    refuses with `VmError::Full` — turning an exact rollback into a leak. The clone's child is
 ///    never resident by construction: no TCB names its ASID until the publication, which happens
 ///    after every step that can still fail.
-/// 2. Every parent run this attempt write-protected, restored to its ORIGINAL flags, in reverse
-///    order, with the COW marks this attempt added cleared.
+/// 2. Every parent page this attempt write-protected and still owns, restored to its ORIGINAL
+///    flags, in reverse order, with the COW mark this attempt added cleared (VM-COW-ORDER1).
 ///
 /// Refuses without mutation when the parent is gone ([`CowCloneRollback::StaleParent`]) and is
 /// inert when the child is already gone ([`CowCloneRollback::AlreadyGone`]), so a repeated
@@ -475,7 +498,9 @@ pub(crate) fn rollback_cow_clone_locked(
     memory: &mut MemorySubsystem,
     token: &CowCloneToken,
 ) -> CowCloneRollback {
-    if vm.get(token.parent_asid).is_none() {
+    if vm.get(token.parent_asid).is_none()
+        || vm.generation(token.parent_asid) != token.parent_incarnation
+    {
         // Restoring flags into a recycled ASID would write another process's permissions.
         return CowCloneRollback::StaleParent;
     }
@@ -493,33 +518,71 @@ pub(crate) fn rollback_cow_clone_locked(
     );
 
     // ── 2. The parent, in reverse order.
+    //
+    // VM-COW-ORDER1: only what is still this fork's. The locks were released since the clone.
+    //
+    // * A LATER fork of the same parent has shared these pages with a child of its own, which may
+    //   already run. Nothing is given back: the pages stay read-only and copy-on-write, and the
+    //   parent's next store to one takes a private copy, as after any fork.
+    // * Without one, a page is this fork's if it is mapped as the clone left it — the same frame,
+    //   the protected flags, the copy-on-write mark. A private copy, a hole or another mapping at
+    //   the address is not, whatever its flags are. (An attempt that fails inside its own clone
+    //   may not have marked every page yet, and nothing can have changed.)
     let page_sz = PAGE_SIZE as u64;
-    for run in token.wp.iter().rev() {
-        // QEMU-BASELINE1 §2 — restore EXACTLY the pages this fork write-protected. The table may
-        // have changed shape since the clone released the VM lock, so the run that now starts at
-        // `run.virt` is not a witness of the range; see `restore_page_range_flags_in_place`.
-        if let Some(aspace) = vm.get_mut(token.parent_asid)
-            && !aspace.restore_page_range_flags_in_place(run.virt, run.pages, run.original)
-        {
-            crate::yarm_log!(
-                "VM_COW_FORK_ROLLBACK_RESTORE_INCOMPLETE asid={} va=0x{:x} pages={}",
-                token.parent_asid.0,
-                run.virt.0,
-                run.pages
-            );
+    let forks = vm.get(token.parent_asid).map_or(0, |space| space.forks());
+    let (later_fork, unfinished) = (forks > token.fork, forks < token.fork);
+    let mut restored_runs = 0;
+    let mut complete = true;
+    for run in token.wp.iter().rev().filter(|_| !later_fork) {
+        let Some(space) = vm.get_mut(token.parent_asid) else {
+            break;
+        };
+        let at = |p: usize| VirtAddr(run.virt.0 + p as u64 * page_sz);
+        let protected = PageFlags {
+            write: false,
+            ..run.original
+        };
+        let mut ours = 0;
+        let mut p = 0;
+        while p < run.pages {
+            let first = p;
+            while p < run.pages
+                && space.resolve(at(p))
+                    == Some(Mapping {
+                        phys: PhysAddr(run.phys.0 + p as u64 * page_sz),
+                        flags: protected,
+                    })
+                && (unfinished || is_cow_page_locked(memory, token.parent_asid, at(p)))
+            {
+                p += 1;
+            }
+            if p == first {
+                p += 1;
+                continue;
+            }
+            // QEMU-BASELINE1 §2 — exactly these pages, whatever shape the runs that cover them
+            // have now; see `restore_page_range_flags_in_place`.
+            if !space.restore_page_range_flags_in_place(at(first), p - first, run.original) {
+                complete = false;
+            }
+            for page in first..p {
+                // A page that could not be made writable keeps its mark, and so its next store
+                // still finds a copy-on-write page.
+                if space.resolve(at(page)).is_some_and(|m| m.flags.write) {
+                    KernelState::clear_cow_page_locked(memory, token.parent_asid, at(page));
+                    ours += 1;
+                }
+            }
         }
-        for p in 0..run.pages {
-            KernelState::clear_cow_page_locked(
-                memory,
-                token.parent_asid,
-                VirtAddr(run.virt.0 + p as u64 * page_sz),
-            );
-        }
+        restored_runs += usize::from(ours == run.pages);
+    }
+    if complete && let Some(space) = vm.get_mut(token.parent_asid) {
+        space.undo_fork(token.fork);
     }
 
     CowCloneRollback::Restored {
         child_runs: token.child_runs.len(),
-        wp_runs: token.wp.len(),
+        wp_runs: restored_runs,
     }
 }
 

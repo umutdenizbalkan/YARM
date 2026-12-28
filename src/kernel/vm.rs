@@ -418,6 +418,15 @@ impl AddressSpace {
         }
     }
 
+    /// Fork number `fork` has been undone: its child is gone and every page it protected is
+    /// writable again or somebody else's. Does nothing if a later fork has come since.
+    pub(crate) fn undo_fork(&mut self, fork: u64) {
+        if self.forks == fork {
+            self.forks -= 1;
+            self.forks_fenced = self.forks_fenced.min(self.forks);
+        }
+    }
+
     /// No CPU can write a page that was copy-on-write when fork number `fork` was made.
     pub(crate) fn note_fork_fenced(&mut self, fork: u64) {
         self.forks_fenced = self.forks_fenced.max(fork.min(self.forks));
