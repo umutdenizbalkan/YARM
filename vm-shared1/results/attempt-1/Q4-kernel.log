@@ -1,0 +1,2954 @@
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2061:5
+     |
+2061 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2060:5
+     |
+2060 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: unused import: `orchestrator_state::x86_smp_unlock_audit_claimed`
+  --> src/kernel/boot/mod.rs:90:16
+   |
+90 | pub(crate) use orchestrator_state::x86_smp_unlock_audit_claimed;
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused doc comment
+    --> src/kernel/boot/futex.rs:2523:5
+     |
+2523 |     /// FUTEX-REQUEUE-ATOMIC1 — the compare-and-requeue's own window, for tests: after the
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ rustdoc does not generate documentation for macro calls
+...
+2526 |     std::thread_local! {
+     |
+     = help: use `//` for a plain comment
+     = note: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `TaskClass`
+  --> src/kernel/boot/scheduler_state.rs:10:27
+   |
+10 | use crate::kernel::task::{TaskClass, TaskStatus};
+   |                           ^^^^^^^^^
+
+warning: unused import: `TaskClass`
+ --> src/kernel/boot/thread_state.rs:8:47
+  |
+8 |     KernelExecutionContext, RobustFutexState, TaskClass, TaskStatus, ThreadControlBlock,
+  |                                               ^^^^^^^^^
+
+warning: unused import: `crate::kernel::vm::Asid`
+  --> src/kernel/boot/thread_state.rs:12:5
+   |
+12 | use crate::kernel::vm::Asid;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `ipc_state::rt_detach_server_link`
+    --> src/kernel/boot/mod.rs:5758:16
+     |
+5758 | pub(crate) use ipc_state::rt_detach_server_link;
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `RecvBlockingPolicy`, `RecvMetaTarget`, and `RecvPayloadTarget`
+     --> src/kernel/boot/tests.rs:25615:25
+      |
+25615 |         FallbackReason, RecvBlockingPolicy, RecvMapIntent, RecvMetaTarget, RecvPayloadTarget,
+      |                         ^^^^^^^^^^^^^^^^^^                 ^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^
+
+warning: unused import: `RecvMetaTarget`
+     --> src/kernel/boot/tests.rs:26063:40
+      |
+26063 |         FallbackReason, RecvMapIntent, RecvMetaTarget, RecvPlan, RecvRequest,
+      |                                        ^^^^^^^^^^^^^^
+
+warning: unused imports: `KernelError` and `TrapHandleError`
+     --> src/kernel/boot/tests.rs:26715:42
+      |
+26715 |     use crate::kernel::boot::{Bootstrap, KernelError, TrapHandleError};
+      |                                          ^^^^^^^^^^^  ^^^^^^^^^^^^^^^
+
+warning: unused import: `WaitReason`
+     --> src/kernel/boot/tests.rs:26725:43
+      |
+26725 |     use crate::kernel::task::{TaskStatus, WaitReason};
+      |                                           ^^^^^^^^^^
+
+warning: unused imports: `PageFlags` and `VirtAddr`
+     --> src/kernel/boot/tests.rs:26727:29
+      |
+26727 |     use crate::kernel::vm::{PageFlags, VirtAddr};
+      |                             ^^^^^^^^^  ^^^^^^^^
+
+warning: unused imports: `PageFlags` and `VirtAddr`
+     --> src/kernel/boot/tests.rs:27205:33
+      |
+27205 |         use crate::kernel::vm::{PageFlags, VirtAddr};
+      |                                 ^^^^^^^^^  ^^^^^^^^
+
+warning: unused imports: `PageFlags` and `VirtAddr`
+     --> src/kernel/boot/tests.rs:27673:33
+      |
+27673 |         use crate::kernel::vm::{PageFlags, VirtAddr};
+      |                                 ^^^^^^^^^  ^^^^^^^^
+
+warning: unused imports: `RecvCapTransferPlan`, `RecvDelivery`, `RecvSchedulerWakePlan`, `RecvWritebackPlan`, and `try_recv_core_user_plain`
+     --> src/kernel/boot/tests.rs:27709:9
+      |
+27709 |         RecvCapTransferPlan, RecvDelivery, RecvOutcome, RecvRequest, RecvSchedulerWakePlan,
+      |         ^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^                            ^^^^^^^^^^^^^^^^^^^^^
+27710 |         RecvWritebackPlan, try_recv_core_kernel_plain, try_recv_core_user_plain,
+      |         ^^^^^^^^^^^^^^^^^                              ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `SYSCALL_RECV_SHARED_V3_NR`
+     --> src/kernel/boot/tests.rs:27990:24
+      |
+27990 |         SYSCALL_COUNT, SYSCALL_RECV_SHARED_V3_NR, Syscall, SyscallError, dispatch,
+      |                        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `SYSCALL_COUNT` and `SYSCALL_RECV_SHARED_V3_NR`
+     --> src/kernel/boot/tests.rs:30702:9
+      |
+30702 |         SYSCALL_COUNT, SYSCALL_NO_TRANSFER_CAP, SYSCALL_RECV_SHARED_V3_NR, Syscall, SyscallError,
+      |         ^^^^^^^^^^^^^                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unexpected `cfg` condition value: `vfs-shared-io`
+     --> src/kernel/boot/tests.rs:31326:19
+      |
+31326 |             !cfg!(feature = "vfs-shared-io"),
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: expected values for `feature` are: `aarch64-apsched-witness`, `aarch64-exit-current-task-oracle`, `aarch64-ipc-reply-timeout-oracle`, `aarch64-ipccall-direct-oracle`, `aarch64-kthread1-witness`, `aarch64-lock2-witness`, `aarch64-overtaken-witness`, `aarch64-pl011-irq-witness`, `aarch64-rt-sched-witness`, `aarch64-sched-lock1-witness`, `aarch64-shared-region-direct-oracle`, `aarch64-smp2-witness`, `apsched-witness`, `cap-gen-witness`, `console-quiet`, `context1-clobber`, `context1-witness`, `default`, `futex-requeue-race-witness`, `futex-requeue-witness`, `futex-seal-lh`, `futex-seal-nr17`, `futex-seal-os`, `futex-seal-pb`, `futex-seal-rb`, `futex-seal-witness`, `futex-sync-witness`, `futex-time-witness`, `futex-wait-nonblock-probe`, `futex-wait-witness`, `hosted-dev`, `ipc-displace1-witness`, `ipc-lease1-witness`, `ipc-reply-timeout-oracle-core`, and `ipc-send-final-fault-witness` and 88 more
+      = help: consider adding `vfs-shared-io` as a feature in `Cargo.toml`
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: unused import: `SYSCALL_NO_TRANSFER_CAP`
+     --> src/kernel/boot/tests.rs:31362:24
+      |
+31362 |         SYSCALL_COUNT, SYSCALL_NO_TRANSFER_CAP, SYSCALL_RECV_MAP_INTENT_WRITE,
+      |                        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unexpected `cfg` condition value: `vfs-shared-io`
+     --> src/kernel/boot/tests.rs:31739:19
+      |
+31739 |             !cfg!(feature = "vfs-shared-io"),
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: expected values for `feature` are: `aarch64-apsched-witness`, `aarch64-exit-current-task-oracle`, `aarch64-ipc-reply-timeout-oracle`, `aarch64-ipccall-direct-oracle`, `aarch64-kthread1-witness`, `aarch64-lock2-witness`, `aarch64-overtaken-witness`, `aarch64-pl011-irq-witness`, `aarch64-rt-sched-witness`, `aarch64-sched-lock1-witness`, `aarch64-shared-region-direct-oracle`, `aarch64-smp2-witness`, `apsched-witness`, `cap-gen-witness`, `console-quiet`, `context1-clobber`, `context1-witness`, `default`, `futex-requeue-race-witness`, `futex-requeue-witness`, `futex-seal-lh`, `futex-seal-nr17`, `futex-seal-os`, `futex-seal-pb`, `futex-seal-rb`, `futex-seal-witness`, `futex-sync-witness`, `futex-time-witness`, `futex-wait-nonblock-probe`, `futex-wait-witness`, `hosted-dev`, `ipc-displace1-witness`, `ipc-lease1-witness`, `ipc-reply-timeout-oracle-core`, and `ipc-send-final-fault-witness` and 88 more
+      = help: consider adding `vfs-shared-io` as a feature in `Cargo.toml`
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unused import: `SYSCALL_NO_TRANSFER_CAP`
+     --> src/kernel/boot/tests.rs:31779:24
+      |
+31779 |         SYSCALL_COUNT, SYSCALL_NO_TRANSFER_CAP, SYSCALL_RECV_SHARED_V3_NR,
+      |                        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unexpected `cfg` condition value: `vfs-shared-io`
+     --> src/kernel/boot/tests.rs:32058:19
+      |
+32058 |             !cfg!(feature = "vfs-shared-io"),
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: expected values for `feature` are: `aarch64-apsched-witness`, `aarch64-exit-current-task-oracle`, `aarch64-ipc-reply-timeout-oracle`, `aarch64-ipccall-direct-oracle`, `aarch64-kthread1-witness`, `aarch64-lock2-witness`, `aarch64-overtaken-witness`, `aarch64-pl011-irq-witness`, `aarch64-rt-sched-witness`, `aarch64-sched-lock1-witness`, `aarch64-shared-region-direct-oracle`, `aarch64-smp2-witness`, `apsched-witness`, `cap-gen-witness`, `console-quiet`, `context1-clobber`, `context1-witness`, `default`, `futex-requeue-race-witness`, `futex-requeue-witness`, `futex-seal-lh`, `futex-seal-nr17`, `futex-seal-os`, `futex-seal-pb`, `futex-seal-rb`, `futex-seal-witness`, `futex-sync-witness`, `futex-time-witness`, `futex-wait-nonblock-probe`, `futex-wait-witness`, `hosted-dev`, `ipc-displace1-witness`, `ipc-lease1-witness`, `ipc-reply-timeout-oracle-core`, and `ipc-send-final-fault-witness` and 88 more
+      = help: consider adding `vfs-shared-io` as a feature in `Cargo.toml`
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unused import: `SyscallError`
+     --> src/kernel/boot/tests.rs:32094:9
+      |
+32094 |         SyscallError, dispatch,
+      |         ^^^^^^^^^^^^
+
+warning: unexpected `cfg` condition value: `vfs-shared-io`
+     --> src/kernel/boot/tests.rs:32268:19
+      |
+32268 |             !cfg!(feature = "vfs-shared-io"),
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: expected values for `feature` are: `aarch64-apsched-witness`, `aarch64-exit-current-task-oracle`, `aarch64-ipc-reply-timeout-oracle`, `aarch64-ipccall-direct-oracle`, `aarch64-kthread1-witness`, `aarch64-lock2-witness`, `aarch64-overtaken-witness`, `aarch64-pl011-irq-witness`, `aarch64-rt-sched-witness`, `aarch64-sched-lock1-witness`, `aarch64-shared-region-direct-oracle`, `aarch64-smp2-witness`, `apsched-witness`, `cap-gen-witness`, `console-quiet`, `context1-clobber`, `context1-witness`, `default`, `futex-requeue-race-witness`, `futex-requeue-witness`, `futex-seal-lh`, `futex-seal-nr17`, `futex-seal-os`, `futex-seal-pb`, `futex-seal-rb`, `futex-seal-witness`, `futex-sync-witness`, `futex-time-witness`, `futex-wait-nonblock-probe`, `futex-wait-witness`, `hosted-dev`, `ipc-displace1-witness`, `ipc-lease1-witness`, `ipc-reply-timeout-oracle-core`, and `ipc-send-final-fault-witness` and 88 more
+      = help: consider adding `vfs-shared-io` as a feature in `Cargo.toml`
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `vfs-shared-io`
+     --> src/kernel/boot/tests.rs:32706:19
+      |
+32706 |             !cfg!(feature = "vfs-shared-io"),
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: expected values for `feature` are: `aarch64-apsched-witness`, `aarch64-exit-current-task-oracle`, `aarch64-ipc-reply-timeout-oracle`, `aarch64-ipccall-direct-oracle`, `aarch64-kthread1-witness`, `aarch64-lock2-witness`, `aarch64-overtaken-witness`, `aarch64-pl011-irq-witness`, `aarch64-rt-sched-witness`, `aarch64-sched-lock1-witness`, `aarch64-shared-region-direct-oracle`, `aarch64-smp2-witness`, `apsched-witness`, `cap-gen-witness`, `console-quiet`, `context1-clobber`, `context1-witness`, `default`, `futex-requeue-race-witness`, `futex-requeue-witness`, `futex-seal-lh`, `futex-seal-nr17`, `futex-seal-os`, `futex-seal-pb`, `futex-seal-rb`, `futex-seal-witness`, `futex-sync-witness`, `futex-time-witness`, `futex-wait-nonblock-probe`, `futex-wait-witness`, `hosted-dev`, `ipc-displace1-witness`, `ipc-lease1-witness`, `ipc-reply-timeout-oracle-core`, and `ipc-send-final-fault-witness` and 88 more
+      = help: consider adding `vfs-shared-io` as a feature in `Cargo.toml`
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unexpected `cfg` condition value: `vfs-shared-io`
+     --> src/kernel/boot/tests.rs:33162:19
+      |
+33162 |             !cfg!(feature = "vfs-shared-io"),
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: expected values for `feature` are: `aarch64-apsched-witness`, `aarch64-exit-current-task-oracle`, `aarch64-ipc-reply-timeout-oracle`, `aarch64-ipccall-direct-oracle`, `aarch64-kthread1-witness`, `aarch64-lock2-witness`, `aarch64-overtaken-witness`, `aarch64-pl011-irq-witness`, `aarch64-rt-sched-witness`, `aarch64-sched-lock1-witness`, `aarch64-shared-region-direct-oracle`, `aarch64-smp2-witness`, `apsched-witness`, `cap-gen-witness`, `console-quiet`, `context1-clobber`, `context1-witness`, `default`, `futex-requeue-race-witness`, `futex-requeue-witness`, `futex-seal-lh`, `futex-seal-nr17`, `futex-seal-os`, `futex-seal-pb`, `futex-seal-rb`, `futex-seal-witness`, `futex-sync-witness`, `futex-time-witness`, `futex-wait-nonblock-probe`, `futex-wait-witness`, `hosted-dev`, `ipc-displace1-witness`, `ipc-lease1-witness`, `ipc-reply-timeout-oracle-core`, and `ipc-send-final-fault-witness` and 88 more
+      = help: consider adding `vfs-shared-io` as a feature in `Cargo.toml`
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+
+warning: unused import: `SYSCALL_ARG_CAP`
+     --> src/kernel/boot/tests.rs:33445:34
+      |
+33445 |     use crate::kernel::syscall::{SYSCALL_ARG_CAP, Syscall, SyscallError};
+      |                                  ^^^^^^^^^^^^^^^
+
+warning: unused import: `Capability`
+     --> src/kernel/boot/tests.rs:48684:70
+      |
+48684 |     use crate::kernel::capabilities::{CNodeId, CapObject, CapRights, Capability};
+      |                                                                      ^^^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:67016:9
+      |
+67016 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:67266:9
+      |
+67266 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:67481:9
+      |
+67481 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:67726:9
+      |
+67726 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:75065:9
+      |
+75065 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:75764:9
+      |
+75764 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `string::String`
+     --> src/kernel/boot/tests.rs:75765:23
+      |
+75765 |     use std::{format, string::String, vec::Vec};
+      |                       ^^^^^^^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:76340:9
+      |
+76340 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:76536:9
+      |
+76536 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:76802:9
+      |
+76802 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `AckLease`
+     --> src/kernel/boot/tests.rs:83754:41
+      |
+83754 |     use crate::kernel::ipccall_direct::{AckLease, IpcCallDirectSnapshot};
+      |                                         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:86022:9
+      |
+86022 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:86249:9
+      |
+86249 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `IpcCallDirectSnapshot`
+     --> src/kernel/boot/tests.rs:86711:55
+      |
+86711 |         AckLease, BlockedCallerAck, BlockedServerAck, IpcCallDirectSnapshot, IpcReplyDirectSnapshot,
+      |                                                       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `BlockedServerAck`
+     --> src/kernel/boot/tests.rs:88693:41
+      |
+88693 |             AckLease, BlockedCallerAck, BlockedServerAck, IpcReplyDirectSnapshot,
+      |                                         ^^^^^^^^^^^^^^^^
+
+warning: unused import: `super::*`
+     --> src/kernel/boot/tests.rs:93075:9
+      |
+93075 |     use super::*;
+      |         ^^^^^^^^
+
+warning: unused import: `crate::kernel::task::UserRegisterContext`
+      --> src/kernel/boot/tests.rs:114194:9
+       |
+114194 |     use crate::kernel::task::UserRegisterContext;
+       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:116037:9
+       |
+116037 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:116964:9
+       |
+116964 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:117158:9
+       |
+117158 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:117446:9
+       |
+117446 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:118555:9
+       |
+118555 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:119036:9
+       |
+119036 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:119590:9
+       |
+119590 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `crate::kernel::scheduler::SchedulerError`
+      --> src/kernel/boot/tests.rs:121673:9
+       |
+121673 |     use crate::kernel::scheduler::SchedulerError;
+       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:122102:9
+       |
+122102 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:122285:9
+       |
+122285 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:138676:9
+       |
+138676 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:141666:9
+       |
+141666 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:158265:9
+       |
+158265 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:158553:9
+       |
+158553 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:158807:9
+       |
+158807 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:159055:9
+       |
+159055 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:159593:9
+       |
+159593 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:164245:9
+       |
+164245 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `ProvisionalCap`
+      --> src/kernel/boot/tests.rs:166071:38
+       |
+166071 |         MAX_PROVISIONAL_DESCENDANTS, ProvisionalCap, ProvisionalCapRelease,
+       |                                      ^^^^^^^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:167833:9
+       |
+167833 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:168352:9
+       |
+168352 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:169254:9
+       |
+169254 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:171939:9
+       |
+171939 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `super::*`
+      --> src/kernel/boot/tests.rs:173766:9
+       |
+173766 |     use super::*;
+       |         ^^^^^^^^
+
+warning: unused import: `crate::kernel::task::TaskStatus`
+      --> src/kernel/boot/tests.rs:179010:9
+       |
+179010 |     use crate::kernel::task::TaskStatus;
+       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `TaskTransition`
+      --> src/kernel/boot/tests.rs:179012:53
+       |
+179012 |         EnteringFrameAuthority, FrameForfeitReason, TaskTransition,
+       |                                                     ^^^^^^^^^^^^^^
+
+warning: unused import: `CapRights`
+      --> src/kernel/boot/tests.rs:185345:57
+       |
+185345 |     use crate::kernel::capabilities::{CapId, CapObject, CapRights};
+       |                                                         ^^^^^^^^^
+
+warning: unused import: `CapObject`
+  --> src/kernel/recv_waiter_split.rs:94:42
+   |
+94 | use crate::kernel::capabilities::{CapId, CapObject};
+   |                                          ^^^^^^^^^
+
+warning: unused import: `frame_ipc_send_message`
+   --> src/kernel/syscall.rs:350:59
+    |
+350 |     IpcSendPayloadShape, classify_ipc_send_payload_shape, frame_ipc_send_message,
+    |                                                           ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `self::ipc_abi::transfer_cap_arg_present`
+   --> src/kernel/syscall.rs:356:16
+    |
+356 | pub(crate) use self::ipc_abi::transfer_cap_arg_present;
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `SYSCALL_NO_TRANSFER_CAP`
+  --> src/kernel/syscall/recv_shared_v3.rs:12:26
+   |
+12 |     SYSCALL_ABI_VERSION, SYSCALL_NO_TRANSFER_CAP, SyscallError, current_tid,
+   |                          ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `CapRights`
+  --> src/kernel/syscall/recv_shared_v3.rs:16:42
+   |
+16 | use crate::kernel::capabilities::{CapId, CapRights};
+   |                                          ^^^^^^^^^
+
+warning: unused import: `crate::kernel::ipc::Message`
+  --> src/kernel/syscall/recv_shared_v3.rs:17:5
+   |
+17 | use crate::kernel::ipc::Message;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `CachePolicy`, `Mapping`, `PAGE_SIZE`, `PageFlags`, `PhysAddr`, and `VirtAddr`
+  --> src/kernel/syscall/recv_shared_v3.rs:20:25
+   |
+20 | use crate::kernel::vm::{CachePolicy, Mapping, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
+   |                         ^^^^^^^^^^^  ^^^^^^^  ^^^^^^^^^  ^^^^^^^^^  ^^^^^^^^  ^^^^^^^^
+
+warning: unused import: `PAGE_SIZE`
+  --> src/kernel/syscall/vm.rs:28:40
+   |
+28 | use crate::kernel::vm::{Asid, Mapping, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
+   |                                        ^^^^^^^^^
+
+warning: unused import: `phase_a_take_reply_envelope`
+    --> src/kernel/syscall.rs:6966:13
+     |
+6966 |             phase_a_take_reply_envelope,
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::kernel::task::TaskClass`
+    --> src/runtime.rs:2870:13
+     |
+2870 |         use crate::kernel::task::TaskClass;
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `TaskClass`
+    --> src/runtime.rs:6593:35
+     |
+6593 |         use crate::kernel::task::{TaskClass, TaskStatus};
+     |                                   ^^^^^^^^^
+
+warning: unused import: `crate::kernel::task::TaskClass`
+    --> src/runtime.rs:7037:13
+     |
+7037 |         use crate::kernel::task::TaskClass;
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `SYSCALL_ARG_CAP`, `SYSCALL_ARG_LEN`, and `SYSCALL_ARG_PTR`
+     --> src/runtime.rs:10113:55
+      |
+10113 |             OPCODE_SHARED_MEM, RecvQueuedSplitPhaseA, SYSCALL_ARG_CAP, SYSCALL_ARG_INLINE_PAYLOAD0,
+      |                                                       ^^^^^^^^^^^^^^^
+10114 |             SYSCALL_ARG_INLINE_PAYLOAD1, SYSCALL_ARG_LEN, SYSCALL_ARG_PTR, SyscallError,
+      |                                          ^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::kernel::ipc::ThreadId`
+     --> src/runtime.rs:17928:13
+      |
+17928 |         use crate::kernel::ipc::ThreadId;
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::kernel::task::TaskClass`
+     --> src/runtime.rs:17930:13
+      |
+17930 |         use crate::kernel::task::TaskClass;
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::kernel::task::TaskClass`
+     --> src/runtime.rs:17975:13
+      |
+17975 |         use crate::kernel::task::TaskClass;
+      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `std::sync::Arc`
+     --> src/runtime.rs:21767:9
+      |
+21767 |     use std::sync::Arc;
+      |         ^^^^^^^^^^^^^^
+
+warning: unused import: `std::thread`
+     --> src/runtime.rs:21768:9
+      |
+21768 |     use std::thread;
+      |         ^^^^^^^^^^^
+
+warning: use of deprecated method `core::sync::atomic::Atomic::<u32>::fetch_update`: renamed to `try_update` for consistency
+    --> src/kernel/direct_ack_store.rs:1627:14
+     |
+1627 |             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+     |              ^^^^^^^^^^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+     |
+1627 -             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+1627 +             .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+     |
+
+warning: variable does not need to be mutable
+   --> src/arch/fdt.rs:791:17
+    |
+791 |         let mut str_off = |strings: &mut Vec<u8>, s: &[u8]| -> u32 {
+    |             ----^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> src/arch/fdt.rs:920:17
+    |
+920 |         let mut str_off = |strings: &mut Vec<u8>, s: &[u8]| -> u32 {
+    |             ----^^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src/arch/fdt.rs:1168:17
+     |
+1168 |         let mut str_off = |strings: &mut Vec<u8>, s: &[u8]| -> u32 {
+     |             ----^^^^^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: unused variable: `deadline`
+    --> src/kernel/boot/ipc_state.rs:6112:30
+     |
+6112 |                     let Some(deadline) = tcb.ipc_timeout_deadline else {
+     |                              ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_deadline`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `tid`
+    --> src/kernel/boot/orchestrator_state.rs:1463:51
+     |
+1463 |     fn run_unlock_graduated_proof_with(&mut self, tid: u64, cnode: CNodeId) {
+     |                                                   ^^^ help: if this is intentional, prefix it with an underscore: `_tid`
+
+warning: variable does not need to be mutable
+     --> src/kernel/boot/tests.rs:16816:13
+      |
+16816 |     let mut state = k;
+      |         ----^^^^^
+      |         |
+      |         help: remove this `mut`
+
+warning: unused variable: `endpoint_idx`
+     --> src/kernel/boot/tests.rs:53098:14
+      |
+53098 |         let (endpoint_idx, send_cap_a, recv_cap_a) = state.create_endpoint(2).expect("endpoint A");
+      |              ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_endpoint_idx`
+
+warning: unused variable: `state`
+     --> src/kernel/boot/tests.rs:69412:21
+      |
+69412 |     fn mapped_pages(state: &KernelState, asid: crate::kernel::vm::Asid, pages: usize) -> usize {
+      |                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_state`
+
+warning: unused variable: `d`
+     --> src/kernel/boot/tests.rs:72045:20
+      |
+72045 |     fn stash_empty(d: &Drn) -> bool {
+      |                    ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `ack`
+     --> src/kernel/boot/tests.rs:92228:13
+      |
+92228 |         let ack = fx.published_ack;
+      |             ^^^ help: if this is intentional, prefix it with an underscore: `_ack`
+
+warning: unused variable: `fx`
+     --> src/kernel/boot/tests.rs:92321:13
+      |
+92321 |         let fx = smp_server_fixture();
+      |             ^^ help: if this is intentional, prefix it with an underscore: `_fx`
+
+warning: unused variable: `virt`
+     --> src/runtime.rs:17170:9
+      |
+17170 |         virt: crate::kernel::vm::VirtAddr,
+      |         ^^^^ help: if this is intentional, prefix it with an underscore: `_virt`
+
+warning: unused variable: `cpu`
+    --> src/runtime.rs:8256:9
+     |
+8256 |         cpu: CpuId,
+     |         ^^^ help: if this is intentional, prefix it with an underscore: `_cpu`
+
+warning: value assigned to `stash_bound_receiver_tid` is never read
+   --> src/kernel/syscall/ipc.rs:464:78
+    |
+464 |     let mut stash_bound_receiver_tid: Option<crate::kernel::ipc::ThreadId> = None;
+    |                                                                              ^^^^ this value is reassigned later and never used
+...
+509 |             stash_bound_receiver_tid = bound_tid;
+    |             ------------------------------------ `stash_bound_receiver_tid` is overwritten here before the previous value is used
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+      --> src/kernel/boot/tests.rs:171448:17
+       |
+171448 |         let mut h = three_task_world();
+       |             ----^
+       |             |
+       |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+      --> src/kernel/boot/tests.rs:171484:17
+       |
+171484 |         let mut h = three_task_world();
+       |             ----^
+       |             |
+       |             help: remove this `mut`
+
+warning: unused variable: `sidx`
+      --> src/kernel/boot/tests.rs:188441:27
+       |
+188441 |         let (split, scap, sidx) = build();
+       |                           ^^^^ help: if this is intentional, prefix it with an underscore: `_sidx`
+
+warning: type `ipccall_direct::BlockedServerAck` is more private than the item `kernel::boot::ipccall_direct_ack::snapshot`
+    --> src/kernel/boot/mod.rs:7813:5
+     |
+7813 |     pub fn snapshot(endpoint_index: usize, endpoint_generation: u64) -> Option<BlockedServerAck> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `kernel::boot::ipccall_direct_ack::snapshot` is reachable at visibility `pub`
+     |
+note: but type `ipccall_direct::BlockedServerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:280:1
+     |
+ 280 | pub(crate) struct BlockedServerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `ipccall_direct::BlockedServerAck` is more private than the item `kernel::boot::ipccall_direct_ack::claim`
+    --> src/kernel/boot/mod.rs:7827:5
+     |
+7827 | /     pub fn claim(
+7828 | |         endpoint_index: usize,
+7829 | |         endpoint_generation: u64,
+7830 | |     ) -> Option<(BlockedServerAck, u64)> {
+     | |________________________________________^ function `kernel::boot::ipccall_direct_ack::claim` is reachable at visibility `pub`
+     |
+note: but type `ipccall_direct::BlockedServerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:280:1
+     |
+ 280 | pub(crate) struct BlockedServerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `defs::ReceiverWaiterIdentity` is more private than the item `kernel::boot::ipccall_direct_ack::claim_exact`
+    --> src/kernel/boot/mod.rs:7836:5
+     |
+7836 | /     pub fn claim_exact(
+7837 | |         endpoint_index: usize,
+7838 | |         endpoint_generation: u64,
+7839 | |         expect_server: Option<ReceiverWaiterIdentity>,
+7840 | |     ) -> Option<(BlockedServerAck, u64)> {
+     | |________________________________________^ function `kernel::boot::ipccall_direct_ack::claim_exact` is reachable at visibility `pub`
+     |
+note: but type `defs::ReceiverWaiterIdentity` is only usable at visibility `pub(crate)`
+    --> src/kernel/boot/defs.rs:234:1
+     |
+ 234 | pub(crate) struct ReceiverWaiterIdentity {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ipccall_direct::BlockedServerAck` is more private than the item `kernel::boot::ipccall_direct_ack::claim_exact`
+    --> src/kernel/boot/mod.rs:7836:5
+     |
+7836 | /     pub fn claim_exact(
+7837 | |         endpoint_index: usize,
+7838 | |         endpoint_generation: u64,
+7839 | |         expect_server: Option<ReceiverWaiterIdentity>,
+7840 | |     ) -> Option<(BlockedServerAck, u64)> {
+     | |________________________________________^ function `kernel::boot::ipccall_direct_ack::claim_exact` is reachable at visibility `pub`
+     |
+note: but type `ipccall_direct::BlockedServerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:280:1
+     |
+ 280 | pub(crate) struct BlockedServerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `defs::ReceiverWaiterIdentity` is more private than the item `kernel::boot::ipccall_direct_ack::release`
+    --> src/kernel/boot/mod.rs:7853:5
+     |
+7853 | /     pub fn release(
+7854 | |         endpoint_index: usize,
+7855 | |         endpoint_generation: u64,
+7856 | |         server: ReceiverWaiterIdentity,
+7857 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipccall_direct_ack::release` is reachable at visibility `pub`
+     |
+note: but type `defs::ReceiverWaiterIdentity` is only usable at visibility `pub(crate)`
+    --> src/kernel/boot/defs.rs:234:1
+     |
+ 234 | pub(crate) struct ReceiverWaiterIdentity {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `direct_ack_store::AckRelease` is more private than the item `kernel::boot::ipccall_direct_ack::release`
+    --> src/kernel/boot/mod.rs:7853:5
+     |
+7853 | /     pub fn release(
+7854 | |         endpoint_index: usize,
+7855 | |         endpoint_generation: u64,
+7856 | |         server: ReceiverWaiterIdentity,
+7857 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipccall_direct_ack::release` is reachable at visibility `pub`
+     |
+note: but type `direct_ack_store::AckRelease` is only usable at visibility `pub(crate)`
+    --> src/kernel/direct_ack_store.rs:420:1
+     |
+ 420 | pub(crate) enum AckRelease {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `defs::ReceiverWaiterIdentity` is more private than the item `kernel::boot::ipccall_direct_ack::release_receive`
+    --> src/kernel/boot/mod.rs:7870:5
+     |
+7870 | /     pub fn release_receive(
+7871 | |         endpoint_index: usize,
+7872 | |         endpoint_generation: u64,
+7873 | |         server: ReceiverWaiterIdentity,
+7874 | |         receive_generation: u64,
+7875 | |         held_seq: Option<u64>,
+7876 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipccall_direct_ack::release_receive` is reachable at visibility `pub`
+     |
+note: but type `defs::ReceiverWaiterIdentity` is only usable at visibility `pub(crate)`
+    --> src/kernel/boot/defs.rs:234:1
+     |
+ 234 | pub(crate) struct ReceiverWaiterIdentity {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `direct_ack_store::AckRelease` is more private than the item `kernel::boot::ipccall_direct_ack::release_receive`
+    --> src/kernel/boot/mod.rs:7870:5
+     |
+7870 | /     pub fn release_receive(
+7871 | |         endpoint_index: usize,
+7872 | |         endpoint_generation: u64,
+7873 | |         server: ReceiverWaiterIdentity,
+7874 | |         receive_generation: u64,
+7875 | |         held_seq: Option<u64>,
+7876 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipccall_direct_ack::release_receive` is reachable at visibility `pub`
+     |
+note: but type `direct_ack_store::AckRelease` is only usable at visibility `pub(crate)`
+    --> src/kernel/direct_ack_store.rs:420:1
+     |
+ 420 | pub(crate) enum AckRelease {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ipccall_direct::BlockedServerAck` is more private than the item `kernel::boot::ipccall_direct_ack::sole_snapshot`
+    --> src/kernel/boot/mod.rs:7949:5
+     |
+7949 |     pub fn sole_snapshot() -> Option<BlockedServerAck> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `kernel::boot::ipccall_direct_ack::sole_snapshot` is reachable at visibility `pub`
+     |
+note: but type `ipccall_direct::BlockedServerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:280:1
+     |
+ 280 | pub(crate) struct BlockedServerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ipccall_direct::BlockedServerAck` is more private than the item `kernel::boot::ipccall_direct_ack::sole_claim`
+    --> src/kernel/boot/mod.rs:7955:5
+     |
+7955 |     pub fn sole_claim() -> Option<(BlockedServerAck, u64)> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `kernel::boot::ipccall_direct_ack::sole_claim` is reachable at visibility `pub`
+     |
+note: but type `ipccall_direct::BlockedServerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:280:1
+     |
+ 280 | pub(crate) struct BlockedServerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `BlockedCallerAck` is more private than the item `kernel::boot::ipcreply_direct_ack::snapshot`
+    --> src/kernel/boot/mod.rs:8410:5
+     |
+8410 |     pub fn snapshot(endpoint_index: usize, endpoint_generation: u64) -> Option<BlockedCallerAck> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `kernel::boot::ipcreply_direct_ack::snapshot` is reachable at visibility `pub`
+     |
+note: but type `BlockedCallerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:333:1
+     |
+ 333 | pub(crate) struct BlockedCallerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `BlockedCallerAck` is more private than the item `kernel::boot::ipcreply_direct_ack::claim`
+    --> src/kernel/boot/mod.rs:8418:5
+     |
+8418 | /     pub fn claim(
+8419 | |         endpoint_index: usize,
+8420 | |         endpoint_generation: u64,
+8421 | |     ) -> Option<(BlockedCallerAck, u64)> {
+     | |________________________________________^ function `kernel::boot::ipcreply_direct_ack::claim` is reachable at visibility `pub`
+     |
+note: but type `BlockedCallerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:333:1
+     |
+ 333 | pub(crate) struct BlockedCallerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `defs::ReceiverWaiterIdentity` is more private than the item `kernel::boot::ipcreply_direct_ack::claim_exact`
+    --> src/kernel/boot/mod.rs:8426:5
+     |
+8426 | /     pub fn claim_exact(
+8427 | |         endpoint_index: usize,
+8428 | |         endpoint_generation: u64,
+8429 | |         expect_caller: Option<ReceiverWaiterIdentity>,
+8430 | |     ) -> Option<(BlockedCallerAck, u64)> {
+     | |________________________________________^ function `kernel::boot::ipcreply_direct_ack::claim_exact` is reachable at visibility `pub`
+     |
+note: but type `defs::ReceiverWaiterIdentity` is only usable at visibility `pub(crate)`
+    --> src/kernel/boot/defs.rs:234:1
+     |
+ 234 | pub(crate) struct ReceiverWaiterIdentity {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `BlockedCallerAck` is more private than the item `kernel::boot::ipcreply_direct_ack::claim_exact`
+    --> src/kernel/boot/mod.rs:8426:5
+     |
+8426 | /     pub fn claim_exact(
+8427 | |         endpoint_index: usize,
+8428 | |         endpoint_generation: u64,
+8429 | |         expect_caller: Option<ReceiverWaiterIdentity>,
+8430 | |     ) -> Option<(BlockedCallerAck, u64)> {
+     | |________________________________________^ function `kernel::boot::ipcreply_direct_ack::claim_exact` is reachable at visibility `pub`
+     |
+note: but type `BlockedCallerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:333:1
+     |
+ 333 | pub(crate) struct BlockedCallerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `defs::ReceiverWaiterIdentity` is more private than the item `kernel::boot::ipcreply_direct_ack::release`
+    --> src/kernel/boot/mod.rs:8442:5
+     |
+8442 | /     pub fn release(
+8443 | |         endpoint_index: usize,
+8444 | |         endpoint_generation: u64,
+8445 | |         caller: ReceiverWaiterIdentity,
+8446 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipcreply_direct_ack::release` is reachable at visibility `pub`
+     |
+note: but type `defs::ReceiverWaiterIdentity` is only usable at visibility `pub(crate)`
+    --> src/kernel/boot/defs.rs:234:1
+     |
+ 234 | pub(crate) struct ReceiverWaiterIdentity {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `direct_ack_store::AckRelease` is more private than the item `kernel::boot::ipcreply_direct_ack::release`
+    --> src/kernel/boot/mod.rs:8442:5
+     |
+8442 | /     pub fn release(
+8443 | |         endpoint_index: usize,
+8444 | |         endpoint_generation: u64,
+8445 | |         caller: ReceiverWaiterIdentity,
+8446 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipcreply_direct_ack::release` is reachable at visibility `pub`
+     |
+note: but type `direct_ack_store::AckRelease` is only usable at visibility `pub(crate)`
+    --> src/kernel/direct_ack_store.rs:420:1
+     |
+ 420 | pub(crate) enum AckRelease {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `defs::ReceiverWaiterIdentity` is more private than the item `kernel::boot::ipcreply_direct_ack::release_receive`
+    --> src/kernel/boot/mod.rs:8459:5
+     |
+8459 | /     pub fn release_receive(
+8460 | |         endpoint_index: usize,
+8461 | |         endpoint_generation: u64,
+8462 | |         caller: ReceiverWaiterIdentity,
+8463 | |         receive_generation: u64,
+8464 | |         held_seq: Option<u64>,
+8465 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipcreply_direct_ack::release_receive` is reachable at visibility `pub`
+     |
+note: but type `defs::ReceiverWaiterIdentity` is only usable at visibility `pub(crate)`
+    --> src/kernel/boot/defs.rs:234:1
+     |
+ 234 | pub(crate) struct ReceiverWaiterIdentity {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `direct_ack_store::AckRelease` is more private than the item `kernel::boot::ipcreply_direct_ack::release_receive`
+    --> src/kernel/boot/mod.rs:8459:5
+     |
+8459 | /     pub fn release_receive(
+8460 | |         endpoint_index: usize,
+8461 | |         endpoint_generation: u64,
+8462 | |         caller: ReceiverWaiterIdentity,
+8463 | |         receive_generation: u64,
+8464 | |         held_seq: Option<u64>,
+8465 | |     ) -> crate::kernel::direct_ack_store::AckRelease {
+     | |____________________________________________________^ function `kernel::boot::ipcreply_direct_ack::release_receive` is reachable at visibility `pub`
+     |
+note: but type `direct_ack_store::AckRelease` is only usable at visibility `pub(crate)`
+    --> src/kernel/direct_ack_store.rs:420:1
+     |
+ 420 | pub(crate) enum AckRelease {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `BlockedCallerAck` is more private than the item `kernel::boot::ipcreply_direct_ack::sole_snapshot`
+    --> src/kernel/boot/mod.rs:8527:5
+     |
+8527 |     pub fn sole_snapshot() -> Option<BlockedCallerAck> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `kernel::boot::ipcreply_direct_ack::sole_snapshot` is reachable at visibility `pub`
+     |
+note: but type `BlockedCallerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:333:1
+     |
+ 333 | pub(crate) struct BlockedCallerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `BlockedCallerAck` is more private than the item `kernel::boot::ipcreply_direct_ack::sole_claim`
+    --> src/kernel/boot/mod.rs:8533:5
+     |
+8533 |     pub fn sole_claim() -> Option<(BlockedCallerAck, u64)> {
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `kernel::boot::ipcreply_direct_ack::sole_claim` is reachable at visibility `pub`
+     |
+note: but type `BlockedCallerAck` is only usable at visibility `pub(crate)`
+    --> src/kernel/ipccall_direct.rs:333:1
+     |
+ 333 | pub(crate) struct BlockedCallerAck {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `RecvImmediateOutcome` is more private than the item `runtime::SharedKernel::try_split_ipc_recv_timeout_immediate_into_frame`
+     --> src/runtime.rs:11629:5
+      |
+11629 | /     pub fn try_split_ipc_recv_timeout_immediate_into_frame(
+11630 | |         &self,
+11631 | |         cpu: CpuId,
+11632 | |         frame: &mut TrapFrame,
+11633 | |     ) -> crate::kernel::syscall::RecvImmediateOutcome {
+      | |_____________________________________________________^ method `runtime::SharedKernel::try_split_ipc_recv_timeout_immediate_into_frame` is reachable at visibility `pub`
+      |
+note: but type `RecvImmediateOutcome` is only usable at visibility `pub(crate)`
+     --> src/kernel/syscall.rs:2007:1
+      |
+ 2007 | pub(crate) enum RecvImmediateOutcome {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `RecvImmediateOutcome` is more private than the item `runtime::SharedKernel::try_split_ipc_recv_queued_plain_into_frame`
+     --> src/runtime.rs:11958:5
+      |
+11958 | /     pub fn try_split_ipc_recv_queued_plain_into_frame(
+11959 | |         &self,
+11960 | |         cpu: CpuId,
+11961 | |         frame: &mut TrapFrame,
+11962 | |     ) -> crate::kernel::syscall::RecvImmediateOutcome {
+      | |_____________________________________________________^ method `runtime::SharedKernel::try_split_ipc_recv_queued_plain_into_frame` is reachable at visibility `pub`
+      |
+note: but type `RecvImmediateOutcome` is only usable at visibility `pub(crate)`
+     --> src/kernel/syscall.rs:2007:1
+      |
+ 2007 | pub(crate) enum RecvImmediateOutcome {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `FutexWaitDecision` is more private than the item `runtime::SharedKernel::futex_wait_decide_split_read`
+     --> src/runtime.rs:19981:5
+      |
+19981 | /     pub fn futex_wait_decide_split_read(
+19982 | |         &self,
+19983 | |         tid: u64,
+19984 | |         addr: usize,
+19985 | |         expected: u32,
+19986 | |         kind: crate::kernel::boot::futex::FutexKind,
+19987 | |     ) -> Result<crate::kernel::syscall::sched::FutexWaitDecision, crate::kernel::boot::KernelError>
+      | |___________________________________________________________________________________________________^ method `runtime::SharedKernel::futex_wait_decide_split_read` is reachable at visibility `pub`
+      |
+note: but type `FutexWaitDecision` is only usable at visibility `pub(crate)`
+     --> src/kernel/syscall/sched.rs:238:1
+      |
+  238 | pub(crate) enum FutexWaitDecision {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused `AckReservation` that must be used
+     --> src/kernel/boot/tests.rs:91104:13
+      |
+91104 | /             store
+91105 | |                 .reserve(AckEndpoint::new(i, 1), AckWaiter::new(1000 + i as u64, 1))
+91106 | |                 .unwrap_or_else(|e| panic!("endpoint {i} must always have a slot ({e:?})"));
+      | |___________________________________________________________________________________________^
+      |
+      = note: a reservation must be committed or cancelled, or the slot leaks
+      = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+      |
+91104 |             let _ = store
+      |             +++++++
+
+warning: unused `AckReservation` that must be used
+     --> src/kernel/boot/tests.rs:91785:17
+      |
+91785 | /                 store
+91786 | |                     .reserve(ep(t, 1), waiter(t as u64, 1))
+91787 | |                     .expect("full capacity restored after rollback");
+      | |____________________________________________________________________^
+      |
+      = note: a reservation must be committed or cancelled, or the slot leaks
+help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+      |
+91785 |                 let _ = store
+      |                 +++++++
+
+warning: constant `AP_DISPATCH_STACK_BYTES` is never used
+   --> src/arch/x86_64/descriptor_tables.rs:194:18
+    |
+194 | pub(crate) const AP_DISPATCH_STACK_BYTES: usize = 2 * 1024 * 1024;
+    |                  ^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `read_boot_tss_rsp0` is never used
+    --> src/arch/x86_64/descriptor_tables.rs:3537:15
+     |
+3537 | pub(crate) fn read_boot_tss_rsp0() -> u64 {
+     |               ^^^^^^^^^^^^^^^^^^
+
+warning: constant `LAPIC_ICR_LOW_OFFSET` is never used
+  --> src/arch/x86_64/smp.rs:25:7
+   |
+25 | const LAPIC_ICR_LOW_OFFSET: usize = 0x300;
+   |       ^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `LAPIC_ICR_HIGH_OFFSET` is never used
+  --> src/arch/x86_64/smp.rs:26:7
+   |
+26 | const LAPIC_ICR_HIGH_OFFSET: usize = 0x310;
+   |       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `ICR_DELIVERY_STATUS_PENDING` is never used
+  --> src/arch/x86_64/smp.rs:30:7
+   |
+30 | const ICR_DELIVERY_STATUS_PENDING: u32 = 1 << 12;
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `ICR_IDLE_POLL_ITERS` is never used
+  --> src/arch/x86_64/smp.rs:47:7
+   |
+47 | const ICR_IDLE_POLL_ITERS: usize = 1_000_000;
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: static `AP_HANDOFF_OFFS` is never used
+  --> src/arch/x86_64/smp.rs:96:8
+   |
+96 | static AP_HANDOFF_OFFS: [AtomicUsize; crate::arch::platform_constants::MAX_CPUS] =
+   |        ^^^^^^^^^^^^^^^
+
+warning: static `AP_IRQ_READY_FLAGS` is never used
+   --> src/arch/x86_64/smp.rs:101:8
+    |
+101 | static AP_IRQ_READY_FLAGS: [AtomicBool; crate::arch::platform_constants::MAX_CPUS] =
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `lapic_mmio_base` is never used
+   --> src/arch/x86_64/smp.rs:116:4
+    |
+116 | fn lapic_mmio_base() -> usize {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `apic_of` is never used
+   --> src/arch/x86_64/smp.rs:122:15
+    |
+122 | pub(crate) fn apic_of(cpu: CpuId) -> Option<u8> {
+    |               ^^^^^^^
+
+warning: function `planned_secondaries_bitmap` is never used
+   --> src/arch/x86_64/smp.rs:701:15
+    |
+701 | pub(crate) fn planned_secondaries_bitmap() -> u64 {
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `bound_apic_id` is never used
+   --> src/arch/x86_64/smp.rs:801:4
+    |
+801 | fn bound_apic_id(cpu: CpuId) -> Option<u32> {
+    |    ^^^^^^^^^^^^^
+
+warning: constant `AP_PRODUCTION_ADMISSION_REQUEST` is never used
+    --> src/arch/x86_64/smp.rs:2599:18
+     |
+2599 | pub(crate) const AP_PRODUCTION_ADMISSION_REQUEST: u32 = 2;
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `PRODUCTION_ADMISSION_OWED` is never used
+    --> src/arch/x86_64/smp.rs:2603:8
+     |
+2603 | static PRODUCTION_ADMISSION_OWED: AtomicU64 = AtomicU64::new(0);
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `set_rt_user_resched_handoff` is never used
+    --> src/arch/x86_64/smp.rs:2696:15
+     |
+2696 | pub(crate) fn set_rt_user_resched_handoff(on: bool) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `send_reschedule_ipi_to` is never used
+    --> src/arch/x86_64/smp.rs:3027:15
+     |
+3027 | pub(crate) fn send_reschedule_ipi_to(_sender: CpuId, _target: CpuId) {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `c2c_send_reschedule_ipi_to` is never used
+    --> src/arch/x86_64/smp.rs:3055:15
+     |
+3055 | pub(crate) fn c2c_send_reschedule_ipi_to(_sender: CpuId, _target: CpuId) {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `AP_TRAMPOLINE_SIZE` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:33:18
+   |
+33 | pub(super) const AP_TRAMPOLINE_SIZE: usize = crate::kernel::vm::PAGE_SIZE;
+   |                  ^^^^^^^^^^^^^^^^^^
+
+warning: constant `AP_HANDOFF_TPR_OUT_OFFSET` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:75:18
+   |
+75 | pub(super) const AP_HANDOFF_TPR_OUT_OFFSET: usize = 124;
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `KERNEL_CR3_RELOADED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:84:15
+   |
+84 |     pub const KERNEL_CR3_RELOADED: u32 = 1 << 0; // mov cr3 + post-reload fetch survived
+   |               ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `GDT_LOADED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:85:15
+   |
+85 |     pub const GDT_LOADED: u32 = 1 << 1; // lgdt + SS/DS/ES + far-return CS=0x08
+   |               ^^^^^^^^^^
+
+warning: constant `TSS_LOADED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:86:15
+   |
+86 |     pub const TSS_LOADED: u32 = 1 << 2; // ltr 0x28 (per-AP TSS)
+   |               ^^^^^^^^^^
+
+warning: constant `LAPIC_READ` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:87:15
+   |
+87 |     pub const LAPIC_READ: u32 = 1 << 3; // LAPIC ID register MMIO read done
+   |               ^^^^^^^^^^
+
+warning: constant `IDLE_CTX_PUBLISHED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:88:15
+   |
+88 |     pub const IDLE_CTX_PUBLISHED: u32 = 1 << 4; // canary + live rsp stored via gs:
+   |               ^^^^^^^^^^^^^^^^^^
+
+warning: constant `CR4_SYNCED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:90:15
+   |
+90 |     pub const CR4_SYNCED: u32 = 1 << 5; // mov cr4 = handoff.bsp_cr4 survived
+   |               ^^^^^^^^^^
+
+warning: constant `IDT_LOADED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:91:15
+   |
+91 |     pub const IDT_LOADED: u32 = 1 << 6; // lidt of the AP-safe IDT done
+   |               ^^^^^^^^^^
+
+warning: constant `LAPIC_SW_ENABLED` is never used
+  --> src/arch/x86_64/smp_trampoline.rs:95:15
+   |
+95 |     pub const LAPIC_SW_ENABLED: u32 = 1 << 7;
+   |               ^^^^^^^^^^^^^^^^
+
+warning: function `handle_trap_entry_with_fault_bookkeeping_mode` is never used
+  --> src/arch/trap_entry.rs:74:15
+   |
+74 | pub(crate) fn handle_trap_entry_with_fault_bookkeeping_mode(
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `VmBrkPlan` is never constructed
+   --> src/kernel/boot/mod.rs:536:19
+    |
+536 | pub(crate) struct VmBrkPlan {
+    |                   ^^^^^^^^^
+
+warning: struct `VmAnonMapPlan` is never constructed
+   --> src/kernel/boot/mod.rs:582:19
+    |
+582 | pub(crate) struct VmAnonMapPlan {
+    |                   ^^^^^^^^^^^^^
+
+warning: struct `VmAnonMapValidatedArgs` is never constructed
+   --> src/kernel/boot/mod.rs:596:19
+    |
+596 | pub(crate) struct VmAnonMapValidatedArgs {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `VmAnonMapProgressPlan` is never constructed
+   --> src/kernel/boot/mod.rs:668:19
+    |
+668 | pub(crate) struct VmAnonMapProgressPlan {
+    |                   ^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `FUTEX_WAIT_DEFAULT_ON_LOGGED` is never used
+    --> src/kernel/boot/mod.rs:1655:8
+     |
+1655 | static FUTEX_WAIT_DEFAULT_ON_LOGGED: core::sync::atomic::AtomicBool =
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `maybe_log_futex_wait_default_on` is never used
+    --> src/kernel/boot/mod.rs:1661:15
+     |
+1661 | pub(crate) fn maybe_log_futex_wait_default_on() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `RISCV_ASYNC_RESUME_PENDING` is never used
+    --> src/kernel/boot/mod.rs:1856:19
+     |
+1856 | pub(crate) static RISCV_ASYNC_RESUME_PENDING: [core::sync::atomic::AtomicBool;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_async_resume_publish` is never used
+    --> src/kernel/boot/mod.rs:1862:15
+     |
+1862 | pub(crate) fn riscv_async_resume_publish(cpu_idx: usize) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_async_resume_take` is never used
+    --> src/kernel/boot/mod.rs:1881:15
+     |
+1881 | pub(crate) fn riscv_async_resume_take(cpu_idx: usize) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_async_resume_clear` is never used
+    --> src/kernel/boot/mod.rs:1893:15
+     |
+1893 | pub(crate) fn riscv_async_resume_clear(cpu_idx: usize) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `RISCV_SYSCALL_CONTINUATION_PENDING` is never used
+    --> src/kernel/boot/mod.rs:1917:19
+     |
+1917 | pub(crate) static RISCV_SYSCALL_CONTINUATION_PENDING: [core::sync::atomic::AtomicBool;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_syscall_continuation_publish` is never used
+    --> src/kernel/boot/mod.rs:1923:15
+     |
+1923 | pub(crate) fn riscv_syscall_continuation_publish(cpu_idx: usize) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_syscall_continuation_take` is never used
+    --> src/kernel/boot/mod.rs:1931:15
+     |
+1931 | pub(crate) fn riscv_syscall_continuation_take(cpu_idx: usize) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_syscall_continuation_clear` is never used
+    --> src/kernel/boot/mod.rs:1940:15
+     |
+1940 | pub(crate) fn riscv_syscall_continuation_clear(cpu_idx: usize) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `RISCV_QUEUE_SWITCH_FOUNDATION_DEFERRED` is never used
+    --> src/kernel/boot/mod.rs:1952:19
+     |
+1952 | pub(crate) static RISCV_QUEUE_SWITCH_FOUNDATION_DEFERRED: [core::sync::atomic::AtomicBool;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `RISCV_QUEUE_SWITCH_FOUNDATION_OUTGOING` is never used
+    --> src/kernel/boot/mod.rs:1955:19
+     |
+1955 | pub(crate) static RISCV_QUEUE_SWITCH_FOUNDATION_OUTGOING: [core::sync::atomic::AtomicU64;
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_queue_switch_foundation_try_defer` is never used
+    --> src/kernel/boot/mod.rs:1987:15
+     |
+1987 | pub(crate) fn riscv_queue_switch_foundation_try_defer(cpu_idx: usize, outgoing: u64) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_queue_switch_foundation_is_deferred` is never used
+    --> src/kernel/boot/mod.rs:2019:15
+     |
+2019 | pub(crate) fn riscv_queue_switch_foundation_is_deferred(cpu_idx: usize) -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_queue_switch_foundation_outgoing` is never used
+    --> src/kernel/boot/mod.rs:2025:15
+     |
+2025 | pub(crate) fn riscv_queue_switch_foundation_outgoing(cpu_idx: usize) -> Option<u64> {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `riscv_queue_switch_foundation_clear` is never used
+    --> src/kernel/boot/mod.rs:2036:15
+     |
+2036 | pub(crate) fn riscv_queue_switch_foundation_clear(cpu_idx: usize) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `RISCV_FUTEX_WAIT_DEFAULT_ON_LOGGED` is never used
+    --> src/kernel/boot/mod.rs:2088:8
+     |
+2088 | static RISCV_FUTEX_WAIT_DEFAULT_ON_LOGGED: core::sync::atomic::AtomicBool =
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `maybe_log_riscv_futex_wait_retire_default_on` is never used
+    --> src/kernel/boot/mod.rs:2093:15
+     |
+2093 | pub(crate) fn maybe_log_riscv_futex_wait_retire_default_on() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `YIELD_DEFAULT_ON_LOGGED` is never used
+    --> src/kernel/boot/mod.rs:2140:8
+     |
+2140 | static YIELD_DEFAULT_ON_LOGGED: core::sync::atomic::AtomicBool =
+     |        ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `maybe_log_yield_default_on` is never used
+    --> src/kernel/boot/mod.rs:2146:15
+     |
+2146 | pub(crate) fn maybe_log_yield_default_on() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `RISCV_YIELD_DEFAULT_ON_LOGGED` is never used
+    --> src/kernel/boot/mod.rs:2172:8
+     |
+2172 | static RISCV_YIELD_DEFAULT_ON_LOGGED: core::sync::atomic::AtomicBool =
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `maybe_log_riscv_yield_retire_default_on` is never used
+    --> src/kernel/boot/mod.rs:2177:15
+     |
+2177 | pub(crate) fn maybe_log_riscv_yield_retire_default_on() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `current_arch_tag` is never used
+    --> src/kernel/boot/mod.rs:2352:21
+     |
+2352 | pub(crate) const fn current_arch_tag() -> &'static str {
+     |                     ^^^^^^^^^^^^^^^^
+
+warning: function `ipccall_direct_smp_request_note_delivered` is never used
+    --> src/kernel/boot/mod.rs:4583:15
+     |
+4583 | pub(crate) fn ipccall_direct_smp_request_note_delivered() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `record_smp_request_delivery` is never used
+    --> src/kernel/boot/mod.rs:4733:15
+     |
+4733 | pub(crate) fn record_smp_request_delivery(
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `record_smp_request_ipi_sent` is never used
+    --> src/kernel/boot/mod.rs:4756:15
+     |
+4756 | pub(crate) fn record_smp_request_ipi_sent(
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `ipcreply_direct_smp_reply_note_delivered` is never used
+    --> src/kernel/boot/mod.rs:4807:15
+     |
+4807 | pub(crate) fn ipcreply_direct_smp_reply_note_delivered() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `ipcreply_direct_smp_reply_note_early_wouldblock` is never used
+    --> src/kernel/boot/mod.rs:4820:15
+     |
+4820 | pub(crate) fn ipcreply_direct_smp_reply_note_early_wouldblock() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `ipcreply_direct_smp_note_duplicate_refused` is never used
+    --> src/kernel/boot/mod.rs:4837:15
+     |
+4837 | pub(crate) fn ipcreply_direct_smp_note_duplicate_refused() {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `maybe_echo_smp_oracle_block` is never used
+    --> src/kernel/boot/mod.rs:4942:15
+     |
+4942 | pub(crate) fn maybe_echo_smp_oracle_block(_cpu: u8, _tid: u64, _endpoint: usize, _wait_gen: u64) {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `set_ipc_reply_timeout_oracle_reply_endpoint` is never used
+    --> src/kernel/boot/mod.rs:5434:15
+     |
+5434 | pub(crate) fn set_ipc_reply_timeout_oracle_reply_endpoint(eidx: usize) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `IPC_REPLY_TIMEOUT_RW_DEADLINE` is never used
+    --> src/kernel/boot/mod.rs:5441:8
+     |
+5441 | static IPC_REPLY_TIMEOUT_RW_DEADLINE: core::sync::atomic::AtomicU64 =
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `IPC_REPLY_TIMEOUT_RW_LATE_EMITTED` is never used
+    --> src/kernel/boot/mod.rs:5443:8
+     |
+5443 | static IPC_REPLY_TIMEOUT_RW_LATE_EMITTED: core::sync::atomic::AtomicBool =
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `set_ipc_reply_timeout_rw_deadline` is never used
+    --> src/kernel/boot/mod.rs:5446:15
+     |
+5446 | pub(crate) fn set_ipc_reply_timeout_rw_deadline(tick: u64) {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `ipc_reply_timeout_rw_deadline` is never used
+    --> src/kernel/boot/mod.rs:5449:15
+     |
+5449 | pub(crate) fn ipc_reply_timeout_rw_deadline() -> u64 {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `ipc_reply_timeout_rw_late_scan_once` is never used
+    --> src/kernel/boot/mod.rs:5453:15
+     |
+5453 | pub(crate) fn ipc_reply_timeout_rw_late_scan_once() -> bool {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `maybe_emit_server_dies_link_balance` is never used
+    --> src/kernel/boot/mod.rs:6477:15
+     |
+6477 | pub(crate) fn maybe_emit_server_dies_link_balance(_msg: &str, _live_links: usize) {}
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `slot` is never used
+    --> src/kernel/boot/mod.rs:6618:19
+     |
+6617 | impl ServerDeathWorkReservation {
+     | ------------------------------- method in this implementation
+6618 |     pub(crate) fn slot(&self) -> usize {
+     |                   ^^^^
+
+warning: function `server_death_work_published_count` is never used
+    --> src/kernel/boot/mod.rs:6946:15
+     |
+6946 | pub(crate) fn server_death_work_published_count() -> u64 {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `server_death_work_drained_count` is never used
+    --> src/kernel/boot/mod.rs:6949:15
+     |
+6949 | pub(crate) fn server_death_work_drained_count() -> u64 {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `note_recv_broad_entry` is never used
+    --> src/kernel/boot/mod.rs:9461:15
+     |
+9461 | pub(crate) fn note_recv_broad_entry() {
+     |               ^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `resolved_cap_object_split` is never used
+    --> src/kernel/boot/capability_lifecycle_state.rs:1072:19
+     |
+1063 | impl crate::runtime::SharedKernel {
+     | --------------------------------- method in this implementation
+...
+1072 |     pub(crate) fn resolved_cap_object_split(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `CowPageRecord` is never constructed
+   --> src/kernel/boot/defs.rs:221:19
+    |
+221 | pub(crate) struct CowPageRecord {
+    |                   ^^^^^^^^^^^^^
+
+warning: methods `d2_recv_switch_incoming_asid` and `d6_emit_proof_cleanup_arch_markers` are never used
+    --> src/kernel/boot/exec_state.rs:2916:19
+     |
+ 426 | impl KernelState {
+     | ---------------- methods in this implementation
+...
+2916 |     pub(crate) fn d2_recv_switch_incoming_asid(&mut self, incoming: u64) {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+3495 |     pub(crate) fn d6_emit_proof_cleanup_arch_markers(&mut self) {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `fault_current_task_unsupported_instruction` is never used
+    --> src/kernel/boot/fault_state.rs:2034:19
+     |
+1188 | impl KernelState {
+     | ---------------- method in this implementation
+...
+2034 |     pub(crate) fn fault_current_task_unsupported_instruction(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: multiple methods are never used
+    --> src/kernel/boot/ipc_state.rs:3232:19
+     |
+2326 | impl KernelState {
+     | ---------------- methods in this implementation
+...
+3232 |     pub(crate) fn cancel_deadline_exact(
+     |                   ^^^^^^^^^^^^^^^^^^^^^
+...
+3291 |     pub(crate) fn claim_deadline_reply_lease(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+3305 |     pub(crate) fn complete_deadline_reply_lease(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+3320 |     pub(crate) fn restore_deadline_reply_lease(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+3570 |     pub(crate) fn take_blocked_syscall_completion(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+4523 |     pub(crate) fn deadline_token_is_armed(&self, token_index: usize) -> bool {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^
+...
+4531 |     pub(crate) fn deadline_token_is_completed(&self, token_index: usize) -> bool {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+4539 |     pub(crate) fn deadline_token_is_reply_leased(&self, token_index: usize) -> bool {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+7560 |     pub(crate) fn try_ipc_send_boundary_split_ordinary_cap_pub(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `cpu` and `status_before` are never used
+   --> src/kernel/boot/exit_claim.rs:224:25
+    |
+221 | impl ExitClaim {
+    | -------------- methods in this implementation
+...
+224 |     pub(crate) const fn cpu(&self) -> CpuId {
+    |                         ^^^
+...
+255 |     pub(crate) const fn status_before(&self) -> TaskStatus {
+    |                         ^^^^^^^^^^^^^
+
+warning: method `memory_object_len_for_test` is never used
+   --> src/kernel/boot/memory_lifecycle_state.rs:607:19
+    |
+ 72 | impl KernelState {
+    | ---------------- method in this implementation
+...
+607 |     pub(crate) fn memory_object_len_for_test(&self, phys: PhysAddr) -> Option<usize> {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `mark_cow_page` is never used
+  --> src/kernel/boot/memory_state.rs:46:8
+   |
+13 | impl KernelState {
+   | ---------------- method in this implementation
+...
+46 |     fn mark_cow_page(&mut self, asid: Asid, virt: VirtAddr) -> Result<(), KernelError> {
+   |        ^^^^^^^^^^^^^
+
+warning: function `x86_smp_unlock_audit_claimed` is never used
+  --> src/kernel/boot/orchestrator_state.rs:23:15
+   |
+23 | pub(crate) fn x86_smp_unlock_audit_claimed() -> bool {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `run_cross_arch_live_audit_at_first_dispatch` and `run_unlock_graduated_proof_at_bootstrap` are never used
+    --> src/kernel/boot/orchestrator_state.rs:885:19
+     |
+ 100 | impl KernelState {
+     | ---------------- methods in this implementation
+...
+ 885 |     pub(crate) fn run_cross_arch_live_audit_at_first_dispatch(&self, tid: u64) {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+1413 |     pub(crate) fn run_unlock_graduated_proof_at_bootstrap(&mut self, tid: u64) {
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: associated function `nothing_created` is never used
+  --> src/kernel/boot/process_cnode_txn.rs:91:25
+   |
+88 | impl ProcessCNodeGrant {
+   | ---------------------- associated function in this implementation
+...
+91 |     pub(crate) const fn nothing_created(cnode: CNodeId) -> Self {
+   |                         ^^^^^^^^^^^^^^^
+
+warning: methods `on_dispatch_selection_on_cpu`, `on_preempt_prefer_current_cpu`, and `task_priority` are never used
+   --> src/kernel/boot/scheduler_state.rs:167:19
+    |
+ 23 | impl KernelState {
+    | ---------------- methods in this implementation
+...
+167 |     pub(crate) fn on_dispatch_selection_on_cpu(
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+329 |     pub(crate) fn on_preempt_prefer_current_cpu(&mut self, preferred: u64) -> Option<u64> {
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+609 |     fn task_priority(&self, tid: u64) -> Result<TaskPriority, KernelError> {
+    |        ^^^^^^^^^^^^^
+
+warning: constant `D6_PROOF_MAX_TASKS` is never used
+  --> src/kernel/boot/thread_state.rs:94:7
+   |
+94 | const D6_PROOF_MAX_TASKS: usize = 128;
+   |       ^^^^^^^^^^^^^^^^^^
+
+warning: associated items `fork_should_inherit_capability`, `inherit_parent_capabilities_for_fork`, `clear_blocked_recv_return_regs_locked`, and `d6_ensure_live_rsp_region_mapped` are never used
+    --> src/kernel/boot/thread_state.rs:324:8
+     |
+ 323 | impl KernelState {
+     | ---------------- associated items in this implementation
+ 324 |     fn fork_should_inherit_capability(object: CapObject) -> bool {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 340 |     fn inherit_parent_capabilities_for_fork(
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 438 |     pub(crate) fn clear_blocked_recv_return_regs_locked(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+1270 |     pub(crate) fn d6_ensure_live_rsp_region_mapped(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: associated function `update_active_transfer_mapping_len_locked` is never used
+   --> src/kernel/boot/transfer_state.rs:426:19
+    |
+  6 | impl KernelState {
+    | ---------------- associated function in this implementation
+...
+426 |     pub(crate) fn update_active_transfer_mapping_len_locked(
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `recv_timeout_frame` is never used
+     --> src/kernel/boot/tests.rs:25357:8
+      |
+25357 |     fn recv_timeout_frame(recv_cap: CapId, timeout_ticks: u64) -> TrapFrame {
+      |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `recv_frame_with_buf` is never used
+     --> src/kernel/boot/tests.rs:25634:8
+      |
+25634 |     fn recv_frame_with_buf(recv_cap: CapId, ptr: usize, len: usize) -> TrapFrame {
+      |        ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `CAP1` is never used
+     --> src/kernel/boot/tests.rs:27719:11
+      |
+27719 |     const CAP1: CapId = CapId(1);
+      |           ^^^^
+
+warning: constant `RECV_V3_STATUS_WOULD_BLOCK` is never used
+     --> src/kernel/boot/tests.rs:30711:11
+      |
+30711 |     const RECV_V3_STATUS_WOULD_BLOCK: u32 = 1;
+      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `RECV_V3_STATUS_OK` is never used
+     --> src/kernel/boot/tests.rs:31370:11
+      |
+31370 |     const RECV_V3_STATUS_OK: u32 = 0;
+      |           ^^^^^^^^^^^^^^^^^
+
+warning: constant `TESTS_SRC` is never used
+     --> src/kernel/boot/tests.rs:34821:11
+      |
+34821 |     const TESTS_SRC: &str = include_str!("tests.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:34823:11
+      |
+34823 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `RUNTIME_SRC` is never used
+     --> src/kernel/boot/tests.rs:35127:11
+      |
+35127 |     const RUNTIME_SRC: &str = include_str!("../../runtime.rs");
+      |           ^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:35128:11
+      |
+35128 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `EXEC_STATE_SRC` is never used
+     --> src/kernel/boot/tests.rs:36025:11
+      |
+36025 |     const EXEC_STATE_SRC: &str = include_str!("exec_state.rs");
+      |           ^^^^^^^^^^^^^^
+
+warning: constant `EXEC_STATE_SRC` is never used
+     --> src/kernel/boot/tests.rs:36167:11
+      |
+36167 |     const EXEC_STATE_SRC: &str = include_str!("exec_state.rs");
+      |           ^^^^^^^^^^^^^^
+
+warning: constant `EXEC_STATE_SRC` is never used
+     --> src/kernel/boot/tests.rs:36621:11
+      |
+36621 |     const EXEC_STATE_SRC: &str = include_str!("exec_state.rs");
+      |           ^^^^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:43896:15
+      |
+43896 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:44118:11
+      |
+44118 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `THREAD_STATE_SRC` is never used
+     --> src/kernel/boot/tests.rs:45060:11
+      |
+45060 |     const THREAD_STATE_SRC: &str = include_str!("thread_state.rs");
+      |           ^^^^^^^^^^^^^^^^
+
+warning: constant `MEM_SRC` is never used
+     --> src/kernel/boot/tests.rs:46615:11
+      |
+46615 |     const MEM_SRC: &str = include_str!("memory_state.rs");
+      |           ^^^^^^^
+
+warning: constant `THREAD_SRC` is never used
+     --> src/kernel/boot/tests.rs:46866:11
+      |
+46866 |     const THREAD_SRC: &str = include_str!("thread_state.rs");
+      |           ^^^^^^^^^^
+
+warning: constant `MEM_SRC` is never used
+     --> src/kernel/boot/tests.rs:46868:11
+      |
+46868 |     const MEM_SRC: &str = include_str!("memory_state.rs");
+      |           ^^^^^^^
+
+warning: constant `THREAD_STATE_SRC` is never used
+     --> src/kernel/boot/tests.rs:47412:11
+      |
+47412 |     const THREAD_STATE_SRC: &str = include_str!("thread_state.rs");
+      |           ^^^^^^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:47941:11
+      |
+47941 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:49642:11
+      |
+49642 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:50030:11
+      |
+50030 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `RUNTIME_SRC` is never used
+     --> src/kernel/boot/tests.rs:50412:11
+      |
+50412 |     const RUNTIME_SRC: &str = include_str!("../../runtime.rs");
+      |           ^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:50413:11
+      |
+50413 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:50550:11
+      |
+50550 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:50710:11
+      |
+50710 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:51268:15
+      |
+51268 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:51345:11
+      |
+51345 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:52047:11
+      |
+52047 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:53300:11
+      |
+53300 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:54634:11
+      |
+54634 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:54836:11
+      |
+54836 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:55187:11
+      |
+55187 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `EXEC_STATE_SRC` is never used
+     --> src/kernel/boot/tests.rs:55190:11
+      |
+55190 |     const EXEC_STATE_SRC: &str = include_str!("exec_state.rs");
+      |           ^^^^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:55543:11
+      |
+55543 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `THREAD_SRC` is never used
+     --> src/kernel/boot/tests.rs:60266:11
+      |
+60266 |     const THREAD_SRC: &str = include_str!("thread_state.rs");
+      |           ^^^^^^^^^^
+
+warning: constant `EXEC_SRC` is never used
+     --> src/kernel/boot/tests.rs:62397:11
+      |
+62397 |     const EXEC_SRC: &str = include_str!("exec_state.rs");
+      |           ^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:62653:15
+      |
+62653 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:62912:11
+      |
+62912 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:63595:11
+      |
+63595 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:65029:11
+      |
+65029 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:65219:11
+      |
+65219 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:65582:11
+      |
+65582 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:65997:11
+      |
+65997 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:66527:11
+      |
+66527 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:66782:11
+      |
+66782 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `IPC_SRC` is never used
+     --> src/kernel/boot/tests.rs:67017:11
+      |
+67017 |     const IPC_SRC: &str = include_str!("../../kernel/syscall/ipc.rs");
+      |           ^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:67020:11
+      |
+67020 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: field `asid` is never read
+     --> src/kernel/boot/tests.rs:69866:9
+      |
+69862 |     struct QueuedFixture {
+      |            ------------- field in this struct
+...
+69866 |         asid: crate::kernel::vm::Asid,
+      |         ^^^^
+
+warning: constant `CPU0` is never used
+     --> src/kernel/boot/tests.rs:70912:11
+      |
+70912 |     const CPU0: CpuId = CpuId(0);
+      |           ^^^^
+
+warning: constant `AUDIT_DOC` is never used
+     --> src/kernel/boot/tests.rs:76014:11
+      |
+76014 |     const AUDIT_DOC: &str = include_str!("../../../doc/IPC.md");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:76345:11
+      |
+76345 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:77062:11
+      |
+77062 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:77549:11
+      |
+77549 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:79089:11
+      |
+79089 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `ARCHES` is never used
+     --> src/kernel/boot/tests.rs:79983:11
+      |
+79983 |     const ARCHES: [&str; 3] = ["x86_64", "aarch64", "riscv64"];
+      |           ^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:81012:11
+      |
+81012 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:81333:11
+      |
+81333 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `SPLIT_SRC` is never used
+     --> src/kernel/boot/tests.rs:81811:11
+      |
+81811 |     const SPLIT_SRC: &str = include_str!("../syscall_split.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:82672:11
+      |
+82672 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: field `record_generation` is never read
+     --> src/kernel/boot/tests.rs:85351:9
+      |
+85345 |     struct Fx {
+      |            -- field in this struct
+...
+85351 |         record_generation: u64,
+      |         ^^^^^^^^^^^^^^^^^
+
+warning: field `published_ack` is never read
+     --> src/kernel/boot/tests.rs:86949:9
+      |
+86944 |     struct ServerFx {
+      |            -------- field in this struct
+...
+86949 |         published_ack: BlockedServerAck,
+      |         ^^^^^^^^^^^^^
+
+warning: field `endpoint_generation` is never read
+     --> src/kernel/boot/tests.rs:91895:9
+      |
+91886 |     struct SmpFx {
+      |            ----- field in this struct
+...
+91895 |         endpoint_generation: u64,
+      |         ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:93089:11
+      |
+93089 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+     --> src/kernel/boot/tests.rs:93362:11
+      |
+93362 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+      |           ^^^^^^^^^
+
+warning: constant `IPC_STATE_SRC` is never used
+      --> src/kernel/boot/tests.rs:101040:11
+       |
+101040 |     const IPC_STATE_SRC: &str = include_str!("ipc_state.rs");
+       |           ^^^^^^^^^^^^^
+
+warning: constant `RESTART_SRC` is never used
+      --> src/kernel/boot/tests.rs:101041:11
+       |
+101041 |     const RESTART_SRC: &str = include_str!("restart_state.rs");
+       |           ^^^^^^^^^^^
+
+warning: constant `RUNTIME_SRC` is never used
+      --> src/kernel/boot/tests.rs:101042:11
+       |
+101042 |     const RUNTIME_SRC: &str = include_str!("../../runtime.rs");
+       |           ^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:101043:11
+       |
+101043 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `TXN_SRC` is never used
+      --> src/kernel/boot/tests.rs:101044:11
+       |
+101044 |     const TXN_SRC: &str = include_str!("../ipccall_direct_txn.rs");
+       |           ^^^^^^^
+
+warning: constant `TASK_SRC` is never used
+      --> src/kernel/boot/tests.rs:101045:11
+       |
+101045 |     const TASK_SRC: &str = include_str!("../task.rs");
+       |           ^^^^^^^^
+
+warning: function `record_live` is never used
+      --> src/kernel/boot/tests.rs:101089:8
+       |
+101089 |     fn record_live(fx: &CallerFx) -> bool {
+       |        ^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:101630:11
+       |
+101630 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:102242:11
+       |
+102242 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:102907:11
+       |
+102907 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:103738:11
+       |
+103738 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `ABI_SRC` is never used
+      --> src/kernel/boot/tests.rs:104636:11
+       |
+104636 |     const ABI_SRC: &str = include_str!("../../../crates/yarm-ipc-abi/src/exit_current_task_abi.rs");
+       |           ^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:104642:11
+       |
+104642 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:105999:11
+       |
+105999 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:106149:15
+       |
+106149 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:109417:11
+       |
+109417 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:110341:11
+       |
+110341 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:110724:11
+       |
+110724 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:115296:15
+       |
+115296 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:115645:11
+       |
+115645 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:117453:11
+       |
+117453 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:119043:11
+       |
+119043 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: variant `Runtime` is never constructed
+      --> src/kernel/boot/tests.rs:119084:9
+       |
+119078 |     enum Scope {
+       |          ----- variant in this enum
+...
+119084 |         Runtime,
+       |         ^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:120768:11
+       |
+120768 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:121097:11
+       |
+121097 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:121677:11
+       |
+121677 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:122106:11
+       |
+122106 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:122505:15
+       |
+122505 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:124197:11
+       |
+124197 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: function `extracted` is never used
+      --> src/kernel/boot/tests.rs:124774:8
+       |
+124774 |     fn extracted() -> alloc::vec::Vec<(String, String, usize)> {
+       |        ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:128956:11
+       |
+128956 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:129501:11
+       |
+129501 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:130014:11
+       |
+130014 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:130216:11
+       |
+130216 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:131124:11
+       |
+131124 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:132415:11
+       |
+132415 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:132870:11
+       |
+132870 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:133506:11
+       |
+133506 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:133751:11
+       |
+133751 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:136991:11
+       |
+136991 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:138682:11
+       |
+138682 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:140643:11
+       |
+140643 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:143286:11
+       |
+143286 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:143594:11
+       |
+143594 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:143865:11
+       |
+143865 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:144260:11
+       |
+144260 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:144867:11
+       |
+144867 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:145635:11
+       |
+145635 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:147332:11
+       |
+147332 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:149097:11
+       |
+149097 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:149700:15
+       |
+149700 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:149819:15
+       |
+149819 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:149927:15
+       |
+149927 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:150889:11
+       |
+150889 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:151396:11
+       |
+151396 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `RUNTIME` is never used
+      --> src/kernel/boot/tests.rs:151594:11
+       |
+151594 |     const RUNTIME: &str = include_str!("../../runtime.rs");
+       |           ^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:151595:11
+       |
+151595 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `TIMER` is never used
+      --> src/kernel/boot/tests.rs:151596:11
+       |
+151596 |     const TIMER: &str = include_str!("../scheduler_timer.rs");
+       |           ^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:153114:11
+       |
+153114 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:153426:11
+       |
+153426 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:153618:11
+       |
+153618 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:153841:11
+       |
+153841 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:153936:15
+       |
+153936 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `ENTRY_SRC` is never used
+      --> src/kernel/boot/tests.rs:154071:11
+       |
+154071 |     const ENTRY_SRC: &str = include_str!("../../arch/trap_entry.rs");
+       |           ^^^^^^^^^
+
+warning: constant `RUNTIME_SRC` is never used
+      --> src/kernel/boot/tests.rs:154072:11
+       |
+154072 |     const RUNTIME_SRC: &str = include_str!("../../runtime.rs");
+       |           ^^^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:154073:11
+       |
+154073 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: unused `AckReservation` that must be used
+    --> src/kernel/direct_ack_store.rs:2602:9
+     |
+2602 |         s.reserve(e2, waiter(13, 1)).expect("spent slot reused");
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: a reservation must be committed or cancelled, or the slot leaks
+help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+     |
+2602 |         let _ = s.reserve(e2, waiter(13, 1)).expect("spent slot reused");
+     |         +++++++
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:154337:11
+       |
+154337 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:154507:11
+       |
+154507 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:156271:11
+       |
+156271 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:157320:15
+       |
+157320 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:157998:15
+       |
+157998 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:158037:11
+       |
+158037 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:158276:11
+       |
+158276 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:158564:11
+       |
+158564 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:158813:11
+       |
+158813 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:159067:11
+       |
+159067 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:159318:11
+       |
+159318 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:160494:11
+       |
+160494 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:160709:11
+       |
+160709 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:160983:11
+       |
+160983 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:162000:15
+       |
+162000 |         const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |               ^^^^^^^^^
+
+warning: constant `OWNER_SRC` is never used
+      --> src/kernel/boot/tests.rs:162355:11
+       |
+162355 |     const OWNER_SRC: &str = include_str!("../task_enqueue.rs");
+       |           ^^^^^^^^^
+
+warning: constant `FORK_OWNERS` is never used
+      --> src/kernel/boot/tests.rs:167289:11
+       |
+167289 |     const FORK_OWNERS: &str = include_str!("fork_owners.rs");
+       |           ^^^^^^^^^^^
+
+warning: constant `X86_SMP` is never used
+      --> src/kernel/boot/tests.rs:171957:11
+       |
+171957 |     const X86_SMP: &str = include_str!("../../arch/x86_64/smp.rs");
+       |           ^^^^^^^
+
+warning: constant `TRANSITION` is never used
+      --> src/kernel/boot/tests.rs:179017:11
+       |
+179017 |     const TRANSITION: &str = include_str!("../task_transition.rs");
+       |           ^^^^^^^^^^
+
+warning: constant `YIELD_TXN` is never used
+      --> src/kernel/boot/tests.rs:179018:11
+       |
+179018 |     const YIELD_TXN: &str = include_str!("../syscall/yield_txn.rs");
+       |           ^^^^^^^^^
+
+warning: function `switched_continuation` is never used
+      --> src/kernel/boot/tests.rs:219960:12
+       |
+219960 |         fn switched_continuation(f: &TrapFrame) -> Ring3 {
+       |            ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `poison_out_word` is never used
+      --> src/kernel/boot/tests.rs:224502:8
+       |
+224502 |     fn poison_out_word(k: &SharedKernel, asid: Asid) {
+       |        ^^^^^^^^^^^^^^^
+
+warning: function `set_raw_cmdline_from_bytes_monotonic` is never used
+   --> src/kernel/boot_command_line.rs:742:8
+    |
+742 | pub fn set_raw_cmdline_from_bytes_monotonic(source: &[u8]) -> BootCommandLine {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `boot_command_line` is never used
+   --> src/kernel/boot_command_line.rs:756:8
+    |
+756 | pub fn boot_command_line() -> BootCommandLine {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: constant `NO_ENDPOINT` is never used
+   --> src/kernel/direct_ack_store.rs:234:7
+    |
+234 | const NO_ENDPOINT: usize = usize::MAX;
+    |       ^^^^^^^^^^^
+
+warning: method `is_anomaly` is never used
+   --> src/kernel/direct_ack_store.rs:575:19
+    |
+558 | impl AckRelease {
+    | --------------- method in this implementation
+...
+575 |     pub(crate) fn is_anomaly(self) -> bool {
+    |                   ^^^^^^^^^^
+
+warning: field `admission` is never read
+   --> src/kernel/direct_ack_store.rs:972:5
+    |
+959 | pub(crate) struct DirectAckStore {
+    |                   -------------- field in this struct
+...
+972 |     admission: AtomicBool,
+    |     ^^^^^^^^^
+    |
+note: `admission` is used in the expansion of the derive macro `Debug`, but this is intentionally ignored during dead code analysis
+   --> src/kernel/direct_ack_store.rs:958:10
+    |
+958 | #[derive(Debug)]
+    |          ^^^^^
+
+warning: method `release_holding` is never used
+    --> src/kernel/direct_ack_store.rs:1572:19
+     |
+1051 | impl DirectAckStore {
+     | ------------------- method in this implementation
+...
+1572 |     pub(crate) fn release_holding(
+     |                   ^^^^^^^^^^^^^^^
+
+warning: function `peek_recv_core_user_plain` is never used
+   --> src/kernel/recv_core.rs:766:15
+    |
+766 | pub(crate) fn peek_recv_core_user_plain(
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `user_len` is never used
+   --> src/kernel/scheduler.rs:268:8
+    |
+194 | impl RunQueues {
+    | -------------- method in this implementation
+...
+268 |     fn user_len(&self, level: usize) -> usize {
+    |        ^^^^^^^^
+
+warning: method `rollback_claim` is never used
+   --> src/kernel/syscall/exit_txn.rs:137:8
+    |
+ 86 | pub(crate) trait ExitOwners: ClearedCurrentOwners {
+    |                  ---------- method in this trait
+...
+137 |     fn rollback_claim(&mut self, claim: &ExitClaim) -> bool;
+    |        ^^^^^^^^^^^^^^
+
+warning: function `write_v3_output_to_user` is never used
+   --> src/kernel/syscall/recv_shared_v3.rs:144:4
+    |
+144 | fn write_v3_output_to_user(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `read_user` is never used
+  --> src/kernel/syscall/recv_v3_txn.rs:82:8
+   |
+77 | pub(crate) trait RecvV3Owners {
+   |                  ------------ method in this trait
+...
+82 |     fn read_user(&mut self, asid: Asid, ptr: usize, len: usize) -> Option<[u8; 80]>;
+   |        ^^^^^^^^^
+
+warning: variant `NoAsid` is never constructed
+   --> src/kernel/syscall/xfer_txn.rs:140:5
+    |
+122 | pub(crate) enum XferRefusal {
+    |                 ----------- variant in this enum
+...
+140 |     NoAsid,
+    |     ^^^^^^
+
+warning: variant `TimerIdleQueueAdvance` is never constructed
+    --> src/kernel/syscall_split.rs:2285:5
+     |
+2206 | pub(crate) enum SplitDispatchDisposition {
+     |                 ------------------------ variant in this enum
+...
+2285 |     TimerIdleQueueAdvance,
+     |     ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `try_split_blocking_ipc_recv_into_frame` is never used
+    --> src/kernel/syscall_split.rs:4953:4
+     |
+4953 | fn try_split_blocking_ipc_recv_into_frame(
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `RT_CAUSE_TICK` is never used
+    --> src/kernel/syscall_split.rs:5089:18
+     |
+5089 | pub(crate) const RT_CAUSE_TICK: u64 = 2;
+     |                  ^^^^^^^^^^^^^
+
+warning: function `split_spawn_admin_endpoint_out` is never used
+     --> src/kernel/syscall_split.rs:11187:4
+      |
+11187 | fn split_spawn_admin_endpoint_out(
+      |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `marker` is never used
+   --> src/runtime.rs:902:19
+    |
+892 | impl CpuDispatch {
+    | ---------------- method in this implementation
+...
+902 |     pub(crate) fn marker(self) -> &'static str {
+    |                   ^^^^^^
+
+warning: method `marker` is never used
+    --> src/runtime.rs:1543:25
+     |
+1540 | impl OvertakenSettlement {
+     | ------------------------ method in this implementation
+...
+1543 |     pub(crate) const fn marker(self) -> &'static str {
+     |                         ^^^^^^
+
+warning: multiple methods are never used
+     --> src/runtime.rs:3173:19
+      |
+ 1703 | impl SharedKernel {
+      | ----------------- methods in this implementation
+...
+ 3173 |     pub(crate) fn continued_dispatch_mark_token_for_test(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 3422 |     pub(crate) fn server_reply_link_for_split_read(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 3535 |     pub(crate) fn tid_placed_anywhere_split(&self, tid: u64) -> bool {
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 5433 |     pub(crate) fn direct_dispatch_current_agrees_split_read(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 5603 |     pub(crate) fn direct_dispatch_take_completion_split(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 5690 |     pub(crate) fn cancel_async_preempt_for_split(&self, tid: u64) -> bool {
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 9843 |     pub(crate) fn ipc_try_recv_queued_plain_endpoint_only_split(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 9936 |     pub(crate) fn peek_transfer_envelope_source_object_split(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+10909 |     pub(crate) fn memory_object_phys_by_id_split(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+13870 |     pub(crate) fn fault_or_supervisor_endpoint_split_read(&self, endpoint_idx: usize) -> bool {
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+14042 |     pub(crate) fn d6_live_kernel_stacks_split(&self, out: &mut [(u64, usize, usize)]) -> usize {
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+14851 |     pub(crate) fn sr_update_mapped_prefix_split(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+16904 |     pub(crate) fn reply_terminal_committed_winner_split_read(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+17664 |     pub(crate) fn with_endpoint_waiter_receive_split(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+18173 |     pub(crate) fn take_preread_recv_timeout_deadline_split(&self, cpu: CpuId) -> Option<u64> {
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+18281 |     pub(crate) fn task_incarnation_status_split_read(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+18585 |     pub(crate) fn smp_blocked_server_task_facts_split_read(
+      |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `yarm` (lib test) generated 393 warnings (run `cargo fix --lib -p yarm --tests` to apply 99 suggestions)
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 0.01s
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::a_link_table_that_moved_under_the_plan_refuses_whole
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::a_root_release_makes_its_children_roots_and_the_last_release_reclaims
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::a_relay_release_keeps_the_recipient_and_hands_its_link_to_the_source
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::a_retried_or_stale_release_never_reaches_a_newer_capability
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::each_refusal_mutates_nothing
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::an_exited_holder_keeps_its_grant_until_the_reap_reclaims_it
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::the_planner_names_one_parent_and_every_child
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::nr22_through_the_dispatcher_answers_in_the_frame
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::the_final_holder_exiting_reclaims_the_object
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::the_ledger_counts_the_grant_and_returns_to_zero
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::the_split_adapter_runs_the_same_transaction
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::vs1_k2_a_table_that_moves_under_every_attempt_still_answers_moved_and_mutates_nothing
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::vs1_k2_a_table_that_settles_within_the_bound_commits
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::vs1_k2_baseline_one_attempt_refuses_when_the_source_releases_between_plan_and_commit
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::vs1_k2_nr22_plans_again_when_the_source_releases_between_plan_and_commit
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::a_delegated_copy_keeps_the_object_and_the_owner_release_revokes_it
+[ok] ran and passed: yarm lib kernel::boot::cap_relinquish_tests::vs1_k2_only_a_moved_table_is_planned_again
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::object_transaction_allocates_only_its_journal
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::every_object_mode_refusal_changes_nothing
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::queue_identity_trace_matches_its_checker_and_has_one_assigner
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::object_mode_maps_one_contiguous_object_and_returns_its_capability
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::object_mode_rolls_back_completely_from_every_failure_after_acquisition
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::reply_timeout_settlement_lines_fit_one_printk_record_with_their_identity
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::reaping_an_exited_owner_returns_its_mapped_object_to_the_allocator
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::repeated_allocate_release_cycles_return_to_baseline_every_time
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::the_owner_release_returns_the_mapping_the_capability_and_the_frames
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::the_reap_releases_an_exited_owners_object
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::the_split_route_runs_the_same_object_transaction
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::the_storage_ledger_counts_an_object_and_its_release
+[ok] ran and passed: yarm lib kernel::boot::storage_transport_tests::with_the_flag_clear_nr13_is_unchanged_and_ret2_stays_zero
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_asid_isolation_lookup_not_confused
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_child_exits_first_parent_records_intact
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_both_sides_split_independently
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_clone_copies_parent_content_to_child
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_duplicate_mark_is_idempotent
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_fork_exit_cycles_do_not_grow_metadata
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_large_asid_clear_leaves_other_asid_intact
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_map_empty_bucket_removed_after_last_entry_cleared
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_fault_preserves_parent_content_and_copies_to_child
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_metadata_cleared_on_asid_destroy_after_fork
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_pages_map_cleared_after_both_asids_destroyed
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_parent_exits_first_child_records_intact
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_tracked_beyond_old_array_limit
+[ok] ran and passed: yarm lib kernel::boot::tests::cow_split_success_removes_faulting_record
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cap_inheritance_increments_refcount
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_both_exit_reclaims_shared_frame
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_does_not_inherit_kernel_caps
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_exit_does_not_reclaim_shared_frame_while_parent_alive
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_inherits_brk_bounds
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_inherits_parent_endpoint_caps_with_same_rights
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_preserves_parent_registers_except_arg0
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_sets_tls_restore_pending_when_tls_present
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_clone_failure_leaves_parent_unchanged
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_child_starts_with_empty_robust_futex_state
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_cap_refcount_incremented_after_inherit
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_clone_is_transactional_no_parent_mapping_leak
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_map_refcount_incremented_for_shared_pages
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_write_fault_does_not_reclaim_shared_frame_while_parent_maps
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_write_fault_gives_child_private_frame
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_failed_clone_leaves_no_parent_cow_records
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_failed_clone_restores_parent_write_permissions
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_cow_split_old_frame_eventually_freed_after_both_exit
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_read_only_page_shared_without_cow_marking
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_refork_propagates_cow_mark_to_grandchild
+[ok] ran and passed: yarm lib kernel::boot::tests::fork_parent_exit_does_not_reclaim_while_child_maps_frame
+[ok] ran and passed: yarm lib kernel::boot::tests::repeated_fork_exit_cycles_leave_no_cow_records
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::a_failed_invalidation_quarantines_a_displaced_interior_page
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::a_forked_interior_mapping_outlives_release_and_revocation
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::a_later_page_failure_returns_every_interior_reference
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::a_partial_unmap_releases_exactly_its_own_references
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::a_stale_settlement_cannot_reach_a_replacement_at_a_reused_address
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::a_reaped_fork_child_releases_its_interior_mapping_through_the_reap_transaction
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::borrowed_overlapping_slices_are_never_freed_and_live_by_their_capabilities
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::every_split_displacement_holds_its_page_until_the_invalidation_completes
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::displacing_an_interior_page_holds_its_backing_until_settled
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::teardown_never_frees_a_live_objects_interior_frames
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::two_aliases_of_interior_pages_have_independent_lifetimes
+[ok] ran and passed: yarm lib kernel::boot::tests::shared_region_lifetime1::every_mapped_page_takes_and_returns_exactly_one_reference
+[ok] ran and passed: yarm lib kernel::boot::tests::transfer_release_stage7_absent_page_returns_invalid_args
+[ok] ran and passed: yarm lib kernel::boot::tests::transfer_release_stage7_fast_path_bitmap_zero_in_single_cpu
+[ok] ran and passed: yarm lib kernel::boot::tests::transfer_release_stage7_multi_page_all_unmapped
+[ok] ran and passed: yarm lib kernel::boot::tests::transfer_release_stage7_two_phase_unmaps_mapped_page
+[ok] ran and passed: yarm lib kernel::syscall::tests::syscall_transfer_release_rejects_unaligned_base
+[ok] ran and passed: yarm lib kernel::syscall::tests::syscall_transfer_release_can_use_active_mapping_fast_path
+[ok] ran and passed: yarm lib kernel::syscall::tests::syscall_transfer_release_unmaps_receiver_range_and_revokes_transfer_cap
+[ok] ran and passed: yarm lib kernel::boot::tests::notif_lifetime1::a_fork_that_fails_during_capability_inheritance_does_not_leak_references
+[info] slowest: kernel::boot::tests::notif_lifetime1::a_fork_that_fails_during_capability_inheritance_does_not_leak_references 0.4s, kernel::boot::tests::fork_cow_split_old_frame_eventually_freed_after_both_exit 0.1s, kernel::boot::tests::fork_both_exit_reclaims_shared_frame 0.1s
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=86 passed=86 ignored=0 failed=0 seconds=1 result=ok

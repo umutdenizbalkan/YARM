@@ -1,0 +1,38 @@
+CASE c01_ordinary_cow ok=1 {'child': 3, 'parent': 2, 'breaks': 2}
+CASE c02_explicit_share ok=1 {'parent': 3, 'child': 3}
+CASE c03_write_after_fork ok=1 {'file': 2, 'child': True}
+CASE c04_read_after_fork ok=1 {'window': 3}
+CASE c05_delayed_read_child_never_writes ok=1 {'parent': 4, 'child': 'fault: not mapped'}
+CASE c06_delayed_write_old_new ok=1 {'first': 1, 'second': 2, 'child': 'fault: not mapped'}
+CASE c07_retained_authority ok=1 {'child_maps': 0, 'child_caps': 0, 'alias': 4}
+CASE c08_queued_region ok=1 {'first': 'refused', 'retry': 'forked'}
+CASE c09_mixed_run ok=1 {'child_maps': 1, 'file': 2}
+CASE c10_late_marking ok=1 {'marked': 0, 'io': 'Forked'}
+CASE c11_plain_window_runtime_guard ok=1 {'io': 'Forked', 'file': False}
+CASE c12_failed_fork_with_sibling_write ok=1 {'plain': 'Forked', 'excluded': 2, 'moved': 1}
+CASE c13_failed_shootdown ok=1 {'fork': 'refused', 'parent': 2}
+CASE c14_unacked_release ok=1 {'held': 1, 'reused': False}
+CASE c15_lifetime ok=1 {'alive_until_sweep': True, 'reused_after': True}
+CASE c16_release_with_cloned_child ok=1 {'child': 1, 'child_cap': False}
+CASE c17_ring ok=1 {'child': 'fault: not mapped', 'rpc': 'NOT_OWNER'}
+CASE c18_staging ok=1 {'s3': [11, 12, 13, 14], 's4': [21, 22, 23, 24], 'objects': 0}
+CASE c19_snapshot ok=1 {'copy': [1, 1, 1, 1]}
+CASE c20_race ok=1 {'paths': 252, 'forked': 126, 'refused': 126}
+CONTROL excl_keep_parent case=c03_write_after_fork want=A_STALE_WRITE fired=A_STALE_WRITE ok=1
+CONTROL excl_keep_parent case=c04_read_after_fork want=A_STALE_READ fired=A_STALE_READ ok=1
+CONTROL excl_skip_map case=c05_delayed_read_child_never_writes want=A_CHILD_SEES fired=A_CHILD_SEES ok=1
+CONTROL excl_filter_caps case=c07_retained_authority want=A_CHILD_SEES fired=A_CHILD_SEES ok=1
+CONTROL refuse_queued case=c08_queued_region want=A_CHILD_SEES fired=A_CHILD_SEES ok=1
+CONTROL policy_per_page case=c09_mixed_run want=A_STALE_WRITE fired=A_STALE_WRITE ok=1
+CONTROL flag_at_creation case=c10_late_marking want=A_STALE_WRITE fired=A_STALE_WRITE ok=1
+CONTROL runtime_epoch case=c11_plain_window_runtime_guard want=A_STALE_WRITE fired=A_STALE_WRITE ok=1
+CONTROL epoch_on_failure case=c12_failed_fork_with_sibling_write want=A_STALE_WRITE fired=A_STALE_WRITE ok=1
+CONTROL fork_needs_ack case=c13_failed_shootdown want=A_ISOLATION fired=A_ISOLATION ok=1
+CONTROL reuse_needs_ack case=c14_unacked_release want=A_REUSE fired=A_REUSE ok=1
+CONTROL reuse_checks_maps case=c16_release_with_cloned_child want=A_REUSE fired=A_REUSE ok=1
+CONTROL ring_excluded case=c17_ring want=A_TWO_PRODUCERS fired=A_TWO_PRODUCERS ok=1
+CONTROL owner_checked case=c17_ring want=A_CHILD_SERVED fired=A_CHILD_SERVED ok=1
+CONTROL slot_quarantine case=c18_staging want=A_SECTOR fired=A_SECTOR ok=1
+CONTROL snapshot_quiesced case=c19_snapshot want=A_TORN fired=A_TORN ok=1
+CONTROL policy_on_object case=c20_race want=A_CHILD_SEES fired=A_CHILD_SEES ok=1
+MODEL cases=20 controls=17 rules=16 rules_without_control=[] failures=0

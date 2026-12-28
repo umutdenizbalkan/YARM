@@ -1,0 +1,17 @@
+SUMMARY steps=16 failed=0 seconds=76
+DOC_CHECK files=3 anchors=42 cited=36 callers=3 sections=26 result=fail
+DOC_CHECK files=4 anchors=42 cited=36 callers=3 sections=26 result=fail
+DOC_CHECK files=3 anchors=42 cited=36 callers=3 sections=26 result=ok
+MODEL cases=20 controls=17 rules=16 rules_without_control=[] failures=0
+MODEL cases=20 controls=17 rules=16 rules_without_control=[] failures=0
+VERIFIED_TESTS mode=suite package=yarm features=default targets=2 selected=24 passed=24 ignored=0 failed=0 seconds=13 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=74 passed=74 ignored=0 failed=0 seconds=0 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=86 passed=86 ignored=0 failed=0 seconds=1 result=ok
+VERIFIED_TESTS mode=cases package=yarm-fs-servers features=default targets=1 selected=12 passed=12 ignored=0 failed=0 seconds=0 result=ok
+VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=1 selected=2 passed=2 ignored=0 failed=0 seconds=0 result=ok
+VERIFIED_TESTS mode=cases package=yarm-driver-servers features=default targets=1 selected=28 passed=28 ignored=0 failed=0 seconds=4 result=ok
+VERIFIED_TESTS mode=cases package=yarm features=default targets=1 selected=4 passed=4 ignored=0 failed=0 seconds=0 result=ok
+VMS_PROBE no_cap refused=1 mapped=0
+VMS_PROBE remap phys_same=1 writable=1
+VMS_PROBE failed_fork diverged=1
+VMS_PROBE merge runs=1 objects=2

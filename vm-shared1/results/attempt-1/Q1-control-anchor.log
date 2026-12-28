@@ -1,0 +1,2 @@
+ANCHOR A1 src/kernel/boot/cow_clone.rs:272 lacks 'fn clone_address_space_cow_locked('
+DOC_CHECK files=3 anchors=42 cited=36 callers=3 sections=26 result=fail

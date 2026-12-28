@@ -1,0 +1,383 @@
+{
+ "cases": {
+  "c01_ordinary_cow": {
+   "expected": {
+    "breaks": 2,
+    "child": 3,
+    "parent": 2
+   },
+   "observed": {
+    "breaks": 2,
+    "child": 3,
+    "parent": 2
+   },
+   "ok": true
+  },
+  "c02_explicit_share": {
+   "expected": {
+    "child": 3,
+    "parent": 3
+   },
+   "observed": {
+    "child": 3,
+    "parent": 3
+   },
+   "ok": true
+  },
+  "c03_write_after_fork": {
+   "expected": {
+    "child": true,
+    "file": 2
+   },
+   "observed": {
+    "child": true,
+    "file": 2
+   },
+   "ok": true
+  },
+  "c04_read_after_fork": {
+   "expected": {
+    "window": 3
+   },
+   "observed": {
+    "window": 3
+   },
+   "ok": true
+  },
+  "c05_delayed_read_child_never_writes": {
+   "expected": {
+    "child": "fault: not mapped",
+    "parent": 4
+   },
+   "observed": {
+    "child": "fault: not mapped",
+    "parent": 4
+   },
+   "ok": true
+  },
+  "c06_delayed_write_old_new": {
+   "expected": {
+    "child": "fault: not mapped",
+    "first": 1,
+    "second": 2
+   },
+   "observed": {
+    "child": "fault: not mapped",
+    "first": 1,
+    "second": 2
+   },
+   "ok": true
+  },
+  "c07_retained_authority": {
+   "expected": {
+    "alias": 4,
+    "child_caps": 0,
+    "child_maps": 0
+   },
+   "observed": {
+    "alias": 4,
+    "child_caps": 0,
+    "child_maps": 0
+   },
+   "ok": true
+  },
+  "c08_queued_region": {
+   "expected": {
+    "first": "refused",
+    "retry": "forked"
+   },
+   "observed": {
+    "first": "refused",
+    "retry": "forked"
+   },
+   "ok": true
+  },
+  "c09_mixed_run": {
+   "expected": {
+    "child_maps": 1,
+    "file": 2
+   },
+   "observed": {
+    "child_maps": 1,
+    "file": 2
+   },
+   "ok": true
+  },
+  "c10_late_marking": {
+   "expected": {
+    "io": "Forked",
+    "marked": 0
+   },
+   "observed": {
+    "io": "Forked",
+    "marked": 0
+   },
+   "ok": true
+  },
+  "c11_plain_window_runtime_guard": {
+   "expected": {
+    "file": false,
+    "io": "Forked"
+   },
+   "observed": {
+    "file": false,
+    "io": "Forked"
+   },
+   "ok": true
+  },
+  "c12_failed_fork_with_sibling_write": {
+   "expected": {
+    "excluded": 2,
+    "moved": 1,
+    "plain": "Forked"
+   },
+   "observed": {
+    "excluded": 2,
+    "moved": 1,
+    "plain": "Forked"
+   },
+   "ok": true
+  },
+  "c13_failed_shootdown": {
+   "expected": {
+    "fork": "refused",
+    "parent": 2
+   },
+   "observed": {
+    "fork": "refused",
+    "parent": 2
+   },
+   "ok": true
+  },
+  "c14_unacked_release": {
+   "expected": {
+    "held": 1,
+    "reused": false
+   },
+   "observed": {
+    "held": 1,
+    "reused": false
+   },
+   "ok": true
+  },
+  "c15_lifetime": {
+   "expected": {
+    "alive_until_sweep": true,
+    "reused_after": true
+   },
+   "observed": {
+    "alive_until_sweep": true,
+    "reused_after": true
+   },
+   "ok": true
+  },
+  "c16_release_with_cloned_child": {
+   "expected": {
+    "child": 1,
+    "child_cap": false
+   },
+   "observed": {
+    "child": 1,
+    "child_cap": false
+   },
+   "ok": true
+  },
+  "c17_ring": {
+   "expected": {
+    "child": "fault: not mapped",
+    "rpc": "NOT_OWNER"
+   },
+   "observed": {
+    "child": "fault: not mapped",
+    "rpc": "NOT_OWNER"
+   },
+   "ok": true
+  },
+  "c18_staging": {
+   "expected": {
+    "objects": 0,
+    "s3": [
+     11,
+     12,
+     13,
+     14
+    ],
+    "s4": [
+     21,
+     22,
+     23,
+     24
+    ]
+   },
+   "observed": {
+    "objects": 0,
+    "s3": [
+     11,
+     12,
+     13,
+     14
+    ],
+    "s4": [
+     21,
+     22,
+     23,
+     24
+    ]
+   },
+   "ok": true
+  },
+  "c19_snapshot": {
+   "expected": {
+    "copy": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "observed": {
+    "copy": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "ok": true
+  },
+  "c20_race": {
+   "expected": {
+    "forked": 126,
+    "paths": 252,
+    "refused": 126
+   },
+   "observed": {
+    "forked": 126,
+    "paths": 252,
+    "refused": 126
+   },
+   "ok": true
+  }
+ },
+ "controls": [
+  {
+   "case": "c03_write_after_fork",
+   "fired": "A_STALE_WRITE",
+   "ok": true,
+   "switch": "excl_keep_parent",
+   "want": "A_STALE_WRITE"
+  },
+  {
+   "case": "c04_read_after_fork",
+   "fired": "A_STALE_READ",
+   "ok": true,
+   "switch": "excl_keep_parent",
+   "want": "A_STALE_READ"
+  },
+  {
+   "case": "c05_delayed_read_child_never_writes",
+   "fired": "A_CHILD_SEES",
+   "ok": true,
+   "switch": "excl_skip_map",
+   "want": "A_CHILD_SEES"
+  },
+  {
+   "case": "c07_retained_authority",
+   "fired": "A_CHILD_SEES",
+   "ok": true,
+   "switch": "excl_filter_caps",
+   "want": "A_CHILD_SEES"
+  },
+  {
+   "case": "c08_queued_region",
+   "fired": "A_CHILD_SEES",
+   "ok": true,
+   "switch": "refuse_queued",
+   "want": "A_CHILD_SEES"
+  },
+  {
+   "case": "c09_mixed_run",
+   "fired": "A_STALE_WRITE",
+   "ok": true,
+   "switch": "policy_per_page",
+   "want": "A_STALE_WRITE"
+  },
+  {
+   "case": "c10_late_marking",
+   "fired": "A_STALE_WRITE",
+   "ok": true,
+   "switch": "flag_at_creation",
+   "want": "A_STALE_WRITE"
+  },
+  {
+   "case": "c11_plain_window_runtime_guard",
+   "fired": "A_STALE_WRITE",
+   "ok": true,
+   "switch": "runtime_epoch",
+   "want": "A_STALE_WRITE"
+  },
+  {
+   "case": "c12_failed_fork_with_sibling_write",
+   "fired": "A_STALE_WRITE",
+   "ok": true,
+   "switch": "epoch_on_failure",
+   "want": "A_STALE_WRITE"
+  },
+  {
+   "case": "c13_failed_shootdown",
+   "fired": "A_ISOLATION",
+   "ok": true,
+   "switch": "fork_needs_ack",
+   "want": "A_ISOLATION"
+  },
+  {
+   "case": "c14_unacked_release",
+   "fired": "A_REUSE",
+   "ok": true,
+   "switch": "reuse_needs_ack",
+   "want": "A_REUSE"
+  },
+  {
+   "case": "c16_release_with_cloned_child",
+   "fired": "A_REUSE",
+   "ok": true,
+   "switch": "reuse_checks_maps",
+   "want": "A_REUSE"
+  },
+  {
+   "case": "c17_ring",
+   "fired": "A_TWO_PRODUCERS",
+   "ok": true,
+   "switch": "ring_excluded",
+   "want": "A_TWO_PRODUCERS"
+  },
+  {
+   "case": "c17_ring",
+   "fired": "A_CHILD_SERVED",
+   "ok": true,
+   "switch": "owner_checked",
+   "want": "A_CHILD_SERVED"
+  },
+  {
+   "case": "c18_staging",
+   "fired": "A_SECTOR",
+   "ok": true,
+   "switch": "slot_quarantine",
+   "want": "A_SECTOR"
+  },
+  {
+   "case": "c19_snapshot",
+   "fired": "A_TORN",
+   "ok": true,
+   "switch": "snapshot_quiesced",
+   "want": "A_TORN"
+  },
+  {
+   "case": "c20_race",
+   "fired": "A_CHILD_SEES",
+   "ok": true,
+   "switch": "policy_on_object",
+   "want": "A_CHILD_SEES"
+  }
+ ]
+}
