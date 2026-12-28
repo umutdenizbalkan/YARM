@@ -3,6 +3,13 @@
 
 use super::*;
 
+/// VM-SHARED2 — whether taking an envelope made from `source` lets the taker receive from an
+/// endpoint. Capability rights are immutable, so the answer recorded at the stash stays true. Both
+/// stashes record it from the capability they already resolved.
+pub(crate) fn envelope_conveys_receive(source: crate::kernel::capabilities::Capability) -> bool {
+    matches!(source.object, CapObject::Endpoint { .. }) && source.has_right(CapRights::RECEIVE)
+}
+
 impl KernelState {
     pub(crate) fn stash_transfer_envelope(
         &mut self,
@@ -32,10 +39,10 @@ impl KernelState {
                 });
                 return None;
             }
-            let source_object = self
+            let source = self
                 .resolve_capability_for_task(source_tid.0, source_cap)
-                .ok()?
-                .object;
+                .ok()?;
+            let source_object = source.object;
             // 199G-C §2: the SHARED pin policy. An envelope owes exactly one object pin iff it
             // carries a shared-region descriptor — not because it carries a transfer capability.
             // The split envelope stash asks the same predicate, so the two stashes cannot drift.
@@ -53,6 +60,7 @@ impl KernelState {
                     state: TransferState::Created,
                     shared_region,
                     generation,
+                    conveys_receive: envelope_conveys_receive(source),
                 });
                 ipc.telemetry.transfer_records_created =
                     ipc.telemetry.transfer_records_created.saturating_add(1);

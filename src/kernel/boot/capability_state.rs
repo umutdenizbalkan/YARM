@@ -86,6 +86,30 @@ impl KernelState {
         dest_tid: u64,
         rights: CapRights,
     ) -> Result<super::spawn_ipc_cap_txn::DelegationGrant, KernelError> {
+        self.delegate_capability_as(source_tid, source_cap, dest_tid, rights, false)
+    }
+
+    /// VM-SHARED2 — the delegation NR 12 makes for a child: the same body, which refuses
+    /// (`WrongObject`, delegation taken back) when it would commit a reference to memory excluded
+    /// from fork.
+    pub(crate) fn delegate_inherited_capability(
+        &mut self,
+        source_tid: u64,
+        source_cap: CapId,
+        dest_tid: u64,
+        rights: CapRights,
+    ) -> Result<super::spawn_ipc_cap_txn::DelegationGrant, KernelError> {
+        self.delegate_capability_as(source_tid, source_cap, dest_tid, rights, true)
+    }
+
+    fn delegate_capability_as(
+        &mut self,
+        source_tid: u64,
+        source_cap: CapId,
+        dest_tid: u64,
+        rights: CapRights,
+        fork_inheritance: bool,
+    ) -> Result<super::spawn_ipc_cap_txn::DelegationGrant, KernelError> {
         // ── 2 → 3: identities, then the liveness of the object being delegated. ─────────
         let capability = self.resolve_capability_for_task(source_tid, source_cap)?;
         let source_cnode = self
@@ -129,8 +153,16 @@ impl KernelState {
             }
         };
         // ── 6: the memory-object refcount, once rank 4 is released. ────────────────────
-        if grant.owes_memory_refcount {
-            self.adjust_memory_object_cap_refcount(grant.object, 1);
+        if grant.owes_memory_refcount
+            && self.with_memory_state_mut(|memory| {
+                Self::commit_delegated_memory_ref_locked(memory, grant.object, fork_inheritance)
+            })
+        {
+            // No reference was taken, so only the slot and its link have to come back out.
+            self.with_capability_state_mut(|capability_state| {
+                super::spawn_ipc_cap_txn::release_delegation_grant_locked(capability_state, &grant)
+            });
+            return Err(KernelError::WrongObject);
         }
         Ok(grant)
     }

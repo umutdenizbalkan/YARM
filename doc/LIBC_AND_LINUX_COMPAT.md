@@ -35,8 +35,8 @@ Two layers are involved:
    `process_manager.srv` / `vfs.srv` over IPC, or to in-kernel VM
    helpers (`linux_*_region`) for memory primitives.
 
-The kernel IPC trap ABI itself is **frozen at `SYSCALL_ABI_VERSION =
-3`** (see `src/kernel/syscall.rs`). Transfer-cap semantics:
+The kernel trap ABI is `SYSCALL_ABI_VERSION` **17** (`src/kernel/syscall.rs`,
+`doc/SYSCALL_ABI.md`). Transfer-cap semantics:
 
 - Lane: `SYSCALL_ARG_TRANSFER_CAP` (last trapframe arg register).
 - No-transfer sentinel: `SYSCALL_NO_TRANSFER_CAP` (`u64::MAX`).

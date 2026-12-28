@@ -111,6 +111,15 @@ if (( abi_code >= 16 )); then
   rg -q '^`VmAnonMap` object mode \(`args\[4\]` bit 0, STORAGE-TRANSPORT1, ABI v16\):$' doc/SYSCALL_ABI.md
   rg -q 'v15 → v16 \(STORAGE-TRANSPORT1\)' doc/SYSCALL_ABI.md
 fi
+# The v17 change (VM-SHARED2): the fork-exclusion bit identical in the kernel and the user runtime;
+# the argument contract, the fork contract and the change note.
+if (( abi_code >= 17 )); then
+  rg -q '^pub const VM_ANON_F_FORK_EXCLUDED: usize = 2;$' src/kernel/syscall.rs
+  rg -q '^    pub const VM_ANON_F_FORK_EXCLUDED: usize = 2;$' crates/yarm-user-rt/src/lib.rs
+  rg -q '^  `VM_ANON_F_FORK_EXCLUDED` \(ABI v17\) next to it excludes the object from fork' doc/SYSCALL_ABI.md
+  rg -q '^- \*\*`WouldBlock` for a pending transfer\.\*\*' doc/SYSCALL_ABI.md
+  rg -q 'v16 → v17 \(VM-SHARED2\)' doc/SYSCALL_ABI.md
+fi
 # STORAGE-TRANSPORT1: the user runtime's per-port scheduler tick (what one `timeout_ticks` of an
 # NR 1 / NR 5 deadline means; blkcache sizes its backend wait from it) equals the kernel's
 # SCHED_TICK_PERIOD_NS = BOOTSTRAP_TIMER_DEADLINE_TICKS * 1e9 / TIMER_COUNTER_HZ on every port.

@@ -111,6 +111,9 @@ pub mod syscall {
     /// STORAGE-TRANSPORT1 (ABI v16) — NR 13 `args[4]` bit 0: see [`vm_anon_map_object`].
     /// Must match `kernel::syscall`.
     pub const VM_ANON_F_OBJECT: usize = 1;
+    /// VM-SHARED2 (ABI v17) — NR 13 `args[4]` bit 1, only with bit 0: see
+    /// [`vm_anon_map_fork_excluded`]. Must match `kernel::syscall`.
+    pub const VM_ANON_F_FORK_EXCLUDED: usize = 2;
     /// The largest NR 13 object, in pages. Must match `kernel::syscall`.
     pub const VM_ANON_OBJECT_MAX_PAGES: usize = 16;
     /// NR 20 flag: the request is an absolute time on its clock (`kernel::syscall::clock`).
@@ -1181,8 +1184,38 @@ pub mod syscall {
         len: usize,
         prot: usize,
     ) -> core::result::Result<(usize, usize, u64), SyscallError> {
+        // SAFETY: the caller's contract.
+        unsafe { vm_anon_map_object_mode(addr, len, prot, VM_ANON_F_OBJECT) }
+    }
+
+    /// VM-SHARED2 (ABI v17) — [`vm_anon_map_object`] for an object EXCLUDED FROM FORK: a fork
+    /// leaves the caller's mappings of it exactly as they are, and the child gets neither a mapping
+    /// of it nor a capability to it. The property is the object's, fixed here.
+    ///
+    /// Data that the child must see has to live elsewhere, and a child must not touch the range:
+    /// it is unmapped there.
+    ///
+    /// # Safety
+    /// As [`vm_anon_map_object`].
+    pub unsafe fn vm_anon_map_fork_excluded(
+        addr: usize,
+        len: usize,
+        prot: usize,
+    ) -> core::result::Result<(usize, usize, u64), SyscallError> {
+        // SAFETY: the caller's contract.
+        unsafe {
+            vm_anon_map_object_mode(addr, len, prot, VM_ANON_F_OBJECT | VM_ANON_F_FORK_EXCLUDED)
+        }
+    }
+
+    unsafe fn vm_anon_map_object_mode(
+        addr: usize,
+        len: usize,
+        prot: usize,
+        mode: usize,
+    ) -> core::result::Result<(usize, usize, u64), SyscallError> {
         const SYSCALL_VM_ANON_MAP_NR: usize = 13;
-        let args = [0, addr, len, prot, VM_ANON_F_OBJECT, 0];
+        let args = [0, addr, len, prot, mode, 0];
         // SAFETY: architecture syscall ABI entry.
         note_map_op();
         let ret = unsafe { crate::arch::raw_syscall(SYSCALL_VM_ANON_MAP_NR, args) };

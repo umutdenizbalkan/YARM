@@ -65,6 +65,7 @@ use crate::kernel::vm::{
 /// than a string that once matched one.
 pub(crate) mod site {
     pub(crate) const PARENT_MISSING: &str = "parent_missing";
+    pub(crate) const FORK_POLICY: &str = "fork_policy";
     pub(crate) const PREFLIGHT_CHILD: &str = "preflight_child";
     pub(crate) const CREATE_USER_SPACE: &str = "create_user_space";
     pub(crate) const MAP_CHILD: &str = "map_child";
@@ -76,8 +77,9 @@ pub(crate) mod site {
 
 /// Every failure site the clone body can report, in body order. Exhaustive by construction: the
 /// guard in `kernel/boot/tests.rs` counts the body's `CowCloneError::new(` arms against this list.
-pub(crate) const ALL_COW_CLONE_SITES: [&str; 8] = [
+pub(crate) const ALL_COW_CLONE_SITES: [&str; 9] = [
     site::PARENT_MISSING,
+    site::FORK_POLICY,
     site::PREFLIGHT_CHILD,
     site::CREATE_USER_SPACE,
     site::MAP_CHILD,
@@ -190,6 +192,10 @@ pub(crate) struct CowCloneToken {
     pub(crate) inherited_cow: Vec<VirtAddr>,
     /// The parent's mapping count before the clone. A rollback proves it comes back to this.
     pub(crate) parent_mappings_before: usize,
+    /// VM-SHARED2 — the parent's runs and pages of excluded memory. This attempt did not touch
+    /// them: they are in neither `wp`, `child_runs` nor `shootdown`.
+    pub(crate) excluded_runs: usize,
+    pub(crate) excluded_pages: usize,
     /// The TLB work the write-protection owes.
     pub(crate) shootdown: CowShootdownPlan,
 }
@@ -228,33 +234,18 @@ pub(crate) enum CowCloneRollback {
     StaleParent,
 }
 
-/// Take the parent's runs as they are, before anything is written.
-///
-/// Iterating the live table while mutating it is what an earlier revision did, and re-mapping a
-/// page inside a multi-page run SPLIT that run, so the loop walked the split-off tails and grew
-/// the parent to `MAX_MAPPINGS`. The snapshot is taken once and never re-read.
-fn snapshot_parent_runs(
-    vm: &AddressSpaceManager,
-    parent_asid: Asid,
-) -> Option<Vec<(VirtAddr, PhysAddr, PageFlags, usize)>> {
-    let aspace = vm.get(parent_asid)?;
-    let mut runs = Vec::new();
-    let mut i = 0usize;
-    while let Some((virt, mapping, pages)) = aspace.run_at(i) {
-        runs.push((virt, mapping.phys, mapping.flags, pages));
-        i += 1;
-    }
-    Some(runs)
-}
-
 /// THE copy-on-write clone. VM rank 5 and memory rank 6, held for the whole body, and nothing else.
 ///
 /// # Order
 ///
-/// 1. **Preflight**, before any mutation: the parent must exist and the child must fit. A refusal
-///    here leaves the parent byte-identical because nothing has been written.
+/// 1. **Preflight**, before any mutation: the parent must exist, its table and the MemoryObjects
+///    must agree about what is excluded from fork
+///    ([`super::fork_exclusion::classify_parent_runs_locked`]), and the child must fit. A refusal
+///    here leaves the parent byte-identical because nothing has been written. The parent's runs
+///    are taken as they are here, once, and never re-read: re-mapping a page inside a run splits
+///    it, and a loop over the live table would walk the split-off tails.
 /// 2. Create the child address space.
-/// 3. Per parent run, in snapshot order: (a) map every page of the run into the child at the
+/// 3. Per parent run that is not excluded, in snapshot order: (a) map every page of the run into the child at the
 ///    SAME virtual address against the SAME physical backing, with the write bit cleared — no
 ///    frame is copied, and the mapper takes the covering MemoryObject's `map_refcount` up by
 ///    exactly one per page; (b) if the parent run is writable, write-protect its head IN PLACE
@@ -274,17 +265,21 @@ pub(crate) fn clone_address_space_cow_locked(
     parent_asid: Asid,
     generation: u64,
 ) -> Result<CowCloneToken, CowCloneError> {
-    let Some(snapshot) = snapshot_parent_runs(vm, parent_asid) else {
+    let Some(parent) = vm.get(parent_asid) else {
         return Err(CowCloneError::new(
             site::PARENT_MISSING,
             0,
             KernelError::Vm(VmError::InvalidAsid),
         ));
     };
-    let parent_mappings_before = vm.get(parent_asid).map(|a| a.mappings()).unwrap_or(0);
+    let parent_mappings_before = parent.mappings();
 
-    // ── 1. Preflight. The child needs at most one entry per parent run (merges only reduce).
-    if snapshot.len() > crate::kernel::vm::MAX_MAPPINGS {
+    // ── 1. Preflight. Memory excluded from fork is set aside before anything is written: no child
+    //       mapping, no write-protection, no copy-on-write mark and no invalidation.
+    let runs = super::fork_exclusion::classify_parent_runs_locked(parent, memory, parent_asid)
+        .map_err(|va| CowCloneError::new(site::FORK_POLICY, va.0, KernelError::WrongObject))?;
+    // The child needs at most one entry per run it is given (merges only reduce).
+    if runs.ordinary.len() > crate::kernel::vm::MAX_MAPPINGS {
         return Err(CowCloneError::new(
             site::PREFLIGHT_CHILD,
             0,
@@ -305,6 +300,8 @@ pub(crate) fn clone_address_space_cow_locked(
         child_runs: Vec::new(),
         inherited_cow: Vec::new(),
         parent_mappings_before,
+        excluded_runs: runs.excluded_runs,
+        excluded_pages: runs.excluded_pages,
         shootdown: CowShootdownPlan {
             asid: parent_asid,
             runs: Vec::new(),
@@ -312,7 +309,12 @@ pub(crate) fn clone_address_space_cow_locked(
     };
 
     let page_sz = PAGE_SIZE as u64;
-    for (virt, phys, flags, pages) in snapshot {
+    for run in runs.ordinary {
+        let super::fork_exclusion::ParentRun {
+            virt,
+            mapping: Mapping { phys, flags },
+            pages,
+        } = run;
         let mut shared_flags = flags;
         shared_flags.write = false;
 

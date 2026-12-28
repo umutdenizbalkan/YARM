@@ -111,6 +111,7 @@ impl crate::kernel::syscall::vm_txn::VmMapOwners for SplitVmOwners<'_> {
         &mut self,
         pages: usize,
         flags: crate::kernel::vm::PageFlags,
+        fork_policy: crate::kernel::vm::ForkPolicy,
     ) -> Result<(u64, crate::kernel::vm::PhysAddr), KernelError> {
         crate::kernel::syscall::vm::anonymous_rights_admit(flags)?;
         let max_objects = self
@@ -119,7 +120,12 @@ impl crate::kernel::syscall::vm_txn::VmMapOwners for SplitVmOwners<'_> {
             .max_memory_objects;
         // ONE rank-6 acquisition, the same body the broad adapter runs.
         self.shared.with_memory_split_mut(|memory| {
-            KernelState::alloc_contiguous_anonymous_object_locked(memory, pages, max_objects)
+            KernelState::alloc_contiguous_anonymous_object_locked(
+                memory,
+                pages,
+                max_objects,
+                fork_policy,
+            )
         })
     }
 

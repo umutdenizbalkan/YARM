@@ -2370,6 +2370,33 @@ impl KernelState {
         )
     }
 
+    /// VM-SHARED2 — the TCB array (rank 2), then the IPC subsystem (rank 3) and the memory
+    /// subsystem (rank 6), read-only, ALL held for the whole closure: the fork publication and the
+    /// pending-transfer check that decides it. The ranks ascend and the order is fixed here.
+    /// Nothing inside may call back into `KernelState`, copy user memory, wait for an invalidation
+    /// or touch a run queue.
+    pub(crate) fn with_task_then_ipc_then_memory_mut<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut [Option<ThreadControlBlock>; MAX_TASKS],
+            &IpcSubsystem,
+            &MemorySubsystem,
+        ) -> R,
+    ) -> R {
+        // Multi-lock helper order (must match doc/KERNEL_LOCKING.md): task -> ipc -> memory
+        Self::debug_lock_order_note("task");
+        let _task_guard = self.task_state_lock.lock();
+        Self::debug_lock_order_note("ipc");
+        let _ipc_guard = self.ipc_state_lock.lock();
+        Self::debug_lock_order_note("memory");
+        let _mem_guard = self.memory_state_lock.lock();
+        f(
+            kernel_mut(&mut self.tcbs),
+            kernel_ref(&self.ipc),
+            kernel_ref(&self.memory),
+        )
+    }
+
     pub(crate) fn with_task_futex_mut<R>(
         &mut self,
         f: impl FnOnce(

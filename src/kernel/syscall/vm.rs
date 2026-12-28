@@ -25,7 +25,7 @@ use crate::kernel::syscall::vm_txn::{
     VmMapOwners, VmRollbackReason, VmTxnEvent, run_vm_brk_transaction, run_vm_map_transaction,
 };
 use crate::kernel::trapframe::TrapFrame;
-use crate::kernel::vm::{Asid, Mapping, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
+use crate::kernel::vm::{Asid, ForkPolicy, Mapping, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
 
 /// The BROAD adapter. Every method is the delivered `KernelState` owner, called with the global
 /// lock already held; the transaction module supplies the order.
@@ -78,10 +78,11 @@ impl VmMapOwners for BroadVmOwners<'_> {
         &mut self,
         pages: usize,
         flags: PageFlags,
+        fork_policy: ForkPolicy,
     ) -> Result<(u64, PhysAddr), KernelError> {
         anonymous_rights_admit(flags)?;
         self.kernel
-            .alloc_contiguous_anonymous_object_without_cap(pages)
+            .alloc_contiguous_anonymous_object_without_cap(pages, fork_policy)
     }
 
     fn zero_object_frames(&mut self, phys: PhysAddr, pages: usize) -> bool {
@@ -277,16 +278,17 @@ pub(crate) fn install_and_account_locked(
             flags,
         };
         let Some(aspace) = spaces.get_mut(asid) else {
-            undo_installed_locked(spaces, asid, &records[..i]);
+            undo_installed_locked(spaces, memory, asid, &records[..i]);
             return Err((i, KernelError::Vm(VmError::InvalidAsid)));
         };
-        match aspace.map_page(virt, mapping) {
+        let policy = KernelState::fork_policy_of_frame_locked(memory, mapping.phys);
+        match aspace.map_page_with_policy(virt, mapping, policy) {
             Ok(replaced) => {
                 records[i].replaced = replaced;
                 records[i].installed = true;
             }
             Err(e) => {
-                undo_installed_locked(spaces, asid, &records[..i]);
+                undo_installed_locked(spaces, memory, asid, &records[..i]);
                 return Err((i, KernelError::Vm(e)));
             }
         }
@@ -305,6 +307,12 @@ pub(crate) fn install_and_account_locked(
             record.displaced_pinned = pin_object_for_phys_locked(memory, old.phys);
             KernelState::clear_cow_page_locked(memory, asid, record.virt);
             KernelState::note_mapping_removed_locked(memory, old.phys);
+        } else if KernelState::fork_policy_of_frame_locked(memory, record.phys)
+            == ForkPolicy::Excluded
+        {
+            // An unmap can leave a copy-on-write mark behind at this address; excluded memory is
+            // never copy-on-write.
+            KernelState::clear_cow_page_locked(memory, asid, record.virt);
         }
     }
     Ok(())
@@ -504,8 +512,12 @@ pub(crate) fn remove_committed_pages_locked(
 /// refuses leaves the page unmapped, which is strictly safer than leaving this transaction's frame
 /// reachable. The pages stay marked `installed`, because a removed translation owes a shootdown
 /// whether or not it was replaced by something else.
+///
+/// VM-SHARED2: a displaced page gets back the fork policy of whatever owns its frame. No accounting
+/// has run, so that owner still holds the reference it held before the install.
 fn undo_installed_locked(
     spaces: &mut crate::kernel::vm::AddressSpaceManager,
+    memory: &crate::kernel::boot::MemorySubsystem,
     asid: Asid,
     installed: &[PageRecord],
 ) {
@@ -518,7 +530,8 @@ fn undo_installed_locked(
         }
         match record.replaced {
             Some(old) => {
-                let _ = aspace.map_page(record.virt, old);
+                let policy = KernelState::fork_policy_of_frame_locked(memory, old.phys);
+                let _ = aspace.map_page_with_policy(record.virt, old, policy);
             }
             None => {
                 let _ = aspace.unmap_page(record.virt);
@@ -662,10 +675,15 @@ pub(super) fn handle_vm_anon_map(
     // is ignored exactly as before and `ret2` stays 0.
     let mode = frame.arg(super::SYSCALL_ARG_INLINE_PAYLOAD1);
     if let Some(object_mode) = super::vm_txn::vm_anon_object_mode(mode) {
-        object_mode?;
+        let fork_policy = object_mode?;
         let mut owners = BroadVmOwners { kernel };
-        let (base, map_len, cap) =
-            super::vm_txn::run_vm_anon_object_transaction(&mut owners, addr, len, prot)?;
+        let (base, map_len, cap) = super::vm_txn::run_vm_anon_object_transaction(
+            &mut owners,
+            addr,
+            len,
+            prot,
+            fork_policy,
+        )?;
         frame.set_ok(base, map_len, cap.0 as usize);
         return Ok(());
     }

@@ -13,7 +13,7 @@ use crate::kernel::boot::TrapHandleError;
 /// FUTEX-ABS-BITSET1 — v13: NR 9 `FUTEX_FLAG_TIMED` names an ABSOLUTE `CLOCK_MONOTONIC` deadline
 /// (it named a relative tick timeout in v12), and NR 9 / NR 10 gain `FUTEX_FLAG_BITSET` and the
 /// mask in slot 4 (`doc/SYSCALL_ABI.md`).
-pub const SYSCALL_ABI_VERSION: u16 = 16;
+pub const SYSCALL_ABI_VERSION: u16 = 17;
 pub const SYSCALL_YIELD_NR: usize = 0;
 pub const SYSCALL_IPC_SEND_NR: usize = 1;
 pub const SYSCALL_IPC_RECV_NR: usize = 2;
@@ -68,6 +68,10 @@ pub const CAP_RELINQUISH_STATUS_DONE: usize = 1;
 /// MemoryObject for the whole range, map it, and return its full-width capability in `ret2`.
 /// Clear: the per-page path, `args[4]` otherwise ignored and `ret2 = 0`, exactly as in v15.
 pub const VM_ANON_F_OBJECT: usize = 1;
+/// VM-SHARED2 (ABI v17) — NR 13 `args[4]` bit 1, read only together with bit 0: the object is
+/// excluded from fork. NR 12 leaves every mapping of it in the parent untouched and gives the
+/// child neither a mapping of it nor a capability to it. Fixed at creation.
+pub const VM_ANON_F_FORK_EXCLUDED: usize = 2;
 /// The largest object NR 13 object mode creates, in pages (64 KiB).
 pub const VM_ANON_OBJECT_MAX_PAGES: usize = 16;
 
@@ -2820,7 +2824,8 @@ mod tests {
         // SCHED-TIME-FOUNDATION1: v12 — NR 18, NR 19 and NR 20 assigned next.
         // FUTEX-ABS-BITSET1: v13 — NR 9 absolute monotonic deadlines; NR 9 / NR 10 wake masks.
         // STORAGE-TRANSPORT1: v16 — NR 13 object mode (`args[4]` bit 0).
-        assert_eq!(SYSCALL_ABI_VERSION, 16);
+        // VM-SHARED2: v17 — NR 13 object mode's fork exclusion (`args[4]` bit 1).
+        assert_eq!(SYSCALL_ABI_VERSION, 17);
         assert_eq!(VM_ANON_F_OBJECT, 1);
         assert_eq!(VM_ANON_OBJECT_MAX_PAGES, 16);
         {

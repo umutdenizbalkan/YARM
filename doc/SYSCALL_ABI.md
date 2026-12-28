@@ -1,15 +1,15 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# YARM Syscall ABI v16 (Frozen Contract)
+# YARM Syscall ABI v17 (Frozen Contract)
 
-- ABI Version: `16`
+- ABI Version: `17`
 - Public syscall count: `23` (`0..=22`)
 - Kernel dispatch table count: `32` (`SYSCALL_COUNT`, slots `0..=31`)
 
-## Public ABI v16 syscall numbers
+## Public ABI v17 syscall numbers
 
 `SYSCALL_COUNT` in the kernel is the dispatch-table size, not the public ABI
-count. The current public ABI v16 surface is the contiguous user-callable range
+count. The current public ABI v17 surface is the contiguous user-callable range
 `0..=22` (**23 slots**). Some public slots still enforce capability or control
 plane policy and can return `MissingRight`; that does not make them private
 kernel-extension slots.
@@ -29,7 +29,7 @@ kernel-extension slots.
 | `10` | `FutexWake` | public (`arg0=addr`, 4-byte aligned; `arg1=count`, `u32`; `arg2=flags`; `arg4=mask`, a nonzero `u32`, read only with `FUTEX_FLAG_BITSET`) — FUTEX-FOUND1, bitset FUTEX-ABS-BITSET1 (ABI v13) |
 | `11` | `SpawnThread` | public (`arg0=tls_base`, `arg1=user_stack_top`, `arg2=user_entry`) |
 | `12` | `Fork` | public, forks current process with CoW and returns child tid in parent |
-| `13` | `VmAnonMap` | public, wired anonymous page mapping syscall; `arg4` bit 0 (`VM_ANON_F_OBJECT`) maps ONE zeroed system-RAM MemoryObject and returns its capability in `ret2` — STORAGE-TRANSPORT1 (ABI v16) |
+| `13` | `VmAnonMap` | public, wired anonymous page mapping syscall; `arg4` bit 0 (`VM_ANON_F_OBJECT`) maps ONE zeroed system-RAM MemoryObject and returns its capability in `ret2` — STORAGE-TRANSPORT1 (ABI v16); with bit 1 (`VM_ANON_F_FORK_EXCLUDED`) the object is excluded from fork — VM-SHARED2 (ABI v17) |
 | `14` | `VmBrk` | public staged syscall; query, grow, and page-granular shrink are supported |
 | `15` | `DebugLog` | public debug logging syscall |
 | `16` | `ExitCurrentTask` | public; terminates the **calling** task. Never returns on success — the trap disposition is non-returning, so there is no return-register contract for the success case. `16` was audited unused before assignment: the `0..=31` space held `0..=15`, `23`, `24`, `26`, `28..=31`, leaving `16..=22`, `25` and `27` free. |
@@ -44,59 +44,70 @@ kernel-extension slots.
 
 Status terms used by this matrix:
 
-- **public v16**: part of the stable user-callable syscall ABI for version `16`.
-- **privileged extension**: implemented dispatch-table slot outside the public v16
+- **public v17**: part of the stable user-callable syscall ABI for version `17`.
+- **privileged extension**: implemented dispatch-table slot outside the public v17
   range; intended for PM/SystemServer/bootstrap plumbing and not counted in the
   public ABI surface.
-- **reserved gap**: not assigned and not dispatched in v16. Calls currently fail
+- **reserved gap**: not assigned and not dispatched in v17. Calls currently fail
   with `InvalidNumber`; assignment to a public user ABI requires a future ABI
   version as described below.
 - **deprecated**: still dispatched for compatibility, but discouraged, with a
-  documented replacement and removal plan. **No public v16 syscall is currently
+  documented replacement and removal plan. **No public v17 syscall is currently
   deprecated.**
 - **removed/invalid**: not dispatched by this kernel ABI.
 
 | Slot/range | Name | Status | Caller class | Notes |
 |------------|------|--------|--------------|-------|
-| `0` | `Yield` | public v16 | any user task | Stable public syscall. |
-| `1` | `IpcSend` | public v16 | any user task with endpoint rights | Capability/right checks apply. |
-| `2` | `IpcRecv` | public v16 | any user task with endpoint rights | Capability/right checks apply. |
-| `3` | `VmMap` | public v16 | any user task with mapping capability | Capability-targeted VM mapping. |
-| `4` | `TransferRelease` | public v16 | transfer receiver | Releases auto-mapped shared-memory transfer. |
-| `5` | `IpcRecvTimeout` | public v16 | any user task with endpoint rights | Bounded receive/probe variant. |
-| `6` | `IpcCall` | public v16 | any user task with endpoint rights | Request send with kernel-minted reply-cap transfer. |
-| `7` | `IpcReply` | public v16 | reply-cap holder | Consumes one-shot reply capability. |
-| `8` | `ControlPlaneSetCnodeSlots` | public v16 | policy-gated user/control-plane callers | Public ABI slot; kernel policy may return `MissingRight`. |
-| `9` | `FutexWait` | public v16 | any user task | Futex address validation applies. |
-| `10` | `FutexWake` | public v16 | any user task | Futex address validation applies. |
-| `11` | `SpawnThread` | public v16 | any user task | Spawns a thread in the current process/thread group. |
-| `12` | `Fork` | public v16 | any user task | CoW process fork. |
-| `13` | `VmAnonMap` | public v16 | any user task | Wired anonymous mapping syscall; not reserved or deprecated. |
-| `14` | `VmBrk` | public v16 | thread-group leader | Staged per-task brk contract. |
-| `15` | `DebugLog` | public v16 | any user task | Debug logging aid; semantics are best-effort. |
-| `16` | `ExitCurrentTask` | public v16 | any user task | Terminates the calling task; non-returning trap disposition, so no success return-register contract. |
-| `17` | `FutexCmpRequeue` | public v16 | any user task | Futex address validation applies to both words; split from birth on every port. |
-| `18` | `ClockGetTime` | public v16 | any user task | Coherent clock read; split from birth on every port. |
-| `19` | `ClockSetRealtime` | public v16 | `SystemServer` only | Realtime epoch initialization; others receive `MissingRight`; split from birth. |
-| `20` | `ClockNanosleep` | public v16 | any user task | Sleep on a monotonic deadline; a switching class parked through the FutexWait park tail on every port. |
-| `21` | `IpcCallerSession` | public v16 | any user task holding a reply capability (op 0); `SystemServer` (op 1) | Authenticated session identity for servers; broad route. |
-| `22` | `CapRelinquish` | public v16 | any user task holding a MemoryObject capability | Single-slot release of the caller's own copy; delegated copies survive. Split route on every port. |
-| `23` | `SpawnProcess` | privileged extension | privileged/bootstrap control-plane use | Implemented kernel dispatch slot; not part of public v16 count. |
+| `0` | `Yield` | public v17 | any user task | Stable public syscall. |
+| `1` | `IpcSend` | public v17 | any user task with endpoint rights | Capability/right checks apply. |
+| `2` | `IpcRecv` | public v17 | any user task with endpoint rights | Capability/right checks apply. |
+| `3` | `VmMap` | public v17 | any user task with mapping capability | Capability-targeted VM mapping. |
+| `4` | `TransferRelease` | public v17 | transfer receiver | Releases auto-mapped shared-memory transfer. |
+| `5` | `IpcRecvTimeout` | public v17 | any user task with endpoint rights | Bounded receive/probe variant. |
+| `6` | `IpcCall` | public v17 | any user task with endpoint rights | Request send with kernel-minted reply-cap transfer. |
+| `7` | `IpcReply` | public v17 | reply-cap holder | Consumes one-shot reply capability. |
+| `8` | `ControlPlaneSetCnodeSlots` | public v17 | policy-gated user/control-plane callers | Public ABI slot; kernel policy may return `MissingRight`. |
+| `9` | `FutexWait` | public v17 | any user task | Futex address validation applies. |
+| `10` | `FutexWake` | public v17 | any user task | Futex address validation applies. |
+| `11` | `SpawnThread` | public v17 | any user task | Spawns a thread in the current process/thread group. |
+| `12` | `Fork` | public v17 | any user task | CoW process fork. |
+| `13` | `VmAnonMap` | public v17 | any user task | Wired anonymous mapping syscall; not reserved or deprecated. |
+| `14` | `VmBrk` | public v17 | thread-group leader | Staged per-task brk contract. |
+| `15` | `DebugLog` | public v17 | any user task | Debug logging aid; semantics are best-effort. |
+| `16` | `ExitCurrentTask` | public v17 | any user task | Terminates the calling task; non-returning trap disposition, so no success return-register contract. |
+| `17` | `FutexCmpRequeue` | public v17 | any user task | Futex address validation applies to both words; split from birth on every port. |
+| `18` | `ClockGetTime` | public v17 | any user task | Coherent clock read; split from birth on every port. |
+| `19` | `ClockSetRealtime` | public v17 | `SystemServer` only | Realtime epoch initialization; others receive `MissingRight`; split from birth. |
+| `20` | `ClockNanosleep` | public v17 | any user task | Sleep on a monotonic deadline; a switching class parked through the FutexWait park tail on every port. |
+| `21` | `IpcCallerSession` | public v17 | any user task holding a reply capability (op 0); `SystemServer` (op 1) | Authenticated session identity for servers; broad route. |
+| `22` | `CapRelinquish` | public v17 | any user task holding a MemoryObject capability | Single-slot release of the caller's own copy; delegated copies survive. Split route on every port. |
+| `23` | `SpawnProcess` | privileged extension | privileged/bootstrap control-plane use | Implemented kernel dispatch slot; not part of public v17 count. |
 | `24` | *(retired)* | — | — | `SpawnProcessFromUserBuf`, removed in U9-SPAWN2 §1. The number stays **unassigned and non-reusable**; see `RETIRED_SYSCALL_NUMBERS`. |
 | `25` | — | reserved gap | none | `Syscall::decode` rejects this with `InvalidNumber`; unavailable until explicitly assigned in a future ABI. |
 | `26` | *(retired)* | — | — | `SpawnFromInitramfsFile`, removed in U9-ASPACE1 §2. The number stays **unassigned and non-reusable**; see `RETIRED_SYSCALL_NUMBERS`. |
 | `27` | — | reserved gap (removed) | none | Formerly `InitramfsReadChunk` (Phase 2A/2B byte-copy bridge), removed in Stage 197A. `Syscall::decode` rejects `27` with `InvalidNumber`; the number is unused and reusable by a future ABI. |
-| `28` | `CreateInitramfsFileSliceMo` | privileged extension | SystemServer only | Phase 3A initramfs MemoryObject helper; not part of public v16 count. |
-| `29` | `SpawnFromMemoryObject` | privileged extension | PM TID `3` only | Phase 3A zero-copy spawn helper; not part of public v16 count. |
+| `28` | `CreateInitramfsFileSliceMo` | privileged extension | SystemServer only | Phase 3A initramfs MemoryObject helper; not part of public v17 count. |
+| `29` | `SpawnFromMemoryObject` | privileged extension | PM TID `3` only | Phase 3A zero-copy spawn helper; not part of public v17 count. |
 | `30` | `RecvSharedV3` | non-blocking recv extension | any user task | Stage 42+43: non-blocking `recv_shared_v3` (NR 30); `timeout_ticks=0` only; no mapped receive. See `KERNEL_LOCKING.md §58`. |
 | `31` | `ReapFaultedTask` | privileged PM restart-cleanup extension | PM TID `3` only | SUP-L7K-A: reaps an old terminal Faulted/Exited/Dead task after PM has successfully spawned and recorded a restart replacement. `arg0=target_tid`; self-target returns `InvalidArgs`; non-PM returns `MissingRight`; Running/Runnable/Blocked targets return `WrongObject`; missing targets are treated as already gone and return success. Uses the no-allocation terminal-task reap cleanup path (`reap_faulted_task_noalloc_cleanup`) for VM/task/cnode release; not a kill-running-task syscall. |
 | `32+` | — | removed/invalid | none | Outside `SYSCALL_COUNT = 32`; not dispatched. |
 
 ## ABI versioning and deprecation policy
 
-The v16 contract is frozen for the public ABI slots listed above. Freezing means
-call numbers and incompatible user-visible semantics do not change inside v16;
+The v17 contract is frozen for the public ABI slots listed above. Freezing means
+call numbers and incompatible user-visible semantics do not change inside v17;
 it does not prevent compatible implementation fixes or documentation updates.
+
+**v16 → v17 (VM-SHARED2).** NR `13` `VmAnonMap` object mode gains `args[4]` bit 1
+(`VM_ANON_F_FORK_EXCLUDED`), read only together with bit 0: mode `0x3` creates an object that is
+excluded from fork, for its whole life. NR `12` `Fork` leaves every mapping of such an object in the
+parent as it is — same frames, same permissions, no copy-on-write mark, no invalidation — and gives
+the child neither a mapping of it nor a capability to it. `Fork` can now also return `WouldBlock`
+because a capability transfer that would hand the child such an object is pending; see the fork
+contract below. Mode `0x1` is v16's object mode, and mode `0x3` was refused in v16 (`InvalidArgs`), so
+no v16 success changes meaning. With bit 0 clear bit 1 is ignored with the rest of the word, as
+before. `SYSCALL_ABI_VERSION` and `RECV_V3_ABI_VERSION` are `17`. No syscall number, count or layout
+changed.
 
 **v15 → v16 (STORAGE-TRANSPORT1).** NR `13` `VmAnonMap` gains object mode, selected by `args[4]`
 bit 0 (`VM_ANON_F_OBJECT`). With the bit clear nothing changes: the per-page path runs, `args[4]` is
@@ -193,14 +204,14 @@ Changes that require an ABI v17 bump include:
   syscall;
 - changing public struct layout, encoded metadata bytes, flag bits, sentinel
   values, or existing flag meanings incompatibly;
-- removing or making invalid a public v16 syscall that is still documented as
+- removing or making invalid a public v17 syscall that is still documented as
   callable.
 
-Changes allowed within v16 include:
+Changes allowed within v17 include:
 
 - bug fixes that preserve the documented public behavior;
 - documentation clarifications and reserved-slot documentation;
-- adding or refining privileged extension slots outside the public v16 range,
+- adding or refining privileged extension slots outside the public v17 range,
   provided they do not change existing public syscall behavior;
 - tightening access checks for privileged-only extension syscalls;
 - compatible additions that do not change existing public argument/return
@@ -215,9 +226,9 @@ Reserved/deprecated terminology:
   and planned removal gate.
 - **Removed/invalid** means not dispatched by this kernel ABI.
 
-The public tail slots `13..=15` are assigned and dispatched in v16:
+The public tail slots `13..=15` are assigned and dispatched in v17:
 `13` is `VmAnonMap`, `14` is `VmBrk`, and `15` is `DebugLog`.
-They are not reserved gaps and are covered by the public ABI v16 matrix above.
+They are not reserved gaps and are covered by the public ABI v17 matrix above.
 
 ## Per-architecture broad-lock dispatch matrix
 
@@ -255,7 +266,7 @@ broad adapter otherwise); it adds no route.
 ## Reserved and gap slots
 
 - `22`: `CapRelinquish` since ABI v15 (VFS-LIFETIME1). The former public gap is closed: `21` became `IpcCallerSession` in v14; `17` became `FutexCmpRequeue` in v11; `18` `ClockGetTime`, `19` `ClockSetRealtime` and `20` `ClockNanosleep` in v12. (`16` is now `ExitCurrentTask` — see above.)
-- `25`: reserved/unassigned in ABI v16. `Syscall::decode` rejects this number
+- `25`: reserved/unassigned in ABI v17. `Syscall::decode` rejects this number
   with `InvalidNumber`.
 - `30`: `RecvSharedV3` — Stage 42+43 live non-blocking recv_shared_v3 extension (NR 30).
 - `31`: `ReapFaultedTask` — SUP-L7K-A PM-only terminal-task cleanup extension.
@@ -685,15 +696,33 @@ relative sleep on `CLOCK_MONOTONIC`).
 - Parent `Fork` syscall return is child TID (`ret0`).
 - If child inherits a TLS pointer, TLS-restore pending is enqueued for child.
 - Child robust-futex state is initialized empty (no inherited robust-futex head/list record).
+- **Memory excluded from fork** (NR 13 mode `0x3`, VM-SHARED2, ABI v17). The parent's mappings of it
+  stay on their frames with their permissions; they are not write-protected, marked copy-on-write or
+  invalidated. In the child the range is unmapped and no capability in its CNode names the object.
+  All other memory is forked copy-on-write as before, adjacent pages included. If the parent's page
+  table and the objects disagree about what is excluded, the fork is refused (`WrongObject`) before
+  anything is written.
+- **`WouldBlock` for a pending transfer.** `Fork` returns `WouldBlock`, and no child exists, while a
+  capability transfer already published to an endpoint whose receive right the child would inherit
+  would give the child excluded memory. The transfer stays queued, unchanged, for its receiver; a
+  `Fork` issued after it has been received can succeed. The kernel does not wait. Transfers bound to
+  one receiving thread, replies, transfers of ordinary memory and transfers on endpoints the child
+  cannot receive from do not refuse a fork.
+- The order between the two is the child's publication: a transfer published before it is pending, a
+  transfer published after it is a new grant on an endpoint that both processes can receive from.
+  A send that has entered the kernel but is not yet published counts as after. A process that keeps
+  receiving excluded memory on an endpoint it lets a child inherit has to stop doing one of the two.
+- A refused `Fork` puts its error code in the first return lane on AArch64 and RISC-V (`x0` / `a0`),
+  like every other syscall there. Codes are 1..=11 and 255; a child TID is at least `10000`
+  (`INITIAL_DYNAMIC_TID`), so the lane is unambiguous.
 
 ## CoW staged limitation and exhaustion behavior
 
-- CoW tracking is fixed-size and staged:
-  - `hosted-dev`: `MAX_COW_PAGES = 1024`
-  - freestanding (`not(feature = "hosted-dev")`): `MAX_COW_PAGES = 256`
-- CoW table exhaustion returns `MemoryObjectFull`.
+- CoW marks are kept per address space, one per page, in ordered sets on the kernel heap. There is no
+  fixed page limit (the earlier `MAX_COW_PAGES` tables of 1024 and 256 entries are gone); the bound is
+  the kernel heap. `MemoryObjectFull` remains the error of a clone that cannot add a mark, reached
+  only by injection in hosted tests.
 - Failed CoW clone/fork now cleans up partial child clone state by destroying the in-progress child ASID/mappings and clearing child CoW records before returning error.
-- Dynamic or physical-frame-bounded CoW tracking remains future work.
 
 ## `VmBrk` staged contract (syscall `14`)
 
@@ -812,14 +841,15 @@ context-management stage first.
 - `args[1]`: virtual address (page-aligned)
 - `args[2]`: mapping length in bytes (rounded up to page size)
 - `args[3]`: protection flags bitmask (`READ=0x1`, `WRITE=0x2`, `EXEC=0x4`)
-- `args[4]`: mode. Bit 0 `VM_ANON_F_OBJECT` (ABI v16) selects object mode; with bit 0 set every
-  other bit must be `0`. With bit 0 clear the value is ignored, as before v16; portable callers
+- `args[4]`: mode. Bit 0 `VM_ANON_F_OBJECT` (ABI v16) selects object mode; bit 1
+  `VM_ANON_F_FORK_EXCLUDED` (ABI v17) next to it excludes the object from fork. With bit 0 set every
+  bit from 2 up must be `0`. With bit 0 clear the value is ignored, as before v16; portable callers
   pass `0`.
 - `args[5]`: reserved for future use; portable callers should pass `0`
 
 `VmAnonMap` semantics:
 
-- The syscall is public v16 and wired; it is not reserved or deprecated.
+- The syscall is public v17 and wired; it is not reserved or deprecated.
 - The kernel validates the `(addr, len, prot)` triple, rejects zero length and
   non-page-aligned addresses, rounds length up to page size, allocates anonymous
   MemoryObjects page-by-page, and maps them into the current address space.
@@ -845,6 +875,12 @@ context-management stage first.
   allocator when the last capability, mapping and pin go. Release of a receiver's transfer mapping:
   NR 4 `(cap, 0, 0)` on the receiver's copy. An owner that exits without releasing is reclaimed at
   reap.
+- Mode `0x3` (`VM_ANON_F_OBJECT | VM_ANON_F_FORK_EXCLUDED`, VM-SHARED2, ABI v17) is the same
+  operation, with the same results, bounds, failures and release; the object is excluded from fork
+  from before it is visible until it is destroyed. The flag cannot be set, cleared or read later. It
+  belongs to the object: a read-only alias, a receiver's transfer mapping and an explicitly delegated
+  capability are all excluded from the holder's own forks. Sending or delegating the object to another
+  process, a child included, stays possible and is the only way that process gets it.
 
 ### `SpawnThread` argument layout and runtime contract
 

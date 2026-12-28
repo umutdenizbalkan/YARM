@@ -4792,8 +4792,9 @@ impl SharedKernel {
         // same acquisition, so a slot revoked between the enumeration and the classification
         // cannot be inherited. (The broad owner enumerates and then re-resolves per slot; under
         // the broad lock that is equivalent, off it is not.)
-        let out = self.with_capability_state_split_mut(|capability| {
-            let mut out: crate::kernel::syscall::fork_txn::InheritableCaps = alloc::vec::Vec::new();
+        use crate::kernel::boot::fork_owners;
+        let mut out = self.with_capability_state_split_mut(|capability| {
+            let mut out: alloc::vec::Vec<fork_owners::InheritableCap> = alloc::vec::Vec::new();
             if let Some(space) = capability
                 .cnode_spaces
                 .iter()
@@ -4807,13 +4808,19 @@ impl SharedKernel {
                             capability.object,
                         )
                     {
-                        out.push((cap, capability.rights()));
+                        out.push((cap, capability.rights(), capability.object));
                     }
                 }
             }
             out
         });
-        Ok(out)
+        // rank 6, after rank 4: VM-SHARED2 — capabilities to excluded memory stay the parent's.
+        if fork_owners::names_a_memory_object(&out) {
+            self.with_memory_split_mut(|memory| {
+                fork_owners::retain_inheritable_locked(memory, &mut out)
+            });
+        }
+        Ok(fork_owners::without_objects(out))
     }
 
     /// rank 5 → 6, ONE acquisition — THE copy-on-write clone.
@@ -4963,14 +4970,26 @@ impl SharedKernel {
         outcome
     }
 
-    /// rank 2, ONE acquisition — THE fork publication and its reservation commit.
+    /// ranks 2 → 3 → 6, ONE acquisition — THE fork publication, its reservation commit, and the
+    /// pending-transfer check that decides it (`kernel/boot/fork_exclusion.rs`).
     pub(crate) fn publish_forked_child_split(
         &self,
         reservation: &crate::kernel::spawn_reservation::SpawnReservationToken,
         publication: &crate::kernel::syscall::fork_txn::ForkChildPublication,
-    ) -> Result<(), crate::kernel::spawn_reservation::ReservationRefusal> {
-        self.with_task_tcbs_split_mut(|tcbs| {
+    ) -> Result<(), crate::kernel::syscall::fork_txn::ForkPublishRefusal> {
+        use crate::kernel::syscall::fork_txn::ForkPublishRefusal;
+        self.with_task_then_ipc_then_memory_split_mut(|tcbs, ipc, memory| {
             crate::kernel::spawn_reservation::validate_commit_ready(tcbs, reservation)?;
+            if let Some(pending) =
+                crate::kernel::boot::fork_exclusion::pending_excluded_transfer_locked(
+                    ipc,
+                    memory,
+                    publication.tid,
+                    &publication.receivable,
+                )
+            {
+                return Err(ForkPublishRefusal::PendingTransfer(pending));
+            }
             let tcb = tcbs
                 .iter_mut()
                 .flatten()
@@ -4986,6 +5005,7 @@ impl SharedKernel {
             // syscall's own entry.
             tcb.user_fpu = publication.user_fpu;
             crate::kernel::spawn_reservation::commit_live_spawn(tcbs, reservation)
+                .map_err(ForkPublishRefusal::from)
         })?;
         // rank 6, after rank 2 released: the child's brk bounds.
         if let Some((base, end)) = publication.brk_bounds {
@@ -5119,6 +5139,42 @@ impl SharedKernel {
         let _guard = task_lock.lock();
         let tcbs = unsafe { &mut *tcbs };
         f(kernel_mut(tcbs).as_mut_slice())
+    }
+
+    /// VM-SHARED2 — the split twin of `KernelState::with_task_then_ipc_then_memory_mut`: the TCB
+    /// array (rank 2), then the IPC (rank 3) and memory (rank 6) subsystems read-only, all held
+    /// for the whole closure, in ascending rank order. Nothing inside may call back into
+    /// `SharedKernel`, copy user memory, wait for an invalidation or touch a run queue.
+    pub(crate) fn with_task_then_ipc_then_memory_split_mut<R>(
+        &self,
+        f: impl FnOnce(
+            &mut [Option<crate::kernel::task::ThreadControlBlock>],
+            &crate::kernel::boot::IpcSubsystem,
+            &crate::kernel::boot::MemorySubsystem,
+        ) -> R,
+    ) -> R {
+        // SAFETY: the projectors derive raw field pointers without forming a reference to the
+        // whole `KernelState`; each lock serializes its own field and all three guards are held
+        // for the whole closure. The three fields are disjoint, so no two references alias.
+        let (task_lock, tcbs) =
+            unsafe { KernelState::task_split_mut_ptrs_from_raw(self.state_ptr()) };
+        let (ipc_lock, ipc) = unsafe { KernelState::ipc_split_mut_ptrs_from_raw(self.state_ptr()) };
+        let (memory_lock, memory) =
+            unsafe { KernelState::memory_split_mut_ptrs_from_raw(self.state_ptr()) };
+        let task_lock = unsafe { &*task_lock };
+        let _task_guard = task_lock.lock();
+        let ipc_lock = unsafe { &*ipc_lock };
+        let _ipc_guard = ipc_lock.lock();
+        let memory_lock = unsafe { &*memory_lock };
+        let _memory_guard = memory_lock.lock();
+        let tcbs = unsafe { &mut *tcbs };
+        let ipc = unsafe { &*ipc };
+        let memory = unsafe { &*memory };
+        f(
+            kernel_mut(tcbs).as_mut_slice(),
+            crate::kernel::boot::kernel_ref(ipc),
+            crate::kernel::boot::kernel_ref(memory),
+        )
     }
 
     /// FUTEX-REQUEUE1 — the split twin of `KernelState::with_task_futex_then_vm_memory_mut`: the
@@ -15950,10 +16006,11 @@ impl SharedKernel {
         use crate::kernel::boot::{MAX_TRANSFER_ENVELOPES, TransferEnvelope, TransferState};
 
         // (1) rank 2 → 4: the frozen source object. Released before anything else is taken.
-        let source_object = self
+        let source = self
             .resolve_capability_for_task_split(source_tid.0, source_cap)
-            .map_err(|_| TransferStashRefusal::SourceCapUnresolved)?
-            .object;
+            .map_err(|_| TransferStashRefusal::SourceCapUnresolved)?;
+        let source_object = source.object;
+        let conveys_receive = crate::kernel::boot::envelope_conveys_receive(source);
 
         // (2)+(3) the descriptor policy, for a shared-region envelope only.
         if let Some(region) = shared_region {
@@ -16006,6 +16063,7 @@ impl SharedKernel {
                     state: TransferState::Created,
                     shared_region,
                     generation,
+                    conveys_receive,
                 });
                 ipc.telemetry.transfer_records_created =
                     ipc.telemetry.transfer_records_created.saturating_add(1);
@@ -16956,71 +17014,6 @@ impl SharedKernel {
             }
             _ => None,
         })
-    }
-
-    /// rank 5: map EXACTLY one user page and return the owned follow-up needed for rank-6 accounting
-    /// (and exact rollback). NX/rights/alignment are enforced by the caller (the runner); this seam
-    /// additionally asserts alignment + NX and never lets a page-table reference escape the guard.
-    pub(crate) fn map_user_page_in_asid_split(
-        &self,
-        asid: crate::kernel::vm::Asid,
-        virt: crate::kernel::vm::VirtAddr,
-        mapping: crate::kernel::vm::Mapping,
-    ) -> Result<SharedRegionMapFollowup, KernelError> {
-        use crate::kernel::vm::{PAGE_SIZE, VmError};
-        if virt.0 % (PAGE_SIZE as u64) != 0 {
-            return Err(KernelError::Vm(VmError::InvalidAddress));
-        }
-        debug_assert!(!mapping.flags.execute, "shared-region mapping must be NX");
-        let replaced = self.with_vm_user_spaces_split_mut(|spaces| {
-            spaces
-                .get_mut(asid)
-                .ok_or(KernelError::Vm(VmError::InvalidAsid))?
-                .map_page(virt, mapping)
-                .map_err(KernelError::Vm)
-        })?;
-        Ok(SharedRegionMapFollowup {
-            inserted_phys: mapping.phys,
-            replaced,
-        })
-    }
-
-    /// rank 6: apply the map follow-up AFTER the VM lock dropped (map_refcount bookkeeping). A fresh
-    /// shared-region page has no replaced mapping. SHARED-REGION-LIFETIME1: a replaced page's
-    /// reference becomes an identity hold here (memory rank 6 only — never under the VM lock), the
-    /// shootdown then runs with no lock held, and only an acknowledged one settles the hold.
-    ///
-    /// SHARED-REGION-LIFETIME2: `requester` is the CPU executing the transaction, stated by the
-    /// caller — the one CPU the shootdown may exclude — and the verdict is returned: the page is
-    /// installed either way, but only `Complete` is a successful installation.
-    pub(crate) fn sr_apply_map_followup_split(
-        &self,
-        requester: CpuId,
-        asid: crate::kernel::vm::Asid,
-        virt: crate::kernel::vm::VirtAddr,
-        follow: SharedRegionMapFollowup,
-    ) -> crate::kernel::boot::vm_image_locked::PageInstall {
-        use crate::kernel::boot::vm_image_locked::PageInstall;
-        let displaced = self.with_memory_split_mut(|m| {
-            let displaced = follow.replaced.map(|old| {
-                (
-                    old.phys,
-                    crate::kernel::syscall::vm::retire_mapping_to_hold_locked(m, old.phys),
-                )
-            });
-            KernelState::note_mapping_inserted_locked(m, follow.inserted_phys);
-            displaced
-        });
-        let Some((phys, hold)) = displaced else {
-            return PageInstall::Complete;
-        };
-        let acked = self.complete_unmap_shootdown_from_split(requester, asid, virt);
-        self.settle_displaced_after_invalidation_split(hold, phys, acked);
-        if acked {
-            PageInstall::Complete
-        } else {
-            PageInstall::InvalidationIncomplete
-        }
     }
 
     /// U9-D3 §5 — the shootdown target set for `asid`, computed with NO broad lock.
@@ -21367,14 +21360,6 @@ impl core::fmt::Debug for BootExclusive {
     }
 }
 
-/// Owned follow-up from `map_user_page_in_asid_split` (rank 5), applied under memory rank 6 AFTER
-/// the VM lock drops. Sufficient for map accounting and exact rollback of the just-mapped page.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct SharedRegionMapFollowup {
-    pub(crate) inserted_phys: crate::kernel::vm::PhysAddr,
-    pub(crate) replaced: Option<crate::kernel::vm::Mapping>,
-}
-
 /// Owned proof that THIS blocked-receiver finalization removed EXACTLY its receiver's endpoint
 /// waiter slot (Stage 198E3B2B1). It carries the endpoint GENERATION it was claimed under so a later
 /// restore can only ever re-target the same endpoint incarnation — never a destroyed/recreated one.
@@ -21681,13 +21666,14 @@ impl crate::kernel::boot::shared_region_txn::SharedRegionExecCtx for SharedRegio
         virt: crate::kernel::vm::VirtAddr,
         mapping: crate::kernel::vm::Mapping,
     ) -> crate::kernel::boot::vm_image_locked::PageInstall {
-        match self.shared.map_user_page_in_asid_split(asid, virt, mapping) {
-            Ok(follow) => {
-                self.shared
-                    .sr_apply_map_followup_split(self.requester, asid, virt, follow)
-            }
-            Err(_) => crate::kernel::boot::vm_image_locked::PageInstall::Refused,
-        }
+        // Page-aligned by construction, and enforced again by the table.
+        debug_assert!(!mapping.flags.execute, "shared-region mapping must be NX");
+        // VM-SHARED2: the one live-space mapper every receive lane uses. The page's fork policy,
+        // its installation and its accounting are one rank 5 → rank 6 acquisition, so a fork can
+        // never see the mapping without them. The same two acquisitions as the install-then-account
+        // pair this lane used to have of its own.
+        self.shared
+            .map_user_page_raw_split(self.requester, asid, virt, mapping)
     }
     fn ctx_copy_meta(
         &mut self,

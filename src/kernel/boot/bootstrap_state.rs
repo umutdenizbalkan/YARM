@@ -711,6 +711,7 @@ impl Bootstrap {
                     #[cfg(test)]
                     cow_page_capacity_limit: None,
                     next_memory_object_id: 1,
+                    excluded_objects: 0,
                     frame_allocator: store_kernel_value(frame_allocator),
                 },
             ));

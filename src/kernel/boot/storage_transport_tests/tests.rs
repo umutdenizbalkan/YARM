@@ -12,7 +12,9 @@
 use super::{Bootstrap, KernelState};
 use crate::kernel::capabilities::{CapId, CapObject, CapRights};
 use crate::kernel::syscall::Syscall;
-use crate::kernel::syscall::vm_txn::{VM_ANON_F_OBJECT, VM_ANON_OBJECT_MAX_PAGES};
+use crate::kernel::syscall::vm_txn::{
+    VM_ANON_F_FORK_EXCLUDED, VM_ANON_F_OBJECT, VM_ANON_OBJECT_MAX_PAGES,
+};
 use crate::kernel::trapframe::TrapFrame;
 use crate::kernel::vm::{PAGE_SIZE, VirtAddr};
 
@@ -189,7 +191,14 @@ fn every_object_mode_refusal_changes_nothing() {
         let (ok, _) = anon(&mut state, 0x70_0000 + 2 * PAGE_SIZE, PAGE_SIZE, RW, 0);
         assert!(ok);
         let before = snapshot(&state);
-        let cases: [(usize, usize, usize, usize, &str); 7] = [
+        let cases: [(usize, usize, usize, usize, &str); 8] = [
+            (
+                0x80_0000,
+                PAGE_SIZE,
+                RW,
+                VM_ANON_F_OBJECT | VM_ANON_F_FORK_EXCLUDED | 0x4,
+                "undefined bit with both defined bits",
+            ),
             (
                 0x70_0000,
                 3 * PAGE_SIZE,
@@ -201,7 +210,7 @@ fn every_object_mode_refusal_changes_nothing() {
                 0x80_0000,
                 PAGE_SIZE,
                 RW,
-                VM_ANON_F_OBJECT | 0x2,
+                VM_ANON_F_OBJECT | 0x4,
                 "undefined bit with bit 0",
             ),
             (
@@ -719,11 +728,13 @@ impl crate::kernel::syscall::vm_txn::VmMapOwners for Injected<'_> {
         &mut self,
         pages: usize,
         flags: crate::kernel::vm::PageFlags,
+        fork_policy: crate::kernel::vm::ForkPolicy,
     ) -> Result<(u64, crate::kernel::vm::PhysAddr), super::KernelError> {
         if self.fault == Fault::Acquire {
             return Err(super::KernelError::MemoryObjectFull);
         }
-        self.inner.acquire_contiguous_object(pages, flags)
+        self.inner
+            .acquire_contiguous_object(pages, flags, fork_policy)
     }
     fn zero_object_frames(&mut self, phys: crate::kernel::vm::PhysAddr, pages: usize) -> bool {
         self.fault != Fault::Zero && self.inner.zero_object_frames(phys, pages)
@@ -782,6 +793,7 @@ fn object_mode_rolls_back_completely_from_every_failure_after_acquisition() {
                 BASE,
                 PAGES * PAGE_SIZE,
                 RW,
+                crate::kernel::vm::ForkPolicy::Ordinary,
             );
             let (rolled_back, intruder) = (owners.rolled_back, owners.intruder);
             assert!(got.is_err(), "{fault:?} must fail the request");

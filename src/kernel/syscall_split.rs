@@ -10405,12 +10405,13 @@ pub(crate) fn try_split_vm_anon_map_into_frame(
     let mode = frame.arg(crate::kernel::syscall::SYSCALL_ARG_INLINE_PAYLOAD1);
     if let Some(object_mode) = crate::kernel::syscall::vm_txn::vm_anon_object_mode(mode) {
         return Some(
-            match object_mode.and_then(|()| {
+            match object_mode.and_then(|fork_policy| {
                 crate::kernel::syscall::vm_txn::run_vm_anon_object_transaction(
                     &mut owners,
                     addr,
                     len,
                     prot,
+                    fork_policy,
                 )
             }) {
                 Ok((base, map_len, cap)) => {

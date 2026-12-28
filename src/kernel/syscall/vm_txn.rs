@@ -316,11 +316,13 @@ pub(crate) trait VmMapOwners {
     /// contiguous frames and create ONE anonymous, allocator-owned object describing all of them.
     /// NO capability is minted. On a refused slot install the extent goes back to the allocator
     /// in the same acquisition. The default refuses, so an adapter that does not implement object
-    /// mode cannot be reached by it.
+    /// mode cannot be reached by it. `fork_policy` is part of the object from its creation
+    /// (VM-SHARED2).
     fn acquire_contiguous_object(
         &mut self,
         _pages: usize,
         _flags: PageFlags,
+        _fork_policy: crate::kernel::vm::ForkPolicy,
     ) -> Result<(u64, PhysAddr), KernelError> {
         Err(KernelError::MemoryObjectFull)
     }
@@ -351,20 +353,31 @@ pub(crate) trait VmMapOwners {
 pub(crate) use crate::kernel::syscall::vm_object_txn::run_vm_anon_object_transaction;
 /// STORAGE-TRANSPORT1 (ABI v16) — NR 13 object mode; the constants live with the ABI numbers.
 /// The page bound also bounds the contiguous allocation and the journal.
-pub(crate) use crate::kernel::syscall::{VM_ANON_F_OBJECT, VM_ANON_OBJECT_MAX_PAGES};
+pub(crate) use crate::kernel::syscall::{
+    VM_ANON_F_FORK_EXCLUDED, VM_ANON_F_OBJECT, VM_ANON_OBJECT_MAX_PAGES,
+};
 
 /// STORAGE-TRANSPORT1 — classify NR 13's `args[4]`. `None`: bit 0 clear, the delivered per-page
-/// path, with `args[4]` otherwise ignored exactly as before. `Some(Ok(()))`: object mode.
-/// `Some(Err(InvalidArgs))`: bit 0 set together with an undefined bit — refused before anything
-/// is read or acquired, so a future flag cannot be silently ignored by this kernel.
-pub(crate) fn vm_anon_object_mode(mode: usize) -> Option<Result<(), SyscallError>> {
+/// path, with `args[4]` otherwise ignored exactly as before (bit 1 included). `Some(Ok(policy))`:
+/// object mode, with the fork policy the object is created with — `Excluded` iff bit 1 is set
+/// (VM-SHARED2, ABI v17). `Some(Err(InvalidArgs))`: bit 0 set together with an undefined bit —
+/// refused before anything is read or acquired, so a future flag cannot be silently ignored by
+/// this kernel.
+pub(crate) fn vm_anon_object_mode(
+    mode: usize,
+) -> Option<Result<crate::kernel::vm::ForkPolicy, SyscallError>> {
+    use crate::kernel::vm::ForkPolicy;
     if mode & VM_ANON_F_OBJECT == 0 {
         return None;
     }
-    if mode & !VM_ANON_F_OBJECT != 0 {
+    if mode & !(VM_ANON_F_OBJECT | VM_ANON_F_FORK_EXCLUDED) != 0 {
         return Some(Err(SyscallError::InvalidArgs));
     }
-    Some(Ok(()))
+    Some(Ok(if mode & VM_ANON_F_FORK_EXCLUDED != 0 {
+        ForkPolicy::Excluded
+    } else {
+        ForkPolicy::Ordinary
+    }))
 }
 
 /// The observable events of one mapping transaction, so each adapter can keep its own delivered

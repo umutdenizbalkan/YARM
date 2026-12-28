@@ -33,6 +33,8 @@ pub(crate) mod defs;
 mod delegation_state;
 mod driver_state;
 pub(crate) mod exec_state;
+/// VM-SHARED2 — what NR 12 asks about memory excluded from fork.
+pub(crate) mod fork_exclusion;
 /// U9-FORK1 §4 — the broad acquisitions behind the seven fork owners.
 pub(crate) mod fork_owners;
 // U9-QA §1: the queue-advance apply convention is named by callers outside this module (the
@@ -110,7 +112,8 @@ pub(crate) mod thread_state;
 mod tid_allocation_policy;
 mod transfer_state;
 pub(crate) use transfer_state::{
-    shared_region_refusal_error, shared_region_selection, transfer_shared_region_bounds_ok,
+    envelope_conveys_receive, shared_region_refusal_error, shared_region_selection,
+    transfer_shared_region_bounds_ok,
 };
 mod types;
 mod user_memory_state;
@@ -10739,6 +10742,9 @@ mod cap_relinquish_tests;
 #[cfg(test)]
 #[path = "d2_settle_tests/tests.rs"]
 mod d2_settle_tests;
+#[cfg(test)]
+#[path = "fork_exclusion_tests/tests.rs"]
+mod fork_exclusion_tests;
 #[cfg(test)]
 #[path = "overtaken_tests/tests.rs"]
 mod overtaken_tests;

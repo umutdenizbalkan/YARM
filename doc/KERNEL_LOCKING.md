@@ -1946,6 +1946,12 @@ handled via a dedicated helper with clear lock-contract comments.
   aligned with this document:
   - `with_task_then_capability`: task -> capability
   - `with_scheduler_then_ipc`: scheduler -> ipc
+  - `with_task_then_ipc_then_memory_mut` / `_split_mut`: task -> ipc -> memory — NR 12's
+    publication (VM-SHARED2): the check for a pending transfer of memory excluded from fork and the
+    child's `Reserved -> LiveSpawned` commit are one critical section, so a transfer is either seen
+    by the check or published after the child exists. IPC and memory are read-only inside; nothing
+    inside takes a scheduler lock, copies user memory, waits for an invalidation or calls back into
+    the kernel state
   - `with_task_futex_then_vm_memory_mut` / `_split_mut`: task -> vm -> memory — NR 17's commit
     (FUTEX-REQUEUE-ATOMIC1) and NR 9's compare-and-register (FUTEX-WAIT-ATOMIC1, which since
     FUTEX-TIME1 also attaches a timed wait's deadline in the same hold); nothing inside takes a

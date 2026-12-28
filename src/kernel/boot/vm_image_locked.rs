@@ -46,8 +46,8 @@
 use super::defs::MemorySubsystem;
 use super::{KernelError, KernelState, kernel_mut};
 use crate::kernel::vm::{
-    AddressSpaceManager, Asid, DrainedMapping, MAX_MAPPINGS, Mapping, PAGE_SIZE, PageFlags,
-    PhysAddr, VirtAddr, VmError,
+    AddressSpaceManager, Asid, DrainedMapping, ForkPolicy, MAX_MAPPINGS, Mapping, PAGE_SIZE,
+    PageFlags, PhysAddr, VirtAddr, VmError,
 };
 
 /// Create a user address space and return its ASID — and ONLY its ASID.
@@ -336,6 +336,8 @@ pub(crate) fn map_user_page_in_asid_raw_locked(
             if mapping.flags.execute { "x" } else { "-" }
         );
     }
+    // The table caches the policy of whatever owns this frame, read in the same acquisition.
+    let policy = KernelState::fork_policy_of_frame_locked(memory, mapping.phys);
     let old = {
         let aspace = vm
             .get_mut(asid)
@@ -347,7 +349,9 @@ pub(crate) fn map_user_page_in_asid_raw_locked(
                 aspace.asid().map(|asid| asid.0).unwrap_or(0)
             );
         }
-        aspace.map_page(virt, mapping).map_err(KernelError::Vm)?
+        aspace
+            .map_page_with_policy(virt, mapping, policy)
+            .map_err(KernelError::Vm)?
     };
     let resolved = crate::arch::selected_isa::page_table::resolve_page(asid, virt).is_some();
     if cfg!(all(not(feature = "hosted-dev"), feature = "trace_boot_vm")) {
@@ -364,7 +368,10 @@ pub(crate) fn map_user_page_in_asid_raw_locked(
         KernelState::note_mapping_removed_locked(memory, old_mapping.phys);
         KernelState::reclaim_memory_object_for_phys_locked(memory, old_mapping.phys);
     }
-    if mapping.flags.write {
+    // Copy-on-write marks are kept per virtual address. A mark an earlier page left here says
+    // nothing about excluded memory, which is never copy-on-write, so it goes even for a
+    // read-only page.
+    if mapping.flags.write || policy == ForkPolicy::Excluded {
         KernelState::clear_cow_page_locked(memory, asid, virt);
     }
     KernelState::note_mapping_inserted_locked(memory, mapping.phys);
@@ -387,10 +394,11 @@ pub(crate) fn map_user_page_holding_displaced_locked(
     virt: VirtAddr,
     mapping: Mapping,
 ) -> Result<Option<(Mapping, Option<u64>)>, KernelError> {
+    let policy = KernelState::fork_policy_of_frame_locked(memory, mapping.phys);
     let old = vm
         .get_mut(asid)
         .ok_or(KernelError::Vm(VmError::InvalidAsid))?
-        .map_page(virt, mapping)
+        .map_page_with_policy(virt, mapping, policy)
         .map_err(KernelError::Vm)?;
     let displaced = old.map(|old_mapping| {
         KernelState::clear_cow_page_locked(memory, asid, virt);
@@ -398,7 +406,7 @@ pub(crate) fn map_user_page_holding_displaced_locked(
             crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_mapping.phys);
         (old_mapping, hold)
     });
-    if mapping.flags.write {
+    if mapping.flags.write || policy == ForkPolicy::Excluded {
         KernelState::clear_cow_page_locked(memory, asid, virt);
     }
     KernelState::note_mapping_inserted_locked(memory, mapping.phys);

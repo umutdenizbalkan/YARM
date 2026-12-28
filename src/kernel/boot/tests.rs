@@ -318,6 +318,7 @@ fn transfer_envelope_shared_region_rejects_memory_len_overflow() {
 #[test]
 fn transfer_state_transition_guard_rejects_invalid_hops() {
     let record = TransferEnvelope {
+        conveys_receive: false,
         source_tid: ThreadId(0),
         source_cap: CapId(1),
         source_object: CapObject::Kernel,
@@ -28264,7 +28265,7 @@ mod stage45 {
     const RECV_V3_VERSION: u32 = 3;
     // The NR 30 record reports the syscall ABI version: v12 since SCHED-TIME-FOUNDATION1, v13
     // since FUTEX-ABS-BITSET1 (NR 9/10's absolute deadline and wake-mask flags).
-    const RECV_V3_ABI_VERSION: u32 = 16;
+    const RECV_V3_ABI_VERSION: u32 = 17;
     const RECV_V3_STATUS_OK: u32 = 0;
     const RECV_V3_NO_TRANSFER_CAP: u64 = u64::MAX;
 
@@ -45989,8 +45990,10 @@ mod stage163_sender_wake_proven {
         // The clone snapshots the parent instead of walking the live table, and unwinds through
         // ONE helper — the same one the caller uses, so there is no second unwind policy.
         assert!(
-            COW_CLONE_SRC.contains("fn snapshot_parent_runs(")
-                && COW_CLONE_SRC.contains("Vec<(VirtAddr, PhysAddr, PageFlags, usize)>"),
+            body.find("fork_exclusion::classify_parent_runs_locked(parent, memory, parent_asid)")
+                .expect("the parent's runs are taken")
+                < i_create
+                && body.contains("for run in runs.ordinary {"),
             "the clone must snapshot the parent's runs before mutating it"
         );
         assert_eq!(
@@ -46000,21 +46003,26 @@ mod stage163_sender_wake_proven {
             1,
             "exactly one rollback body"
         );
-        // Three of the eight arms are pre-mutation and have nothing to unwind: the parent is
-        // missing, the child would not fit, and `create_user_space` itself failed — that one
+        // Four of the nine arms are pre-mutation and have nothing to unwind: the parent is
+        // missing, its table and the objects disagree about what is excluded from fork
+        // (VM-SHARED2), the child would not fit, and `create_user_space` itself failed — that one
         // confirms a free registry slot BEFORE allocating an ASID or registering a page-table
         // root, so a full manager performs neither. Every one of the remaining five unwinds
         // through the single rollback body.
         assert_eq!(
             body.matches("rollback_cow_clone_locked(vm, memory, &token)")
                 .count(),
-            body.matches("CowCloneError::new(").count() - 3,
+            body.matches("CowCloneError::new(").count() - 4,
             "every post-mutation failure arm must unwind through that one body"
         );
         let first_mutation = body
             .find(".create_user_space()")
             .expect("create_user_space");
-        for pre in ["site::PARENT_MISSING", "site::PREFLIGHT_CHILD"] {
+        for pre in [
+            "site::PARENT_MISSING",
+            "site::FORK_POLICY",
+            "site::PREFLIGHT_CHILD",
+        ] {
             assert!(
                 body.find(pre).expect(pre) < first_mutation,
                 "`{pre}` must refuse before the first mutation"
@@ -46812,7 +46820,7 @@ mod stage163j_fork_return_lane {
                 "Stage 163E run-preserving in-place parent write-protect must remain"
             );
             assert!(
-                body.contains("snapshot.len() > crate::kernel::vm::MAX_MAPPINGS")
+                body.contains("runs.ordinary.len() > crate::kernel::vm::MAX_MAPPINGS")
                     && body.find("site::PREFLIGHT_CHILD").expect("preflight")
                         < body.find(".create_user_space()").expect("create"),
                 "Stage 163E capacity preflight must remain, and must refuse before any mutation"
@@ -46959,7 +46967,7 @@ mod stage163k_no_smoke_interference {
                 "Stage 163E run-preserving in-place parent write-protect must remain"
             );
             assert!(
-                body.contains("snapshot.len() > crate::kernel::vm::MAX_MAPPINGS")
+                body.contains("runs.ordinary.len() > crate::kernel::vm::MAX_MAPPINGS")
                     && body.find("site::PREFLIGHT_CHILD").expect("preflight")
                         < body.find(".create_user_space()").expect("create"),
                 "Stage 163E capacity preflight must remain, and must refuse before any mutation"
@@ -63494,8 +63502,9 @@ mod stage191c_split_user_copy_seam {
         }
         const FORK_TXN: &str = include_str!("../syscall/fork_txn.rs");
         assert!(
-            FORK_TXN.contains("owners.delegate_capability(parent_tid, cap, child_tid, rights)")
-                && FORK_TXN.contains("owners.release_delegation(grant)"),
+            FORK_TXN.contains(
+                "owners.delegate_inherited_capability(parent_tid, cap, child_tid, rights)"
+            ) && FORK_TXN.contains("owners.release_delegation(grant)"),
             "the fork's mint must have its exact off-lock inverse"
         );
         let unwinds = FORK_TXN.matches("owners.release_delegation(grant)").count();
@@ -159289,7 +159298,7 @@ mod stage199gc4_shared_region_delivery_policy {
 
         // Nothing is mapped, minted or copied by the producer.
         for executor_work in [
-            "map_user_page_in_asid_split(",
+            "map_user_page_raw_split(",
             "sr_mint_split(",
             "copy_slice_to_user_asid_split_write(",
             "sr_wake_receiver_split(",
@@ -188398,6 +188407,7 @@ mod u9_recv_queue1_parity {
                 let handle = state.with_ipc_state_mut(|ipc| {
                     ipc.transfer_envelope_generations[0] = 1;
                     ipc.transfer_envelopes[0] = Some(crate::kernel::boot::TransferEnvelope {
+                        conveys_receive: false,
                         source_tid: ThreadId(1),
                         source_cap: CapId(1),
                         source_object: CapObject::Reply {
@@ -200948,11 +200958,6 @@ mod shared_region_lifetime1 {
                 "pub(crate) fn map_user_page_raw_split(",
                 "self.complete_unmap_shootdown_from_split(requester, asid, virt)",
             ),
-            (
-                "direct map follow-up",
-                "pub(crate) fn sr_apply_map_followup_split(",
-                "self.complete_unmap_shootdown_from_split(requester, asid, virt)",
-            ),
         ] {
             let body = body_of(RUNTIME, sig);
             let shoot_at = body
@@ -201856,7 +201861,9 @@ mod shared_region_lifetime2 {
             )
             .map(|(_, r)| r.split_once("\n}\n").map_or(r, |(b, _)| b))
             .expect("the context impl");
-        assert!(ctx.contains(".sr_apply_map_followup_split(self.requester, asid, virt, follow)"));
+        // VM-SHARED2: the direct lane installs through the one live-space mapper the other receive
+        // lanes use; it has no install-then-account pair of its own.
+        assert!(ctx.contains(".map_user_page_raw_split(self.requester, asid, virt, mapping)"));
         assert!(ctx.contains(".unmap_range_two_phase_from_split(self.requester, asid, base, len)"));
         for ambient in [
             "unmap_range_two_phase_split(",
@@ -201868,9 +201875,12 @@ mod shared_region_lifetime2 {
                 "the context never reaches `{ambient}`"
             );
         }
-        let follow = body_of(RT, "pub(crate) fn sr_apply_map_followup_split(");
-        assert!(follow.contains("self.complete_unmap_shootdown_from_split(requester, asid, virt)"));
-        assert!(!follow.contains("complete_unmap_shootdown_split("));
+        assert!(!RT.contains("fn sr_apply_map_followup_split("));
+        let install = body_of(RT, "pub(crate) fn map_user_page_raw_split(");
+        assert!(
+            install.contains("self.complete_unmap_shootdown_from_split(requester, asid, virt)")
+        );
+        assert!(!install.contains("complete_unmap_shootdown_split("));
     }
 
     /// **Only the image loaders claim the construction contract, and every route into them
@@ -213014,6 +213024,16 @@ mod endpoint_rollback1 {
             self.inner
                 .delegate_capability(source_tid, source_cap, dest_tid, rights)
         }
+        fn delegate_inherited_capability(
+            &mut self,
+            source_tid: u64,
+            source_cap: CapId,
+            dest_tid: u64,
+            rights: CapRights,
+        ) -> Result<DelegationGrant, KernelError> {
+            self.inner
+                .delegate_inherited_capability(source_tid, source_cap, dest_tid, rights)
+        }
         fn release_delegation(&mut self, grant: &DelegationGrant) -> bool {
             self.inner.release_delegation(grant)
         }
@@ -213098,7 +213118,7 @@ mod endpoint_rollback1 {
             &mut self,
             reservation: &SpawnReservationToken,
             publication: &crate::kernel::syscall::fork_txn::ForkChildPublication,
-        ) -> Result<(), crate::kernel::spawn_reservation::ReservationRefusal> {
+        ) -> Result<(), crate::kernel::syscall::fork_txn::ForkPublishRefusal> {
             self.inner.publish_forked_child(reservation, publication)
         }
         fn reserved_cnode_slot_total(&self) -> usize {
@@ -216259,7 +216279,7 @@ mod futex_requeue1 {
             SYSCALL_ABI_VERSION, SYSCALL_FUTEX_CMP_REQUEUE_NR, Syscall, SyscallError,
         };
         // SCHED-TIME-FOUNDATION1 moved the ABI to v12 (NR 18 / 19 assigned); NR 17 is unchanged.
-        assert_eq!(SYSCALL_ABI_VERSION, 16);
+        assert_eq!(SYSCALL_ABI_VERSION, 17);
         assert_eq!(
             Syscall::decode(SYSCALL_FUTEX_CMP_REQUEUE_NR),
             Ok(Syscall::FutexCmpRequeue)

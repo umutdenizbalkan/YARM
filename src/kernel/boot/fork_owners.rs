@@ -4,17 +4,46 @@
 //! U9-FORK1 §4 — the broad acquisitions behind the seven fork owners.
 //!
 //! Each function here takes exactly one domain lock (or, for the clone, the one legal VM→memory
-//! pair) and delegates to a rank-local body. None of them contains policy: the policy is
+//! pair, and for the publication task→IPC→memory) and delegates to a rank-local body. None of them contains policy: the policy is
 //! [`crate::kernel::syscall::fork_txn::fork_process_cow`], which both the broad and the split
 //! adapter execute.
 
 use super::{KernelError, KernelState};
-use crate::kernel::capabilities::CapId;
+use crate::kernel::capabilities::{CapId, CapObject, CapRights};
 use crate::kernel::spawn_reservation::ReservationRefusal;
 use crate::kernel::syscall::fork_txn::{
-    ForkChildPublication, ForkParentFacts, InheritableCaps, fork_should_inherit_capability,
+    ForkChildPublication, ForkParentFacts, ForkPublishRefusal, InheritableCaps,
+    fork_should_inherit_capability,
 };
 use crate::kernel::task::{ThreadControlBlock, ThreadGroupId};
+
+/// A capability a fork may inherit, with the object it names — the object is what decides, and is
+/// dropped once it has.
+pub(crate) type InheritableCap = (CapId, CapRights, CapObject);
+
+/// Whether the snapshot needs the memory domain at all: only a MemoryObject can be excluded.
+pub(crate) fn names_a_memory_object(caps: &[InheritableCap]) -> bool {
+    caps.iter()
+        .any(|(_, _, object)| matches!(object, CapObject::MemoryObject { .. }))
+}
+
+/// rank 6 — VM-SHARED2: take the capabilities to excluded memory out of a fork's inheritance. The
+/// policy never changes and object ids are never reused, so the answer is as good for the
+/// capabilities snapshotted a moment ago as it would have been then.
+pub(crate) fn retain_inheritable_locked(
+    memory: &super::defs::MemorySubsystem,
+    caps: &mut alloc::vec::Vec<InheritableCap>,
+) {
+    caps.retain(|(_, _, object)| {
+        !KernelState::capability_names_excluded_memory_locked(memory, *object)
+    });
+}
+
+pub(crate) fn without_objects(caps: alloc::vec::Vec<InheritableCap>) -> InheritableCaps {
+    caps.into_iter()
+        .map(|(cap, rights, _)| (cap, rights))
+        .collect()
+}
 
 impl KernelState {
     /// rank 2 — every fact about the parent a fork needs, under ONE acquisition.
@@ -66,13 +95,17 @@ impl KernelState {
         tid: u64,
     ) -> Result<InheritableCaps, KernelError> {
         let snapshot = self.snapshot_live_capabilities_for_task(tid)?;
-        let mut out: InheritableCaps = alloc::vec::Vec::new();
+        let mut out: alloc::vec::Vec<InheritableCap> = alloc::vec::Vec::new();
         for (cap, capability) in snapshot {
             if fork_should_inherit_capability(capability.object) {
-                out.push((CapId(cap.0), capability.rights()));
+                out.push((CapId(cap.0), capability.rights(), capability.object));
             }
         }
-        Ok(out)
+        // rank 6, after rank 4: VM-SHARED2 — capabilities to excluded memory stay the parent's.
+        if names_a_memory_object(&out) {
+            self.with_memory_state(|memory| retain_inheritable_locked(memory, &mut out));
+        }
+        Ok(without_objects(out))
     }
 
     /// Complete the TLB work a parent write-protection owes — the BROAD (hosted reference /
@@ -139,14 +172,27 @@ impl KernelState {
     /// parent's verbatim with the return lane already zeroed.
     ///
     /// The child is NOT scheduler-visible when this returns; the enqueue is rank 1 and separate.
+    ///
+    /// VM-SHARED2: the IPC (rank 3) and memory (rank 6) domains are held under the task lock for
+    /// the validation, so that no transfer can be published between the question "could the child
+    /// take excluded memory from one?" and the child's existence. See
+    /// [`super::fork_exclusion`].
     pub(crate) fn publish_forked_child(
         &mut self,
         reservation: &crate::kernel::spawn_reservation::SpawnReservationToken,
         publication: &ForkChildPublication,
-    ) -> Result<(), ReservationRefusal> {
-        let result = self.with_tcbs_mut(|tcbs| {
+    ) -> Result<(), ForkPublishRefusal> {
+        let result = self.with_task_then_ipc_then_memory_mut(|tcbs, ipc, memory| {
             // ── 1. Validate, before a single field is written.
             crate::kernel::spawn_reservation::validate_commit_ready(tcbs, reservation)?;
+            if let Some(pending) = super::fork_exclusion::pending_excluded_transfer_locked(
+                ipc,
+                memory,
+                publication.tid,
+                &publication.receivable,
+            ) {
+                return Err(ForkPublishRefusal::PendingTransfer(pending));
+            }
 
             // ── 2. Install.
             let tcb = tcbs
@@ -167,6 +213,7 @@ impl KernelState {
 
             // ── 3. Commit. Step 1 proved every condition this re-checks.
             crate::kernel::spawn_reservation::commit_live_spawn(tcbs, reservation)
+                .map_err(ForkPublishRefusal::from)
         });
         result?;
         // rank 2 released. The remaining per-task bookkeeping is other domains', and none of it

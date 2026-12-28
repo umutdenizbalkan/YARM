@@ -2,6 +2,7 @@
 // Copyright 2026 Umut Deniz Balkan
 
 use super::*;
+use crate::kernel::vm::ForkPolicy;
 
 /// SHARED-REGION-LIFETIME1 — the shared-region oracle object's id, published once at provisioning
 /// so the live lifetime witness can read that ONE object's counters back from the kernel's own
@@ -130,6 +131,22 @@ impl KernelState {
         }
     }
 
+    /// VM-SHARED2 — commit the capability reference a delegation minted at rank 4 owes `object`.
+    /// For a fork's inheritance the object's policy is read first, in this same acquisition: an
+    /// excluded object takes NO reference and `true` comes back, for the caller to take the
+    /// delegation out again.
+    pub(crate) fn commit_delegated_memory_ref_locked(
+        memory: &mut MemorySubsystem,
+        object: CapObject,
+        fork_inheritance: bool,
+    ) -> bool {
+        if fork_inheritance && Self::capability_names_excluded_memory_locked(memory, object) {
+            return true;
+        }
+        Self::adjust_memory_object_cap_refcount_locked(memory, object, 1);
+        false
+    }
+
     /// U9-MO2 — THE release of one MemoryObject slot whose refcounts are already zero.
     ///
     /// Every reclaim path funnels here, so the backing-ownership rule is applied once instead
@@ -163,7 +180,45 @@ impl KernelState {
             // Borrowed: the extent outlives this object and belongs to something else.
             crate::kernel::boot::MemoryBacking::Borrowed => {}
         }
+        if object.fork_policy == ForkPolicy::Excluded {
+            memory.excluded_objects = memory.excluded_objects.saturating_sub(1);
+        }
         memory.memory_objects[slot_index] = None;
+    }
+
+    /// VM-SHARED2 — the fork policy a mapping of the frame at `phys` must record: that of the
+    /// frame's owner ([`Self::frame_owner_slot_locked`]), so an interior page answers like a first
+    /// page. Borrowed initramfs pages and frames no object describes are ordinary. While no
+    /// excluded object exists this is one load and no lookup.
+    pub(crate) fn fork_policy_of_frame_locked(
+        memory: &MemorySubsystem,
+        phys: PhysAddr,
+    ) -> ForkPolicy {
+        if memory.excluded_objects == 0 {
+            return ForkPolicy::Ordinary;
+        }
+        Self::frame_owner_slot_locked(memory, phys)
+            .and_then(|slot| memory.memory_objects[slot])
+            .map_or(ForkPolicy::Ordinary, |object| object.fork_policy)
+    }
+
+    /// VM-SHARED2 — whether a capability to `object` names memory excluded from fork. A region
+    /// capability answers for the MemoryObject it is a window onto. An object that no longer
+    /// exists conveys no memory, so it is not excluded.
+    pub(crate) fn capability_names_excluded_memory_locked(
+        memory: &MemorySubsystem,
+        object: CapObject,
+    ) -> bool {
+        let id = match object {
+            CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } => id,
+            _ => return false,
+        };
+        memory.excluded_objects != 0
+            && memory
+                .memory_objects
+                .iter()
+                .flatten()
+                .any(|entry| entry.id == id && entry.fork_policy == ForkPolicy::Excluded)
     }
 
     /// U9-D3 §6: `&mut MemorySubsystem` sibling of [`Self::reclaim_memory_object_if_unreferenced`]

@@ -8,7 +8,7 @@ use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
 use crate::kernel::frame_allocator::FrameAllocError;
 use crate::kernel::scheduler::CpuId;
 use crate::kernel::topology::CpuBitmap;
-use crate::kernel::vm::{Asid, Mapping, PageFlags, PhysAddr, VirtAddr, VmError};
+use crate::kernel::vm::{Asid, ForkPolicy, Mapping, PageFlags, PhysAddr, VirtAddr, VmError};
 
 impl KernelState {
     fn begin_live_tlb_shootdown_wait(&mut self, requester: CpuId, targets: CpuBitmap) -> u64 {
@@ -977,6 +977,26 @@ impl KernelState {
         kind: MemoryObjectKind,
         max_objects: usize,
     ) -> Result<u64, KernelError> {
+        Self::create_memory_object_slot_with_policy_locked(
+            memory,
+            phys,
+            len,
+            kind,
+            max_objects,
+            ForkPolicy::Ordinary,
+        )
+    }
+
+    /// VM-SHARED2 — the same slot creation with the object's fork policy stated. The policy is
+    /// part of the object from the moment it exists; nothing sets it later.
+    pub(crate) fn create_memory_object_slot_with_policy_locked(
+        memory: &mut MemorySubsystem,
+        phys: PhysAddr,
+        len: usize,
+        kind: MemoryObjectKind,
+        max_objects: usize,
+        fork_policy: ForkPolicy,
+    ) -> Result<u64, KernelError> {
         if memory.memory_objects.iter().flatten().count() >= max_objects {
             return Err(KernelError::MemoryObjectFull);
         }
@@ -995,7 +1015,11 @@ impl KernelState {
             map_refcount: 0,
             pin_refcount: 0,
             kind,
+            fork_policy,
         });
+        if fork_policy == ForkPolicy::Excluded {
+            memory.excluded_objects = memory.excluded_objects.saturating_add(1);
+        }
         Ok(id)
     }
 
@@ -1160,6 +1184,7 @@ impl KernelState {
         memory: &mut MemorySubsystem,
         pages: usize,
         max_objects: usize,
+        fork_policy: ForkPolicy,
     ) -> Result<(u64, PhysAddr), KernelError> {
         if pages == 0 {
             return Err(KernelError::MemoryObjectFull);
@@ -1175,12 +1200,13 @@ impl KernelState {
                     _ => KernelError::Vm(VmError::Full),
                 })?,
         );
-        match Self::create_memory_object_slot_locked(
+        match Self::create_memory_object_slot_with_policy_locked(
             memory,
             phys,
             len,
             MemoryObjectKind::Anonymous,
             max_objects,
+            fork_policy,
         ) {
             Ok(id) => {
                 super::storage_ledger::note_object_mode_created(id);
@@ -1197,10 +1223,11 @@ impl KernelState {
     pub(crate) fn alloc_contiguous_anonymous_object_without_cap(
         &mut self,
         pages: usize,
+        fork_policy: ForkPolicy,
     ) -> Result<(u64, PhysAddr), KernelError> {
         let max_objects = self.runtime_capacity_config().max_memory_objects;
         self.with_memory_state_mut(|memory| {
-            Self::alloc_contiguous_anonymous_object_locked(memory, pages, max_objects)
+            Self::alloc_contiguous_anonymous_object_locked(memory, pages, max_objects, fork_policy)
         })
     }
 
@@ -2029,13 +2056,16 @@ impl KernelState {
                     .resolve(virt)
                     .ok_or(KernelError::Vm(VmError::InvalidAsid))?
                     .phys;
+                // The same frame of the same object: its fork policy goes with it.
+                let policy = aspace.fork_policy_at(virt).unwrap_or_default();
                 let old = aspace
-                    .map_page(
+                    .map_page_with_policy(
                         virt,
                         Mapping {
                             phys: current_phys,
                             flags: new_flags,
                         },
+                        policy,
                     )
                     .map_err(KernelError::Vm)?;
                 Ok((old, current_phys))
@@ -2068,13 +2098,16 @@ impl KernelState {
                     .resolve(virt)
                     .ok_or(KernelError::Vm(VmError::InvalidAsid))?
                     .phys;
+                // The same frame of the same object: its fork policy goes with it.
+                let policy = aspace.fork_policy_at(virt).unwrap_or_default();
                 let old = aspace
-                    .map_page(
+                    .map_page_with_policy(
                         virt,
                         Mapping {
                             phys: current_phys,
                             flags: new_flags,
                         },
+                        policy,
                     )
                     .map_err(KernelError::Vm)?;
                 Ok((old, current_phys))

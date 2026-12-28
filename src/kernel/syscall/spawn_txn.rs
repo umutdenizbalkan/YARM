@@ -279,6 +279,18 @@ pub(crate) trait SpawnTxnOwners {
         tid: u64,
     ) -> Result<super::fork_txn::InheritableCaps, KernelError>;
 
+    /// VM-SHARED2 — [`Self::delegate_capability`] for a fork: the acquisition that commits a
+    /// MemoryObject reference first asks whether the object is excluded from fork, and if it is
+    /// takes the delegation back and refuses (`WrongObject`). The snapshot already leaves such
+    /// capabilities out; this is the check at the point where the reference would become real.
+    fn delegate_inherited_capability(
+        &mut self,
+        source_tid: u64,
+        source_cap: CapId,
+        dest_tid: u64,
+        rights: CapRights,
+    ) -> Result<DelegationGrant, KernelError>;
+
     /// THE copy-on-write clone: VM rank 5 → memory rank 6, ONE acquisition, no frame copied.
     ///
     /// Returns the provisional token — the parent runs it downgraded with their original flags,
@@ -303,13 +315,14 @@ pub(crate) trait SpawnTxnOwners {
     fn rollback_cow_clone(&mut self, token: &CowCloneToken) -> CowCloneRollback;
 
     /// THE fork publication: the child's inherited context AND the `Reserved -> LiveSpawned`
-    /// commit, under ONE task-domain acquisition. Validates before it writes, so a refusal costs
+    /// commit, under ONE task-domain acquisition, with the IPC and memory domains held under it
+    /// (2 → 3 → 6) for the pending-transfer check that decides whether it happens. Validates before it writes, so a refusal costs
     /// no partial publication.
     fn publish_forked_child(
         &mut self,
         reservation: &SpawnReservationToken,
         publication: &super::fork_txn::ForkChildPublication,
-    ) -> Result<(), crate::kernel::spawn_reservation::ReservationRefusal>;
+    ) -> Result<(), super::fork_txn::ForkPublishRefusal>;
 
     /// The sum of every live CNode space's reserved slot capacity — the global budget a
     /// reservation refusal is measured against. Diagnostic only, and read under one acquisition.
@@ -1394,6 +1407,16 @@ impl SpawnTxnOwners for BroadSpawnOwners<'_> {
         self.kernel
             .delegate_capability(source_tid, source_cap, dest_tid, rights)
     }
+    fn delegate_inherited_capability(
+        &mut self,
+        source_tid: u64,
+        source_cap: CapId,
+        dest_tid: u64,
+        rights: CapRights,
+    ) -> Result<DelegationGrant, KernelError> {
+        self.kernel
+            .delegate_inherited_capability(source_tid, source_cap, dest_tid, rights)
+    }
     fn release_delegation(&mut self, grant: &DelegationGrant) -> bool {
         self.kernel.release_delegation(grant)
     }
@@ -1500,7 +1523,7 @@ impl SpawnTxnOwners for BroadSpawnOwners<'_> {
         &mut self,
         reservation: &SpawnReservationToken,
         publication: &super::fork_txn::ForkChildPublication,
-    ) -> Result<(), ReservationRefusal> {
+    ) -> Result<(), super::fork_txn::ForkPublishRefusal> {
         self.kernel.publish_forked_child(reservation, publication)
     }
 
@@ -1556,6 +1579,91 @@ pub(crate) struct SharedSpawnOwners<'a> {
     pub(crate) spawner_tid: Option<u64>,
     pub(crate) spawner_cnode: Option<CNodeId>,
     pub(crate) cpu: CpuId,
+}
+
+impl SharedSpawnOwners<'_> {
+    /// The body of both delegations. `fork_inheritance` is the only difference: a fork may not
+    /// commit a reference to excluded memory.
+    fn delegate(
+        &mut self,
+        source_tid: u64,
+        source_cap: CapId,
+        dest_tid: u64,
+        rights: CapRights,
+        fork_inheritance: bool,
+    ) -> Result<DelegationGrant, KernelError> {
+        // Identities and the object being delegated are resolved FIRST, at ranks 2/3, and the
+        // rank-4 body revalidates the object before it mints — so a slot recycled in the gap is
+        // refused with `StaleCapability` rather than delegated.
+        let capability = self
+            .shared
+            .resolve_capability_for_task_split(source_tid, source_cap)?;
+        let source_cnode = self
+            .shared
+            .task_cnode_split(source_tid)
+            .ok_or(KernelError::TaskMissing)?;
+        let dest_cnode = self
+            .shared
+            .task_cnode_split(dest_tid)
+            .ok_or(KernelError::TaskMissing)?;
+        let identity = crate::kernel::boot::spawn_ipc_cap_txn::DelegationIdentity {
+            source_tid,
+            source_cnode,
+            dest_tid,
+            dest_cnode,
+        };
+        let limits = self.capacity_limits();
+        let cnode_limits = crate::kernel::boot::spawn_ipc_cap_txn::CnodeGrowthLimits {
+            slot_capacity: crate::kernel::boot::KernelState::normalize_requested_cnode_slots(
+                crate::kernel::capabilities::MAX_CAPABILITIES_PER_CSPACE,
+                limits,
+            )?,
+            max_total_cnode_slots: limits.max_total_cnode_slots,
+        };
+        // NOTIF-LIFETIME1: the destination's reference before rank 4 publishes it.
+        self.shared
+            .reserve_notification_ref_split(capability.object)?;
+        let grant = match self.shared.with_capability_state_split_mut(|state| {
+            crate::kernel::boot::spawn_ipc_cap_txn::delegate_capability_locked(
+                state,
+                &identity,
+                source_cap,
+                rights,
+                capability.object,
+                cnode_limits,
+            )
+        }) {
+            Ok(grant) => grant,
+            Err(err) => {
+                self.shared
+                    .release_notification_ref_split(capability.object);
+                return Err(err);
+            }
+        };
+        // The memory-object refcount is rank 6 and runs with rank 4 RELEASED. §1 proved this is
+        // never owed for a spawn's capabilities — they are `Endpoint`/`AddressSpace` — but the
+        // owner returns the fact rather than assuming it, so a future caller delegating a
+        // MemoryObject through this adapter still gets the tail.
+        if grant.owes_memory_refcount {
+            let excluded = self.shared.with_memory_split_mut(|memory| {
+                crate::kernel::boot::KernelState::commit_delegated_memory_ref_locked(
+                    memory,
+                    grant.object,
+                    fork_inheritance,
+                )
+            });
+            if excluded {
+                // No reference was taken, so only the slot and its link have to come back out.
+                self.shared.with_capability_state_split_mut(|state| {
+                    crate::kernel::boot::spawn_ipc_cap_txn::release_delegation_grant_locked(
+                        state, &grant,
+                    )
+                });
+                return Err(KernelError::WrongObject);
+            }
+        }
+        Ok(grant)
+    }
 }
 
 impl SpawnTxnOwners for SharedSpawnOwners<'_> {
@@ -1870,68 +1978,16 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
         dest_tid: u64,
         rights: CapRights,
     ) -> Result<DelegationGrant, KernelError> {
-        // Identities and the object being delegated are resolved FIRST, at ranks 2/3, and the
-        // rank-4 body revalidates the object before it mints — so a slot recycled in the gap is
-        // refused with `StaleCapability` rather than delegated.
-        let capability = self
-            .shared
-            .resolve_capability_for_task_split(source_tid, source_cap)?;
-        let source_cnode = self
-            .shared
-            .task_cnode_split(source_tid)
-            .ok_or(KernelError::TaskMissing)?;
-        let dest_cnode = self
-            .shared
-            .task_cnode_split(dest_tid)
-            .ok_or(KernelError::TaskMissing)?;
-        let identity = crate::kernel::boot::spawn_ipc_cap_txn::DelegationIdentity {
-            source_tid,
-            source_cnode,
-            dest_tid,
-            dest_cnode,
-        };
-        let limits = self.capacity_limits();
-        let cnode_limits = crate::kernel::boot::spawn_ipc_cap_txn::CnodeGrowthLimits {
-            slot_capacity: crate::kernel::boot::KernelState::normalize_requested_cnode_slots(
-                crate::kernel::capabilities::MAX_CAPABILITIES_PER_CSPACE,
-                limits,
-            )?,
-            max_total_cnode_slots: limits.max_total_cnode_slots,
-        };
-        // NOTIF-LIFETIME1: the destination's reference before rank 4 publishes it.
-        self.shared
-            .reserve_notification_ref_split(capability.object)?;
-        let grant = match self.shared.with_capability_state_split_mut(|state| {
-            crate::kernel::boot::spawn_ipc_cap_txn::delegate_capability_locked(
-                state,
-                &identity,
-                source_cap,
-                rights,
-                capability.object,
-                cnode_limits,
-            )
-        }) {
-            Ok(grant) => grant,
-            Err(err) => {
-                self.shared
-                    .release_notification_ref_split(capability.object);
-                return Err(err);
-            }
-        };
-        // The memory-object refcount is rank 6 and runs with rank 4 RELEASED. §1 proved this is
-        // never owed for a spawn's capabilities — they are `Endpoint`/`AddressSpace` — but the
-        // owner returns the fact rather than assuming it, so a future caller delegating a
-        // MemoryObject through this adapter still gets the tail.
-        if grant.owes_memory_refcount {
-            self.shared.with_memory_split_mut(|memory| {
-                crate::kernel::boot::KernelState::adjust_memory_object_cap_refcount_locked(
-                    memory,
-                    grant.object,
-                    1,
-                );
-            });
-        }
-        Ok(grant)
+        self.delegate(source_tid, source_cap, dest_tid, rights, false)
+    }
+    fn delegate_inherited_capability(
+        &mut self,
+        source_tid: u64,
+        source_cap: CapId,
+        dest_tid: u64,
+        rights: CapRights,
+    ) -> Result<DelegationGrant, KernelError> {
+        self.delegate(source_tid, source_cap, dest_tid, rights, true)
     }
     fn release_delegation(&mut self, grant: &DelegationGrant) -> bool {
         let released = self.shared.with_capability_state_split_mut(|state| {
@@ -2088,7 +2144,7 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
         &mut self,
         reservation: &SpawnReservationToken,
         publication: &super::fork_txn::ForkChildPublication,
-    ) -> Result<(), ReservationRefusal> {
+    ) -> Result<(), super::fork_txn::ForkPublishRefusal> {
         self.shared
             .publish_forked_child_split(reservation, publication)
     }

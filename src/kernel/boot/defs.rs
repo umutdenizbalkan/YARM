@@ -100,7 +100,14 @@ pub(crate) struct MemoryObject {
     pub(crate) pin_refcount: u32,
     /// Backing type — distinguishes anonymous from initramfs file-slice objects.
     pub(crate) kind: MemoryObjectKind,
+    /// VM-SHARED2 — what NR 12 does with this memory. Set when the slot is created, before
+    /// anything can name the object, and never changed. The authority: page tables only cache it.
+    pub(crate) fork_policy: crate::kernel::vm::ForkPolicy,
 }
+
+// VM-SHARED2: the policy sits in padding the object already had.
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(core::mem::size_of::<Option<MemoryObject>>() == 64);
 
 /// What one IRQ signal did to a Notification (IRQ-DELIVERY1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -304,6 +311,10 @@ pub(crate) struct TransferEnvelope {
     pub(crate) state: TransferState,
     pub(crate) shared_region: Option<TransferSharedRegion>,
     pub(crate) generation: u64,
+    /// VM-SHARED2 — `source_object` is an endpoint and the source capability carries RECEIVE, so
+    /// whoever takes this envelope can go on to receive from that endpoint. NR 12 follows it when
+    /// it asks which pending transfers a child could reach.
+    pub(crate) conveys_receive: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -634,6 +645,10 @@ pub(crate) struct MemorySubsystem {
     #[cfg(test)]
     pub(crate) cow_page_capacity_limit: Option<usize>,
     pub(crate) next_memory_object_id: u64,
+    /// VM-SHARED2 — live objects whose `fork_policy` is `Excluded`. While it is zero no mapping
+    /// path looks an object up to learn its policy. NR 12 recounts the table instead of trusting
+    /// this, and refuses if the two disagree.
+    pub(crate) excluded_objects: u32,
     pub(crate) frame_allocator: KernelStorage<PhysicalFrameAllocator>,
 }
 

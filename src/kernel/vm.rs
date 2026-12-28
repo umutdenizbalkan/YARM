@@ -178,6 +178,18 @@ pub struct Mapping {
     pub flags: PageFlags,
 }
 
+/// VM-SHARED2 — what NR 12 does with a mapping. Decided when the backing object is created and
+/// never changed; the page tables cache it per run, the MemoryObject is the authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum ForkPolicy {
+    /// A fork shares the page with the child copy-on-write.
+    #[default]
+    Ordinary,
+    /// A fork leaves the parent's mapping exactly as it is and gives the child nothing.
+    Excluded,
+}
+
 pub const PAGE_SIZE: usize = vm_layout::PAGE_SIZE;
 pub const KERNEL_SPACE_BASE: u64 = vm_layout::KERNEL_SPACE_BASE;
 pub const MAX_MAPPINGS: usize = vm_layout::MAX_MAPPINGS;
@@ -313,12 +325,28 @@ fn arch_cr3_for_asid(_asid: Asid) -> Option<u64> {
     None
 }
 
+/// One run. `pages` is 32 bits wide so that the fork policy costs no space: the entry stays the
+/// 32 bytes it was before VM-SHARED2 (asserted below). A run of 2^32 pages cannot exist — the
+/// merge predicates refuse to grow one past [`Entry::MAX_PAGES`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Entry {
     virt: VirtAddr,
     mapping: Mapping,
-    pages: usize,
+    pages: u32,
+    /// Every page of the run has this policy: runs of different policy never merge.
+    policy: ForkPolicy,
 }
+
+impl Entry {
+    const MAX_PAGES: u32 = u32::MAX;
+
+    fn page_count(&self) -> usize {
+        self.pages as usize
+    }
+}
+
+// VM-SHARED2: the policy bit must not grow any address-space table.
+const _: () = assert!(core::mem::size_of::<Option<Entry>>() == 32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DrainedMapping {
@@ -385,12 +413,22 @@ impl AddressSpace {
     }
 
     /// Stage 163F: true iff the run `prev` is immediately followed — in BOTH virt
-    /// and phys, with identical flags — by a single page at (`virt`, `phys`), so the
+    /// and phys, with identical flags and fork policy — by a single page at (`virt`, `phys`), so the
     /// page can be coalesced onto the END of `prev`. Uses checked arithmetic for the
     /// phys-end computation: an overflow yields `false` ("cannot merge"), never a
     /// false merge on a corrupted `pages`.
-    fn run_precedes_page(prev: &Entry, virt: VirtAddr, phys: PhysAddr, flags: PageFlags) -> bool {
-        if prev.mapping.flags != flags || Self::entry_end_virt(prev) != virt.0 {
+    fn run_precedes_page(
+        prev: &Entry,
+        virt: VirtAddr,
+        phys: PhysAddr,
+        flags: PageFlags,
+        policy: ForkPolicy,
+    ) -> bool {
+        if prev.mapping.flags != flags
+            || prev.policy != policy
+            || prev.pages == Entry::MAX_PAGES
+            || Self::entry_end_virt(prev) != virt.0
+        {
             return false;
         }
         let prev_phys_end = prev
@@ -402,13 +440,26 @@ impl AddressSpace {
     }
 
     /// Stage 163F: true iff a single page at (`virt`, `phys`) is immediately
-    /// followed — in BOTH virt and phys, with identical flags — by the run `next`,
+    /// followed — in BOTH virt and phys, with identical flags and fork policy — by the run `next`,
     /// so the page can be coalesced onto the FRONT of `next`. Checked arithmetic:
     /// overflow yields `false` ("cannot merge").
-    fn page_precedes_run(virt: VirtAddr, phys: PhysAddr, flags: PageFlags, next: &Entry) -> bool {
+    fn page_precedes_run(
+        virt: VirtAddr,
+        phys: PhysAddr,
+        flags: PageFlags,
+        policy: ForkPolicy,
+        next: &Entry,
+    ) -> bool {
         next.mapping.flags == flags
+            && next.policy == policy
+            && next.pages != Entry::MAX_PAGES
             && virt.0.checked_add(PAGE_SIZE as u64) == Some(next.virt.0)
             && phys.0.checked_add(PAGE_SIZE as u64) == Some(next.mapping.phys.0)
+    }
+
+    /// The length of `prev`, one page and `next` joined, if a run can hold it.
+    fn bridged_pages(prev: &Entry, next: &Entry) -> Option<u32> {
+        prev.pages.checked_add(1)?.checked_add(next.pages)
     }
 
     fn find_entry_containing(&self, virt: VirtAddr) -> Option<usize> {
@@ -470,10 +521,24 @@ impl AddressSpace {
         self.asid
     }
 
+    /// Map one page of ordinary memory: [`Self::map_page_with_policy`] with
+    /// [`ForkPolicy::Ordinary`]. A caller that may be handed an object's frame must state the
+    /// object's policy instead; a page of an excluded object mapped through here makes the table
+    /// disagree with the object, and NR 12 then refuses to fork the address space.
     pub fn map_page(
         &mut self,
         virt: VirtAddr,
         mapping: Mapping,
+    ) -> Result<Option<Mapping>, VmError> {
+        self.map_page_with_policy(virt, mapping, ForkPolicy::Ordinary)
+    }
+
+    /// Map one page, recording the fork policy of the memory behind it.
+    pub fn map_page_with_policy(
+        &mut self,
+        virt: VirtAddr,
+        mapping: Mapping,
+        policy: ForkPolicy,
     ) -> Result<Option<Mapping>, VmError> {
         if !virt.0.is_multiple_of(PAGE_SIZE as u64)
             || !mapping.phys.0.is_multiple_of(PAGE_SIZE as u64)
@@ -511,7 +576,7 @@ impl AddressSpace {
         // QEMU-BASELINE1 §2 — a page that already lies inside a run is a REPLACEMENT, and it goes
         // through the one owner that keeps runs maximal. See `replace_page_in_run`.
         if let Some(idx) = self.find_entry_containing(virt) {
-            return self.replace_page_in_run(idx, virt, mapping);
+            return self.replace_page_in_run(idx, virt, mapping, policy);
         }
         let i = self.find_entry_index(virt).err().expect("insert idx");
         // U9-IPC-RESIDUAL1 §5 — the capacity refusal applies to the INSERT, not to every
@@ -532,11 +597,11 @@ impl AddressSpace {
         // shadow never diverge on a rejected mapping.
         let prev_merge = i > 0
             && self.entries[i - 1].is_some_and(|prev| {
-                Self::run_precedes_page(&prev, virt, mapping.phys, mapping.flags)
+                Self::run_precedes_page(&prev, virt, mapping.phys, mapping.flags, policy)
             });
         let next_merge = i < self.len
             && self.entries[i].is_some_and(|next| {
-                Self::page_precedes_run(virt, mapping.phys, mapping.flags, &next)
+                Self::page_precedes_run(virt, mapping.phys, mapping.flags, policy, &next)
             });
         if !prev_merge && !next_merge && self.len >= MAX_MAPPINGS {
             crate::yarm_log!(
@@ -552,7 +617,11 @@ impl AddressSpace {
         if prev_merge {
             // Bug 6 fix: also check if the new page bridges into the next
             // run so all three entries can be collapsed into one.
-            let next_also_merges = next_merge;
+            // A bridge whose joined length would not fit stays two runs.
+            let next_also_merges = next_merge
+                && self.entries[i - 1]
+                    .zip(self.entries[i])
+                    .is_some_and(|(prev, next)| Self::bridged_pages(&prev, &next).is_some());
             if next_also_merges {
                 let next_pages = self.entries[i].expect("next").pages;
                 self.entries[i - 1].as_mut().expect("prev").pages += 1 + next_pages;
@@ -582,6 +651,7 @@ impl AddressSpace {
             virt,
             mapping,
             pages: 1,
+            policy,
         });
         self.len += 1;
         Ok(None)
@@ -601,8 +671,8 @@ impl AddressSpace {
     ///
     /// The shape AFTER the replacement is decided first, from pure reads:
     ///
-    /// * an **identical** replacement (same physical frame, same flags) changes nothing and
-    ///   needs nothing — no split, no hardware write, no capacity;
+    /// * an **identical** replacement (same physical frame, same flags, same fork policy) changes
+    ///   nothing and needs nothing — no split, no hardware write, no capacity;
     /// * otherwise the run becomes `[left?][page][right?]`, and the page coalesces with the
     ///   PREVIOUS run when it sits at the start of its run and continues that run in both address
     ///   spaces with equal flags, and likewise with the NEXT run at the end.
@@ -616,6 +686,7 @@ impl AddressSpace {
         idx: usize,
         virt: VirtAddr,
         mapping: Mapping,
+        policy: ForkPolicy,
     ) -> Result<Option<Mapping>, VmError> {
         let page = PAGE_SIZE as u64;
         let run = self.entries[idx].expect("entry after find_entry_containing");
@@ -624,21 +695,27 @@ impl AddressSpace {
             phys: PhysAddr(run.mapping.phys.0 + offset as u64 * page),
             flags: run.mapping.flags,
         };
-        if old == mapping {
+        if old == mapping && run.policy == policy {
             return Ok(Some(old));
         }
         let left_pages = offset;
-        let right_pages = run.pages - offset - 1;
+        let right_pages = run.page_count() - offset - 1;
         let merge_prev = left_pages == 0
             && idx > 0
             && self.entries[idx - 1].is_some_and(|prev| {
-                Self::run_precedes_page(&prev, virt, mapping.phys, mapping.flags)
+                Self::run_precedes_page(&prev, virt, mapping.phys, mapping.flags, policy)
             });
-        let merge_next = right_pages == 0
+        let mut merge_next = right_pages == 0
             && idx + 1 < self.len
             && self.entries[idx + 1].is_some_and(|next| {
-                Self::page_precedes_run(virt, mapping.phys, mapping.flags, &next)
+                Self::page_precedes_run(virt, mapping.phys, mapping.flags, policy, &next)
             });
+        if merge_prev && merge_next {
+            // Joining both neighbours through this page: only if one run can hold them.
+            merge_next = self.entries[idx - 1]
+                .zip(self.entries[idx + 1])
+                .is_some_and(|(prev, next)| Self::bridged_pages(&prev, &next).is_some());
+        }
         // Entries the replaced run occupies afterwards, against the one it occupies now.
         let after = usize::from(left_pages > 0) + usize::from(right_pages > 0) + 1;
         let merged = usize::from(merge_prev) + usize::from(merge_next);
@@ -680,7 +757,7 @@ impl AddressSpace {
         }
 
         // Commit the bookkeeping in the shape decided above.
-        let (mut pieces, mut n) = Self::run_pieces(&run, offset, Some(mapping));
+        let (mut pieces, mut n) = Self::run_pieces(&run, offset, Some((mapping, policy)));
         let mut start = idx;
         let mut end = idx + 1;
         if merge_prev {
@@ -706,8 +783,12 @@ impl AddressSpace {
     }
 
     /// `run` with the page at `offset` replaced by `page` (or removed, for `None`), as at most
-    /// three contiguous entries.
-    fn run_pieces(run: &Entry, offset: usize, page: Option<Mapping>) -> ([Entry; 3], usize) {
+    /// three contiguous entries. What remains of `run` keeps `run`'s policy.
+    fn run_pieces(
+        run: &Entry,
+        offset: usize,
+        page: Option<(Mapping, ForkPolicy)>,
+    ) -> ([Entry; 3], usize) {
         let pg = PAGE_SIZE as u64;
         let virt = VirtAddr(run.virt.0 + offset as u64 * pg);
         let mut out = [*run; 3];
@@ -716,19 +797,21 @@ impl AddressSpace {
             out[n] = Entry {
                 virt: run.virt,
                 mapping: run.mapping,
-                pages: offset,
+                pages: offset as u32,
+                policy: run.policy,
             };
             n += 1;
         }
-        if let Some(mapping) = page {
+        if let Some((mapping, policy)) = page {
             out[n] = Entry {
                 virt,
                 mapping,
                 pages: 1,
+                policy,
             };
             n += 1;
         }
-        let right_pages = run.pages - offset - 1;
+        let right_pages = run.page_count() - offset - 1;
         if right_pages > 0 {
             out[n] = Entry {
                 virt: VirtAddr(virt.0 + pg),
@@ -736,7 +819,8 @@ impl AddressSpace {
                     phys: PhysAddr(run.mapping.phys.0 + (offset as u64 + 1) * pg),
                     flags: run.mapping.flags,
                 },
-                pages: right_pages,
+                pages: right_pages as u32,
+                policy: run.policy,
             };
             n += 1;
         }
@@ -789,7 +873,7 @@ impl AddressSpace {
         // Bug 3 fix: capacity check BEFORE touching hardware — splitting a
         // middle-of-block page requires one extra tracking entry; reject early
         // so hardware and software state never diverge.
-        let is_middle = entry.pages > 1 && page_offset > 0 && page_offset < entry.pages - 1;
+        let is_middle = entry.pages > 1 && page_offset > 0 && page_offset < entry.page_count() - 1;
         if is_middle && self.len >= MAX_MAPPINGS {
             return Err(VmError::Full);
         }
@@ -809,7 +893,7 @@ impl AddressSpace {
             current.pages -= 1;
             return Ok(Some(old));
         }
-        if page_offset == entry.pages - 1 {
+        if page_offset == entry.page_count() - 1 {
             self.entries[idx].as_mut().expect("entry").pages -= 1;
             return Ok(Some(old));
         }
@@ -817,11 +901,12 @@ impl AddressSpace {
             self.entries[shift_idx + 1] = self.entries[shift_idx];
         }
         let left_pages = page_offset;
-        let right_pages = entry.pages - page_offset - 1;
+        let right_pages = entry.page_count() - page_offset - 1;
         self.entries[idx] = Some(Entry {
             virt: entry.virt,
             mapping: entry.mapping,
-            pages: left_pages,
+            pages: left_pages as u32,
+            policy: entry.policy,
         });
         self.entries[idx + 1] = Some(Entry {
             virt: VirtAddr(virt.0 + PAGE_SIZE as u64),
@@ -829,7 +914,8 @@ impl AddressSpace {
                 phys: PhysAddr(old.phys.0 + PAGE_SIZE as u64),
                 flags: old.flags,
             },
-            pages: right_pages,
+            pages: right_pages as u32,
+            policy: entry.policy,
         });
         self.len += 1;
         Ok(Some(old))
@@ -846,6 +932,12 @@ impl AddressSpace {
             phys: PhysAddr(entry.mapping.phys.0 + page_offset * PAGE_SIZE as u64),
             flags: entry.mapping.flags,
         })
+    }
+
+    /// The fork policy recorded for the page at `virt`, if it is mapped.
+    pub fn fork_policy_at(&self, virt: VirtAddr) -> Option<ForkPolicy> {
+        let idx = self.find_entry_containing(virt)?;
+        self.entries[idx].map(|entry| entry.policy)
     }
 
     pub fn mappings(&self) -> usize {
@@ -872,7 +964,15 @@ impl AddressSpace {
             return None;
         }
         let entry = self.entries[index]?;
-        Some((entry.virt, entry.mapping, entry.pages))
+        Some((entry.virt, entry.mapping, entry.page_count()))
+    }
+
+    /// VM-SHARED2: the fork policy of the run [`Self::run_at`] describes at `index`.
+    pub fn run_policy_at(&self, index: usize) -> Option<ForkPolicy> {
+        if index >= self.len {
+            return None;
+        }
+        self.entries[index].map(|entry| entry.policy)
     }
 
     /// Stage 163E: clear the write flag of the entire run whose head is exactly
@@ -898,7 +998,7 @@ impl AddressSpace {
         new.write = false;
         let base = entry.virt;
         let base_phys = entry.mapping.phys;
-        let pages = entry.pages;
+        let pages = entry.page_count();
         for p in 0..pages {
             let pv = VirtAddr(base.0 + p as u64 * PAGE_SIZE as u64);
             let pp = PhysAddr(base_phys.0 + p as u64 * PAGE_SIZE as u64);
@@ -939,7 +1039,7 @@ impl AddressSpace {
         let entry = self.entries[idx].expect("entry");
         let base = entry.virt;
         let base_phys = entry.mapping.phys;
-        let pages = entry.pages;
+        let pages = entry.page_count();
         for p in 0..pages {
             let pv = VirtAddr(base.0 + p as u64 * PAGE_SIZE as u64);
             let pp = PhysAddr(base_phys.0 + p as u64 * PAGE_SIZE as u64);
@@ -960,6 +1060,10 @@ impl AddressSpace {
     /// the unit: when one run still covers exactly it, that run is restored in place; otherwise
     /// each page is restored individually through [`Self::map_page`], which splits and
     /// coalesces as needed. Returns `false` if any page could not be restored.
+    ///
+    /// VM-SHARED2: a fork never write-protects an excluded page, so one found in the range was
+    /// mapped there after the write-protect and is not this rollback's to touch. It is left
+    /// exactly as it is, and does not make the restoration incomplete.
     pub fn restore_page_range_flags_in_place(
         &mut self,
         virt: VirtAddr,
@@ -967,7 +1071,8 @@ impl AddressSpace {
         flags: PageFlags,
     ) -> bool {
         if let Ok(idx) = self.find_entry_index(virt)
-            && self.entries[idx].is_some_and(|e| e.pages == pages)
+            && self.entries[idx]
+                .is_some_and(|e| e.page_count() == pages && e.policy == ForkPolicy::Ordinary)
         {
             self.restore_run_head_flags_in_place(virt, flags);
             return true;
@@ -975,6 +1080,9 @@ impl AddressSpace {
         let mut all = true;
         for p in 0..pages {
             let pv = VirtAddr(virt.0 + p as u64 * PAGE_SIZE as u64);
+            if self.fork_policy_at(pv) == Some(ForkPolicy::Excluded) {
+                continue;
+            }
             match self.resolve(pv) {
                 Some(m) if m.flags == flags => {}
                 Some(m) => {
@@ -1035,7 +1143,7 @@ impl AddressSpace {
         for (idx, slot) in self.entries.iter_mut().take(self.len).enumerate() {
             let Some(entry) = slot.take() else { continue };
             // Bug 2 fix: unmap every page in the run, not just the base VA.
-            for page in 0..entry.pages {
+            for page in 0..entry.page_count() {
                 arch_unmap_page(
                     self.asid,
                     VirtAddr(entry.virt.0 + (page as u64 * PAGE_SIZE as u64)),
@@ -1044,7 +1152,7 @@ impl AddressSpace {
             drained[idx] = Some(DrainedMapping {
                 virt: entry.virt,
                 mapping: entry.mapping,
-                pages: entry.pages,
+                pages: entry.page_count(),
             });
         }
         for slot in self.entries.iter_mut().skip(self.len) {
@@ -1404,6 +1512,72 @@ mod tests {
 
         assert_eq!(aspace.map_page(va, mapping), Ok(None));
         assert_eq!(aspace.resolve(va), Some(mapping));
+    }
+
+    /// VM-SHARED2 — pages that would coalesce but for their fork policy stay in separate runs,
+    /// whatever the order they arrive in, through a bridge, a split and a replacement.
+    #[test]
+    fn runs_never_mix_fork_policies() {
+        use ForkPolicy::{Excluded as X, Ordinary as O};
+        let page = PAGE_SIZE as u64;
+        let at = |i: u64| {
+            (
+                VirtAddr(0x40_0000 + i * page),
+                Mapping {
+                    phys: PhysAddr(0x80_0000 + i * page),
+                    flags: PageFlags::USER_RW,
+                },
+            )
+        };
+        let runs = |a: &AddressSpace| {
+            let mut out = [(0u64, 0usize, O); 8];
+            let mut n = 0;
+            while let Some((v, _, pages)) = a.run_at(n) {
+                out[n] = ((v.0 - 0x40_0000) / page, pages, a.run_policy_at(n).unwrap());
+                n += 1;
+            }
+            (out, n)
+        };
+        // Every order of arrival of `O X X O O` gives the same three runs.
+        let policies = [O, X, X, O, O];
+        for seed in 0..120usize {
+            let mut left = [0u64, 1, 2, 3, 4];
+            let (mut a, mut code) = (AddressSpace::new_user(), seed);
+            for n in (1..=5usize).rev() {
+                let i = left[code % n];
+                left[code % n] = left[n - 1];
+                code /= n;
+                let (va, m) = at(i);
+                a.map_page_with_policy(va, m, policies[i as usize])
+                    .expect("map");
+            }
+            let (out, n) = runs(&a);
+            assert_eq!(
+                &out[..n],
+                &[(0, 1, O), (1, 2, X), (3, 2, O)],
+                "order {seed}"
+            );
+        }
+        // Inside one excluded run: an ordinary page splits it, taking it back joins it.
+        let mut a = AddressSpace::new_user();
+        for i in 0..5 {
+            let (va, m) = at(i);
+            a.map_page_with_policy(va, m, X).expect("map");
+        }
+        let (va, m) = at(2);
+        a.unmap_page(va).expect("unmap");
+        assert_eq!(runs(&a).0[..2], [(0, 2, X), (3, 2, X)]);
+        a.map_page(va, m).expect("map");
+        assert_eq!(runs(&a).0[..3], [(0, 2, X), (2, 1, O), (3, 2, X)]);
+        assert_eq!(a.fork_policy_at(va), Some(O));
+        a.unmap_page(va).expect("unmap");
+        a.map_page_with_policy(va, m, X).expect("map");
+        assert_eq!(runs(&a), {
+            let mut want = [(0, 0, O); 8];
+            want[0] = (0, 5, X);
+            (want, 1)
+        });
+        assert_eq!(a.fork_policy_at(VirtAddr(0x40_0000 - page)), None);
     }
 
     #[test]

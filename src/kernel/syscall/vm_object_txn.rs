@@ -11,7 +11,7 @@ use crate::kernel::boot::KernelError;
 use crate::kernel::capabilities::CapId;
 use crate::kernel::syscall::SyscallError;
 use crate::kernel::syscall::vm_txn::*;
-use crate::kernel::vm::{PAGE_SIZE, PhysAddr, VirtAddr};
+use crate::kernel::vm::{ForkPolicy, PAGE_SIZE, PhysAddr, VirtAddr};
 
 /// STORAGE-TRANSPORT1 (ABI v16) — NR 13 OBJECT MODE: one zeroed, allocator-owned MemoryObject
 /// for the whole range, mapped into the caller's own address space, with ONE capability the
@@ -41,6 +41,7 @@ pub(crate) fn run_vm_anon_object_transaction<O: VmMapOwners>(
     addr: usize,
     len: usize,
     prot: usize,
+    fork_policy: ForkPolicy,
 ) -> Result<(usize, usize, CapId), SyscallError> {
     let args = validate_map_args(addr, len, prot)?;
     if !args.flags.read || args.flags.execute {
@@ -83,7 +84,7 @@ pub(crate) fn run_vm_anon_object_transaction<O: VmMapOwners>(
 
     // ── Phase R: the extent and its one object, pinned before anything can name it.
     crate::kernel::syscall::vm::anonymous_rights_admit(args.flags).map_err(SyscallError::from)?;
-    let (object_id, phys) = match owners.acquire_contiguous_object(pages, args.flags) {
+    let (object_id, phys) = match owners.acquire_contiguous_object(pages, args.flags, fork_policy) {
         Ok(acquired) => acquired,
         Err(e) => {
             owners.note(VmTxnEvent::RolledBack {

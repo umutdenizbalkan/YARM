@@ -31,8 +31,9 @@
 //! 3  rank 4→2 reserve the child  ── CNode + PID + class + kernel context, exactly compensated
 //! 4  rank 5→6 COW clone          ── ONE acquisition; parent downgraded, child mapped, no copy
 //! 5  no lock  the parent's owed TLB shootdown          ── fail closed if it cannot complete
-//! 6  rank 4   capability inheritance, delegation by delegation
-//! 7  rank 2   PUBLICATION: the inherited context AND the Reserved→LiveSpawned commit, together
+//! 6  rank 4   capability inheritance, delegation by delegation  ── nothing to excluded memory
+//! 7  rank 2→3→6 PUBLICATION: no pending transfer the child could take conveys excluded memory,
+//!             the inherited context AND the Reserved→LiveSpawned commit, together
 //! 8  rank 1   enqueue, last
 //! ```
 //!
@@ -64,8 +65,9 @@
 
 use crate::kernel::boot::KernelError;
 use crate::kernel::boot::cow_clone::{CowCloneRollback, CowCloneToken};
-use crate::kernel::capabilities::{CapId, CapRights};
-use crate::kernel::spawn_reservation::SpawnReservationToken;
+use crate::kernel::boot::fork_exclusion::{EndpointSet, PendingExcludedTransfer};
+use crate::kernel::capabilities::{CapId, CapObject, CapRights};
+use crate::kernel::spawn_reservation::{ReservationRefusal, SpawnReservationToken};
 use crate::kernel::task::{TaskClass, UserRegisterContext};
 use crate::kernel::vm::{Asid, VirtAddr};
 
@@ -110,6 +112,24 @@ pub(crate) struct ForkChildPublication {
     /// QEMU-CONTEXT1 §2 — a copy of the parent's FP/SIMD home: fork preserves all user state.
     pub(crate) user_fpu: crate::kernel::user_fpu::UserFpuState,
     pub(crate) brk_bounds: Option<(usize, usize)>,
+    /// VM-SHARED2 — the endpoints the child was just given the RECEIVE right to: exactly the
+    /// delegations step 6 made, not what the parent holds.
+    pub(crate) receivable: EndpointSet,
+}
+
+/// Why a publication was refused. Nothing was written in either case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ForkPublishRefusal {
+    Reservation(ReservationRefusal),
+    /// VM-SHARED2 — a transfer published before this instant would hand the child excluded
+    /// memory. It stays where it is, for the receiver it was meant for.
+    PendingTransfer(PendingExcludedTransfer),
+}
+
+impl From<ReservationRefusal> for ForkPublishRefusal {
+    fn from(refusal: ReservationRefusal) -> Self {
+        Self::Reservation(refusal)
+    }
 }
 
 /// THE child register context: the parent's, with the return lane zeroed.
@@ -297,6 +317,9 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
     // is that each grant is a `DelegationGrant` token, so the inverse is `release_delegation` —
     // which refuses to remove a slot that no longer holds the exact object the token names. The
     // previous unwind used a direct in-cspace revoke, which had no such check.
+    //
+    // VM-SHARED2: capabilities to excluded memory are not in the snapshot, and the owner asks
+    // again when it commits each MemoryObject reference.
     let inheritable = match owners.snapshot_inheritable_caps(parent_tid) {
         Ok(caps) => caps,
         Err(err) => {
@@ -314,9 +337,17 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
         }
     };
     let mut grants = alloc::vec::Vec::new();
+    let mut receivable = EndpointSet::default();
     for (cap, rights) in inheritable {
-        match owners.delegate_capability(parent_tid, cap, child_tid, rights) {
-            Ok(grant) => grants.push(grant),
+        match owners.delegate_inherited_capability(parent_tid, cap, child_tid, rights) {
+            Ok(grant) => {
+                if let CapObject::Endpoint { index, .. } = grant.object
+                    && rights.contains(CapRights::RECEIVE)
+                {
+                    receivable.insert(index);
+                }
+                grants.push(grant)
+            }
             Err(err) => {
                 unwind(
                     owners,
@@ -336,6 +367,11 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
     // ── 7. THE PUBLICATION. The child's whole state and the Reserved → LiveSpawned commit,
     //       under one acquisition. Before this the child is not observable; after it, it is
     //       runnable but not yet queued.
+    //
+    //       VM-SHARED2: it is also the ordering point between this fork and every capability
+    //       transfer (`kernel/boot/fork_exclusion.rs`). A transfer already published that would
+    //       give the child excluded memory refuses the fork with `WouldBlock`; the transfer is
+    //       left alone, and a fork made after it has been received can succeed.
     let publication = ForkChildPublication {
         tid: child_tid,
         asid: clone.child_asid,
@@ -345,13 +381,31 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
         user_context: fork_child_context(&parent_context.unwrap_or(parent.user_context)),
         user_fpu: parent.user_fpu,
         brk_bounds: parent.brk_bounds,
+        receivable,
     };
     if let Err(refusal) = owners.publish_forked_child(&reservation, &publication) {
-        crate::kernel::spawn_reservation::log_reservation_refusal(
-            "fork_process_cow/publish",
-            child_tid,
-            refusal,
-        );
+        let (phase, err) = match refusal {
+            ForkPublishRefusal::Reservation(refusal) => {
+                crate::kernel::spawn_reservation::log_reservation_refusal(
+                    "fork_process_cow/publish",
+                    child_tid,
+                    refusal,
+                );
+                ("publish", KernelError::WrongObject)
+            }
+            ForkPublishRefusal::PendingTransfer(pending) => {
+                crate::yarm_log!(
+                    "FORK_PENDING_TRANSFER_REFUSED parent_tid={} child_tid={} endpoint={} envelope={} generation={} object={}",
+                    parent_tid,
+                    child_tid,
+                    pending.endpoint,
+                    pending.envelope,
+                    pending.generation,
+                    pending.object_id
+                );
+                ("pending_transfer", KernelError::WouldBlock)
+            }
+        };
         unwind(
             owners,
             child_tid,
@@ -359,10 +413,10 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
             baseline,
             Some(&clone),
             &grants,
-            "publish",
-            KernelError::WrongObject,
+            phase,
+            err,
         );
-        return Err(KernelError::WrongObject);
+        return Err(err);
     }
 
     if proof {
@@ -439,6 +493,16 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
         grants.len(),
         clone.wp.len()
     );
+    if clone.excluded_runs > 0 {
+        crate::yarm_log!(
+            "FORK_EXCLUDED_KEPT parent_tid={} child_tid={} parent_asid={} runs={} pages={}",
+            parent_tid,
+            child_tid,
+            parent.asid.0,
+            clone.excluded_runs,
+            clone.excluded_pages
+        );
+    }
     Ok(child_tid)
 }
 
