@@ -626,7 +626,9 @@ pub(crate) mod cow_hook {
     pub(crate) enum Step {
         /// A copy-out is about to judge its pages.
         BeforeWrite,
-        /// The page was found shared; its bytes are not read yet.
+        /// The page was found shared. No CPU has been asked about it.
+        Observed,
+        /// Whoever had to be asked has answered; the bytes are not read yet.
         BeforeCopy,
         /// The bytes are copied; the private page is not installed.
         BeforeInstall,

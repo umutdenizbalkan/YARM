@@ -189,6 +189,26 @@ impl KernelState {
         memory.memory_objects[slot_index] = None;
     }
 
+    /// VM-COW-LIFETIME1 — keep the frame at `phys` out of the allocator while the kernel reads it
+    /// with no lock held. The caller has just resolved it from a live mapping, in this same hold of
+    /// ranks 5 and 6. This is the allocator's own count, so it covers a frame that no object
+    /// describes (program image, stack), any page of a larger object, and an object that goes away
+    /// meanwhile. It changes nothing for who may map, share or release the object.
+    ///
+    /// `false`: the allocator never issued this frame (borrowed boot memory). Nothing can return it
+    /// to the allocator, so there is nothing to keep.
+    pub(crate) fn hold_frame_locked(memory: &mut MemorySubsystem, phys: PhysAddr) -> bool {
+        kernel_mut(&mut memory.frame_allocator)
+            .retain_frame(phys.0)
+            .is_ok()
+    }
+
+    /// The end of [`Self::hold_frame_locked`]. If every other owner has let go, the frame is free.
+    pub(crate) fn release_frame_hold_locked(memory: &mut MemorySubsystem, phys: PhysAddr) {
+        let released = kernel_mut(&mut memory.frame_allocator).release_frame(phys.0);
+        debug_assert!(released.is_ok(), "a held frame is tracked");
+    }
+
     /// VM-SHARED2 — the fork policy a mapping of the frame at `phys` must record: that of the
     /// frame's owner ([`Self::frame_owner_slot_locked`]), so an interior page answers like a first
     /// page. Borrowed initramfs pages and frames no object describes are ordinary. While no

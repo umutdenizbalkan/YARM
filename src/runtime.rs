@@ -8903,9 +8903,7 @@ impl SharedKernel {
     /// effect, in the same order, through narrow owner phases. It is not a second COW policy: the
     /// verdict comes from the ONE evaluator both forms share (`evaluate_page_fault_class`, via
     /// `classify_page_fault_shared`), the refcount and COW-mark rules come from the ONE set of
-    /// `*_locked` memory owners the broad path's `&mut self` wrappers restate, the mint/rollback
-    /// pair is the production `mint_capability_with_memory_ref_split` /
-    /// `rollback_minted_cap_split`, and the mapping replacement goes through the SAME
+    /// `*_locked` memory owners the broad path's `&mut self` wrappers restate, and the mapping replacement goes through the SAME
     /// `AddressSpace::map_page` whose arch backend writes the PTE and then invalidates locally.
     ///
     /// ## Order, and why each step sits where it does
@@ -8913,17 +8911,15 @@ impl SharedKernel {
     /// 1-3. **Revalidate everything fallible, before touching anything.** The classification
     ///      happened in separate acquisitions, so the cnode, the mapping and the COW mark are all
     ///      re-read here and the incarnation is re-checked. This is the last point at which
-    ///      falling back to the broad dispatcher is safe, and every `Refused*` outcome is reached
-    ///      from here.
-    /// 4.   **Allocate.** Frame (rank 6) → object slot (rank 6, through the shared
-    ///      `create_memory_object_slot_locked`) → cap (rank 4, into the EXACT faulting task's
-    ///      cnode). The broad path mints into `current_task_cnode()`; using `facts.tid` is the
-    ///      same cnode on this path and is authoritative rather than ambient. **First mutation.**
-    /// 5.   **Resolve.** The broad path's `resolve_memory_object_phys` check, against the exact
-    ///      task. It cannot legitimately disagree with the address we just allocated, and if it
-    ///      does the transaction fails closed rather than mapping an unverified frame.
+    ///      falling back to the broad dispatcher is safe, and every `Refused*` outcome but two is
+    ///      reached from here. The hold that finds the page also takes one on its frame, for the
+    ///      read in step 6 (VM-COW-LIFETIME1).
+    /// 4.   **Allocate** a frame (rank 6). Nothing names it. **First mutation.**
     /// 6.   **Copy**, with no lock held — the destination is not reachable by anything yet.
-    /// 7.   **Replace the mapping** (rank 5), if it is still the one that was copied. `map_page`
+    /// 7.   **Make the page's object and capability** (ranks 6 and 4, into the EXACT faulting
+    ///      task's cnode) and **replace the mapping** (rank 5), if it is still the one that was
+    ///      copied. The broad path does the first two before the copy; there a fork could give a
+    ///      child the page of a copy that was then abandoned (VM-COW-LIFETIME1). `map_page`
     ///      writes the PTE and the arch backend issues the local invalidation immediately after, so
     ///      PTE replacement precedes invalidation by construction rather than by a separate call
     ///      this could forget.
@@ -8937,7 +8933,7 @@ impl SharedKernel {
     ///      unacknowledged shootdown leaves it unreclaimed rather than recycling memory a remote
     ///      CPU may still translate. That is the fail-safe direction §14.4 requires.
     ///
-    /// Steps 7 and 8 share one hold of ranks 5 and 6 (VM-COPYOUT1), so no one sees the new mapping
+    /// Steps 7 and 8 share one hold of ranks 4, 5 and 6 (VM-COPYOUT1), so no one sees the new mapping
     /// with the old mark or the old count. Every other phase acquires and releases one lock.
     ///
     /// VM-INVALIDATION1: compiled into the hosted build as well, so the deterministic suite drives
@@ -8965,7 +8961,6 @@ impl SharedKernel {
         fence_writers: bool,
     ) -> crate::kernel::boot::CowRecovery {
         use crate::kernel::boot::{CowRecovery as R, KernelState as KS};
-        use crate::kernel::capabilities::{CapObject, Capability};
         use crate::kernel::vm::{Mapping, PhysAddr};
 
         let asid = facts.asid;
@@ -8975,38 +8970,67 @@ impl SharedKernel {
         let Some(cnode) = self.task_cnode_split(facts.tid) else {
             return R::RefusedNoCnode;
         };
-        // (2) rank 5 — the mapping, re-read. It must still be present and still NOT writable:
-        // a writable mapping is the broad path's `already_writable` arm, which this route does
-        // not admit, and an absent one is a different fault entirely.
-        let (old_mapping, protections, pending) = self.with_vm_user_spaces_split_mut(|spaces| {
-            let space = spaces.get(asid);
-            (
-                space.and_then(|space| space.resolve(page)),
-                space.map(|space| space.write_protections()),
-                space.is_some_and(|space| space.fork_protection_pending()),
-            )
-        });
-        let Some(old_mapping) = old_mapping else {
-            // U9-PAGEFAULT2 §3: three distinct states, three distinct refusals. They used to
-            // share `RefusedMappingChanged`, which made their settlements indistinguishable —
-            // and they are not the same at all: an absent mapping is an error, an
-            // already-writable one is a retry, and a cleared mark is the next owner's business.
-            return R::RefusedMappingAbsent;
-        };
-        if old_mapping.flags.write {
-            return R::RefusedAlreadyWritable;
+        // (2) rank 5 → 6, ONE acquisition — the mapping, re-read. It must still be present, still
+        // NOT writable (a writable mapping is the broad path's `already_writable` arm, which this
+        // route does not admit) and still COW-marked. An absent one is a different fault entirely.
+        //
+        // VM-COW-LIFETIME1: the frame it names is read below with no lock held. The mapping keeps
+        // it only while the mapping exists, and a sibling can take that away at any moment. So the
+        // copy takes a hold of its own on the frame before the lock that shows it is released, and
+        // gives it back exactly once: with `drop_source` before the first mutation, with `rollback`
+        // or in the installing hold after it.
+        enum Seen {
+            Absent,
+            Writable,
+            NotMarked,
+            Shared(Mapping, u32, bool, bool),
         }
-        // (3) rank 6 — still COW-marked, and rank 1/2 — still the same incarnation.
-        let still_cow = self.with_memory_split_mut(|memory| {
-            memory
+        let seen = self.with_vm_then_memory_split_mut(|vm, memory| {
+            let Some(space) = vm.get(asid) else {
+                return Seen::Absent;
+            };
+            let Some(mapping) = space.resolve(page) else {
+                return Seen::Absent;
+            };
+            if mapping.flags.write {
+                return Seen::Writable;
+            }
+            if !memory
                 .cow_pages
                 .get(&asid.0)
                 .is_some_and(|set| set.contains(&page.0))
+            {
+                return Seen::NotMarked;
+            }
+            Seen::Shared(
+                mapping,
+                space.write_protections(),
+                space.fork_protection_pending(),
+                KS::hold_frame_locked(memory, mapping.phys),
+            )
         });
-        if !still_cow {
-            return R::RefusedNotCowMarked;
-        }
+        // U9-PAGEFAULT2 §3: three distinct states, three distinct refusals. They used to share
+        // `RefusedMappingChanged`, which made their settlements indistinguishable — and they are
+        // not the same at all: an absent mapping is an error, an already-writable one is a retry,
+        // and a cleared mark is the next owner's business.
+        let (old_mapping, protections, pending, source_held) = match seen {
+            Seen::Absent => return R::RefusedMappingAbsent,
+            Seen::Writable => return R::RefusedAlreadyWritable,
+            Seen::NotMarked => return R::RefusedNotCowMarked,
+            Seen::Shared(mapping, protections, pending, held) => {
+                (mapping, protections, pending, held)
+            }
+        };
+        let source = old_mapping.phys;
+        let drop_source = |shared: &Self| {
+            if source_held {
+                shared
+                    .with_memory_split_mut(|memory| KS::release_frame_hold_locked(memory, source));
+            }
+        };
+        // (3) rank 1/2 — still the same incarnation.
         if self.current_tid_split_read(facts.cpu) != Some(facts.tid) {
+            drop_source(self);
             return R::RefusedIdentityChanged;
         }
         if self.with_task_tcbs_split_mut(|tcbs| {
@@ -9016,12 +9040,16 @@ impl SharedKernel {
                 .map(|t| t.asid)
         }) != Some(Some(asid))
         {
+            drop_source(self);
             return R::RefusedIdentityChanged;
         }
+        #[cfg(test)]
+        crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::Observed);
         // (3b) no lock — nothing has changed yet, so an unanswered request refuses cleanly.
         if (fence_writers || pending)
             && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)
         {
+            drop_source(self);
             return R::RefusedInvalidation;
         }
         #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
@@ -9032,78 +9060,30 @@ impl SharedKernel {
         crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeCopy);
 
         // ── FIRST MUTATION. Broad fallback is forbidden from here on. ───────────────────────
-        // (4a) rank 6 — one frame.
+        // (4) rank 6 — one frame, and nothing else (VM-COW-LIFETIME1). Until the mapping commits
+        // the frame belongs to this transaction alone: no object describes it, no capability names
+        // it and no address space maps it. A fork that lists the process's capabilities cannot
+        // hand it to a child, and no other thread can find it.
         let Some(new_phys_raw) = self.with_memory_split_mut(|memory| {
             crate::kernel::boot::kernel_mut(&mut memory.frame_allocator)
                 .alloc_contiguous(1)
                 .ok()
         }) else {
+            drop_source(self);
             return R::RefusedAllocation;
         };
         let new_phys = PhysAddr(new_phys_raw);
-        // (4b) rank 6 — the object slot, through the owner the broad creator also drives.
-        let max_objects = self.runtime_capacity_config_split_read().max_memory_objects;
-        let object_id = match self.with_memory_split_mut(|memory| {
-            KS::create_memory_object_slot_locked(
-                memory,
-                new_phys,
-                crate::kernel::vm::PAGE_SIZE,
-                crate::kernel::boot::MemoryObjectKind::Anonymous,
-                max_objects,
-            )
-        }) {
-            Ok(id) => id,
-            Err(_) => {
-                // The object slot is what would have owned the frame; without it nothing does,
-                // so the frame is returned here rather than being tracked by an absent owner.
-                self.with_memory_split_mut(|memory| {
-                    let _ = crate::kernel::boot::kernel_mut(&mut memory.frame_allocator)
-                        .free_frame(new_phys.0);
-                });
-                return R::RefusedAllocation;
-            }
-        };
-        let object = CapObject::MemoryObject { id: object_id };
-        // (4c) rank 6 then rank 4 — the cap, with the rights rule the broad creator uses.
-        let Ok(new_mem_cap) = self.mint_capability_with_memory_ref_split(
-            cnode,
-            Capability::new(
-                object,
-                KS::memory_object_rights_for_kind(crate::kernel::boot::MemoryObjectKind::Anonymous),
-            ),
-        ) else {
-            // The mint rolled back its own refcount bump; the object still holds the frame, so
-            // release both together through the same reclaim rule.
-            self.with_memory_split_mut(|memory| {
-                KS::reclaim_memory_object_for_phys_locked(memory, new_phys)
-            });
-            return R::RefusedAllocation;
-        };
-        // From here every failure runs this exact inverse: revoke the slot, drop the mint's
-        // refcount, and free the frame once the object is unreferenced.
+        // From here every failure runs this exact inverse: the frame goes back, and so does the
+        // hold on the page that was read.
         let rollback = |shared: &Self| {
-            shared.rollback_minted_cap_split(cnode, new_mem_cap, object);
             shared.with_memory_split_mut(|memory| {
-                KS::reclaim_memory_object_for_phys_locked(memory, new_phys)
+                let _ = crate::kernel::boot::kernel_mut(&mut memory.frame_allocator)
+                    .free_frame(new_phys.0);
+                if source_held {
+                    KS::release_frame_hold_locked(memory, source);
+                }
             });
         };
-
-        // (5) The broad path's rights + object resolution, against the exact task.
-        match self.resolve_memory_object_phys_for_task_split(
-            facts.tid,
-            new_mem_cap,
-            crate::kernel::vm::PageFlags::USER_RW,
-        ) {
-            Ok(p) if p == new_phys => {}
-            Ok(_) => {
-                rollback(self);
-                return R::FailedClosedResolve(KernelError::MemoryObjectMissing);
-            }
-            Err(e) => {
-                rollback(self);
-                return R::FailedClosedResolve(e);
-            }
-        }
 
         // (6) The page copy. No lock is held: nothing can reach the destination yet.
         if let Err(e) = self.copy_cow_frame_contents_split(asid, old_mapping.phys, new_phys) {
@@ -9116,7 +9096,7 @@ impl SharedKernel {
         #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
         crate::kernel::vm_shared2_witness::copy_in_hand(facts);
 
-        // (7) rank 5 → 6, ONE acquisition — replace the mapping with the private writable copy.
+        // (7) rank 4 → 5 → 6, ONE acquisition — replace the mapping with the private writable copy.
         // Permissions are the ORIGINAL flags with `write` set, exactly as the broad path derives
         // them: nothing else is widened, so an executable or shared-region invariant cannot be
         // relaxed here.
@@ -9127,58 +9107,84 @@ impl SharedKernel {
         // Installing this copy over any of those would lose what was written since. A page that
         // became writable and read-only again looks the same, so the space's count of
         // write-protections has to be the same too (VM-COW-ORDER1: for every writer).
+        //
+        // VM-COW-LIFETIME1: the object, its capability and the mapping appear together, in this
+        // hold. Rank 4 is outermost, so a fork that lists capabilities sees the committed page or
+        // nothing of it.
         let mut flags = old_mapping.flags;
         flags.write = true;
+        let max_objects = self.runtime_capacity_config_split_read().max_memory_objects;
         enum Install {
-            Done(Option<Mapping>, Option<u64>),
+            /// The object's identity hold on the page that was replaced, and whether this copy's
+            /// own hold of its frame goes on until the invalidation.
+            Done(Option<u64>, bool),
             Overtaken,
+            Exhausted,
             Failed(crate::kernel::vm::VmError),
         }
-        let installed = self.with_vm_then_memory_split_mut(|vm, memory| {
+        let installed = self.with_capability_then_vm_memory_split_mut(|capability, vm, memory| {
             let Some(space) = vm.get_mut(asid) else {
                 return Install::Failed(crate::kernel::vm::VmError::InvalidAsid);
             };
             if space.resolve(page) != Some(old_mapping)
                 || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
-                || protections != Some(space.write_protections())
+                || protections != space.write_protections()
             {
                 return Install::Overtaken;
             }
-            let old_entry = match space.map_page(
+            let Ok(published) = crate::kernel::boot::private_page::publish_locked(
+                capability,
+                memory,
+                cnode,
+                new_phys,
+                max_objects,
+            ) else {
+                return Install::Exhausted;
+            };
+            if let Err(e) = space.map_page(
                 page,
                 Mapping {
                     phys: new_phys,
                     flags,
                 },
             ) {
-                Ok(old_entry) => old_entry,
-                Err(e) => return Install::Failed(e),
-            };
+                crate::kernel::boot::private_page::withdraw_locked(
+                    capability, memory, cnode, published,
+                );
+                return Install::Failed(e);
+            }
             // (8) rank 6 — the refcount transition and the COW-mark clear.
             // SHARED-REGION-LIFETIME1: the old frame's reference becomes an identity hold here, so
             // its owner — any page of it, interior pages included — survives until (10).
-            let old_phys = old_entry.map(|m| m.phys).unwrap_or(old_mapping.phys);
-            let hold = if old_entry.is_some() {
-                crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_phys)
-            } else {
-                None
-            };
+            let old_phys = source;
+            let hold = crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_phys);
             KS::clear_cow_page_locked(memory, asid, page);
             KS::note_mapping_inserted_locked(memory, new_phys);
-            Install::Done(old_entry, hold)
+            // The bytes were read long ago. A frame without an object has no identity hold, and
+            // another CPU may still read it through the old translation: there the copy's own hold
+            // stays until the invalidation completes.
+            let keep = source_held && hold.is_none();
+            if source_held && !keep {
+                KS::release_frame_hold_locked(memory, old_phys);
+            }
+            Install::Done(hold, keep)
         });
-        let (old_entry, hold) = match installed {
-            Install::Done(old_entry, hold) => (old_entry, hold),
+        let (hold, keep) = match installed {
+            Install::Done(hold, keep) => (hold, keep),
             Install::Overtaken => {
                 rollback(self);
                 return R::RefusedOvertaken;
+            }
+            Install::Exhausted => {
+                rollback(self);
+                return R::RefusedAllocation;
             }
             Install::Failed(e) => {
                 rollback(self);
                 return R::FailedClosedRemap(KernelError::Vm(e));
             }
         };
-        let old_phys = old_entry.map(|m| m.phys).unwrap_or(old_mapping.phys);
+        let old_phys = source;
         #[cfg(test)]
         crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::Installed);
 
@@ -9198,6 +9204,10 @@ impl SharedKernel {
                     memory, object_id, old_phys,
                 )
             });
+        }
+
+        if keep && shootdown_acked {
+            drop_source(self);
         }
 
         // VM-INVALIDATION1 — a PTE replacement is not a recovered fault. Only an acknowledged
@@ -9658,10 +9668,11 @@ impl SharedKernel {
     /// U9-VM-ENTRY1 keeps the `#[cfg(not(hosted-dev))]` gate: the mapping transaction mints LAST,
     /// so it holds no capability at the point it needs a frame's rights verdict and asks
     /// `syscall::vm::anonymous_rights_admit` — the same predicate, the same error, the same
-    /// position — instead. This resolver therefore still has exactly one caller, the COW path.
+    /// position — instead.
     ///
-    /// VM-INVALIDATION1: the COW transaction is compiled into the hosted build too, so its
-    /// resolver is.
+    /// VM-COW-LIFETIME1: a private copy has no capability to resolve any more. Demand recovery is
+    /// the one caller left, and it is not in the hosted build.
+    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
     pub(crate) fn resolve_memory_object_phys_for_task_split(
         &self,
         tid: u64,
@@ -9723,6 +9734,22 @@ impl SharedKernel {
         let user_spaces = unsafe { &mut *user_spaces };
         let memory = unsafe { &mut *memory };
         f(kernel_mut(user_spaces), kernel_mut(memory))
+    }
+
+    /// VM-COW-LIFETIME1 — capability (rank 4), VM (rank 5) and memory (rank 6) under ONE acquisition
+    /// each, in that order. A private page's capability and its mapping appear in one step through
+    /// it. Nothing inside the closure may wait for another CPU or call back into `SharedKernel`.
+    pub(crate) fn with_capability_then_vm_memory_split_mut<R>(
+        &self,
+        f: impl FnOnce(
+            &mut crate::kernel::boot::CapabilitySubsystem,
+            &mut crate::kernel::vm::AddressSpaceManager,
+            &mut crate::kernel::boot::MemorySubsystem,
+        ) -> R,
+    ) -> R {
+        self.with_capability_state_split_mut(|capability| {
+            self.with_vm_then_memory_split_mut(|vm, memory| f(capability, vm, memory))
+        })
     }
 
     /// U9-SPAWN-TXN §3 — the split twin of `KernelState::with_ipc_then_capability_mut`: the IPC

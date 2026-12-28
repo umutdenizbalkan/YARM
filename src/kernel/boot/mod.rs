@@ -29,6 +29,8 @@ mod capacity_state;
 pub(crate) mod cnode_state;
 /// U9-FORK1 §2 — THE copy-on-write address-space clone, as one rank-local transaction.
 pub(crate) mod cow_clone;
+/// VM-COW-LIFETIME1 — the object and the capability of a private page, made with its mapping.
+pub(crate) mod private_page;
 #[cfg(test)]
 pub(crate) use cow_clone::cow_hook;
 pub(crate) mod defs;
@@ -10744,6 +10746,9 @@ mod cap_relinquish_tests;
 #[cfg(test)]
 #[path = "clock_copyout_tests/tests.rs"]
 mod clock_copyout_tests;
+#[cfg(test)]
+#[path = "cow_lifetime_tests/tests.rs"]
+mod cow_lifetime_tests;
 #[cfg(test)]
 #[path = "cow_order_tests/tests.rs"]
 mod cow_order_tests;

@@ -285,14 +285,11 @@ pub(crate) enum CowRecovery {
     /// VM-COPYOUT1 — pre-mutation: a CPU did not acknowledge the invalidation that has to come
     /// before the copy. Only a writer that asks for that invalidation sees this; a fault does not.
     RefusedInvalidation,
-    /// Post-allocation: the freshly minted cap did not resolve to the frame it was minted for.
-    /// The allocation is rolled back.
+    /// Post-allocation: the page copy failed. The allocation is rolled back.
     ///
     /// Each `FailedClosed*` carries the EXACT `KernelError` the broad arm produces at the same
     /// step, so the trap the caller finally reports is the one it would have reported anyway —
     /// the owner changed, the user-visible error did not.
-    FailedClosedResolve(crate::kernel::boot::KernelError),
-    /// Post-allocation: the page copy failed. The allocation is rolled back.
     FailedClosedCopy(crate::kernel::boot::KernelError),
     /// Post-allocation: the mapping replacement failed. The allocation is rolled back and the
     /// original mapping is untouched — `map_page` either replaced the entry or it did not.
@@ -328,7 +325,6 @@ impl CowRecovery {
             Self::RefusedNotCowMarked => "not_cow_marked",
             Self::RefusedNoCnode => "no_cnode",
             Self::RefusedAllocation => "allocation",
-            Self::FailedClosedResolve(_) => "resolve_phys",
             Self::FailedClosedCopy(_) => "copy_frame",
             Self::FailedClosedRemap(_) => "remap",
             Self::FailedClosedInvalidation { .. } => "invalidation_incomplete",
@@ -370,7 +366,6 @@ impl CowRecovery {
                 S::ResourceFailure(crate::kernel::boot::KernelError::MemoryObjectFull)
             }
             Self::Committed { .. }
-            | Self::FailedClosedResolve(_)
             | Self::FailedClosedCopy(_)
             | Self::FailedClosedRemap(_)
             | Self::FailedClosedInvalidation { .. } => return None,
@@ -392,9 +387,7 @@ impl CowRecovery {
             Self::RefusedNoCnode => Err(E::InvalidCapability),
             Self::RefusedAllocation => Err(E::MemoryObjectFull),
             Self::RefusedInvalidation | Self::FailedClosedInvalidation { .. } => Err(E::WouldBlock),
-            Self::FailedClosedResolve(e)
-            | Self::FailedClosedCopy(e)
-            | Self::FailedClosedRemap(e) => Err(e),
+            Self::FailedClosedCopy(e) | Self::FailedClosedRemap(e) => Err(e),
         }
     }
 
@@ -409,9 +402,7 @@ impl CowRecovery {
     /// the task never resumes through its frame.
     pub(crate) fn kernel_error(self) -> Option<crate::kernel::boot::KernelError> {
         match self {
-            Self::FailedClosedResolve(e)
-            | Self::FailedClosedCopy(e)
-            | Self::FailedClosedRemap(e) => Some(e),
+            Self::FailedClosedCopy(e) | Self::FailedClosedRemap(e) => Some(e),
             Self::FailedClosedInvalidation { .. } => {
                 Some(crate::kernel::boot::KernelError::WouldBlock)
             }

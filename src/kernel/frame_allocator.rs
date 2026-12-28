@@ -546,6 +546,15 @@ impl PhysicalFrameAllocator {
         self.inc_frame_ref(phys)
     }
 
+    /// VM-COW-LIFETIME1 — give back one reference taken by [`Self::retain_frame`]. While others
+    /// remain this only counts; the last one returns the frame, whoever took it.
+    pub fn release_frame(&mut self, phys: u64) -> Result<(), FrameAllocError> {
+        if self.frame_refcount(phys)? > 1 {
+            return self.untrack_frame_ref(phys).map(|_| ());
+        }
+        self.free_frame(phys)
+    }
+
     pub fn frame_refcount(&self, phys: u64) -> Result<u16, FrameAllocError> {
         self.frame_index(phys)?;
         Ok(self

@@ -1153,7 +1153,11 @@ fn the_copy_waits_for_the_other_cpus_answer() {
         let before = owned(&k);
         let (r, steps) = nr18_with(&k, P, |_, _| ());
         assert_eq!(r, Err(SyscallError::WouldBlock));
-        assert_eq!(steps, [Step::BeforeWrite], "no byte was read");
+        assert_eq!(
+            steps,
+            [Step::BeforeWrite, Step::Observed],
+            "no byte was read"
+        );
         assert_eq!(assert_shared(&k, PARENT, P), frame);
         assert_eq!(owned(&k), before);
         assert_bytes(&k, PARENT, None);

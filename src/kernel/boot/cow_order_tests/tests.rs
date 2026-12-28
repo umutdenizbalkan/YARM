@@ -693,10 +693,10 @@ fn a_page_mapped_where_a_shared_one_was_is_not_copy_on_write() {
     });
 }
 
-/// A fork takes the page away from a copy in progress. The copy gives its capability back, and the
-/// fork has already listed it: it goes on without it, and the child has only what the parent has.
+/// A fork takes the page away from a copy in progress. No capability names the copy, so the fork
+/// has nothing of it to list, and the child has only what the parent has.
 #[test]
-fn a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back() {
+fn a_fork_does_not_list_a_copy_it_overtakes() {
     run(|| {
         let k = world();
         thread(&k, WRITER);
@@ -716,12 +716,14 @@ fn a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back() {
         let (copied, wait_copied) = std::sync::mpsc::channel();
         let (go_on, wait_go_on) = std::sync::mpsc::channel::<()>();
         let child = std::thread::scope(|scope| {
+            // Dropped on every way out, which lets the copy end.
+            let go_on = go_on;
             let store = scope.spawn(move || {
                 every_cpu_answers();
                 cow_hook::arm(Box::new(move |step| {
                     if step == Copy::BeforeInstall {
                         copied.send(()).expect("the fork waits");
-                        wait_go_on.recv().expect("the fork goes on");
+                        let _ = wait_go_on.recv();
                     }
                 }));
                 shared.cow_recover_private_copy_split(facts_of(asid_in(shared), WRITER, CPU1))
@@ -732,15 +734,11 @@ fn a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back() {
                 if step == Step::AfterCapSnapshot
                     && let Some(store) = store.take()
                 {
-                    assert_eq!(
-                        listed().len(),
-                        before + 1,
-                        "the copy's capability is listed"
-                    );
+                    assert_eq!(listed().len(), before, "the copy is nobody's yet");
                     go_on.send(()).expect("the store waits");
                     let r = store.join().expect("store");
                     assert_eq!(r, CowRecovery::RefusedOvertaken);
-                    assert_eq!(listed().len(), before, "and gone");
+                    assert_eq!(listed().len(), before);
                 }
             });
             r.expect("the fork is not refused for it")
@@ -757,8 +755,8 @@ fn a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back() {
     });
 }
 
-/// The same, later: the reference is taken at rank 6, after the child's slot was filled at rank 4.
-/// An object that has gone in between is not inherited. Only a fork asks.
+/// A fork takes its reference at rank 6, after the child's slot was filled at rank 4. An object
+/// whose last capability is given up in between is not inherited. Only a fork asks.
 #[test]
 fn a_fork_takes_no_reference_to_an_object_that_is_gone() {
     run(|| {

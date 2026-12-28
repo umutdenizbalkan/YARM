@@ -120709,6 +120709,9 @@ mod stage199d_runqueue_withdrawal_foundation {
             // SCHED-LOCK2A: the home-placement regressions withdraw each round's entry so the
             // 64-slot queues never fill, and plant a stale entry. Test code only.
             "src/kernel/sched_lock2a_tests/tests.rs",
+            // VM-COW-LIFETIME1: a child that never ran is taken off its queue before it is ended.
+            // Test code only.
+            "src/kernel/boot/cow_lifetime_tests/tests.rs",
             "src/runtime.rs",
             // KTHREAD1-ACCEPTANCE §3: the default-off `riscv64-d2-settle-witness` fixture withdraws
             // the phantom entry it queued itself. Instrumentation only: no oracle, no production
@@ -156345,8 +156348,8 @@ mod u9cow2_route {
         let first_mutation = at(&t, "alloc_contiguous(1)");
         for check in [
             "task_cnode_split(facts.tid)",
-            "space.and_then(|space| space.resolve(page))",
-            "old_mapping.flags.write",
+            "space.resolve(page)",
+            "mapping.flags.write",
             "cow_pages",
             "current_tid_split_read(facts.cpu)",
         ] {
@@ -156397,7 +156400,6 @@ mod u9cow2_route {
             );
         }
         for post in [
-            CowRecovery::FailedClosedResolve(KernelError::MemoryObjectMissing),
             CowRecovery::FailedClosedCopy(KernelError::UserMemoryFault),
             CowRecovery::FailedClosedRemap(KernelError::TaskMissing),
         ] {
@@ -156421,8 +156423,9 @@ mod u9cow2_route {
         );
     }
 
-    /// EVERY POST-ALLOCATION FAILURE RUNS THE SAME EXACT INVERSE. Three failure sites, one
-    /// rollback closure — not three hand-written cleanups that can drift apart.
+    /// EVERY POST-ALLOCATION FAILURE RUNS THE SAME EXACT INVERSE. Four failure sites, one
+    /// rollback closure — not four hand-written cleanups that can drift apart. And every refusal
+    /// between the hold on the page that is read and the allocation gives that hold back.
     #[test]
     fn every_post_allocation_failure_runs_one_exact_inverse() {
         let t = txn();
@@ -156443,9 +156446,9 @@ mod u9cow2_route {
             );
         }
         assert_eq!(
-            failure_returns, 4,
-            "resolve (mismatch + error), copy, and remap (error or no-aspace, one arm since \
-             VM-COPYOUT1) are the post-allocation failure returns"
+            failure_returns, 2,
+            "copy, and remap (error or no-aspace, one arm since VM-COPYOUT1) are the \
+             post-allocation failure returns; VM-COW-LIFETIME1 has no capability to resolve"
         );
         // VM-COPYOUT1: so does the one post-allocation ending that is not a failure.
         let overtaken = at(after, "return R::RefusedOvertaken;");
@@ -156456,8 +156459,31 @@ mod u9cow2_route {
             "an overtaken copy is given back before the refusal"
         );
         assert_eq!(after.matches("RefusedOvertaken").count(), 1);
-        // The inverse itself: revoke the slot + drop the mint refcount, then reclaim the frame
-        // once the object is unreferenced.
+        // VM-COW-LIFETIME1: so does a full object table or capability space, which is found only
+        // now, in the installing hold.
+        let exhausted = at(after, "Install::Exhausted => {");
+        assert!(
+            after[exhausted..].starts_with(
+                "Install::Exhausted => {\n                rollback(self);\n                return \
+                 R::RefusedAllocation;"
+            ),
+            "a copy that cannot be described is given back before the refusal"
+        );
+        // Before the allocation there is one thing to give back, the hold on the source.
+        let held = at(&t, "let drop_source = |shared: &Self| {");
+        let refusals = t[held..alloc].match_indices("return R::").count();
+        assert_eq!(refusals, 3, "identity twice, and the invalidation");
+        assert_eq!(
+            t[held..alloc].matches("drop_source(self);\n").count(),
+            refusals
+        );
+        for (i, _) in t[held..alloc].match_indices("return R::") {
+            assert!(
+                t[held..held + i].trim_end().ends_with("drop_source(self);"),
+                "a refusal keeps the page that was to be read"
+            );
+        }
+        // The inverse itself: the frame, which nothing has named or mapped, and the hold.
         let rb = after
             .split("let rollback = |shared: &Self| {")
             .nth(1)
@@ -156466,9 +156492,19 @@ mod u9cow2_route {
             .next()
             .expect("its body");
         assert!(
-            rb.contains("rollback_minted_cap_split(cnode, new_mem_cap, object)")
-                && rb.contains("reclaim_memory_object_for_phys_locked(memory, new_phys)"),
-            "the inverse must undo both the cap and the frame"
+            rb.contains(".free_frame(new_phys.0)")
+                && rb.contains("if source_held {")
+                && rb.contains("release_frame_hold_locked(memory, source)"),
+            "the inverse must give back both frames"
+        );
+        // VM-COW-LIFETIME1: the object and its capability exist only from the installing hold on,
+        // where they are taken out again if the mapping is refused.
+        let install = at(after, "self.with_capability_then_vm_memory_split_mut(");
+        assert!(!t.contains("mint_capability_with_memory_ref_split"));
+        assert!(at(after, "private_page::publish_locked(") > install);
+        assert!(
+            at(after, "private_page::withdraw_locked(") > at(after, "space.map_page("),
+            "a refused mapping withdraws them"
         );
     }
 
@@ -168221,9 +168257,15 @@ mod u9a64cow2_split_route {
     fn the_pte_and_refcount_transitions_are_symmetric_and_ordered() {
         let txn = transaction_body();
         let refcounts = txn
-            .split("self.with_memory_split_mut(|memory| {")
-            .find(|block| block.contains("note_mapping_inserted_locked"))
-            .expect("the refcount acquisition");
+            .split("self.with_capability_then_vm_memory_split_mut(")
+            .nth(1)
+            .and_then(|rest| rest.split_once("\n        });"))
+            .expect("the refcount acquisition")
+            .0;
+        assert!(
+            refcounts.contains("space.map_page("),
+            "VM-COW-LIFETIME1: and the PTE is written in the same one"
+        );
         // SHARED-REGION-LIFETIME1: the old mapping's reference comes down as an identity HOLD
         // (`retire_mapping_to_hold_locked`), and the old-frame reclaim is the settlement of that
         // hold — re-derived from the bare decrement and the by-address reclaim.
@@ -168337,8 +168379,9 @@ mod u9a64cow2_split_route {
         );
     }
 
-    /// The rollback is exhaustive: every post-allocation failure returns the frame and the object
-    /// slot it took, so a refused recovery leaks neither.
+    /// The rollback is exhaustive: every post-allocation failure returns the frame it took and the
+    /// hold on the page it read, so a refused recovery leaks neither. VM-COW-LIFETIME1: there is no
+    /// object and no capability to return, because neither exists before the installing hold.
     #[test]
     fn the_post_allocation_rollback_is_exhaustive() {
         let txn = transaction_body();
@@ -168351,9 +168394,9 @@ mod u9a64cow2_split_route {
         // because at those points there is less to give back.
         assert!(
             after.contains("let rollback = |shared: &Self| {")
-                && after.contains("shared.rollback_minted_cap_split(cnode, new_mem_cap, object);")
-                && after.contains("KS::reclaim_memory_object_for_phys_locked(memory, new_phys)"),
-            "the post-mint inverse must revoke the cap AND reclaim the object/frame"
+                && after.contains(".free_frame(new_phys.0);")
+                && after.contains("KS::release_frame_hold_locked(memory, source);"),
+            "the inverse must free the new frame AND give back the hold on the old one"
         );
         let closure_at = after
             .find("let rollback = |shared: &Self| {")
@@ -168368,7 +168411,7 @@ mod u9a64cow2_split_route {
             if arm > closure_at {
                 assert!(
                     window.contains("rollback(self);"),
-                    "a post-mint failure arm at byte {arm} must run the one inverse"
+                    "a failure arm at byte {arm} must run the one inverse"
                 );
             } else if window.contains("alloc_contiguous(1)") && !window.contains("let new_phys =") {
                 // The allocation itself failed: nothing was taken, so nothing is owed. This is
@@ -168378,14 +168421,14 @@ mod u9a64cow2_split_route {
                     window.contains("free_frame(new_phys.0)")
                         || window
                             .contains("reclaim_memory_object_for_phys_locked(memory, new_phys)"),
-                    "a pre-mint failure arm at byte {arm} must release exactly what it took"
+                    "an earlier failure arm at byte {arm} must release exactly what it took"
                 );
             }
             checked += 1;
             at = arm + "return R::".len();
         }
         assert_eq!(
-            checked, 8,
+            checked, 5,
             "every post-mutation give-up arm must be accounted for"
         );
     }
