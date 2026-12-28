@@ -731,8 +731,18 @@ relative sleep on `CLOCK_MONOTONIC`).
   receiving excluded memory on an endpoint it lets a child inherit has to stop doing one of the two.
 - Two threads of one process may fork at the same time (VM-COW-ORDER1). Neither waits for the other or
   is refused because of it. Each child has memory as it was at its own fork, whichever fork finishes
-  first, and a fork that fails changes nothing for the other's child. A capability that another thread
-  gives up while the fork runs is not inherited; it does not make the fork fail.
+  first, and a fork that fails changes nothing for the other's child.
+- **When a capability is inherited** (VM-COW-LIFETIME1; this states what v17 does and changes nothing).
+  After the memory is cloned, the fork gives the child the parent's capabilities one after the other.
+  Each is inherited when its turn comes; there is no single moment for all of them.
+  - Another thread releases one with `CapRelinquish` *before* its turn: the child does not get it, and
+    the fork does not fail because of it. The child still has the memory that was mapped at the clone.
+  - It is released *after* its turn: the child has a capability of its own and keeps it, as NR 22 says
+    of every delegated child.
+  - A release that runs at the same time as the fork can fall on either side. A caller that needs one of
+    the two results has to finish the release before `Fork`, or make it after `Fork` has returned.
+  - A capability that the parent still has and that cannot be given to the child, for want of room for
+    example, fails the fork, and nothing of the child is left.
 - A refused `Fork` puts its error code in the first return lane on AArch64 and RISC-V (`x0` / `a0`),
   like every other syscall there. Codes are 1..=11 and 255; a child TID is at least `10000`
   (`INITIAL_DYNAMIC_TID`), so the lane is unambiguous.
@@ -935,6 +945,7 @@ context-management stage first.
 - Ownership: only the named slot goes. A child delegated from it (an IPC transfer recipient's copy)
   keeps its slot, rights and mappings; its delegation link now starts at the released slot's own
   parent, so the source's NR 4 revoke still reaches it. With no parent the child becomes a root.
+  The same holds for a copy that a concurrent `Fork` has already given to its child ("Fork contract").
 - Commit point: the slot clear and the link edits happen together under the capability lock,
   after a re-check that the slot and every planned link are unchanged; the reference drop and any
   registry removal follow under the memory lock. A refusal changes nothing.
