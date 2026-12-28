@@ -1,0 +1,2 @@
+VERIFIED_TESTS mode=suite package=yarm features=posix-compat targets=48 selected=7498 passed=7498 ignored=3 failed=0 seconds=202 result=ok
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7498 passed=7498 ignored=3 failed=0 seconds=202 result=ok
