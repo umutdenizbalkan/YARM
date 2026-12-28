@@ -1,0 +1,120 @@
+diff --git a/src/kernel/boot/storage_transport_tests/tests.rs b/src/kernel/boot/storage_transport_tests/tests.rs
+index d49ae07..daa6e58 100644
+--- a/src/kernel/boot/storage_transport_tests/tests.rs
++++ b/src/kernel/boot/storage_transport_tests/tests.rs
+@@ -883,3 +883,115 @@ fn queue_identity_trace_matches_its_checker_and_has_one_assigner() {
+         );
+     }
+ }
++
++// ── VM-SHARED1 hosted source probes (evidence branch only; never on the work branch) ──────────
++
++fn vms_resolve(state: &KernelState, asid: crate::kernel::vm::Asid, addr: usize) -> Option<crate::kernel::vm::Mapping> {
++    state.with_user_spaces(|s| s.get(asid).and_then(|a| a.resolve(VirtAddr(addr as u64))))
++}
++fn vms_cap(state: &KernelState, tid: u64, f: impl Fn(&crate::kernel::capabilities::Capability) -> bool) -> CapId {
++    state.snapshot_live_capabilities_for_task(tid).expect("caps").iter().find(|(_, c)| f(c)).map(|(i, _)| *i).expect("cap")
++}
++
++/// The decisive counterexample, on the real kernel code: remove every page of the object from the
++/// child (what a mapping-only DONTFORK would do); the inherited capability and endpoint pair still
++/// let the child map the parent's frame writable at an address of its own.
++#[test]
++fn vms_probe_a_child_without_the_mapping_remaps_through_inherited_authority() {
++    vms_remap(false);
++}
++/// The same child with the inherited capability removed as well: the same sends are refused.
++#[test]
++fn vms_probe_a_child_without_mapping_and_capability_is_refused() {
++    vms_remap(true);
++}
++fn vms_remap(drop_cap: bool) {
++    big_stack(move || {
++        let mut state = task0_with_asid();
++        let (_e, _s, _r) = state.create_endpoint(4).expect("endpoint");
++        let base = 0x60_0000;
++        let (ok, frame) = anon(&mut state, base, PAGE_SIZE, RW, VM_ANON_F_OBJECT);
++        assert!(ok);
++        let cap = frame.ret2() as u64;
++        let (id, ..) = object_of(&state, 0, cap).expect("object");
++        let parent_asid = state.task_asid(0).unwrap();
++        let phys = vms_resolve(&state, parent_asid, base).unwrap().phys;
++        let child = state.fork_user_process_cow(0, None).expect("fork");
++        let child_asid = state.task_asid(child).unwrap();
++        // Today: same frame, no longer writable on either side.
++        assert_eq!(vms_resolve(&state, child_asid, base).map(|m| (m.phys, m.flags.write)), Some((phys, false)));
++        assert_eq!(vms_resolve(&state, parent_asid, base).map(|m| (m.phys, m.flags.write)), Some((phys, false)));
++        // The mapping-only exclusion.
++        state.unmap_range_two_phase(child_asid, base, PAGE_SIZE);
++        assert_eq!(vms_resolve(&state, child_asid, base), None);
++        // The child acts for itself.
++        state.enqueue_current_cpu(child).ok();
++        for _ in 0..8 {
++            if state.current_tid() == Some(child) { break; }
++            state.yield_current().expect("yield");
++        }
++        assert_eq!(state.current_tid(), Some(child));
++        let mem = vms_cap(&state, child, |c| c.object == CapObject::MemoryObject { id });
++        let ep = |c: &crate::kernel::capabilities::Capability, r| matches!(c.object, CapObject::Endpoint { .. }) && c.has_right(r);
++        let send = vms_cap(&state, child, |c| ep(c, CapRights::SEND));
++        let recv = vms_cap(&state, child, |c| ep(c, CapRights::RECEIVE));
++        let mut f = TrapFrame::new(crate::kernel::syscall::SYSCALL_IPC_SEND_NR, [send.0 as usize, 0, PAGE_SIZE, 0, 0, mem.0 as usize]);
++        let window = 0x90_0000;
++        if drop_cap {
++            let mut d = TrapFrame::new(crate::kernel::syscall::SYSCALL_CAP_RELINQUISH_NR, [mem.0 as usize, 0, 0, 0, 0, 0]);
++            crate::kernel::syscall::dispatch(&mut state, &mut d).expect("drop the inherited capability");
++            assert_eq!(d.error_code(), None);
++            let refused = crate::kernel::syscall::dispatch(&mut state, &mut f).is_err() || f.error_code().is_some();
++            assert!(refused, "no capability, no send");
++            assert_eq!(vms_resolve(&state, child_asid, window), None);
++            std::println!("VMS_PROBE no_cap refused=1 mapped=0");
++            return;
++        }
++        crate::kernel::syscall::dispatch(&mut state, &mut f).expect("self-send");
++        let mut f = TrapFrame::new(crate::kernel::syscall::SYSCALL_IPC_RECV_NR, [recv.0 as usize, window, PAGE_SIZE, 0, 0x3, 0]);
++        crate::kernel::syscall::dispatch(&mut state, &mut f).expect("self-receive");
++        let m = vms_resolve(&state, child_asid, window).expect("remapped");
++        assert_eq!((m.phys, m.flags.write), (phys, true), "the child writes the parent's registered frame");
++        std::println!("VMS_PROBE remap phys_same=1 writable=1");
++    });
++}
++
++/// Two objects that are neighbours in virtual and physical memory share ONE bookkeeping run.
++#[test]
++fn vms_probe_neighbouring_objects_share_one_run() {
++    big_stack(|| {
++        let mut state = task0_with_asid();
++        let asid = state.task_asid(0).unwrap();
++        let runs = |s: &KernelState| s.with_user_spaces(|x| x.get(asid).unwrap().mappings());
++        let before = runs(&state);
++        let (a, _) = anon(&mut state, 0x60_0000, PAGE_SIZE, RW, VM_ANON_F_OBJECT);
++        let (b, _) = anon(&mut state, 0x60_0000 + PAGE_SIZE, PAGE_SIZE, RW, VM_ANON_F_OBJECT);
++        assert!(a && b);
++        let p = vms_resolve(&state, asid, 0x60_0000).unwrap().phys.0;
++        let q = vms_resolve(&state, asid, 0x60_0000 + PAGE_SIZE).unwrap().phys.0;
++        assert_eq!(q, p + PAGE_SIZE as u64, "precondition: the allocator issued neighbours");
++        assert_eq!(runs(&state), before + 1, "one run for two objects");
++        std::println!("VMS_PROBE merge runs=1 objects=2");
++    });
++}
++
++/// A fork that fails after its clone does not give back a frame a sibling moved off meanwhile.
++#[test]
++fn vms_probe_a_failed_fork_can_leave_the_parent_on_a_private_frame() {
++    big_stack(|| {
++        let mut state = task0_with_asid();
++        let base = 0x60_0000;
++        let (ok, _) = anon(&mut state, base, PAGE_SIZE, RW, VM_ANON_F_OBJECT);
++        assert!(ok);
++        let asid = state.task_asid(0).unwrap();
++        let phys = vms_resolve(&state, asid, base).unwrap().phys;
++        let token = state.clone_user_address_space_cow_token(asid, 1).expect("clone");
++        // A sibling thread writes between the clone and the failure.
++        assert!(state.try_handle_cow_fault(asid, VirtAddr(base as u64)).expect("cow"));
++        let outcome = state.rollback_cow_clone_token(&token);
++        assert!(matches!(outcome, crate::kernel::boot::cow_clone::CowCloneRollback::Restored { .. }));
++        let m = vms_resolve(&state, asid, base).unwrap();
++        assert!(m.flags.write && m.phys != phys, "writable again, on another frame");
++        std::println!("VMS_PROBE failed_fork diverged=1");
++    });
++}

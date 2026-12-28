@@ -1,0 +1,12 @@
+fs::ramfs::session::tests::ring_e2e::e2e_a_dropped_queue_quarantines_its_in_flight_ranges
+fs::ramfs::session::tests::ring_e2e::e2e_after_fork_the_queue_refuses_everything
+fs::ramfs::session::tests::ring_e2e::fork_a_before_the_fork_registered_read_and_write_are_exact
+fs::ramfs::session::tests::ring_e2e::fork_b_parent_write_after_fork_is_refused_before_the_backend
+fs::ramfs::session::tests::ring_e2e::fork_c_parent_read_after_fork_is_refused_and_keeps_the_sentinel
+fs::ramfs::session::tests::ring_e2e::fork_d_a_child_using_inherited_registrations_never_reaches_the_backend
+fs::ramfs::session::tests::ring_e2e::fork_e_fresh_registration_after_fork_moves_exact_bytes_both_ways
+fs::ramfs::session::tests::ring_e2e::fork_f_an_existing_ring_refuses_and_its_registrations_still_clean_up
+fs::ramfs::session::tests::ring_e2e::fork_g_a_new_ring_on_a_pre_fork_control_window_is_refused
+fs::ramfs::session::tests::ring_e2e::fork_h_pre_fork_data_windows_and_leases_are_refused_on_a_fresh_ring
+fs::ramfs::session::tests::ring_e2e::fork_i_cleanup_after_fork_unregister_close_and_owner_exit
+fs::ramfs::session::tests::threads_of_the_owner_share_the_session_and_its_cursor_a_fork_child_does_not

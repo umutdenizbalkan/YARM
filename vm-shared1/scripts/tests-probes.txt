@@ -1,0 +1,4 @@
+kernel::boot::storage_transport_tests::vms_probe_a_child_without_mapping_and_capability_is_refused
+kernel::boot::storage_transport_tests::vms_probe_a_child_without_the_mapping_remaps_through_inherited_authority
+kernel::boot::storage_transport_tests::vms_probe_a_failed_fork_can_leave_the_parent_on_a_private_frame
+kernel::boot::storage_transport_tests::vms_probe_neighbouring_objects_share_one_run
