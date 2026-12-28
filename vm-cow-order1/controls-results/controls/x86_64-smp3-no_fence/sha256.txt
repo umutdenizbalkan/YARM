@@ -1,0 +1,3 @@
+a8a0c2b8cf50f565b88d518464c10cfc7ea7be7748c48cdbd4c6eece3c46f7ce  /home/user/wt/q-co1/out/controls/x86_64-smp3-no_fence/boot.log
+a5100135e881c0c8876fd7b8e4f096a863b3404233ddb642a65c5643ea65a7f8  build-x86_64/kernel_boot.elf
+c1fb61793050c09168cea072a26a28dcecf639b9d2b8c0625076d3a4bdbbc1d6  build-x86_64/initramfs-core.cpio

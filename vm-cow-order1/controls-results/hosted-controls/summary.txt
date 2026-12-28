@@ -1,0 +1,11 @@
+HOSTED control=none rc=0 test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.94s :: 
+HOSTED control=no_fence rc=101 test result: FAILED. 11 passed; 3 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 10.97s :: a_store_through_an_old_translation_is_in_the_private_copy an_unanswered_invalidation_fails_closed_at_each_side_of_the_copy only_a_fault_during_a_fork_asks_before_it_copies 
+HOSTED control=no_stamp rc=101 test result: FAILED. 12 passed; 2 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 8.48s :: a_fault_does_not_install_a_copy_older_than_a_second_protection a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back 
+HOSTED control=undo_shared rc=101 test result: FAILED. 11 passed; 3 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 6.31s :: a_forks_child_stays_private_when_an_overlapping_fork_fails a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone two_failed_forks_leave_no_child_and_no_wrong_permission 
+HOSTED control=undo_any_frame rc=101 test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 8.28s :: a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone 
+HOSTED control=rely_on_pending rc=101 test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 8.89s :: a_child_is_not_published_while_a_page_it_inherits_can_be_written 
+HOSTED control=always_fence rc=101 test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.89s :: only_a_fault_during_a_fork_asks_before_it_copies 
+HOSTED control=stale_mark rc=101 test result: FAILED. 12 passed; 2 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 8.37s :: a_page_mapped_where_a_shared_one_was_is_not_copy_on_write a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone 
+HOSTED control=unanswered_is_done rc=101 test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 7.81s :: an_unanswered_invalidation_fails_closed_at_each_side_of_the_copy 
+HOSTED control=cap_gone_fails rc=101 test result: FAILED. 13 passed; 1 failed; 0 ignored; 0 measured; 7018 filtered out; finished in 8.28s :: a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back 
+HOSTED_DONE

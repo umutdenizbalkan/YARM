@@ -11,7 +11,7 @@ def say(name, ok, note=""):
     global bad
     bad += not ok
     print(f"{'ok  ' if ok else 'FAIL'} {name} {note}".rstrip())
-STEPS = {"x86_64": ("build-default", "core-smp1", "optional-fs", "vm-shared2", "ring-quiet", "storage"),
+STEPS = {"x86_64": ("build-default", "core-smp1", "optional-fs", "vm-shared2", "vm-shared2-smp3", "ring-quiet", "storage"),
          "aarch64": ("build-default", "optional-fs", "vm-shared2", "ring-quiet"),
          "riscv64": ("build-default", "vm-shared2", "ring-quiet")}
 FORK1 = "VR1_LIFE case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1"

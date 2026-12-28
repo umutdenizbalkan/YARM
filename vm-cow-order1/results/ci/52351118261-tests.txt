@@ -1,0 +1,3 @@
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7486 passed=7486 ignored=3 failed=0 seconds=271 result=ok
+VERIFIED_TESTS mode=suite package=yarm-control-plane-servers features=default targets=1 selected=293 passed=293 ignored=0 failed=0 seconds=16 result=ok
+VERIFIED_TESTS mode=suite package=yarm features=posix-compat targets=48 selected=7486 passed=7486 ignored=3 failed=0 seconds=266 result=ok

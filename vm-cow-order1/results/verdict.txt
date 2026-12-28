@@ -1,0 +1,63 @@
+ok   x86_64 source
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 vm-shared2-smp3
+ok   x86_64 ring-quiet
+ok   x86_64 storage
+ok   x86_64 no other step
+ok   x86_64 L1-L9, TEARDOWN and CLOCK grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 source
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 ring-quiet
+ok   aarch64 no other step
+ok   aarch64 L1-L9, TEARDOWN and CLOCK grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 source
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 ring-quiet
+ok   riscv64 no other step
+ok   riscv64 L1-L9, TEARDOWN and CLOCK grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   x86_64 over the old limit references/distinct/past/gone 186/184/152/38 188/186/154/38 157/157/125/2
+ok   x86_64 no refused debit
+ok   aarch64 over the old limit references/distinct/past/gone 175/173/141/37 178/176/144/37 149/149/117/2
+ok   aarch64 no refused debit
+ok   riscv64 over the old limit references/distinct/past/gone 183/181/149/37 186/184/152/37 157/157/125/2
+ok   riscv64 no refused debit
+ok   x86_64 NR 18 on the first attempt attempts=7
+ok   aarch64 NR 18 on the first attempt attempts=7
+ok   riscv64 NR 18 on the first attempt attempts=7
+ok   x86_64 smp3 grade
+ok   x86_64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   aarch64 vm-shared2 ORDER cases=3 asked_before_copy=0
+ok   riscv64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   x86_64 vm-shared2-smp3 ORDER cases=4 asked_before_copy=3
+ok   x86_64 smp3 the third thread's store faulted while the copy was in hand
+ok   control x86_64 smp3 no_fence -> ORDER rules_failed=DONE,ORDER
+ok   control x86_64 smp2 undo_shared -> ORDER rules_failed=DONE,ORDER
+ok   control x86_64 smp2 forks_in_turn -> ORDER rules_failed=ORDER,RETURN
+ok   hosted unpatched
+ok   hosted no_fence a_store_through_an_old_translation_is_in_the_private_copy
+ok   hosted no_stamp a_fault_does_not_install_a_copy_older_than_a_second_protection
+ok   hosted undo_shared a_forks_child_stays_private_when_an_overlapping_fork_fails
+ok   hosted undo_any_frame a_rollback_leaves_a_page_that_is_no_longer_the_forks_alone
+ok   hosted rely_on_pending a_child_is_not_published_while_a_page_it_inherits_can_be_written
+ok   hosted always_fence only_a_fault_during_a_fork_asks_before_it_copies
+ok   hosted stale_mark a_page_mapped_where_a_shared_one_was_is_not_copy_on_write
+ok   hosted unanswered_is_done an_unanswered_invalidation_fails_closed_at_each_side_of_the_copy
+ok   hosted cap_gone_fails a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=4 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=7 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=4 resul
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=3 result=ok
+ok   guards
+VERDICT candidate=ecbe2c36d56281cecae21febedfafaa566bccc14 failures=0 result=ok

@@ -1,0 +1,6 @@
+   Compiling yarm-ipc-abi v0.1.0 (/home/user/wt/q-co1/tree-hosted/crates/yarm-ipc-abi)
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 2.60s
+[info] lib: 229 tests, 0 ignored
+[info] slowest: driver_abi::tests::driver_manager_irq_grant_descriptor_matches_irqmux_contract 0.0s, driver_abi::tests::driver_abi_is_frozen 0.0s, recv_shared_v3_abi::tests::abi_cleanup_identity_full_round_trip 0.0s
+[info] doctests: passed=0 ignored=0 ok=True
+VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=3 result=ok

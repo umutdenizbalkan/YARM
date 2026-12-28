@@ -1,0 +1,22 @@
+[vm-shared2-witness] building x86_64 artifacts with vm-shared2-witness,timer-contract-witness
+[vm-shared2-witness] booting QEMU -smp 2
+[vm-shared2-witness] stopped qemu pid=6902 15s after VS2_DONE at 2026-12-28T18:04:55Z
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=ORDER ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] ORDER: good=1, not 3: USER_LOG tid=1 msg=VS2_ORDER_END cases=3 good=1 released=1
+[fail] ORDER: child_saw=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10032 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: child_kept=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10032 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10032 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: early: init can write a page the sibling's child has: [(('1', '0'), '10730000'), (('1', '0'), '10729000')]
+[fail] ORDER: early: a frame twice: ['10730000', '10729000'] [(('1', '0'), '10730000'), (('1', '0'), '10729000')] [(('1', '0'), '1073b000'), (('1', '0'), '1073c000')]
+[fail] ORDER: child_saw=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10034 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: child_kept=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10034 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10034 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+[fail] ORDER: late: init can write a page the sibling's child has: [(('1', '0'), '10730000'), (('1', '0'), '10729000')]
+[fail] ORDER: late: a frame twice: ['10730000', '10729000'] [(('1', '0'), '10730000'), (('1', '0'), '10729000')] [(('1', '0'), '10745000'), (('1', '0'), '10746000')]
+TEARDOWN_PROOF cnode=10039 references=181 distinct=179 past_cutoff=147 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:283,slot:183,before:1/0/0,after:gone returned=181
+TEARDOWN_PROOF cnode=10040 references=183 distinct=181 past_cutoff=149 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:322,slot:185,before:1/0/0,after:gone returned=183
+TEARDOWN_PROOF cnode=10041 references=152 distinct=152 past_cutoff=120 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:340,slot:164,before:2/1/0,after:1/1/0 returned=152
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=DONE,ORDER
+VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=ORDER result=ok control_detected=1

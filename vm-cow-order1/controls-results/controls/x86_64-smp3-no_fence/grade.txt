@@ -1,0 +1,15 @@
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=ORDER ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] ORDER: good=3, not 4: USER_LOG tid=1 msg=VS2_ORDER_END cases=4 good=3 released=1
+[fail] ORDER: lost=1024, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+[fail] ORDER: child_saw=1024, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+[fail] ORDER: child_kept=1024, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+[fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+[fail] ORDER: race: 0 faults of the third
+[fail] ORDER: race: the sibling's copy: ['committed']
+[fail] ORDER: race: invalidations before a copy: ['VS2_FENCED tid=10011 cpu=1 va=0x3a680000 hold=12 pending=1']
+TEARDOWN_PROOF cnode=10041 references=199 distinct=197 past_cutoff=165 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:304,slot:201,before:1/0/0,after:gone returned=199
+TEARDOWN_PROOF cnode=10042 references=201 distinct=199 past_cutoff=167 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:345,slot:203,before:1/0/0,after:gone returned=201
+TEARDOWN_PROOF cnode=10043 references=170 distinct=170 past_cutoff=138 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:363,slot:182,before:2/1/0,after:1/1/0 returned=170
+VM_SHARED2_GRADE arch=x86_64 smp=3 result=fail rules_failed=DONE,ORDER

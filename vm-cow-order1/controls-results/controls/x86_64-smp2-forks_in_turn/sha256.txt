@@ -1,0 +1,3 @@
+58e44817c74e53539cd128dd0e8bef91056f60e80d692df2cfc49aabc79554b2  /home/user/wt/q-co1/out/controls/x86_64-smp2-forks_in_turn/boot.log
+c68f47632bcf42eb652212b9eeafb4792d767c51d0eacb9d88e3aa1788fa8936  build-x86_64/kernel_boot.elf
+d42e98e837ac8ade100dd6827b65d4ec0e44197c74bef60883ebb17d65d4429e  build-x86_64/initramfs-core.cpio

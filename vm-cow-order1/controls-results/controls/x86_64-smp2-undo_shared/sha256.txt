@@ -1,0 +1,3 @@
+95d869962835b95a4504b65d58df5450bd32bed4b744ff5ed5d0a22a99038f32  /home/user/wt/q-co1/out/controls/x86_64-smp2-undo_shared/boot.log
+53ff333ad56de36da27dffe86c244a3ba704cceca9c889060f0a9aef8b3b7c34  build-x86_64/kernel_boot.elf
+c1fb61793050c09168cea072a26a28dcecf639b9d2b8c0625076d3a4bdbbc1d6  build-x86_64/initramfs-core.cpio

@@ -26,3 +26,5 @@ fixtures were being made. `cap_gone_fails` was tried by taking the repair out by
 
 | Attempt | Outcome |
 |---|---|
+| 1, candidate `ecbe2c36`, 17:51:07 to 18:06:34 UTC | every step and every control as expected |
+| verdict on attempt 1, first reading (`results/verdict-as-run.txt`) | **1 failure, in the checker**: "no other step". `verdict.py` lists the steps it accepts, and the list lacked `vm-shared2-smp3`. That boot is in the predeclaration, `qualify_arch.sh` ran it, and the same script grades it in two other lines, which passed. The name was added to the list, which also makes the step required. Nothing was run again and no other expectation changed (`results/verdict.txt`). The omission was known before the run and should have been fixed before the predeclaration |

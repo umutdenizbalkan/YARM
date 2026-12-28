@@ -1,0 +1,6 @@
+LIVE arch=x86_64 control=no_fence rule=ORDER rc=0 secs=128 rules_failed=DONE,ORDER result=ok control_detected=1
+LIVE_DONE x86_64
+LIVE arch=x86_64 control=undo_shared rule=ORDER rc=0 secs=89 rules_failed=DONE,ORDER result=ok control_detected=1
+LIVE_DONE x86_64
+LIVE arch=x86_64 control=forks_in_turn rule=ORDER rc=0 secs=96 rules_failed=ORDER,RETURN result=ok control_detected=1
+LIVE_DONE x86_64
