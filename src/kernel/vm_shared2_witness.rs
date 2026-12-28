@@ -4,9 +4,9 @@
 //! VM-SHARED2 — the kernel half of the live fork-exclusion witness (`vm-shared2-witness`, default
 //! off, never shipped).
 //!
-//! It decides nothing about a mapping, a capability or a transfer. It does four things for init's
+//! It decides nothing about a mapping, a capability or a transfer. It does five things. Four are for init's
 //! cell (`init/vm_shared2_witness.rs`), each asked for by a `CapRelinquish` of a capability value
-//! that names nothing ([`MAGIC`]) and is refused like any other:
+//! that names nothing ([`MAGIC`]) and is refused like any other, and a fifth of its own accord:
 //!
 //! * **print** the objects, frames, CNodes and tasks (`ledger`), and one process's view of
 //!   excluded memory: every page of its address space and every slot of its CNode, compared with
@@ -15,11 +15,15 @@
 //!   child init asks it for — the RECEIVE right to the backend's endpoint, which init itself never
 //!   holds, so that nothing pending there is something a child of init could receive;
 //! * **hold** the next fork of init, with no lock held, until a sibling thread on ANOTHER CPU has
-//!   registered an excluded object and released it again, which in the cell encloses a whole
+//!   registered an excluded object and released it again, one it began to make after the fork was
+//!   held, which in the cell encloses a whole
 //!   ring submission, completion and check. The hold ends on that event, never on elapsed time; its
 //!   time bound only turns a missing event into a reported failure;
 //! * **fail** one named step of the next fork: the shootdown's answer (the invalidation itself is
-//!   done), the reservation's commit, or the child's enqueue.
+//!   done), the reservation's commit, or the child's enqueue;
+//! * **account for** every process teardown since checkpoint 0 (VM-REAP1): what the slots of the
+//!   detached space name, in slot order, and what each of those objects counted before and after
+//!   the settlement. A process that asked for it ([`TRACED`]) is listed object by object.
 
 use crate::kernel::boot::KernelError;
 use crate::kernel::capabilities::CapObject;
@@ -66,9 +70,14 @@ static MARK: AtomicU64 = AtomicU64::new(u64::MAX);
 static HOLD_AT: AtomicU32 = AtomicU32::new(NONE);
 static FAULT: AtomicU32 = AtomicU32::new(NONE);
 static NEXT_HOLD: AtomicU32 = AtomicU32::new(1);
-/// The open hold's id, its CPU + 1, and the first registration another CPU made inside it.
+/// The CNode whose teardown is listed object by object.
+static TRACED: AtomicU64 = AtomicU64::new(u64::MAX);
+/// The open hold's id, its CPU + 1, whether another CPU has finished a registration inside it, and
+/// the registration after that. The first may have begun before the hold opened. The sibling is one
+/// thread, so its next one begins inside.
 static OPEN: AtomicU32 = AtomicU32::new(NONE);
 static OPEN_CPU: AtomicU32 = AtomicU32::new(NONE);
+static SEEN_FIRST: AtomicU32 = AtomicU32::new(NONE);
 static SEEN_CAP: AtomicU64 = AtomicU64::new(0);
 static SEEN_CPU: AtomicU32 = AtomicU32::new(NONE);
 static SEEN_RELEASE: AtomicU32 = AtomicU32::new(NONE);
@@ -102,6 +111,13 @@ pub(crate) fn command(shared: &SharedKernel, cpu: CpuId, tid: u64, cap: u64) -> 
         6 if tid == INIT_TID => BACKEND.store(1, SeqCst),
         // The backend: is `arg` my endpoint?
         7 => return BACKEND_CAP[0].load(SeqCst) == tid && BACKEND_CAP[1].load(SeqCst) == arg,
+        // The caller's own teardown, which follows, is to be listed.
+        9 => TRACED.store(
+            shared
+                .task_cnode_split(tid)
+                .map_or(u64::MAX, |cnode| cnode.0),
+            SeqCst,
+        ),
         // Is everything the ledger counts as it was at the last call?
         8 if tid == INIT_TID => {
             let (list, free) = objects(shared);
@@ -136,6 +152,7 @@ pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase
         return;
     }
     let id = NEXT_HOLD.fetch_add(1, SeqCst);
+    SEEN_FIRST.store(NONE, SeqCst);
     SEEN_CAP.store(0, SeqCst);
     SEEN_CPU.store(NONE, SeqCst);
     SEEN_RELEASE.store(NONE, SeqCst);
@@ -173,6 +190,7 @@ pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase
 pub(crate) fn registered(cpu: CpuId, cap: u64) {
     if OPEN.load(SeqCst) != NONE
         && OPEN_CPU.load(SeqCst) != cpu.0 as u32 + 1
+        && SEEN_FIRST.swap(1, SeqCst) != NONE
         && SEEN_CAP.compare_exchange(0, cap, SeqCst, SeqCst).is_ok()
     {
         SEEN_CPU.store(cpu.0 as u32 + 1, SeqCst);
@@ -299,6 +317,158 @@ fn objects(shared: &SharedKernel) -> (alloc::vec::Vec<Object>, usize) {
     })
 }
 
+/// The object a capability is charged to.
+fn charged(object: CapObject) -> Option<u64> {
+    match object {
+        CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } => Some(id),
+        _ => None,
+    }
+}
+
+/// One distinct object of a detached space: the slot that names it first, how many do, and its
+/// state before the settlement.
+struct Debt {
+    id: u64,
+    slot: u64,
+    owed: u32,
+    was: Option<Object>,
+}
+
+pub(crate) struct Teardown {
+    cnode: u64,
+    traced: bool,
+    slots: usize,
+    debts: alloc::vec::Vec<Debt>,
+}
+
+/// A space has left the registry and nothing of it is given back yet. No lock is held.
+pub(crate) fn teardown_begins(
+    shared: &SharedKernel,
+    cnode: u64,
+    cspace: &crate::kernel::capabilities::CapabilitySpace,
+) -> Option<Teardown> {
+    if MARK.load(SeqCst) == u64::MAX {
+        return None;
+    }
+    let mut trace = Teardown {
+        cnode,
+        traced: TRACED
+            .compare_exchange(cnode, u64::MAX, SeqCst, SeqCst)
+            .is_ok(),
+        slots: 0,
+        debts: alloc::vec::Vec::new(),
+    };
+    for cap in cspace.live_cap_ids() {
+        trace.slots += 1;
+        let Some(id) = cspace.get(cap).and_then(|held| charged(held.object)) else {
+            continue;
+        };
+        match trace.debts.iter_mut().find(|debt| debt.id == id) {
+            Some(debt) => debt.owed += 1,
+            None => trace.debts.push(Debt {
+                id,
+                slot: cap.0 & 0xFFFF,
+                owed: 1,
+                was: None,
+            }),
+        }
+    }
+    for object in objects(shared).0 {
+        if let Some(debt) = trace.debts.iter_mut().find(|debt| debt.id == object.id) {
+            debt.was = Some(object);
+        }
+    }
+    Some(trace)
+}
+
+/// The settlement is over. `wrong` counts the objects whose capability count did not fall by
+/// exactly what the slots stood for.
+pub(crate) fn teardown_ended(shared: &SharedKernel, trace: Option<Teardown>) {
+    use core::fmt::Write;
+    let Some(trace) = trace else {
+        return;
+    };
+    let (now, _) = objects(shared);
+    let after = |id: u64| now.iter().find(|object| object.id == id);
+    let caps = |object: Option<&Object>| object.map_or(0, |object| object.caps);
+    let (mut memory, mut returned, mut excluded, mut wrong) = (0u32, 0u32, 0usize, 0usize);
+    for debt in &trace.debts {
+        let fell = caps(debt.was.as_ref()).saturating_sub(caps(after(debt.id)));
+        memory += debt.owed;
+        returned += fell;
+        excluded += usize::from(debt.was.as_ref().is_some_and(|object| object.excluded));
+        wrong += usize::from(fell != debt.owed);
+    }
+    crate::yarm_log!(
+        "VS2_TEARDOWN cnode={} slots={} memory={} distinct={} excluded={} returned={} wrong={} traced={}",
+        trace.cnode,
+        trace.slots,
+        memory,
+        trace.debts.len(),
+        excluded,
+        returned,
+        wrong,
+        u8::from(trace.traced)
+    );
+    if !trace.traced {
+        return;
+    }
+    // id:slot:owed:excluded:pages:caps/maps/pins before:caps/maps/pins after, or `gone`.
+    for (n, debts) in trace.debts.chunks(4).enumerate() {
+        let mut rows = alloc::string::String::new();
+        for debt in debts {
+            let _ = write!(rows, "{}:{}:{}:", debt.id, debt.slot, debt.owed);
+            let _ = match &debt.was {
+                Some(o) => write!(
+                    rows,
+                    "{}:{}:{}/{}/{}:",
+                    u8::from(o.excluded),
+                    o.pages,
+                    o.caps,
+                    o.maps,
+                    o.pins
+                ),
+                None => write!(rows, "missing:"),
+            };
+            let _ = match after(debt.id) {
+                Some(o) => write!(rows, "{}/{}/{},", o.caps, o.maps, o.pins),
+                None => write!(rows, "gone,"),
+            };
+        }
+        crate::yarm_log!(
+            "VS2_DEBTS cnode={} from={} rows={}",
+            trace.cnode,
+            n * 4,
+            rows
+        );
+    }
+}
+
+/// Every live object's capability count against the slots, over all spaces, that name it: the two
+/// totals, and the objects for which they differ.
+fn reconcile(shared: &SharedKernel, list: &[Object]) -> (u32, u32, usize) {
+    let mut named: alloc::vec::Vec<u32> = list.iter().map(|_| 0).collect();
+    shared.with_capability_state_split_mut(|capability| {
+        for space in capability.cnode_spaces.iter().flatten() {
+            let cspace = crate::kernel::boot::kernel_ref(&space.cspace);
+            for cap in cspace.live_cap_ids() {
+                let id = cspace.get(cap).and_then(|held| charged(held.object));
+                if let Some(at) = id.and_then(|id| list.iter().position(|o| o.id == id)) {
+                    named[at] += 1;
+                }
+            }
+        }
+    });
+    (
+        named.iter().sum(),
+        list.iter().map(|o| o.caps).sum(),
+        list.iter()
+            .zip(&named)
+            .filter(|(o, named)| o.caps != **named)
+            .count(),
+    )
+}
+
 /// Checkpoint `tag`. The domains are read one after the other, so the cell takes it when nothing
 /// else runs. Lists the excluded objects, and at checkpoint 10, the last, every object made since
 /// checkpoint 0.
@@ -324,8 +494,9 @@ fn ledger(shared: &SharedKernel, cpu: CpuId, tid: u64, tag: u32) {
             SeqCst,
         );
     }
+    let (named, counted, unmatched) = reconcile(shared, &list);
     crate::yarm_log!(
-        "VS2_LEDGER tag={} tid={} cpu={} ns={} objects={} excluded={} envelopes={} transfers={} tasks={} cnodes={} slots={} free_frames={}",
+        "VS2_LEDGER tag={} tid={} cpu={} ns={} objects={} excluded={} envelopes={} transfers={} tasks={} cnodes={} slots={} free_frames={} memory_slots={} memory_refs={} unmatched={}",
         tag,
         tid,
         cpu.0,
@@ -337,7 +508,10 @@ fn ledger(shared: &SharedKernel, cpu: CpuId, tid: u64, tag: u32) {
         tasks,
         slots.len(),
         slots.iter().map(|(_, _, used)| used).sum::<usize>(),
-        free
+        free,
+        named,
+        counted,
+        unmatched
     );
     for object in list
         .iter()

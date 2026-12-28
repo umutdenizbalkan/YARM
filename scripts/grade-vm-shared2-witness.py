@@ -39,6 +39,15 @@ all fail the rule that needs it.
   L8       a child, and a client, exited with a READ in flight. The dead client's objects lived
            exactly as long as the backend's mapping; no new object took a frame of theirs before,
            some new object did after, with its own bytes exact.
+  TEARDOWN VM-REAP1. Every process of the cell, and every child of a fork that failed, had its
+           capability space taken down once, and every object it named counted exactly as many
+           capabilities less as its slots stood for. Three are listed object by object: V, twice,
+           which made 24 ordinary and 12 excluded objects, held two of them twice and shared one
+           with init, and L8's Q. Their excluded objects come after the 32nd distinct object in
+           slot order; everything V alone held is gone, what init was given is still init's and goes
+           with init's release, and only init's own copy-on-write pages are left over. At every
+           checkpoint the count of every live object is the number of slots, in all spaces, that
+           name it.
   L9       one unhandled fault in the whole boot: that child, that address; everyone else went on.
   INJECTED the lines the runner excuses from a core smoke's scan are exactly the ones the cases
            cause: each probe of an excluded address by the child that owed it, no other
@@ -62,7 +71,7 @@ BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "V
        "VS2_PROVISION_FAIL")
 # Two logs can share a line under SMP: a marker is a record only at the start of one, or after the
 # user runtime's prefix.
-RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE)\w*)(?: |$)(.*)$")
+RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE)\w*)(?: |$)(.*)$")
 
 
 class Rec(dict):
@@ -331,6 +340,12 @@ def grade(text, core_rc, arch, smp=2):
     clean_child("L8", 8, p.g)
     rounds("L8", "after_exits")
 
+    # TEARDOWN
+    init_side = {"1", setup.s, setup.b}
+    teardowns(need, holds, one, get, ledger, excluded, num,
+              list(child.values()) + unwound + [r.child for r in l6_forks] + [p.q, p.g, setup.b],
+              p.q, init_side)
+
     # L9
     l9 = one("L9", "VS2_L9")
     holds("L9", l9, child=child["L9"], va=hex(X1), accepted=1, told=1, died=1, silent=1, quiet=-1,
@@ -372,6 +387,103 @@ def grade(text, core_rc, arch, smp=2):
     return fails
 
 
+CUTOFF = 32  # the distinct objects a teardown used to give back
+V_ORDINARY, V_EXCLUDED = 24, 12
+DEBT = re.compile(r"(\d+):(\d+):(\d+):([01]):(\d+):(\d+)/(\d+)/(\d+):(?:(\d+)/(\d+)/(\d+)|gone),")
+
+
+def teardowns(need, holds, one, get, ledger, excluded, num, tasks, q, init_side):
+    rule = "TEARDOWN"
+    rounds = get("VS2_TEARDOWN_ROUND")
+    need(rule, [r.round for r in rounds] == ["0", "1"], f"rounds {[r.round for r in rounds]}")
+    vs = [r.v for r in rounds]
+    for r in rounds:
+        holds(rule, r, ordinary=V_ORDINARY, excluded=V_EXCLUDED, twice=2, differs=-1, shared=-1,
+              reaped=1, after=-1, written=-1, released=1, ok=1)
+    # Each space once, and nothing lost or taken twice anywhere.
+    torn = get("VS2_TEARDOWN")
+    need(rule, sorted(r.cnode for r in torn) == sorted(tasks + vs),
+         f"spaces {sorted(r.cnode for r in torn)}, not {sorted(tasks + vs)}")
+    for r in torn:
+        holds(rule, r, returned=r.memory, wrong=0, traced=int(r.cnode in vs + [q]))
+    need(rule, not get("REAP_GRANT_REFS_REFUSED"), "a debit the object did not cover")
+    checkpoints = get("VS2_LEDGER")
+    for r in checkpoints:
+        holds(rule, r, memory_refs=r.memory_slots, unmatched=0)
+    need(rule, all(num(r, "memory_slots") > 0 for r in checkpoints), "a count of nothing")
+
+    def debts(cnode):
+        """The objects of one space in slot order: every one listed, once, whole."""
+        head = one(rule, "VS2_TEARDOWN", cnode=cnode)
+        out = []
+        for r in get("VS2_DEBTS", cnode=cnode):
+            need(rule, num(r, "from") == len(out), f"rows from {len(out)} are missing: {r._line[:120]}")
+            whole = DEBT.sub("", r.get("rows", "?")) == ""
+            need(rule, whole, f"malformed rows: {r._line[:200]}")
+            for m in DEBT.finditer(r.get("rows", "")):
+                v = [int(x) for x in m.groups() if x is not None]
+                out.append(dict(zip(("id", "slot", "owed", "excluded", "pages"), v), at=len(out),
+                                was=tuple(v[5:8]), now=tuple(v[8:11]) or None))
+        need(rule, len(out) == num(head, "distinct") and sum(d["owed"] for d in out) == num(head, "memory")
+             and sum(d["excluded"] for d in out) == num(head, "excluded"),
+             f"{len(out)} objects listed for {cnode}, not what {head._line[:160]} counts")
+        need(rule, len({d["id"] for d in out}) == len(out), "an object listed twice")
+        slots = [d["slot"] for d in out]
+        need(rule, slots == sorted(set(slots)), "not in slot order")
+        for d in out:
+            caps, maps, pins = d["was"]
+            left = (caps - d["owed"], maps, pins)
+            need(rule, d["now"] == (left if any(left) else None), f"object {d['id']} of {cnode}: {d}")
+        return out
+
+    for r in rounds:
+        t = 90 + 5 * num(r, "round")
+        rows = debts(r.v)
+        mine = [d for d in rows if d["excluded"]]
+        need(rule, len(mine) == V_EXCLUDED and all(d["pages"] == 2 and d["at"] >= CUTOFF for d in mine),
+             f"V's excluded objects are at {[d['at'] for d in mine]}")
+        need(rule, sum(d["now"] is None and not d["excluded"] for d in rows) >= V_ORDINARY,
+             "V's ordinary objects are gone")
+        twice = [d for d in rows if d["owed"] == 2]
+        need(rule, len(twice) == 2 and [d["excluded"] for d in twice] == [0, 1] and twice[1]["at"] >= CUTOFF,
+             f"two objects held twice, not {twice}")
+        kept = [d for d in mine if d["now"]]
+        need(rule, len(kept) == 1 and kept[0]["now"] == (1, 2, 0), f"init's share: {kept}")
+        ids = {str(d["id"]) for d in mine}
+        share = {str(d["id"]) for d in kept}
+        others = set(excluded(t))
+        need(rule, set(excluded(t + 1)) == others | ids, "all twelve lived with V")
+        need(rule, set(excluded(t + 2)) == others | share, "init's share outlived V, alone")
+        need(rule, set(excluded(t + 3)) == others, "and went with init's release")
+        # Capacity: what is left over is init's side's own copy-on-write pages, to the frame.
+        first, last = ledger(rule, t), ledger(rule, t + 3)
+        copies = [c for c in get("VM_COW_SPLIT_COMMITTED") if first._n < c._n < last._n and c.tid in init_side]
+        for key, sign in (("objects", 1), ("slots", 1), ("free_frames", -1)):
+            need(rule, sign * (num(last, key) - num(first, key)) == len(copies),
+                 f"round {r.round}: {key} {first.get(key)} -> {last.get(key)} with {len(copies)} copies")
+        holds(rule, last, excluded=first.excluded, transfers=first.transfers, tasks=first.tasks,
+              cnodes=first.cnodes)
+    # L8 under pressure: the dead client's own objects are past the cutoff, and only B's are left.
+    mine = [d for d in debts(q) if d["excluded"]]
+    need(rule, len(mine) == 2 and all(d["at"] >= CUTOFF and d["now"] and d["now"][0] == 1 for d in mine),
+         f"Q's objects: {mine}")
+
+
+def proof(text):
+    """One line per listed teardown: which objects lay past the cutoff, and what became of them."""
+    recs = records(text)
+    for head in (r for r in recs if r._name == "VS2_TEARDOWN" and r.traced == "1"):
+        rows = [m for r in recs if r._name == "VS2_DEBTS" and r.cnode == head.cnode
+                for m in DEBT.findall(r.get("rows", ""))]
+        past = rows[CUTOFF:]
+        x = next((m for m in past if m[3] == "1"), None)
+        print(f"TEARDOWN_PROOF cnode={head.cnode} references={head.memory} distinct={head.distinct} "
+              f"past_cutoff={len(past)} past_cutoff_gone={sum(m[8] == '' for m in past)} "
+              f"excluded_past_cutoff={sum(m[3] == '1' for m in past)} "
+              + (f"example=object:{x[0]},slot:{x[1]},before:{x[5]}/{x[6]}/{x[7]},"
+                 f"after:{'/'.join(x[8:11]) if x[8] else 'gone'} " if x else "") + f"returned={head.returned}")
+
+
 def excerpt(text):
     """The lines the grader reads, for a fixture."""
     return "\n".join(r._line for r in records(text)) + "\n"
@@ -411,6 +523,23 @@ MUTATIONS = [
     ("L7", "an unwind missing", r"FORK_TXN_UNWOUND_PUBLISHED .*\n", ""),
     ("L8", "reused too early", r"(VS2_LEDGER tag=82 .*\n(?:VS2_OBJECT tag=82 .*\n)*VS2_OBJECT tag=82 .*phys=)0x[0-9a-f]+", None),
     ("L8", "never reused", r"(VS2_OBJECT tag=81 .*caps=1 .*\n)", None),
+    ("TEARDOWN", "a listed object lost", r"(VS2_DEBTS cnode=\d+ from=32 rows=)[^,]*,", r"\1"),
+    ("TEARDOWN", "a line of objects lost", r"VS2_DEBTS cnode=\d+ from=36 .*\n", ""),
+    ("TEARDOWN", "a line twice", r"(VS2_DEBTS cnode=\d+ from=36 .*\n)", r"\1\1"),
+    ("TEARDOWN", "a line cut short", r"(VS2_DEBTS cnode=\d+ from=40 rows=.*?)/\d+[^/\n]*\n", "\\1\n"),
+    ("TEARDOWN", "a reference not returned", r"(VS2_DEBTS cnode=\d+ from=32 rows=[^,]*:)[^:,]*,", r"\g<1>9/0/0,"),
+    ("TEARDOWN", "a repeated slot returned once", r"(VS2_TEARDOWN .*excluded=12 returned=)\d+", r"\g<1>1"),
+    ("TEARDOWN", "the total does not match", r"(VS2_TEARDOWN .*memory=)\d+( .*traced=1)", r"\g<1>1\2"),
+    ("TEARDOWN", "a loss in a teardown not listed", r"(VS2_TEARDOWN .*wrong=)0( traced=0)", r"\g<1>1\2"),
+    ("TEARDOWN", "a teardown lost", r"VS2_TEARDOWN cnode=.*\n", ""),
+    ("TEARDOWN", "a teardown twice", r"(VS2_TEARDOWN cnode=.*\n)", r"\1\1"),
+    ("TEARDOWN", "a refused debit", r"(VS2_TEARDOWN cnode=.*\n)", r"\1REAP_GRANT_REFS_REFUSED refs=1 first_object=9 owed=1 held=None\n"),
+    ("TEARDOWN", "an object counts more than its slots", r"(VS2_LEDGER tag=93 .*unmatched=)0", r"\g<1>1"),
+    ("TEARDOWN", "capacity not back", r"(VS2_LEDGER tag=93 .*free_frames=)\d+", r"\g<1>1"),
+    ("TEARDOWN", "init's share went with V", r"VS2_OBJECT tag=92 .*maps=2 pins=0\n(?!VS2_OBJECT tag=92)", ""),
+    ("TEARDOWN", "init's share outlived its release", r"(VS2_LEDGER tag=93 .*\n)", r"\1VS2_OBJECT tag=93 id=9999 excluded=1 phys=0x1000 pages=2 caps=1 maps=0 pins=0\n"),
+    ("TEARDOWN", "a survivor lost its bytes", r"(VS2_TEARDOWN_ROUND .*after=)-1", r"\g<1>0"),
+    ("TEARDOWN", "a round lost", r"USER_LOG tid=1 msg=VS2_TEARDOWN_ROUND round=1 .*\n", ""),
     ("L9", "another address", r"(PAGE_FAULT_UNHANDLED .*addr=)0x3a101000", r"\g<1>0x3a102000"),
     ("L9", "a second fault", r"(PAGE_FAULT_UNHANDLED .*\n)", r"\1\1"),
     ("INJECTED", "a probe lost", r"FUTEX_WAIT_SPLIT_DONE .*err=UserMemoryFault.*\n", ""),
@@ -453,6 +582,7 @@ def self_test():
         # Nothing at all, and half a log, are not a pass.
         assert {"DONE", "L1", "L9", "LEDGER"} <= {r for r, _ in grade("", 0, arch)}
         assert "DONE" in {r for r, _ in grade(good[: len(good) // 2], 0, arch)}
+        assert "TEARDOWN" in {r for r, _ in grade(good[: good.index("VS2_DEBTS") + 60], 0, arch)}
         # A marker in the middle of another line is not a record.
         assert "DONE" in {r for r, _ in grade(good.replace("USER_LOG tid=1 msg=VS2_DONE", "x VS2_DONE"), 0, arch)}
     print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS)} mutations each")
@@ -476,6 +606,7 @@ def main():
     fails = grade(text, args.core_rc, args.arch, args.smp)
     for rule, why in fails:
         print(f"[fail] {rule}: {why}")
+    proof(text)
     failed = sorted({rule for rule, _ in fails})
     print(f"VM_SHARED2_GRADE arch={args.arch} smp={args.smp} result={'fail' if fails else 'ok'} "
           f"rules_failed={','.join(failed) or 'none'}")

@@ -3,7 +3,8 @@
 #
 # VM-SHARED2 — the LIVE fork-exclusion witness (doc/VM_SHARED_DESIGN.md §8.1, L1-L9), per
 # architecture: init as the client, a fork child of init as the backend, a sibling thread on the
-# other CPU, and one fork child per case.
+# other CPU, and one fork child per case. Between L7 and L8, VM-REAP1: a process that dies owning more
+# than 32 distinct memory objects, twice, and the accounting of every process teardown in the cell.
 #
 # Usage: scripts/qemu-vm-shared2-witness-smoke.sh [x86_64|aarch64|riscv64] [smp]
 #

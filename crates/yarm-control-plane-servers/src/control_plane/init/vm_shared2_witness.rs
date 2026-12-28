@@ -2,7 +2,7 @@
 // Copyright 2026 Umut Deniz Balkan
 
 //! VM-SHARED2 — init's live fork-exclusion witness (`vm-shared2-witness`, default off), cases
-//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1.
+//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, and VM-REAP1's process teardown.
 //!
 //! The processes and threads, all real, over real syscalls only:
 //!
@@ -13,6 +13,7 @@
 //!                                only reach that memory through the regions sent to it
 //! C  fork children, CPU 0        one per case
 //! Q  a fork child                a client that exits with a request in flight (L8), and its child G
+//! V  a fork child                a process that dies owning more objects than one release batch
 //! ```
 //!
 //! P and B share a ring in excluded memory: request slots with an id, a state and the clock at
@@ -54,6 +55,14 @@ const Q_BUF: usize = 0x3A58_0000;
 const B_WIN: usize = 0x3B00_0000;
 const B_FILE: usize = 0x3B80_0000;
 const FILE_PAGES: usize = 16;
+/// V's own objects, four pages apart, its second mapping of two of them, and P's window on the one
+/// V shares with it.
+const V_OWN: usize = 0x3A60_0000;
+const V_TWICE: usize = 0x3A70_0000;
+const KEPT: usize = 0x3A78_0000;
+const V_ORDINARY: usize = 24;
+const V_EXCLUDED: usize = 12;
+const V_OBJECTS: usize = V_ORDINARY + V_EXCLUDED;
 
 /// `sys::PageFault` and the other codes, as the probes print them.
 const GONE: u32 = 0xF;
@@ -84,10 +93,12 @@ fn differs(va: usize, len: usize, seed: u32) -> i64 {
     -1
 }
 
+/// NR 18 cannot write its answer into a page a fork on the other CPU has just made copy-on-write:
+/// it returns `PageFault` (existing behaviour). Each attempt stores to the page first, which copies
+/// it, so a further attempt succeeds.
 fn now() -> u64 {
-    sys::clock_gettime(sys::CLOCK_MONOTONIC)
-        .ok()
-        .and_then(|t| t.as_ns())
+    (0..8)
+        .find_map(|_| sys::clock_gettime(sys::CLOCK_MONOTONIC).ok()?.as_ns())
         .unwrap_or(0)
 }
 
@@ -341,6 +352,10 @@ fn ledger(tag: u64) {
 }
 fn view(tag: u64, tid: u64) {
     command(2, tag, tid);
+}
+/// List this process's teardown, which follows, object by object.
+fn trace_my_teardown() {
+    command(9, 0, 0);
 }
 fn next_child_on(cpu: u64) {
     command(3, 0, cpu);
@@ -622,6 +637,7 @@ fn hear(from: u64, op: u16) -> Option<Words> {
 const BORN: u16 = 0x5601;
 const ANSWER: u16 = 0x5602;
 const Q_BORN: u16 = 0x5603;
+const V_BORN: u16 = 0x5604;
 /// Parent to child, in word 0 of `ORDER`.
 const ORDER: u16 = 0x5610;
 const LOOK: i64 = 1;
@@ -1511,6 +1527,7 @@ fn q(f: &Family, seed: u32) -> ! {
             0,
         ],
     );
+    trace_my_teardown();
     exit_now();
 }
 
@@ -1565,9 +1582,8 @@ fn l8_child(w: &mut W) -> bool {
 /// L8, first half: a client exits with its own request in flight. Its memory is nobody else's
 /// until B gives it back, and then it is.
 ///
-/// This runs before the other cases. A process teardown gives back the references of at most 32
-/// distinct objects (`CspaceMemoryRefs`), and P's own copy-on-write leaves it a few more objects
-/// after every fork, all of which a child inherits: Q must be a process whose teardown is whole.
+/// VM-REAP1: this runs late, when P's own copy-on-write has left it, and so Q, many objects. Q's own
+/// two come after all of those in its slots, and a teardown that loses any reference loses theirs.
 fn l8_parent(w: &mut W) -> bool {
     ledger(80);
     w.c.at(0, req(OP_FILL, 0, TWO, F3, 0x83));
@@ -1648,6 +1664,113 @@ fn l8_parent(w: &mut W) -> bool {
         && reuse
         && g_gone
         && released
+}
+
+/// VM-REAP1. V makes 24 ordinary and 12 excluded objects of its own, on top of what it inherits
+/// from P, takes a second capability to the first and the last of them, shares the last but one with
+/// P, and exits. PM reaps it: its last thread takes the space down. P keeps using what it was given,
+/// then gives it back, and what V had is free again.
+fn teardown(w: &mut W, round: u64) {
+    let seed = 0x300 + 0x40 * round as u32;
+    let tags = 90 + 5 * round;
+    ledger(tags);
+    // SAFETY: the child runs `v`.
+    let r = unsafe { sys::fork() };
+    if r == Some(0) {
+        v(&w.f, seed);
+    }
+    let tid = r.unwrap_or(0);
+    let mut kept = 0;
+    let arrived = tid != 0
+        && until(|| {
+            // SAFETY: KEPT is unmapped in P between rounds.
+            match unsafe { sys::recv_shared_region_probe(w.up, KEPT, TWO, true) } {
+                Ok(Some(ProbedMessage::Region { cap, .. })) => kept = cap,
+                Ok(None) => return false,
+                _ => yarm_user_rt::user_log!("VS2_UNEXPECTED want=region"),
+            }
+            true
+        });
+    let b = hear(w.up, V_BORN).unwrap_or([-9; WORDS]);
+    let shared = V_OBJECTS as u32 - 2;
+    let alive = differs(KEPT, TWO, seed + shared);
+    ledger(tags + 1);
+    w.dismiss();
+    let gone = tid != 0 && w.reaped(tid);
+    ledger(tags + 2);
+    // P is the only holder now: V's bytes are still there, and P can replace them.
+    let after = differs(KEPT, TWO, seed + shared);
+    fill(KEPT, TWO, seed + 0x3F);
+    let written = differs(KEPT, TWO, seed + 0x3F);
+    // SAFETY: a region P received.
+    let released = kept != 0 && unsafe { sys::release_shared_region_mapping(kept) }.is_ok();
+    ledger(tags + 3);
+    let ok = arrived
+        && b[..4] == [V_ORDINARY as i64, V_EXCLUDED as i64, 2, -1]
+        && alive == -1
+        && gone
+        && after == -1
+        && written == -1
+        && released;
+    w.failed += !ok as u32;
+    yarm_user_rt::user_log!(
+        "VS2_TEARDOWN_ROUND round={} v={} ordinary={} excluded={} twice={} differs={} shared={} reaped={} after={} written={} released={} ok={}",
+        round,
+        tid,
+        b[0],
+        b[1],
+        b[2],
+        b[3],
+        alive,
+        gone as u8,
+        after,
+        written,
+        released as u8,
+        ok as u8
+    );
+}
+
+/// V. Its report: ordinary and excluded objects made, second capabilities taken, and the first
+/// position at which any of its memory, read through every mapping of it, is wrong.
+fn v(f: &Family, seed: u32) -> ! {
+    let up = child_cap(f.up, f.g0);
+    let down = child_cap(f.down, f.g0);
+    let own = child_cap(f.own, f.g0);
+    let mut a: Words = [0, 0, 0, -1, 0, 0, 0, 0];
+    let mut caps = [0u64; V_OBJECTS];
+    let place = |i: usize| (V_OWN + i * 4 * PAGE, 1 + (i >= V_ORDINARY) as usize);
+    for (i, cap) in caps.iter_mut().enumerate() {
+        let (va, pages) = place(i);
+        *cap = object(va, pages, i >= V_ORDINARY);
+        a[(i >= V_ORDINARY) as usize] += (*cap != 0) as i64;
+        if *cap != 0 {
+            fill(va, pages * PAGE, seed + i as u32);
+        }
+    }
+    let send = |to: u64, i: usize| {
+        // SAFETY: this process's own object.
+        unsafe { sys::send_shared_region_large(to, caps[i], 0, place(i).1 * PAGE) }.is_ok()
+    };
+    for (n, i) in [0, V_OBJECTS - 1].into_iter().enumerate() {
+        let (va, len) = (V_TWICE + n * 4 * PAGE, place(i).1 * PAGE);
+        let got = send(own, i)
+            // SAFETY: an unused window of V's.
+            .then(|| unsafe { sys::recv_shared_region_probe(own, va, len, false) });
+        if let Some(Ok(Some(ProbedMessage::Region { cap, .. }))) = got {
+            a[2] += (cap != caps[i]) as i64;
+            a[3] = a[3].max(differs(va, len, seed + i as u32));
+        }
+    }
+    for i in 0..V_OBJECTS {
+        let (va, pages) = place(i);
+        a[3] = a[3].max(differs(va, pages * PAGE, seed + i as u32));
+    }
+    if !send(up, V_OBJECTS - 2) || !tell(up, V_BORN, &a) {
+        yarm_user_rt::user_log!("VS2_CHILD_MUTE up={} down={}", up, down);
+    }
+    let _ = hear(down, ORDER);
+    trace_my_teardown();
+    exit_now();
 }
 
 /// L9: the child touches the hole and dies of it; nothing else notices.
@@ -1794,7 +1917,6 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
         holds: [0, 0],
         failed: 0,
     };
-    let parent = l8_parent(&mut w);
     l1_l4(&mut w);
     ledger(2);
     l2_l3(&mut w);
@@ -1803,6 +1925,10 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
     l6(&mut w);
     ledger(6);
     l7(&mut w);
+    for round in 0..2 {
+        teardown(&mut w, round);
+    }
+    let parent = l8_parent(&mut w);
     let child = l8_child(&mut w);
     let rounds = w.round("after_exits");
     w.case("L8", parent && child && rounds);

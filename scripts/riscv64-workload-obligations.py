@@ -166,8 +166,8 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             consequence. Any other image refuses no call that way.
   vs2 LOG                   the fork-exclusion witness's extra obligations (VM-SHARED2): no NR 29
                             beyond the core five; NR 12 `result=ok` once per child init names
-                            (VS2_SETUP b, VS2_FORK child, VS2_L6_FORK child, VS2_L8_PARENT q, and g
-                            by q), plus one per fork it says was refused (VS2_FORK child=-1,
+                            (VS2_SETUP b, VS2_FORK child, VS2_L6_FORK child, VS2_TEARDOWN_ROUND v,
+                            VS2_L8_PARENT q, and g by q), plus one per fork it says was refused (VS2_FORK child=-1,
                             VS2_FORK_RAW), each with its unwind record; one NR 16 with its exit
                             records per child except L9's, whose one PAGE_FAULT_UNHANDLED is the only
                             one of the boot; NR 31 `result=ok` once per child, PM's
@@ -217,7 +217,7 @@ TAGS = frozenset((
     "ST1_CACHE_REPLACE", "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN", "PM_ST1_REAP_EXITED_CHILD", "VP1_BEGIN",
     "VP1_SEAL", "VP1_MOUNT_B", "VP1_CLIENT", "VS1_ABANDON", "VS1_D_EXIT", "VR1_EXIT", "VR1_FORK_PARENT",
     "VS1_FULL_D", "VR1_SETTLE_PAIR_SECOND", "VS2_BEGIN", "VS2_DONE", "VS2_SETUP", "VS2_FORK", "VS2_FORK_RAW",
-    "VS2_L6_FORK", "VS2_L8_PARENT", "VS2_L9"))
+    "VS2_L6_FORK", "VS2_L8_PARENT", "VS2_L9", "VS2_TEARDOWN_ROUND"))
 SUBSTRINGS = ("VL1_GRANT_USE ", "msg=VL1_PM_SPAWN_REFUSED_EXPECTED ", "msg=ST1_QUEUE_BEGIN ", "msg=ST1_QUEUE ",
               "FORK_TXN_UNWOUND", "PAGE_FAULT_UNHANDLED ")
 
@@ -477,6 +477,7 @@ def vs2(src):
     q, g, faulted = parent[1].get("q"), parent[1].get("g"), l9[1].get("child")
     children = [setup[1].get("b"), q] + [c for c in named if c != "-1"]
     children += [f.get("child") for t, f in ev.users("VS2_L6_FORK") if t == init]
+    children += [f.get("v") for t, f in ev.users("VS2_TEARDOWN_ROUND") if t == init]
     every = children + [g]
     facts.update(init=init, children=len(every), refused=refused)
     if len(set(every)) != len(every) or None in every or "0" in every or faulted not in children:

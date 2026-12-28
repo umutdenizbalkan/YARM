@@ -500,13 +500,24 @@ impl DetachedCspace {
     }
 
     pub(crate) fn settle_split(self, mut shared: &crate::runtime::SharedKernel) -> (bool, bool) {
-        self.settle(
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        let trace = self.space.as_ref().and_then(|space| {
+            crate::kernel::vm_shared2_witness::teardown_begins(
+                shared,
+                space.id.0,
+                kernel_ref(&space.cspace),
+            )
+        });
+        let removed = self.settle(
             &mut shared,
             |shared, refs| shared.release_notification_refs_split(refs),
             |shared, batch| {
                 shared.with_memory_split_mut(|memory| release_reaped_refs_locked(memory, batch))
             },
-        )
+        );
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        crate::kernel::vm_shared2_witness::teardown_ended(shared, trace);
+        removed
     }
 }
 
