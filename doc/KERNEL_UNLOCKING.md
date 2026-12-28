@@ -42296,7 +42296,7 @@ a page that only A had protected, because B's own invalidation left out pages th
 - There is no fork lock, nobody waits for a fork, and no fork is refused because of another. No error code is new.
 
 **Three more defects on the way.**
-- *A fork refused because of a sibling's store.* A copy in progress has a capability of its own in the process. If the
+- *A fork refused because of a sibling's store.* A copy in progress had a capability of its own in the process (until VM-COW-LIFETIME1). If the
   copy is overtaken, it gives it back. A fork that had listed it by then failed with `InvalidCapability`. The counter in
   concern A makes this more likely, because the fork itself is what overtakes the copy. CI's run of the real-thread test
   found it. A fork now goes on without a capability that the parent no longer has. It also takes back a slot whose
@@ -42339,6 +42339,82 @@ Evidence: `wip/vm-cow-order1-evidence`, `vm-cow-order1/`.
 - If a fork fails for a missing answer after another has overlapped it, the address space can count as pending until its
   next complete fork. Its store faults then ask twice. That is safe.
 - Two CPUs asking one x86_64 target at once are not forced by a test.
-- A child can inherit the capability of a copy that is overtaken just after. It then keeps one unused page of its own
-  parent's data until it exits.
+- A child could inherit the capability of a copy that is overtaken just after. This was wrong about the bound, too: one
+  child can keep a page for each copy in progress. Repaired by VM-COW-LIFETIME1, below.
 - Receives and the other syscalls that write to user memory still refuse a copy-on-write page (table above).
+
+### VM-COW-LIFETIME1 — who owns both frames while a page is copied (from `3e712420`)
+
+VM-COW-ORDER1 put the steps of a private copy in the right order. Its review left two questions about the frames
+themselves, with no lock held between the look at the page and the install. Both were defects, in the one helper that a store
+fault and NR 18 share (`cow_private_copy_split`, `runtime.rs`).
+
+**The destination could reach a child.** The helper gave the new page an ordinary object and a capability in the
+process *before* it copied anything. A fork lists those capabilities. Forced on the base, with the production owners:
+
+| The copy is in progress when the fork lists | Then the copy | The child had |
+|---|---|---|
+| and the fork delegates before the copy ends | is overtaken and given back | the abandoned page, for the rest of its life |
+| | commits | the parent's *private* page, which the parent then writes to |
+
+The capability's delegation link also led back to a slot that was gone. Two copies in progress left two such pages, so
+"one unused page" was no bound.
+
+*Repair.* The new frame is only a frame until the mapping commits: it comes from the allocator, and no object, capability,
+link or address space names it. The object, its capability and the mapping then appear in one hold of ranks 4, 5 and
+6. A fork lists at rank 4, so it sees the committed page or nothing. A copy that is not installed gives the frame back.
+A full object table or capability space is now found at the install, and is the same refusal as before.
+
+A copy that *commits* before the fork lists is ordinary memory of the parent, and its capability is inherited like any other.
+What changed is the private copy only; the policy for ordinary capabilities is as it was. `SYSCALL_ABI.md`, "Fork contract",
+now says when one is inherited; VM-COW-ORDER1's sentence there promised more than any version did.
+
+**Nothing kept the source.** The bytes are read through the direct map with no lock held. Only the mapping kept the
+old frame alive, and an unmap, a remap, a sibling's own copy, a fork's rollback or the end of the last sharer can take
+it away meanwhile. On the base the frame was then free for anybody while it was still to be read. The comparison before
+the install throws such a copy away, but the read itself was of memory that belonged to somebody else. No bad byte was
+seen in any boot.
+
+Is there an independent rule that protects the read? No:
+
+| Port | Does the invalidation that precedes the release wait for the copier? |
+|---|---|
+| x86_64 | only while the copier takes no interrupt; it also answers from its own wait before the copy |
+| RISC-V | no: the firmware answers the remote fence |
+| AArch64 | no: the broadcast finishes on every CPU by itself |
+
+*Repair.* The copy takes a hold of its own on the exact frame, in the same hold of ranks 5 and 6 that finds the page
+shared. It is one more count in the allocator, so it works for a page inside a larger object and for frames that have no
+object (program images and stacks). Borrowed boot memory is not the allocator's and needs none. The hold is given back
+exactly once: on a refusal, in the rollback, or in the hold that installs. A frame without an object has no identity
+hold after the install; for it the copy's own hold goes on until every CPU has answered, and is kept if one does not,
+as the identity hold is for an object.
+
+**Tests.** `src/kernel/boot/cow_lifetime_tests/`: 11 hosted tests. The copy stops on a real thread at its real steps. Ownership
+is read from the allocator's counts, the object table, every capability slot, every delegation link and every page table,
+in both directions, never from the hosted byte model, which is keyed by address space. 56 schedules of a copy and a
+fork, 72 of a copy and the loss of its source, 15 endings, and capabilities released on each side of the
+fork's delegation. On the base seven fail for a defect; the others are the borrowed memory, the text of the ABI, and the two about ordinary
+capabilities, which had no defect.
+
+**Two checks corrected.**
+- The ORDER grader accepted records that contradict themselves. Eleven of thirteen single edits of an archived log
+  passed. It now takes every role, CPU, address space, hold and address from the log, wants each record once, each field
+  once and the events in their order, and checks the unwind of each failed fork by the child's own records. All thirteen
+  are refused, and the four archived boots still pass.
+- The test with real threads counted forks and copies that ran one after the other as overlapping. It now records the
+  steps themselves, and wants another fork's clone or publication and one whole private copy between the clone and the
+  unwind of the failing fork, in each round. A run with the threads one after the other satisfies the old count, not this.
+
+**Cost.** No new request to another CPU, no new wait and no kernel state. After it has found the process's capability
+space, a copy that commits takes rank 6 four times (seven before) and rank 4 once (twice before). The installing hold is
+longer: it now also fills an object and a capability slot, with ranks 4 and 5 held. The source frame lives until the
+copy that reads it ends.
+
+**Limits.**
+- A frame without an object that every sharer has replaced by a private copy is not given back until the machine restarts, as before.
+- An ordinary delegation fills the child's slot (rank 4) before it counts the reference (rank 6). A release in between was
+  read in the source, not forced by a test; it is VM-COW-ORDER1's "object that is gone" case.
+- Two CPUs asking one x86_64 target at once are still not forced by a test: the mailbox drives the local APIC and exists
+  only in a freestanding build.
+- The copy under the broad kernel lock (`try_handle_cow_fault`) is unchanged. No port's fault route reaches it.
