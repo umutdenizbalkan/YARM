@@ -10751,3 +10751,6 @@ mod overtaken_tests;
 #[cfg(test)]
 #[path = "storage_transport_tests/tests.rs"]
 mod storage_transport_tests;
+#[cfg(test)]
+#[path = "teardown_refs_tests/tests.rs"]
+mod teardown_refs_tests;

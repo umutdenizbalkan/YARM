@@ -1858,3 +1858,49 @@ fn a_refused_fork_cannot_look_like_a_child() {
         assert!(fork_broad(&k).expect("fork") >= super::INITIAL_DYNAMIC_TID);
     });
 }
+
+/// VM-REAP1 — more inherited objects than one release batch holds: a fork that fails gives every
+/// reference back, and so does the reap of a child that lived.
+#[test]
+fn many_inherited_objects_come_back_from_a_failed_fork_and_from_a_reaped_child() {
+    big_stack(|| {
+        let k = parent();
+        for i in 0..45 {
+            object(&k, 0x60_0000 + i * 2 * PG, 1, ORDINARY);
+        }
+        object(&k, 0x70_0000, 2, EXCLUDED);
+        let before = world(&k);
+        for fault in [
+            Fault::Shootdown,
+            Fault::Delegation(41),
+            Fault::Publish,
+            Fault::Enqueue,
+        ] {
+            let (r, _, _) = fork_paused(&k, Some(fault), &mut |_| {});
+            assert!(r.is_err(), "{fault:?}");
+            assert_eq!(world(&k), before, "{fault:?}");
+        }
+        let child = fork_split(&k).expect("fork");
+        assert_eq!(objects_held(&k, child).len(), 45);
+        // The child never ran: take it off its queue, then let it end.
+        k.with(|s| {
+            let home = (0..crate::kernel::scheduler::MAX_CPUS as u8)
+                .map(CpuId)
+                .find(|cpu| s.dispatch_next_on_cpu(*cpu) == Some(child))
+                .expect("queued");
+            assert_eq!(s.block_current_on_cpu(home), Some(child));
+            s.exit_task(child, 0).expect("exit");
+        });
+        crate::kernel::syscall::reap_txn::run_reap_transaction(
+            &mut crate::kernel::syscall::reap_txn::SharedReapOwners {
+                shared: &k,
+                cpu: CPU0,
+            },
+            child,
+        )
+        .expect("reaped");
+        let after = world(&k);
+        assert_eq!(after.objects, before.objects, "every count as it was");
+        assert_eq!(after.free_frames, before.free_frames);
+    });
+}

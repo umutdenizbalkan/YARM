@@ -5021,6 +5021,23 @@ fn notification_irq_route_delivers_message_to_bound_endpoint() {
     assert_eq!(msg.as_slice()[0], 11);
 }
 
+/// VM-REAP1 fixture: a notification whose only capability is `pid`'s. Returns its index.
+pub(super) fn notification_named_only_by(s: &mut KernelState, pid: u64) -> usize {
+    let (index, signal, wait) = s.create_notification(4).expect("notification");
+    let object = s
+        .resolve_capability_for_task(0, signal)
+        .expect("cap")
+        .object;
+    let cnode = s.process_cnode_for_pid(pid).expect("space");
+    s.mint_capability_in_cnode(cnode, Capability::new(object, CapRights::SIGNAL))
+        .expect("copy");
+    let own = s.process_cnode_for_pid(0).expect("space");
+    for cap in [signal, wait] {
+        s.revoke_capability_in_cnode(own, cap).expect("revoke");
+    }
+    index
+}
+
 #[test]
 fn create_notification_rejects_non_signal_cap_for_irq_binding() {
     let mut state = Bootstrap::init().expect("init");
@@ -208816,7 +208833,8 @@ mod notif_lifetime1 {
                 "cnode_state.rs",
                 include_str!("cnode_state.rs"),
                 "notification_refs.note(&held)",
-                2,
+                // VM-REAP1: both reap routes settle a detached space through one owner.
+                1,
             ),
         ];
         for (file, src, needle, want) in table {
