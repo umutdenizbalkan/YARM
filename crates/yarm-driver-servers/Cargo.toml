@@ -179,6 +179,8 @@ riscv-exit-current-task-oracle = []
 #                     The table lives in yarm-fs-servers since VFS-SESSION1, so the control
 #                     reaches it there.
 storage-transport-witness = ["yarm-fs-servers/storage-transport-witness"]
+# VM-SHARED2: accepted and inert here.
+vm-shared2-witness = []
 storage-transport-nc-poll-once = ["storage-transport-witness"]
 storage-transport-nc-cache-echo = ["storage-transport-witness"]
 storage-transport-nc-no-generation = ["storage-transport-witness", "yarm-fs-servers/storage-transport-nc-no-generation"]

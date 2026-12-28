@@ -98,7 +98,10 @@ pub(crate) mod nr6_settle_witness;
 // IPC-LEASE1: the directed live acknowledgement-ownership witness (default-off).
 #[cfg(all(feature = "ipc-lease1-witness", not(feature = "hosted-dev")))]
 pub(crate) mod ipc_lease1_witness;
+// VM-SHARED2: the live fork-exclusion witness (default-off).
 pub mod ticket_lock;
+#[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+pub(crate) mod vm_shared2_witness;
 // SCHED-LOCK1-ORDER1: the witness's in-hold membership rule, a pure function of record order —
 // compiled with the witness and into the hosted tests, which pin its boundary deterministically.
 #[cfg(any(test, feature = "sched-lock1-witness"))]

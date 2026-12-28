@@ -41,6 +41,12 @@ image. These witness images do more, or less, by design:
                      mount's full endpoint (IPCCALL_PARK_SPLIT_PUBLISHED, its NR 6 dispatch
                      `result=post_work_committed finalized=0`: NR 6 has no send timeout, F18).
                      Nothing else changes.
+  vm-shared2-witness init (init/vm_shared2_witness.rs, VM-SHARED2) forks its backend, one child per
+                     case and one client that forks a child of its own (NR 12 each), and forks six
+                     times to be refused; every child exits (NR 16) except the one of L9, which ends
+                     on its one unhandled page fault; PM reaps every one of them (NR 31), at times
+                     asked once too early. Init's calls to PM may take the NR 6 deliver route.
+                     Nothing else changes.
 
 The workload is never chosen by a caller. It is derived from the boot's verified ARTIFACT_BINDING
 line (scripts/artifact-provenance.py `verify`): the features the bound kernel and initramfs were
@@ -158,6 +164,16 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
                             receives on, refused at found=receiver_not_claimable: the disputed
                             interleaving itself. A seal of result=fail is then the refusal's own
                             consequence. Any other image refuses no call that way.
+  vs2 LOG                   the fork-exclusion witness's extra obligations (VM-SHARED2): no NR 29
+                            beyond the core five; NR 12 `result=ok` once per child init names
+                            (VS2_SETUP b, VS2_FORK child, VS2_L6_FORK child, VS2_L8_PARENT q, and g
+                            by q), plus one per fork it says was refused (VS2_FORK child=-1,
+                            VS2_FORK_RAW), each with its unwind record; one NR 16 with its exit
+                            records per child except L9's, whose one PAGE_FAULT_UNHANDLED is the only
+                            one of the boot; NR 31 `result=ok` once per child, PM's
+                            PM_ST1_REAP_EXITED_CHILD status=0 for each, and one `handled_err` per
+                            early one (status=6); NR 6 only as init's calls delivered to PM; init's
+                            VS2_DONE ok=1.
   --self-test               the rules on synthetic boots.
 """
 import importlib.util
@@ -185,7 +201,8 @@ PERF = "vfs-perf-witness"
 SETTLE = "nr6-settle-witness"  # VFS-RING1 recovery: the claimed-receiver witness (a perf image)
 REFUSE = "nc-nr6-waiter-refuse"  # VFS-RING1 recovery: its refusal control (the pre-repair policy)
 REFUSE_IMAGE = frozenset((PERF, SETTLE, REFUSE))
-WORKLOADS = (FD, MOUNT, LIFE, ST1, PERF)
+VS2 = "vm-shared2-witness"
+WORKLOADS = (FD, MOUNT, LIFE, ST1, PERF, VS2)
 PERF_SPAWNS = 4                # VFS-PERF1: mount B and three clients, all image 11
 CORE_IMAGE_SPAWNS = len(C.CORE_IMAGES)  # the ordinary census: images 7, 8, 9, 11, 12
 MOUNT_RULES = ("CORE", "IDENTITY", "BYTES")
@@ -199,8 +216,10 @@ TAGS = frozenset((
     "ST1_BEGIN", "ST1_WITNESS_DONE", "ST1_OWNER_EXIT", "ST1_CHILD_EXIT", "ST1_BACKEND_REPLACE",
     "ST1_CACHE_REPLACE", "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN", "PM_ST1_REAP_EXITED_CHILD", "VP1_BEGIN",
     "VP1_SEAL", "VP1_MOUNT_B", "VP1_CLIENT", "VS1_ABANDON", "VS1_D_EXIT", "VR1_EXIT", "VR1_FORK_PARENT",
-    "VS1_FULL_D", "VR1_SETTLE_PAIR_SECOND"))
-SUBSTRINGS = ("VL1_GRANT_USE ", "msg=VL1_PM_SPAWN_REFUSED_EXPECTED ", "msg=ST1_QUEUE_BEGIN ", "msg=ST1_QUEUE ")
+    "VS1_FULL_D", "VR1_SETTLE_PAIR_SECOND", "VS2_BEGIN", "VS2_DONE", "VS2_SETUP", "VS2_FORK", "VS2_FORK_RAW",
+    "VS2_L6_FORK", "VS2_L8_PARENT", "VS2_L9"))
+SUBSTRINGS = ("VL1_GRANT_USE ", "msg=VL1_PM_SPAWN_REFUSED_EXPECTED ", "msg=ST1_QUEUE_BEGIN ", "msg=ST1_QUEUE ",
+              "FORK_TXN_UNWOUND", "PAGE_FAULT_UNHANDLED ")
 
 
 def evidence(src):
@@ -431,6 +450,57 @@ def st1(src):
         fails.append(f"REAP: PM reaps {[(f.get('tid'), f.get('status')) for f in reaps]}, expected exactly the owner "
                      f"child {c} for init, status 0")
     facts.update(nr12=n12, nr16=n16, nr29_ok=n29, nr6=len(ev.d("6")), nr31=n31, delivered=n6)
+    return fails, facts, owned
+
+
+VS2_TOUCHED = "0x3a101000"  # L9: the first page of the excluded object X1
+
+
+def vs2(src):
+    ev = evidence(src)
+    fails, facts = [], {}
+    owned = {"nrs": (6, 12, 16, 31), "nr29_extra": 0, "nr29_refusals": 0}
+    begin = one(ev.users("VS2_BEGIN"), "VS2_BEGIN", fails)
+    done = one(ev.users("VS2_DONE"), "VS2_DONE", fails)
+    setup = one(ev.users("VS2_SETUP"), "VS2_SETUP", fails)
+    parent = one(ev.users("VS2_L8_PARENT"), "VS2_L8_PARENT", fails)
+    l9 = one(ev.users("VS2_L9"), "VS2_L9", fails)
+    if None in (begin, done, setup, parent, l9):
+        return [f"WITNESS: {x}" for x in fails], facts, owned
+    init = begin[0]
+    if done[0] != init or done[1].get("ok") != "1":
+        fails.append(f"WITNESS: VS2_DONE {done} is not init's ok=1")
+    if {setup[0], parent[0], l9[0]} != {init}:
+        fails.append(f"WITNESS: a result line that is not init's ({setup[0]}, {parent[0]}, {l9[0]})")
+    named = [f.get("child") for t, f in ev.users("VS2_FORK") if t == init]
+    refused = named.count("-1") + len(ev.users("VS2_FORK_RAW"))
+    q, g, faulted = parent[1].get("q"), parent[1].get("g"), l9[1].get("child")
+    children = [setup[1].get("b"), q] + [c for c in named if c != "-1"]
+    children += [f.get("child") for t, f in ev.users("VS2_L6_FORK") if t == init]
+    every = children + [g]
+    facts.update(init=init, children=len(every), refused=refused)
+    if len(set(every)) != len(every) or None in every or "0" in every or faulted not in children:
+        fails.append(f"WITNESS: the children {every} (L9's {faulted}) are not distinct tasks")
+    C.spawns(ev, [], fails)
+    n12 = C.forks(ev, [(init, c) for c in children] + [(q, g)], fails, refused=refused)
+    n16 = C.exits(ev, [c for c in every if c != faulted], fails)
+    # FAULT: L9's child, at the address it was told to touch, and nothing else in the boot.
+    faults = [(kv(x).get("tid"), kv(x).get("addr")) for _, x in ev.found["PAGE_FAULT_UNHANDLED "]]
+    if faults != [(faulted, VS2_TOUCHED)]:
+        fails.append(f"FAULT: unhandled page faults {faults}, expected exactly L9's child {faulted} at {VS2_TOUCHED}")
+    # NR 31: PM's one successful reap of every child, and its early ones.
+    said = [(f.get("tid"), f.get("sender_tid"), f.get("status")) for _, f in ev.users("PM_ST1_REAP_EXITED_CHILD")]
+    early = [x for x in said if x[2] == "6"]
+    if sorted(x for x in said if x[2] != "6") != sorted((c, init, "0") for c in every) or \
+            any(x[0] not in every or x[1] != init for x in early):
+        fails.append(f"REAP: PM reaps {said}, expected status 0 exactly once for each of {every}")
+    n31 = C.reaps(ev, len(every), fails, early=len(early))
+    # NR 6: init's calls to PM, where PM is blocked on the other CPU.
+    pm = {t for t, _ in ev.users("PM_ST1_REAP_EXITED_CHILD")}
+    C.nr6_dispositions(ev, fails, parks_allowed=False)
+    n6 = C.deliveries(ev, [Route("init->PM", {init}, pm)], fails)
+    C.parks(ev, set(), set(), fails, rule="DELIVER")
+    facts.update(nr12=n12, nr16=n16, nr31=n31, early=len(early), nr6=n6)
     return fails, facts, owned
 
 
@@ -690,7 +760,7 @@ def census(path, workload, binding):
     A binding that derives another workload, or none, fails here too (the smoke has already failed
     the boot on it). Only the core census may run without a binding line: it owes nothing beyond
     the generic retired set."""
-    if workload not in STATIC and workload not in (FD, LIFE, ST1, PERF):
+    if workload not in STATIC and workload not in (FD, LIFE, ST1, PERF, VS2):
         print(f"[fail] RISCV-STRICT1: no obligations are declared for workload '{workload}'")
         return 2
     if binding or workload != "core":
@@ -706,8 +776,8 @@ def census(path, workload, binding):
             return 1
     if workload in STATIC:
         own, rc = STATIC[workload], 0
-    elif workload in (FD, LIFE, ST1):
-        fails, facts, own = {FD: fd, LIFE: life, ST1: st1}[workload](path)
+    elif workload in (FD, LIFE, ST1, VS2):
+        fails, facts, own = {FD: fd, LIFE: life, ST1: st1, VS2: vs2}[workload](path)
         rc = report(workload, fails, facts)
     elif workload == PERF:
         settle, f = settle_witness(binding)
@@ -1562,6 +1632,8 @@ def main(argv):
         return report(LIFE, *life(argv[1])[:2])
     if argv[:1] == ["st1"] and len(argv) == 2:
         return report(ST1, *st1(argv[1])[:2])
+    if argv[:1] == ["vs2"] and len(argv) == 2:
+        return report(VS2, *vs2(argv[1])[:2])
     if argv[:1] == ["perf"] and len(argv) == 4 and argv[2] == "--binding":
         settle, f = settle_witness(argv[3])
         refuse, g = refuse_control(argv[3])

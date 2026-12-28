@@ -1,0 +1,1834 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Umut Deniz Balkan
+
+//! VM-SHARED2 — init's live fork-exclusion witness (`vm-shared2-witness`, default off), cases
+//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1.
+//!
+//! The processes and threads, all real, over real syscalls only:
+//!
+//! ```text
+//! P  init's main thread, CPU 0   the client, and the process that forks
+//! S  a second thread, CPU 1      registers, submits, checks and unregisters in a loop (L6)
+//! B  a fork child, CPU 1         the backend: made before any excluded memory exists, so it can
+//!                                only reach that memory through the regions sent to it
+//! C  fork children, CPU 0        one per case
+//! Q  a fork child                a client that exits with a request in flight (L8), and its child G
+//! ```
+//!
+//! P and B share a ring in excluded memory: request slots with an id, a state and the clock at
+//! submission, acceptance and completion. A request can be HELD: B accepts it, says so, and touches
+//! the buffer only once P opens its gate. Every ordering in a case is one of those states, a
+//! message or an exited task; no case depends on how long anything takes, and every wait has a
+//! bound that only turns a missing event into a failure. B's file is private to B, so what a WRITE
+//! delivered is judged twice: by B, against the bytes the request says it must find, and by P,
+//! reading the file back into another buffer.
+//!
+//! This is a witness of the kernel mechanism. It is not registered I/O through RAMFS, VFS or the
+//! storage services, which keep using ordinary objects.
+//!
+//! The kernel half (`kernel::vm_shared2_witness`) is asked for through refused `CapRelinquish`
+//! calls: a ledger, a process's view of excluded memory by identity, where the next child runs, and
+//! the held and the failed forks of L6 and L7.
+
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::SeqCst};
+use yarm_user_rt::ipc::Message;
+use yarm_user_rt::syscall::{self as sys, FutexScope, FutexTimedWait, ProbedMessage, SyscallError};
+
+pub(super) const SELECTOR: u64 = 32;
+const PAGE: usize = 4096;
+const RW: usize = 0x3;
+
+// Addresses nothing else in init uses.
+const RING: usize = 0x3A00_0000;
+/// Ordinary page, two excluded objects of two pages, ordinary page: four objects, no gap.
+const O1: usize = 0x3A10_0000;
+const X1: usize = O1 + PAGE;
+const X2: usize = X1 + 2 * PAGE;
+const O2: usize = X2 + 2 * PAGE;
+const X4: usize = 0x3A20_0000;
+const DRAIN: usize = 0x3A28_0000;
+const SIB: usize = 0x3A30_0000;
+const NEW: usize = 0x3A40_0000;
+const Q_RING: usize = 0x3A50_0000;
+const Q_BUF: usize = 0x3A58_0000;
+const B_WIN: usize = 0x3B00_0000;
+const B_FILE: usize = 0x3B80_0000;
+const FILE_PAGES: usize = 16;
+
+/// `sys::PageFault` and the other codes, as the probes print them.
+const GONE: u32 = 0xF;
+
+// ── patterns ────────────────────────────────────────────────────────────────────────────────
+
+/// Byte `i` under `seed`: every position of every pattern depends on both, across pages.
+fn byte(seed: u32, i: usize) -> u8 {
+    let x = (seed.wrapping_mul(0x9E37_79B1)) ^ (i as u32).wrapping_mul(0x85EB_CA77);
+    (x ^ (x >> 15) ^ (x >> 7)) as u8
+}
+
+fn fill(va: usize, len: usize, seed: u32) {
+    for i in 0..len {
+        // SAFETY: `va..va+len` is mapped writable in this process.
+        unsafe { core::ptr::write_volatile((va + i) as *mut u8, byte(seed, i)) };
+    }
+}
+
+/// The first byte of `va..va+len` that is not `seed`'s, or -1 when all are exact.
+fn differs(va: usize, len: usize, seed: u32) -> i64 {
+    for i in 0..len {
+        // SAFETY: `va..va+len` is mapped in this process.
+        if unsafe { core::ptr::read_volatile((va + i) as *const u8) } != byte(seed, i) {
+            return i as i64;
+        }
+    }
+    -1
+}
+
+fn now() -> u64 {
+    sys::clock_gettime(sys::CLOCK_MONOTONIC)
+        .ok()
+        .and_then(|t| t.as_ns())
+        .unwrap_or(0)
+}
+
+const BOUND_NS: u64 = 60_000_000_000;
+
+fn until(mut done: impl FnMut() -> bool) -> bool {
+    let deadline = now().saturating_add(BOUND_NS);
+    loop {
+        for _ in 0..20_000 {
+            if done() {
+                return true;
+            }
+            core::hint::spin_loop();
+        }
+        if now() > deadline {
+            return false;
+        }
+        let _ = sys::yield_now();
+    }
+}
+
+// ── the ring ────────────────────────────────────────────────────────────────────────────────
+
+const FREE: u32 = 0;
+const SUBMITTED: u32 = 1;
+const ACCEPTED: u32 = 2;
+const DONE: u32 = 3;
+
+const OP_WRITE: u32 = 1; // buffer -> file; result = first byte that is not `seed`'s
+const OP_READ: u32 = 2; // file -> buffer
+const OP_FILL: u32 = 3; // file := seed
+const OP_CHECK: u32 = 4; // result = first file byte that is not `seed`'s
+const OP_UNREG: u32 = 5; // give the buffer back
+const OP_GATE_Q: u32 = 6; // open the gate of Q's ring (Q is gone)
+const OP_DROP_Q: u32 = 7; // give back everything Q registered
+const OP_EXIT: u32 = 8;
+
+const HELD: u32 = 1;
+const EXACT: u32 = u32::MAX;
+
+#[repr(C)]
+struct Slot {
+    state: AtomicU32,
+    op: AtomicU32,
+    reg: AtomicU32,
+    off: AtomicU32,
+    len: AtomicU32,
+    file: AtomicU32,
+    seed: AtomicU32,
+    flags: AtomicU32,
+    id: AtomicU32,
+    result: AtomicU32,
+    submitted: AtomicU64,
+    accepted: AtomicU64,
+    completed: AtomicU64,
+}
+
+/// A page (and a bit) of excluded memory. The first four words are the header every registered
+/// region starts with when it is sent: magic, 1 = ring / 2 = buffer, ring number, registration.
+#[repr(C)]
+struct Ring {
+    head: [AtomicU32; 4],
+    /// Regions sent to B so far, Q's included (P counts those before Q exists): B looks at its
+    /// endpoint only while it is owed one.
+    sent: AtomicU32,
+    gate: AtomicU32,
+    /// B leaves its endpoint alone while this is set.
+    paused: AtomicU32,
+    _pad: AtomicU32,
+    known: [AtomicU32; REGS],
+    slots: [Slot; 24],
+}
+const MAGIC: u32 = 0x5653_3242;
+const REGS: usize = 64;
+const _: () = assert!(core::mem::size_of::<Ring>() <= PAGE);
+
+/// SAFETY of every use: `va` is a mapped ring page of this process.
+fn ring(va: usize) -> &'static Ring {
+    // SAFETY: as above; every field is an atomic and any bit pattern is valid.
+    unsafe { &*(va as *const Ring) }
+}
+
+#[derive(Clone, Copy)]
+struct Req {
+    op: u32,
+    reg: u32,
+    len: usize,
+    file: usize,
+    seed: u32,
+    flags: u32,
+}
+
+/// A client's side of one ring: it owns the slots from `base`.
+#[derive(Clone, Copy)]
+struct Client {
+    ring: usize,
+    base: usize,
+    send: u64,
+}
+
+static IDS: AtomicU32 = AtomicU32::new(1);
+
+struct Outcome {
+    id: u32,
+    result: u32,
+    submitted: u64,
+    accepted: u64,
+    completed: u64,
+}
+
+impl Client {
+    fn slot(&self, n: usize) -> &'static Slot {
+        &ring(self.ring).slots[self.base + n]
+    }
+    fn submit(&self, n: usize, r: Req) -> u32 {
+        let s = self.slot(n);
+        let id = IDS.fetch_add(1, SeqCst);
+        s.op.store(r.op, SeqCst);
+        s.reg.store(r.reg, SeqCst);
+        s.off.store(0, SeqCst);
+        s.len.store(r.len as u32, SeqCst);
+        s.file.store(r.file as u32, SeqCst);
+        s.seed.store(r.seed, SeqCst);
+        s.flags.store(r.flags, SeqCst);
+        s.id.store(id, SeqCst);
+        s.result.store(0, SeqCst);
+        s.submitted.store(now(), SeqCst);
+        s.accepted.store(0, SeqCst);
+        s.completed.store(0, SeqCst);
+        s.state.store(SUBMITTED, SeqCst);
+        id
+    }
+    fn accepted(&self, n: usize) -> bool {
+        until(|| self.slot(n).state.load(SeqCst) == ACCEPTED)
+    }
+    fn still_held(&self, n: usize) -> bool {
+        self.slot(n).state.load(SeqCst) == ACCEPTED
+    }
+    fn finish(&self, n: usize) -> Option<Outcome> {
+        let s = self.slot(n);
+        if !until(|| s.state.load(SeqCst) == DONE) {
+            return None;
+        }
+        let o = Outcome {
+            id: s.id.load(SeqCst),
+            result: s.result.load(SeqCst),
+            submitted: s.submitted.load(SeqCst),
+            accepted: s.accepted.load(SeqCst),
+            completed: s.completed.load(SeqCst),
+        };
+        s.state.store(FREE, SeqCst);
+        Some(o)
+    }
+    fn run(&self, n: usize, r: Req) -> Option<Outcome> {
+        self.submit(n, r);
+        self.finish(n)
+    }
+    /// The request's result as a mismatch position: -1 exact, -2 no completion.
+    fn at(&self, n: usize, r: Req) -> i64 {
+        self.run(n, r).map_or(-2, |o| position(o.result))
+    }
+    /// Announce a region to B and send it. The object's first bytes carry its name until B says
+    /// it has mapped it.
+    fn send_region(&self, va: usize, cap: u64, len: usize, kind: u32, ring_no: u32, reg: u32) {
+        let head = ring(va);
+        for (word, v) in head.head.iter().zip([MAGIC, kind, ring_no, reg]) {
+            word.store(v, SeqCst);
+        }
+        // SAFETY: this process's SEND capability and object.
+        let sent = unsafe { sys::send_shared_region_large(self.send, cap, 0, len) };
+        if let Err(e) = sent {
+            yarm_user_rt::user_log!("VS2_SEND_FAIL va={:#x} err={:?}", va, e);
+        }
+    }
+    fn register(&self, va: usize, cap: u64, len: usize, reg: u32) -> bool {
+        let r = ring(self.ring);
+        r.known[reg as usize].store(0, SeqCst);
+        self.send_region(va, cap, len, 2, ring(self.ring).head[2].load(SeqCst), reg);
+        ring(RING).sent.fetch_add(1, SeqCst);
+        until(|| r.known[reg as usize].load(SeqCst) == 1)
+    }
+    fn unregister(&self, n: usize, reg: u32) -> bool {
+        self.run(n, req(OP_UNREG, reg, 0, 0, 0))
+            .is_some_and(|o| o.result == 1)
+    }
+}
+
+fn position(result: u32) -> i64 {
+    if result == EXACT {
+        -1
+    } else {
+        i64::from(result)
+    }
+}
+
+fn req(op: u32, reg: u32, len: usize, file: usize, seed: u32) -> Req {
+    Req {
+        op,
+        reg,
+        len,
+        file,
+        seed,
+        flags: 0,
+    }
+}
+
+fn object(va: usize, pages: usize, excluded: bool) -> u64 {
+    let len = pages * PAGE;
+    // SAFETY: `va` is an address range reserved to this witness and unmapped.
+    let r = unsafe {
+        if excluded {
+            sys::vm_anon_map_fork_excluded(va, len, RW)
+        } else {
+            sys::vm_anon_map_object(va, len, RW)
+        }
+    };
+    match r {
+        Ok((_, _, cap)) => cap,
+        Err(e) => {
+            yarm_user_rt::user_log!("VS2_OBJECT_FAIL va={:#x} err={:?}", va, e);
+            0
+        }
+    }
+}
+
+fn release(cap: u64, va: usize, pages: usize) -> bool {
+    // SAFETY: this process's own object, range and capability.
+    unsafe { sys::release_shared_region_range(cap, va, pages * PAGE) }.is_ok()
+}
+
+// ── the kernel half ─────────────────────────────────────────────────────────────────────────
+
+fn ask(op: u64, arg: u64) -> bool {
+    sys::cap_relinquish(0x5653 << 48 | op << 40 | arg).is_ok()
+}
+fn command(op: u64, sub: u64, arg: u64) {
+    let _ = sys::cap_relinquish(0x5653 << 48 | op << 40 | sub << 32 | arg);
+}
+/// The rest of the system is still starting when this cell runs. Its objects, capabilities and
+/// frames have stopped changing: twenty looks in a row, 25 ms apart, all alike.
+fn settle() -> bool {
+    let mut alike = 0;
+    until(|| {
+        let _ = sys::nanosleep(&sys::Timespec::from_ns(25_000_000), None);
+        alike = if ask(8, 0) { alike + 1 } else { 0 };
+        alike == 20
+    })
+}
+fn ledger(tag: u64) {
+    command(1, tag, 0);
+}
+fn view(tag: u64, tid: u64) {
+    command(2, tag, tid);
+}
+fn next_child_on(cpu: u64) {
+    command(3, 0, cpu);
+}
+
+// ── the backend ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Copy, Default)]
+struct Mapped {
+    va: usize,
+    cap: u64,
+}
+
+fn copy(from: usize, to: usize, len: usize) {
+    for i in 0..len {
+        // SAFETY: both ranges are mapped in B, and `to` writable.
+        unsafe {
+            core::ptr::write_volatile(
+                (to + i) as *mut u8,
+                core::ptr::read_volatile((from + i) as *const u8),
+            )
+        };
+    }
+}
+
+fn give_back(m: &mut Mapped) -> bool {
+    let cap = core::mem::take(m).cap;
+    // SAFETY: a region this process received.
+    cap != 0 && unsafe { sys::release_shared_region_mapping(cap) }.is_ok()
+}
+
+/// B. Never returns.
+fn backend(recv: u64) -> ! {
+    // SAFETY: an unused range of B's own.
+    let file = unsafe { sys::vm_anon_map(B_FILE, FILE_PAGES * PAGE, RW) }.is_ok();
+    yarm_user_rt::user_log!("VS2_BACKEND file={} recv={}", file as u8, recv);
+    let mut rings = [Mapped::default(); 2];
+    let mut regs = [[Mapped::default(); REGS]; 2];
+    let mut windows = [false; 32];
+    let window_of = |va: usize, windows: &mut [bool; 32], used: bool| {
+        windows[(va - B_WIN) / (2 * PAGE)] = used;
+    };
+    let mut taken = 0u32;
+    let mut gate_q = false;
+    loop {
+        let owed = rings[0].va == 0
+            || (ring(rings[0].va).sent.load(SeqCst) != taken
+                && ring(rings[0].va).paused.load(SeqCst) == 0);
+        if owed && let Some(w) = windows.iter().position(|used| !used) {
+            let va = B_WIN + w * 2 * PAGE;
+            // SAFETY: a free window of B's.
+            match unsafe { sys::recv_shared_region_probe(recv, va, 2 * PAGE, true) } {
+                Ok(Some(ProbedMessage::Region { cap, .. })) => {
+                    window_of(va, &mut windows, true);
+                    let [magic, kind, no, reg] =
+                        core::array::from_fn(|i| ring(va).head[i].load(SeqCst));
+                    let (no, reg) = ((no & 1) as usize, reg as usize % REGS);
+                    if rings[0].va != 0 {
+                        taken += 1;
+                    }
+                    if magic != MAGIC {
+                        yarm_user_rt::user_log!("VS2_BACKEND_BAD magic={:#x}", magic);
+                    } else if kind == 1 {
+                        rings[no] = Mapped { va, cap };
+                        ring(va).known[0].store(1, SeqCst);
+                    } else {
+                        regs[no][reg] = Mapped { va, cap };
+                        ring(rings[no].va).known[reg].store(1, SeqCst);
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    yarm_user_rt::user_log!("VS2_BACKEND_RECV_FAIL err={:?}", e);
+                    exit_now();
+                }
+            }
+        }
+        for no in 0..2 {
+            if rings[no].va == 0 {
+                continue;
+            }
+            for n in 0..24 {
+                let r = ring(rings[no].va);
+                let s = &r.slots[n];
+                let state = s.state.load(SeqCst);
+                if state == SUBMITTED {
+                    s.accepted.store(now(), SeqCst);
+                    s.state.store(ACCEPTED, SeqCst);
+                } else if state != ACCEPTED {
+                    continue;
+                }
+                let open = r.gate.load(SeqCst) == 1 || (no == 1 && gate_q);
+                if s.flags.load(SeqCst) & HELD != 0 && !open {
+                    continue;
+                }
+                let reg = s.reg.load(SeqCst) as usize % REGS;
+                let buf = regs[no][reg].va;
+                let len = (s.len.load(SeqCst) as usize).min(2 * PAGE);
+                let at = B_FILE + (s.file.load(SeqCst) as usize).min((FILE_PAGES - 2) * PAGE);
+                let seed = s.seed.load(SeqCst);
+                let op = s.op.load(SeqCst);
+                let result = match op {
+                    OP_WRITE if buf != 0 => {
+                        let first = differs(buf, len, seed);
+                        copy(buf, at, len);
+                        first as i32 as u32
+                    }
+                    OP_READ if buf != 0 => {
+                        copy(at, buf, len);
+                        EXACT
+                    }
+                    OP_FILL => {
+                        fill(at, len, seed);
+                        EXACT
+                    }
+                    OP_CHECK => differs(at, len, seed) as i32 as u32,
+                    OP_UNREG if buf != 0 => {
+                        window_of(buf, &mut windows, false);
+                        give_back(&mut regs[no][reg]) as u32
+                    }
+                    OP_GATE_Q => {
+                        gate_q = true;
+                        1
+                    }
+                    OP_DROP_Q => {
+                        // Nothing of Q's may still be pending when its memory goes.
+                        let held = (0..24)
+                            .filter(|&i| ring(rings[1].va).slots[i].state.load(SeqCst) == ACCEPTED)
+                            .count();
+                        let mut given = 0;
+                        for m in regs[1].iter_mut().filter(|m| m.va != 0) {
+                            window_of(m.va, &mut windows, false);
+                            given += give_back(m) as u32;
+                        }
+                        window_of(rings[1].va, &mut windows, false);
+                        given += give_back(&mut rings[1]) as u32;
+                        given | (held as u32) << 8
+                    }
+                    OP_EXIT => 1,
+                    _ => 0,
+                };
+                s.result.store(result, SeqCst);
+                s.completed.store(now(), SeqCst);
+                s.state.store(DONE, SeqCst);
+                if op == OP_EXIT {
+                    let mut given = give_back(&mut rings[0]) as u32;
+                    for m in regs.iter_mut().flatten().filter(|m| m.va != 0) {
+                        given += give_back(m) as u32;
+                    }
+                    yarm_user_rt::user_log!("VS2_BACKEND_EXIT given_back={}", given);
+                    exit_now();
+                }
+            }
+        }
+        for _ in 0..20_000 {
+            core::hint::spin_loop();
+        }
+        let _ = sys::yield_now();
+    }
+}
+
+fn exit_now() -> ! {
+    // SAFETY: no pointer arguments; this does not return on success.
+    let _ = unsafe { sys::exit_current_task() };
+    loop {
+        let _ = sys::yield_now();
+    }
+}
+
+// ── a child's capabilities, by rank (`vfs_lifetime_witness.rs`) ─────────────────────────────
+
+const GEN_WINDOW: u64 = 64;
+
+fn occupied(cap: u64) -> bool {
+    matches!(
+        sys::ipc_caller_session(cap),
+        Ok(_) | Err(SyscallError::WrongObject)
+    )
+}
+
+fn parent_rank(cap: u64, g0: u64) -> usize {
+    (0..cap & 0xFFFF)
+        .filter(|&i| (g0..g0 + GEN_WINDOW).any(|g| occupied((g << 16) | i)))
+        .count()
+}
+
+fn child_cap(rank: usize, g0: u64) -> u64 {
+    (0..1024u64)
+        .map(|i| (g0 << 16) | i)
+        .filter(|&cap| occupied(cap))
+        .nth(rank)
+        .unwrap_or(0)
+}
+
+/// B's endpoint: the kernel half knows which slot it used.
+fn backend_endpoint(g0: u64) -> u64 {
+    (0..1024u64)
+        .map(|i| (g0 << 16) | i)
+        .find(|&cap| ask(7, cap))
+        .unwrap_or(0)
+}
+
+// ── children ────────────────────────────────────────────────────────────────────────────────
+
+/// What this process finds at `va`, without touching it: NR 9 with a deadline that has passed.
+/// An unmapped address is `PageFault`; a mapped word is `ValueChanged` or, if it happens to hold
+/// `expected`, `TimedOut`. None of them parks.
+fn probe(va: usize) -> u32 {
+    match sys::futex_wait_until(
+        va as *const u32,
+        0x5EED_0001,
+        FutexScope::Private,
+        Some(1),
+        sys::FUTEX_BITSET_MATCH_ANY,
+    ) {
+        Err(SyscallError::PageFault) => GONE,
+        Ok(FutexTimedWait::ValueChanged) => 1,
+        Ok(FutexTimedWait::TimedOut) => 2,
+        Ok(FutexTimedWait::Woken) => 3,
+        Err(_) => 4,
+    }
+}
+
+/// One nibble per address: `F` is unmapped.
+fn probes(vas: &[usize]) -> u64 {
+    vas.iter()
+        .fold(0, |acc, &va| acc << 4 | u64::from(probe(va)))
+}
+
+const EXCLUDED_PAGES: [usize; 5] = [RING, X1, X1 + PAGE, X2, X2 + PAGE];
+const ALL_GONE: u64 = 0xF_FFFF;
+
+const WORDS: usize = 8;
+type Words = [i64; WORDS];
+
+fn tell(to: u64, op: u16, words: &Words) -> bool {
+    let mut b = [0u8; WORDS * 8];
+    for (c, w) in b.chunks_exact_mut(8).zip(words) {
+        c.copy_from_slice(&w.to_le_bytes());
+    }
+    Message::with_header(0, op, 0, None, &b)
+        // SAFETY: this process's SEND capability.
+        .is_ok_and(|m| unsafe { sys::ipc_send(to, &m) }.is_ok())
+}
+
+/// A message as `tell` sends it. NR 1 delivers the opcode as the first two bytes of the payload.
+fn heard(m: &Message) -> Option<(u16, Words)> {
+    let (op, body) = m.as_slice().split_first_chunk::<2>()?;
+    let body: &[u8; WORDS * 8] = body.try_into().ok()?;
+    let words = core::array::from_fn(|i| {
+        i64::from_le_bytes(body[i * 8..i * 8 + 8].try_into().unwrap_or([0; 8]))
+    });
+    Some((u16::from_le_bytes(*op), words))
+}
+
+/// The next message, which must be an `op`.
+fn hear(from: u64, op: u16) -> Option<Words> {
+    let mut words = None;
+    until(|| {
+        // SAFETY: this process's RECEIVE capability.
+        match unsafe { sys::ipc_recv_v2_timeout_quiet(from, 20) } {
+            Ok(None) => return false,
+            Ok(Some(r)) => match heard(&r.message) {
+                Some((got, w)) if got == op => words = Some(w),
+                other => yarm_user_rt::user_log!(
+                    "VS2_UNEXPECTED op={:?} want={}",
+                    other.map(|(op, _)| op),
+                    op
+                ),
+            },
+            Err(e) => yarm_user_rt::user_log!("VS2_HEAR_FAIL err={:?}", e),
+        }
+        true
+    });
+    words
+}
+
+/// Child to parent: `BORN` first, then one answer per command.
+const BORN: u16 = 0x5601;
+const ANSWER: u16 = 0x5602;
+const Q_BORN: u16 = 0x5603;
+/// Parent to child, in word 0 of `ORDER`.
+const ORDER: u16 = 0x5610;
+const LOOK: i64 = 1;
+const OVERLAY: i64 = 2;
+const NAMES: i64 = 3;
+const TOUCH: i64 = 4;
+const EXIT: i64 = 5;
+
+/// Everything a child needs, computed by its parent before the fork.
+#[derive(Clone, Copy)]
+struct Family {
+    g0: u64,
+    b_send: usize,
+    own: usize,
+    up: usize,
+    down: usize,
+}
+
+/// C: report what is reachable, then do as told. `names` are the parent's capability values for
+/// excluded objects.
+fn child(f: &Family, names: [u64; 2]) -> ! {
+    let up = child_cap(f.up, f.g0);
+    let down = child_cap(f.down, f.g0);
+    let own = child_cap(f.own, f.g0);
+    let born = [
+        probes(&EXCLUDED_PAGES) as i64,
+        i64::from(probe(O1)),
+        differs(O1, PAGE, ORD),
+        differs(O2, PAGE, ORD + 1),
+        sys::fork_epoch() as i64,
+        0,
+        0,
+        0,
+    ];
+    if !tell(up, BORN, &born) {
+        yarm_user_rt::user_log!("VS2_CHILD_MUTE up={} down={}", up, down);
+        exit_now();
+    }
+    while let Some(order) = hear(down, ORDER) {
+        let mut a: Words = [0; WORDS];
+        match order[0] {
+            LOOK => {
+                a[0] = probes(&EXCLUDED_PAGES) as i64;
+                a[1] = differs(O1, PAGE, ORD);
+                a[2] = differs(O2, PAGE, ORD + 1);
+            }
+            OVERLAY => {
+                // The hole is the child's to use: its own memory there is its own.
+                for (i, va) in [X1, X2].into_iter().enumerate() {
+                    a[i] = (object(va, 2, false) != 0) as i64;
+                    if a[i] == 1 {
+                        fill(va, 2 * PAGE, 0xC0 + i as u32);
+                        a[2 + i] = differs(va, 2 * PAGE, 0xC0 + i as u32);
+                    }
+                }
+            }
+            NAMES => a = try_names(own, f.g0, names, [order[1] as u32, order[2] as u32]),
+            TOUCH => {
+                yarm_user_rt::user_log!("VS2_TOUCH va={:#x}", X1);
+                // SAFETY: deliberately not: X1 is not mapped here, and this process ends on it.
+                let v = unsafe { core::ptr::read_volatile(X1 as *const u8) };
+                yarm_user_rt::user_log!("VS2_TOUCH_SURVIVED value={}", v);
+                a[0] = -1;
+            }
+            _ => exit_now(),
+        }
+        tell(up, ANSWER, &a);
+    }
+    exit_now();
+}
+
+/// What a capability of this process is, by content: send it to itself as a region, take that
+/// back, and compare the first page with the memory it might be. `excluded` is what X1 and X2 hold
+/// at that moment.
+#[derive(Clone, Copy, PartialEq)]
+enum Is {
+    NotMemory,
+    Excluded,
+    Ordinary,
+    Other,
+    Lost,
+}
+
+fn identify(own: u64, cap: u64, excluded: [u32; 2], given_back: &mut i64) -> Is {
+    // SAFETY: the kernel checks whatever `cap` names here.
+    if unsafe { sys::send_shared_region_large(own, cap, 0, PAGE) }.is_err() {
+        return Is::NotMemory;
+    }
+    // SAFETY: DRAIN is unmapped in this process between uses.
+    let got = unsafe { sys::recv_shared_region_probe(own, DRAIN, PAGE, false) };
+    let Ok(Some(ProbedMessage::Region { cap: got, .. })) = got else {
+        return Is::Lost;
+    };
+    let holds = |seeds: [u32; 2]| seeds.iter().any(|&s| differs(DRAIN, PAGE, s) < 0);
+    let is = if holds(excluded) {
+        Is::Excluded
+    } else if holds([ORD, ORD + 1]) {
+        Is::Ordinary
+    } else {
+        Is::Other
+    };
+    // SAFETY: a region this process received.
+    *given_back += unsafe { sys::release_shared_region_mapping(got) }.is_ok() as i64;
+    is
+}
+
+/// L4: what the parent's names for excluded memory name here (a number may well name something of
+/// the child's own), then every capability the child holds. Words: excluded and lost among the
+/// names; then sendable, excluded, ordinary, other, lost, and regions given back.
+fn try_names(own: u64, g0: u64, names: [u64; 2], excluded: [u32; 2]) -> Words {
+    let mut a: Words = [0; WORDS];
+    let mut back = 0;
+    for name in names {
+        let is = identify(own, name, excluded, &mut back);
+        a[0] += (is == Is::Excluded) as i64;
+        a[1] += (is == Is::Lost) as i64;
+        a[7] -= (is != Is::NotMemory) as i64;
+    }
+    for cap in (0..1024u64).map(|i| (g0 << 16) | i) {
+        if !occupied(cap) {
+            continue;
+        }
+        let is = identify(own, cap, excluded, &mut back);
+        a[2] += (is != Is::NotMemory) as i64;
+        match is {
+            Is::NotMemory => {}
+            Is::Excluded => a[3] += 1,
+            Is::Ordinary => a[4] += 1,
+            Is::Other => a[5] += 1,
+            Is::Lost => a[6] += 1,
+        }
+    }
+    a[7] += back;
+    a
+}
+
+/// The ordinary objects' contents at every fork.
+const ORD: u32 = 0x0A;
+
+// ── S, the sibling thread ───────────────────────────────────────────────────────────────────
+
+/// 1 while S should loop; it stops at the end of a cycle and says so.
+static S_RUN: AtomicU32 = AtomicU32::new(0);
+static S_IDLE: AtomicU32 = AtomicU32::new(1);
+static S_CYCLES: AtomicU32 = AtomicU32::new(0);
+static S_BAD: AtomicU32 = AtomicU32::new(0);
+static S_SEND: AtomicU64 = AtomicU64::new(0);
+const S_SLOTS: usize = 4;
+const S_REG: u32 = 40;
+const S_FILE: usize = 8 * PAGE;
+
+#[repr(C, align(16))]
+struct Stack([u8; 16384]);
+static mut S_STACK: Stack = Stack([0; 16384]);
+static mut S_TLS: [u8; 256] = [0; 256];
+
+/// One cycle: a new excluded object at one of four addresses, registered, written out, read back
+/// from another part of the file, checked, unregistered and released.
+fn sibling_cycle(c: &Client, n: u32) {
+    let k = n as usize % S_SLOTS;
+    let va = SIB + k * 2 * PAGE;
+    let t0 = now();
+    let cap = object(va, 1, true);
+    let reg = S_REG + k as u32;
+    let known = cap != 0 && c.register(va, cap, PAGE, reg);
+    let (w, f) = (0x1000 + n, 0x2_0000 + n);
+    fill(va, PAGE, w);
+    let filled = c.run(0, req(OP_FILL, 0, PAGE, S_FILE + 2 * PAGE, f));
+    let wrote = c.run(1, req(OP_WRITE, reg, PAGE, S_FILE, w));
+    let file = c.at(2, req(OP_CHECK, 0, PAGE, S_FILE, w));
+    let read = c.run(3, req(OP_READ, reg, PAGE, S_FILE + 2 * PAGE, 0));
+    let seen = differs(va, PAGE, f);
+    let unregistered = c.unregister(4, reg);
+    let released = release(cap, va, 1);
+    let t1 = now();
+    let written = wrote.as_ref().map_or(-2, |o| position(o.result));
+    let ok = known
+        && filled.is_some()
+        && written == -1
+        && file == -1
+        && read.is_some()
+        && seen == -1
+        && unregistered
+        && released;
+    S_BAD.fetch_add(!ok as u32, SeqCst);
+    let zero = Outcome {
+        id: 0,
+        result: 0,
+        submitted: 0,
+        accepted: 0,
+        completed: 0,
+    };
+    let (w, r) = (
+        wrote.unwrap_or(zero),
+        read.map_or((0, 0, 0, 0), |o| {
+            (o.id, o.submitted, o.accepted, o.completed)
+        }),
+    );
+    yarm_user_rt::user_log!(
+        "VS2_S n={} cap={} t0={} t1={} w={}/{}/{}/{} r={}/{}/{}/{} wrote={} file={} read={} ok={}",
+        n,
+        cap,
+        t0,
+        t1,
+        w.id,
+        w.submitted,
+        w.accepted,
+        w.completed,
+        r.0,
+        r.1,
+        r.2,
+        r.3,
+        written,
+        file,
+        seen,
+        ok as u8
+    );
+}
+
+extern "C" fn sibling() -> ! {
+    let c = Client {
+        ring: RING,
+        base: 12,
+        send: S_SEND.load(SeqCst),
+    };
+    loop {
+        while S_RUN.load(SeqCst) == 0 {
+            S_IDLE.store(1, SeqCst);
+            let _ = sys::futex_wait(S_RUN.as_ptr(), 0, FutexScope::Private);
+        }
+        S_IDLE.store(0, SeqCst);
+        sibling_cycle(&c, S_CYCLES.fetch_add(1, SeqCst));
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[unsafe(naked)]
+extern "C" fn sibling_entry() -> ! {
+    core::arch::naked_asm!("call {body}", "ud2", body = sym sibling)
+}
+#[cfg(not(target_arch = "x86_64"))]
+use sibling as sibling_entry;
+
+fn start_sibling() -> u64 {
+    let entry = sibling_entry as *const () as usize;
+    let top = (core::ptr::addr_of_mut!(S_STACK) as usize + 16384) & !0xF;
+    let tls = core::ptr::addr_of_mut!(S_TLS) as usize;
+    // SAFETY: the entry never returns; its stack and TLS are statics of this module.
+    unsafe { sys::spawn_thread(tls, top, entry) }.unwrap_or(0)
+}
+
+// ── P, the cases ────────────────────────────────────────────────────────────────────────────
+
+struct W {
+    c: Client,
+    f: Family,
+    /// P's own capability values, for its own use.
+    own: u64,
+    up: u64,
+    down: u64,
+    pm_send: u64,
+    pm_recv: u64,
+    x1: u64,
+    x2: u64,
+    seed: u32,
+    /// What X1 and X2 hold after the last `round`.
+    holds: [u32; 2],
+    failed: u32,
+}
+
+const R1: u32 = 1;
+const R2: u32 = 2;
+/// File offsets.
+const F1: usize = 0;
+const F2: usize = 2 * PAGE;
+const F3: usize = 4 * PAGE;
+const TWO: usize = 2 * PAGE;
+
+impl W {
+    fn case(&mut self, name: &str, ok: bool) {
+        self.failed += !ok as u32;
+        yarm_user_rt::user_log!("VS2_CASE case={} ok={}", name, ok as u8);
+    }
+    fn seeds(&mut self) -> u32 {
+        self.seed += 1;
+        self.seed
+    }
+
+    /// The typed fork, in the parent. In the child it never returns.
+    fn fork_child(&mut self, why: &str) -> Option<u64> {
+        let before = sys::fork_epoch();
+        let names = [self.x1, self.x2];
+        // SAFETY: the child runs `child`, which uses no other thread and none of P's locks.
+        let r = unsafe { sys::fork() };
+        if r == Some(0) {
+            child(&self.f, names);
+        }
+        yarm_user_rt::user_log!(
+            "VS2_FORK why={} child={} epoch={}",
+            why,
+            r.map_or(-1, |tid| tid as i64),
+            sys::fork_epoch() - before
+        );
+        r
+    }
+
+    fn order(&self, what: i64) -> Option<Words> {
+        self.order_with(what, [0, 0])
+    }
+    fn order_with(&self, what: i64, seeds: [u32; 2]) -> Option<Words> {
+        let mut w: Words = [0; WORDS];
+        w[..3].copy_from_slice(&[what, i64::from(seeds[0]), i64::from(seeds[1])]);
+        if !tell(self.down, ORDER, &w) {
+            return None;
+        }
+        hear(self.up, ANSWER)
+    }
+
+    /// Tell the child to exit and wait until PM has reaped it.
+    fn dismiss(&self) {
+        let mut w: Words = [0; WORDS];
+        w[0] = EXIT;
+        tell(self.down, ORDER, &w);
+    }
+    fn reaped(&self, tid: u64) -> bool {
+        until(|| {
+            let done = reap(self.pm_send, self.pm_recv, tid) == 0;
+            if !done {
+                let _ = sys::nanosleep(&sys::Timespec::from_ns(2_000_000), None);
+            }
+            done
+        })
+    }
+
+    /// Fork, and read the child's first report: nothing excluded is there, the ordinary memory is.
+    fn born(&mut self, why: &str) -> Option<u64> {
+        let tid = self.fork_child(why)?;
+        let b = hear(self.up, BORN);
+        let ok = b.is_some_and(|b| {
+            b[0] == ALL_GONE as i64 && b[1] != i64::from(GONE) && b[2] == -1 && b[3] == -1
+        });
+        let b = b.unwrap_or([-9; WORDS]);
+        yarm_user_rt::user_log!(
+            "VS2_BORN why={} tid={} holes={:x} o1={:x} o1_differs={} o2_differs={} ok={}",
+            why,
+            tid,
+            b[0],
+            b[1],
+            b[2],
+            b[3],
+            ok as u8
+        );
+        self.failed += !ok as u32;
+        Some(tid)
+    }
+
+    fn gate(&self, open: bool) {
+        ring(RING).gate.store(open as u32, SeqCst);
+    }
+
+    /// New bytes out of both buffers and new bytes into both, exactly. Returns the four
+    /// positions: B's view of each WRITE, the file behind it, and each READ as P sees it.
+    fn round(&mut self, label: &str) -> bool {
+        let mut ok = true;
+        for (reg, va, file) in [(R1, X1, F1), (R2, X2, F2)] {
+            let (w, f) = (self.seeds(), self.seeds());
+            fill(va, TWO, w);
+            let wrote = self.c.at(0, req(OP_WRITE, reg, TWO, file, w));
+            let kept = self.c.at(0, req(OP_CHECK, 0, TWO, file, w));
+            let filled = self.c.at(0, req(OP_FILL, 0, TWO, file, f));
+            let read = self.c.at(0, req(OP_READ, reg, TWO, file, 0));
+            let seen = differs(va, TWO, f);
+            let good = [wrote, kept, filled, read, seen] == [-1; 5];
+            self.holds[reg as usize - 1] = f;
+            ok &= good;
+            yarm_user_rt::user_log!(
+                "VS2_ROUND label={} reg={} wrote={} file={} read={} seen={} ok={}",
+                label,
+                reg,
+                wrote,
+                kept,
+                read,
+                seen,
+                good as u8
+            );
+        }
+        ok
+    }
+
+    /// Fork refused, and nothing of a child left: used by L5 and L7.
+    fn refused(&mut self, why: &str) -> bool {
+        let r = self.fork_child(why);
+        if let Some(tid) = r {
+            // A child that must not exist: let it finish so that later cases still mean something.
+            let _ = hear(self.up, BORN);
+            self.dismiss();
+            self.reaped(tid);
+        }
+        r.is_none()
+    }
+
+    fn succeeds(&mut self, why: &str) -> bool {
+        let Some(tid) = self.born(why) else {
+            return false;
+        };
+        self.dismiss();
+        self.reaped(tid)
+    }
+}
+
+/// `storage_transport_witness.rs`: PM reaps an exited child of init's (NR 31).
+fn reap(pm_send: u64, pm_recv: u64, tid: u64) -> u64 {
+    use crate::control_plane::process_manager::service::ST1_WITNESS_OP_REAP_EXITED_CHILD as OP;
+    let Ok(msg) = Message::with_header(0, OP, 0, None, &tid.to_le_bytes()) else {
+        return u64::MAX;
+    };
+    // SAFETY: init's PM SEND capability and reply endpoint.
+    if unsafe { sys::ipc_call(pm_send, pm_recv, &msg) }.is_err() {
+        return u64::MAX;
+    }
+    // SAFETY: as above.
+    match unsafe { sys::ipc_recv_v2(pm_recv) } {
+        Ok(Some(r)) if r.message.as_slice().len() == 8 => {
+            u64::from_le_bytes(r.message.as_slice().try_into().unwrap_or([0xff; 8]))
+        }
+        _ => u64::MAX,
+    }
+}
+
+/// L1, L4: both directions, exactly, with the child alive; the child's names lead nowhere; the
+/// ordinary pages on either side are still copy-on-write.
+fn l1_l4(w: &mut W) {
+    fill(X1, TWO, 0x11);
+    fill(X2, TWO, 0x12);
+    let Some(tid) = w.born("L1") else {
+        w.case("L1", false);
+        w.case("L4", false);
+        return;
+    };
+    // What was there before the fork is still there, on the frames B sees.
+    let before = [
+        w.c.at(0, req(OP_WRITE, R1, TWO, F1, 0x11)),
+        w.c.at(0, req(OP_WRITE, R2, TWO, F2, 0x12)),
+    ];
+    let rounds = w.round("child_alive");
+    // Ordinary memory: P's writes stay P's, and the child keeps what it was given.
+    fill(O1, PAGE, 0x0B);
+    fill(O2, PAGE, 0x0C);
+    let look = w.order(LOOK).unwrap_or([-9; WORDS]);
+    let ordinary = [differs(O1, PAGE, 0x0B), differs(O2, PAGE, 0x0C)];
+    let holes = look[0] == ALL_GONE as i64;
+    yarm_user_rt::user_log!(
+        "VS2_L1 child={} before={}/{} rounds={} holes={:x} child_o1={} child_o2={} parent_o1={} parent_o2={}",
+        tid,
+        before[0],
+        before[1],
+        rounds as u8,
+        look[0],
+        look[1],
+        look[2],
+        ordinary[0],
+        ordinary[1]
+    );
+    view(1, 1);
+    view(1, tid);
+    w.case(
+        "L1",
+        before == [-1; 2]
+            && rounds
+            && holes
+            && look[1] == -1
+            && look[2] == -1
+            && ordinary == [-1; 2],
+    );
+
+    let n = w.order_with(NAMES, w.holds).unwrap_or([-9; WORDS]);
+    yarm_user_rt::user_log!(
+        "VS2_L4 child={} names_excluded={} names_lost={} sendable={} excluded={} ordinary={} other={} lost={} given_back={}",
+        tid,
+        n[0],
+        n[1],
+        n[2],
+        n[3],
+        n[4],
+        n[5],
+        n[6],
+        n[7]
+    );
+    view(4, tid);
+    // Both ordinary objects come back, which is what shows the search would have found others.
+    w.case(
+        "L4",
+        n[..2] == [0, 0] && n[2] == n[4] + n[5] && [n[3], n[4], n[6]] == [0, 2, 0] && n[7] == n[2],
+    );
+    fill(O1, PAGE, ORD);
+    fill(O2, PAGE, ORD + 1);
+    w.dismiss();
+    w.reaped(tid);
+}
+
+/// L2, L3: a READ and a WRITE accepted before the fork and carried out after it. The child
+/// meanwhile puts its own memory at the same addresses and writes to it.
+fn l2_l3(w: &mut W) {
+    w.gate(false);
+    fill(X2, TWO, 0x31);
+    fill(X1, TWO, 0x21);
+    let seeded = w.c.at(0, req(OP_FILL, 0, TWO, F1, 0x22));
+    let held = |op, reg, file, seed| Req {
+        flags: HELD,
+        ..req(op, reg, TWO, file, seed)
+    };
+    let r_id = w.c.submit(1, held(OP_READ, R1, F1, 0));
+    let w_id = w.c.submit(2, held(OP_WRITE, R2, F3, 0x31));
+    let accepted = w.c.accepted(1) && w.c.accepted(2);
+    let Some(tid) = w.born("L2") else {
+        w.gate(true);
+        w.case("L2", false);
+        w.case("L3", false);
+        return;
+    };
+    let early = differs(X1, TWO, 0x21);
+    let over = w.order(OVERLAY).unwrap_or([-9; WORDS]);
+    let held_still = w.c.still_held(1) && w.c.still_held(2);
+    view(2, tid);
+    let opened = now();
+    w.gate(true);
+    let (r, x) = (w.c.finish(1), w.c.finish(2));
+    let seen = differs(X1, TWO, 0x22);
+    let file = w.c.at(0, req(OP_CHECK, 0, TWO, F3, 0x31));
+    let kept = differs(X2, TWO, 0x31);
+    let wrote = x.as_ref().map_or(-2, |o| position(o.result));
+    let after = |o: &Option<Outcome>| {
+        o.as_ref()
+            .is_some_and(|o| o.accepted < opened && opened <= o.completed)
+    };
+    let order = accepted && held_still && after(&r) && after(&x);
+    // The child's own memory at those addresses is unchanged by either completion.
+    let look = w.order(LOOK).unwrap_or([-9; WORDS]);
+    yarm_user_rt::user_log!(
+        "VS2_L2 child={} id={} held_across={} before_gate={} seen={} seeded={}",
+        tid,
+        r_id,
+        order as u8,
+        early,
+        seen,
+        seeded
+    );
+    yarm_user_rt::user_log!(
+        "VS2_L3 child={} id={} held_across={} overlay={}/{}/{}/{} wrote={} file={} buffer={} look={:x}",
+        tid,
+        w_id,
+        order as u8,
+        over[0],
+        over[1],
+        over[2],
+        over[3],
+        wrote,
+        file,
+        kept,
+        look[0]
+    );
+    let overlay = over[..4] == [1, 1, -1, -1];
+    w.case("L2", order && early == -1 && seen == -1);
+    w.case(
+        "L3",
+        order && overlay && wrote == -1 && file == -1 && kept == -1,
+    );
+    w.dismiss();
+    w.reaped(tid);
+}
+
+fn queue_region(w: &W, cap: u64) -> bool {
+    // SAFETY: P's own endpoint and object.
+    unsafe { sys::send_shared_region_large(w.own, cap, 0, PAGE) }.is_ok()
+}
+
+/// Take one region off P's own endpoint: the position at which it is not `seed`'s, and whether
+/// the endpoint is then empty.
+fn drain(w: &W, seed: u32) -> (i64, bool) {
+    // SAFETY: DRAIN is unmapped in P between uses.
+    let got = unsafe { sys::recv_shared_region_probe(w.own, DRAIN, PAGE, false) };
+    let seen = match got {
+        Ok(Some(ProbedMessage::Region { cap, .. })) => {
+            let at = differs(DRAIN, PAGE, seed);
+            // SAFETY: a region P received.
+            if unsafe { sys::release_shared_region_mapping(cap) }.is_ok() {
+                at
+            } else {
+                -3
+            }
+        }
+        _ => -2,
+    };
+    // SAFETY: as above.
+    let next = unsafe { sys::recv_shared_region_probe(w.own, DRAIN, PAGE, false) };
+    (seen, matches!(next, Ok(None)))
+}
+
+/// L5: a transfer the child could take stops the fork, and only such a transfer.
+fn l5(w: &mut W) {
+    let x4 = object(X4, 1, true);
+    fill(X4, PAGE, 0x51);
+    ledger(50);
+
+    // A region queued on an endpoint P receives from.
+    let queued = queue_region(w, x4);
+    let before = sys::fork_epoch();
+    // SAFETY: refused, or the child exits below.
+    let raw = unsafe { sys::fork_raw() };
+    if sys::decode_fork_return(raw.ret0, raw.err) == Some(0) {
+        exit_now();
+    }
+    yarm_user_rt::user_log!(
+        "VS2_FORK_RAW ret0={} ret1={} ret2={} err={} epoch={}",
+        raw.ret0,
+        raw.ret1,
+        raw.ret2,
+        raw.err,
+        sys::fork_epoch() - before
+    );
+    let code = if raw.err != 0 { raw.err } else { raw.ret0 };
+    let region_refused = w.refused("L5_region") && code == 7;
+    ledger(51);
+    view(5, 1);
+    let still = w.round("fork_refused") && differs(X4, PAGE, 0x51) == -1;
+    let (seen, empty) = drain(w, 0x51);
+    let retried = w.succeeds("L5_region_drained");
+    yarm_user_rt::user_log!(
+        "VS2_L5_REGION queued={} code={} refused={} parent_exact={} drained={} then_empty={} retried={}",
+        queued as u8,
+        code,
+        region_refused as u8,
+        still as u8,
+        seen,
+        empty as u8,
+        retried as u8
+    );
+    let region = queued && region_refused && still && seen == -1 && empty && retried;
+
+    // The same authority, as a capability on an ordinary message: no region, no descriptor.
+    let sent = Message::with_header(0, 0x5620, Message::FLAG_CAP_TRANSFER, Some(x4), b"vs2")
+        // SAFETY: P's own endpoint and capability.
+        .is_ok_and(|m| unsafe { sys::ipc_send(w.own, &m) }.is_ok());
+    ledger(52);
+    let cap_refused = w.refused("L5_capability");
+    // SAFETY: P's own endpoint.
+    let got = unsafe { sys::ipc_recv_v2_timeout_quiet(w.own, 200) };
+    let copy = match got {
+        Ok(Some(r)) => r.transferred_cap.unwrap_or(0),
+        _ => 0,
+    };
+    // SAFETY: as above.
+    let empty = matches!(
+        unsafe { sys::ipc_recv_v2_timeout_quiet(w.own, 0) },
+        Ok(None)
+    );
+    // The capability that arrived is the object: send it as a region and read it.
+    let usable = copy != 0 && queue_region(w, copy);
+    let (seen, _) = drain(w, 0x51);
+    let dropped = sys::cap_relinquish(copy).is_ok();
+    let retried = w.succeeds("L5_capability_drained");
+    yarm_user_rt::user_log!(
+        "VS2_L5_CAPABILITY sent={} refused={} arrived={} then_empty={} usable={} seen={} dropped={} retried={}",
+        sent as u8,
+        cap_refused as u8,
+        (copy != 0) as u8,
+        empty as u8,
+        usable as u8,
+        seen,
+        dropped as u8,
+        retried as u8
+    );
+    let capability =
+        sent && cap_refused && copy != 0 && empty && usable && seen == -1 && dropped && retried;
+
+    // Transfers that give the child nothing excluded: an ordinary region on the same endpoint, and
+    // the excluded one on an endpoint P can only send to.
+    let o1 = O1_CAP.load(SeqCst);
+    let ordinary_queued = queue_region(w, o1);
+    let ordinary = w.succeeds("L5_ordinary_pending");
+    let (ordinary_seen, ordinary_empty) = drain(w, ORD);
+    let r = ring(RING);
+    r.paused.store(1, SeqCst);
+    r.known[4].store(0, SeqCst);
+    w.c.send_region(X4, x4, PAGE, 2, 0, 4);
+    r.sent.fetch_add(1, SeqCst);
+    ledger(53);
+    let elsewhere = w.succeeds("L5_send_only_pending");
+    let untaken = r.known[4].load(SeqCst) == 0;
+    r.paused.store(0, SeqCst);
+    let taken = until(|| r.known[4].load(SeqCst) == 1) && w.c.unregister(0, 4);
+    yarm_user_rt::user_log!(
+        "VS2_L5_UNRELATED ordinary_queued={} forked={} seen={} then_empty={} send_only_forked={} pending_throughout={} delivered={}",
+        ordinary_queued as u8,
+        ordinary as u8,
+        ordinary_seen,
+        ordinary_empty as u8,
+        elsewhere as u8,
+        untaken as u8,
+        taken as u8
+    );
+    let unrelated = ordinary_queued
+        && ordinary
+        && ordinary_seen == -1
+        && ordinary_empty
+        && elsewhere
+        && untaken
+        && taken;
+    let released = release(x4, X4, 1);
+    ledger(54);
+    w.case("L5", region && capability && unrelated && released);
+}
+
+/// L6: S registers, submits and releases on CPU 1 while P forks on CPU 0, each fork held at one
+/// of three points until S has done a whole cycle inside it.
+fn l6(w: &mut W) {
+    const FORKS: u64 = 6;
+    S_RUN.store(1, SeqCst);
+    let _ = sys::futex_wake(S_RUN.as_ptr(), 1, FutexScope::Private);
+    let running = until(|| S_CYCLES.load(SeqCst) >= 2);
+    let mut good = 0;
+    for n in 0..FORKS {
+        let before = S_CYCLES.load(SeqCst);
+        command(4, 0, 1 + n % 3);
+        // SAFETY: the child reports and exits without using S or any lock.
+        let r = unsafe { sys::fork() };
+        if r == Some(0) {
+            let up = child_cap(w.f.up, w.f.g0);
+            let sib: [usize; S_SLOTS] = core::array::from_fn(|k| SIB + k * 2 * PAGE);
+            tell(
+                up,
+                BORN,
+                &[
+                    probes(&EXCLUDED_PAGES) as i64,
+                    probes(&sib) as i64,
+                    differs(O1, PAGE, ORD),
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                ],
+            );
+            exit_now();
+        }
+        let after = S_CYCLES.load(SeqCst);
+        let b = hear(w.up, BORN).unwrap_or([-9; WORDS]);
+        let tid = r.unwrap_or(0);
+        view(6, 1);
+        let gone = tid != 0 && w.reaped(tid);
+        let ok = gone && b[..3] == [ALL_GONE as i64, 0xFFFF, -1] && after > before;
+        good += ok as u64;
+        yarm_user_rt::user_log!(
+            "VS2_L6_FORK n={} child={} cycles={}..{} holes={:x} sibling_holes={:x} ordinary={} ok={}",
+            n,
+            tid,
+            before,
+            after,
+            b[0],
+            b[1],
+            b[2],
+            ok as u8
+        );
+    }
+    S_RUN.store(0, SeqCst);
+    let idle = until(|| S_IDLE.load(SeqCst) == 1);
+    let bad = S_BAD.load(SeqCst);
+    let rounds = w.round("after_overlap");
+    yarm_user_rt::user_log!(
+        "VS2_L6 running={} forks={} good={} cycles={} bad={} idle={} rounds={}",
+        running as u8,
+        FORKS,
+        good,
+        S_CYCLES.load(SeqCst),
+        bad,
+        idle as u8,
+        rounds as u8
+    );
+    w.case("L6", running && good == FORKS && bad == 0 && idle && rounds);
+}
+
+/// L7: three forks that fail at three steps, with a READ accepted before the first and carried out
+/// after the last.
+fn l7(w: &mut W) {
+    w.gate(false);
+    fill(X2, TWO, 0x71);
+    let seeded = w.c.at(0, req(OP_FILL, 0, TWO, F3, 0x72));
+    let id = w.c.submit(
+        1,
+        Req {
+            flags: HELD,
+            ..req(OP_READ, R2, TWO, F3, 0)
+        },
+    );
+    let accepted = w.c.accepted(1);
+    ledger(70);
+    let mut ok = seeded == -1 && accepted;
+    for (n, step) in ["shootdown", "reservation", "enqueue"]
+        .into_iter()
+        .enumerate()
+    {
+        command(5, 0, 1 + n as u64);
+        let refused = w.refused(step);
+        // The ordinary page is written after the failure: it is still P's, whatever the clone did.
+        let s = w.seeds();
+        fill(O1, PAGE, s);
+        let ordinary = differs(O1, PAGE, s);
+        fill(X1, TWO, s);
+        let wrote = w.c.at(0, req(OP_WRITE, R1, TWO, F1, s));
+        let file = w.c.at(0, req(OP_CHECK, 0, TWO, F1, s));
+        let quiet = differs(X2, TWO, 0x71);
+        let held = w.c.still_held(1);
+        view(7, 1);
+        ledger(71 + n as u64);
+        let good = refused && [ordinary, wrote, file, quiet] == [-1; 4] && held;
+        ok &= good;
+        yarm_user_rt::user_log!(
+            "VS2_L7_FAIL step={} refused={} ordinary={} wrote={} file={} quiet={} held={} ok={}",
+            step,
+            refused as u8,
+            ordinary,
+            wrote,
+            file,
+            quiet,
+            held as u8,
+            good as u8
+        );
+    }
+    fill(O1, PAGE, ORD);
+    w.gate(true);
+    let done = w.c.finish(1).is_some();
+    let seen = differs(X2, TWO, 0x72);
+    let after = w.succeeds("L7_after");
+    yarm_user_rt::user_log!(
+        "VS2_L7 id={} completed={} seen={} then_forks={}",
+        id,
+        done as u8,
+        seen,
+        after as u8
+    );
+    w.case("L7", ok && done && seen == -1 && after);
+}
+
+/// Q: a client process of its own, which forks G and exits while B holds its READ.
+fn q(f: &Family, seed: u32) -> ! {
+    let up = child_cap(f.up, f.g0);
+    let down = child_cap(f.down, f.g0);
+    let c = Client {
+        ring: Q_RING,
+        base: 0,
+        send: child_cap(f.b_send, f.g0),
+    };
+    let (qr, qb) = (object(Q_RING, 1, true), object(Q_BUF, 2, true));
+    c.send_region(Q_RING, qr, PAGE, 1, 1, 0);
+    let known = until(|| ring(Q_RING).known[0].load(SeqCst) == 1);
+    c.send_region(Q_BUF, qb, TWO, 2, 1, 1);
+    let known = known && until(|| ring(Q_RING).known[1].load(SeqCst) == 1);
+    fill(Q_BUF, TWO, seed);
+    c.submit(
+        0,
+        Req {
+            flags: HELD,
+            ..req(OP_READ, 1, TWO, F3, 0)
+        },
+    );
+    let accepted = c.accepted(0);
+    // SAFETY: G runs only the code below.
+    let g = unsafe { sys::fork() };
+    if g == Some(0) {
+        let holes = probes(&[Q_RING, Q_BUF, Q_BUF + PAGE]);
+        tell(up, BORN, &[holes as i64, 0, 0, 0, 0, 0, 0, 0]);
+        let _ = hear(down, ORDER);
+        exit_now();
+    }
+    tell(
+        up,
+        Q_BORN,
+        &[
+            known as i64,
+            accepted as i64,
+            g.map_or(-1, |g| g as i64),
+            differs(Q_BUF, TWO, seed),
+            c.still_held(0) as i64,
+            0,
+            0,
+            0,
+        ],
+    );
+    exit_now();
+}
+
+/// `hear`, for two messages that may arrive in either order.
+fn hear_both(from: u64) -> (Option<Words>, Option<Words>) {
+    let (mut born, mut q_born) = (None, None);
+    until(|| {
+        // SAFETY: P's RECEIVE capability.
+        if let Ok(Some(r)) = unsafe { sys::ipc_recv_v2_timeout_quiet(from, 20) } {
+            match heard(&r.message) {
+                Some((BORN, w)) => born = Some(w),
+                Some((Q_BORN, w)) => q_born = Some(w),
+                _ => yarm_user_rt::user_log!("VS2_UNEXPECTED want=born"),
+            }
+        }
+        born.is_some() && q_born.is_some()
+    });
+    (born, q_born)
+}
+
+/// L8, second half: a child exits with a request of P's in flight.
+fn l8_child(w: &mut W) -> bool {
+    w.gate(false);
+    fill(X2, TWO, 0x81);
+    w.c.at(0, req(OP_FILL, 0, TWO, F3, 0x82));
+    w.c.submit(
+        1,
+        Req {
+            flags: HELD,
+            ..req(OP_READ, R2, TWO, F3, 0)
+        },
+    );
+    let accepted = w.c.accepted(1);
+    let exited = w.succeeds("L8_child");
+    let quiet = differs(X2, TWO, 0x81);
+    let held = w.c.still_held(1);
+    w.gate(true);
+    let done = w.c.finish(1).is_some();
+    let seen = differs(X2, TWO, 0x82);
+    yarm_user_rt::user_log!(
+        "VS2_L8_CHILD accepted={} exited={} held={} quiet={} completed={} seen={}",
+        accepted as u8,
+        exited as u8,
+        held as u8,
+        quiet,
+        done as u8,
+        seen
+    );
+    accepted && exited && held && quiet == -1 && done && seen == -1
+}
+
+/// L8, first half: a client exits with its own request in flight. Its memory is nobody else's
+/// until B gives it back, and then it is.
+///
+/// This runs before the other cases. A process teardown gives back the references of at most 32
+/// distinct objects (`CspaceMemoryRefs`), and P's own copy-on-write leaves it a few more objects
+/// after every fork, all of which a child inherits: Q must be a process whose teardown is whole.
+fn l8_parent(w: &mut W) -> bool {
+    ledger(80);
+    w.c.at(0, req(OP_FILL, 0, TWO, F3, 0x83));
+    ring(RING).sent.fetch_add(2, SeqCst);
+    // SAFETY: the child runs `q`.
+    let r = unsafe { sys::fork() };
+    if r == Some(0) {
+        q(&w.f, 0x84);
+    }
+    let qt = r.unwrap_or(0);
+    let (born, q_born) = hear_both(w.up);
+    let (g, qb) = (born.unwrap_or([-9; WORDS]), q_born.unwrap_or([-9; WORDS]));
+    let gone = qt != 0 && w.reaped(qt);
+    ledger(81);
+    // A new owner takes memory while B still holds the dead client's request.
+    let n1 = object(NEW, 2, true);
+    fill(NEW, TWO, 0x85);
+    ledger(82);
+    let late = w.c.at(0, req(OP_GATE_Q, 0, 0, 0, 0)) == 1;
+    // B has carried the request out by the time it can take back what Q registered.
+    let dropped =
+        w.c.run(0, req(OP_DROP_Q, 0, 0, 0, 0))
+            .map_or(0, |o| o.result);
+    let n1_kept = differs(NEW, TWO, 0x85);
+    ledger(83);
+    // And now the frames may be reused; the new owner's bytes are its own, both ways.
+    let n2 = object(NEW + 4 * PAGE, 2, true);
+    let n3 = object(NEW + 8 * PAGE, 1, true);
+    let mut reuse = true;
+    for (va, cap, pages, reg) in [
+        (NEW + 4 * PAGE, n2, 2usize, 5u32),
+        (NEW + 8 * PAGE, n3, 1, 6),
+    ] {
+        let zero = (0..pages * PAGE)
+            // SAFETY: P's new object.
+            .all(|i| unsafe { core::ptr::read_volatile((va + i) as *const u8) } == 0);
+        reuse &= zero && w.c.register(va, cap, pages * PAGE, reg);
+        let s = w.seeds();
+        fill(va, pages * PAGE, s);
+        reuse &= w.c.at(0, req(OP_WRITE, reg, pages * PAGE, F3, s)) == -1;
+        reuse &= w.c.at(0, req(OP_CHECK, 0, pages * PAGE, F3, s)) == -1;
+        reuse &= w.c.unregister(0, reg) && differs(va, pages * PAGE, s) == -1;
+    }
+    ledger(84);
+    let g_tid = qb[2].max(0) as u64;
+    view(8, g_tid);
+    w.dismiss();
+    let g_gone = g_tid != 0 && w.reaped(g_tid);
+    let released =
+        release(n1, NEW, 2) & release(n2, NEW + 4 * PAGE, 2) & release(n3, NEW + 8 * PAGE, 1);
+    ledger(85);
+    yarm_user_rt::user_log!(
+        "VS2_L8_PARENT q={} g={} known={} accepted={} q_buffer={} held_at_exit={} g_holes={:x} reaped={} gate={} dropped={:x} bystander={} reuse={} g_reaped={} released={}",
+        qt,
+        g_tid,
+        qb[0],
+        qb[1],
+        qb[3],
+        qb[4],
+        g[0],
+        gone as u8,
+        late as u8,
+        dropped,
+        n1_kept,
+        reuse as u8,
+        g_gone as u8,
+        released as u8
+    );
+    qb[0] == 1
+        && qb[1] == 1
+        && qb[3] == -1
+        && qb[4] == 1
+        && g[0] == 0xFFF
+        && gone
+        && late
+        && dropped == 2
+        && n1_kept == -1
+        && reuse
+        && g_gone
+        && released
+}
+
+/// L9: the child touches the hole and dies of it; nothing else notices.
+fn l9(w: &mut W) {
+    w.gate(false);
+    fill(X2, TWO, 0x91);
+    w.c.at(0, req(OP_FILL, 0, TWO, F3, 0x92));
+    w.c.submit(
+        1,
+        Req {
+            flags: HELD,
+            ..req(OP_READ, R2, TWO, F3, 0)
+        },
+    );
+    let accepted = w.c.accepted(1);
+    let Some(tid) = w.born("L9") else {
+        w.gate(true);
+        w.case("L9", false);
+        return;
+    };
+    let mut o: Words = [0; WORDS];
+    o[0] = TOUCH;
+    let told = tell(w.down, ORDER, &o);
+    let died = w.reaped(tid);
+    // SAFETY: P's own endpoint: a survivor would have answered.
+    let silent = matches!(unsafe { sys::ipc_recv_v2_timeout_quiet(w.up, 0) }, Ok(None));
+    let quiet = differs(X2, TWO, 0x91);
+    w.gate(true);
+    let done = w.c.finish(1).is_some();
+    let seen = differs(X2, TWO, 0x92);
+    let rounds = w.round("after_fault");
+    yarm_user_rt::user_log!(
+        "VS2_L9 child={} va={:#x} accepted={} told={} died={} silent={} quiet={} completed={} seen={} rounds={}",
+        tid,
+        X1,
+        accepted as u8,
+        told as u8,
+        died as u8,
+        silent as u8,
+        quiet,
+        done as u8,
+        seen,
+        rounds as u8
+    );
+    w.case(
+        "L9",
+        accepted && told && died && silent && quiet == -1 && done && seen == -1 && rounds,
+    );
+}
+
+static O1_CAP: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
+    if slots[0] as u32 as u64 != SELECTOR {
+        yarm_user_rt::user_log!("VS2_DONE ok=0 reason=not_provisioned");
+        return;
+    }
+    let b_send = slots[1];
+    let (own, up, down) = (slots[2] as u32 as u64, slots[2] >> 32, slots[0] >> 32);
+    let g0 = pm_recv >> 16;
+    yarm_user_rt::user_log!(
+        "VS2_BEGIN b_send={} own={} up={} down={}",
+        b_send,
+        own,
+        up,
+        down
+    );
+
+    // B first, while no excluded memory exists. The kernel half gives it the RECEIVE right to its
+    // endpoint; P never has that right.
+    next_child_on(1);
+    command(6, 0, 0);
+    // SAFETY: the child runs `backend`.
+    let b = unsafe { sys::fork() };
+    if b == Some(0) {
+        backend(backend_endpoint(g0));
+    }
+    let Some(b_tid) = b else {
+        yarm_user_rt::user_log!("VS2_DONE ok=0 reason=no_backend");
+        return;
+    };
+    S_SEND.store(b_send, SeqCst);
+    let s_tid = start_sibling();
+    let parked = until(|| S_IDLE.load(SeqCst) == 1);
+    next_child_on(0);
+    let settled = settle();
+    ledger(0);
+
+    let (r, o1) = (object(RING, 1, true), object(O1, 1, false));
+    let (x1, x2, o2) = (
+        object(X1, 2, true),
+        object(X2, 2, true),
+        object(O2, 1, false),
+    );
+    O1_CAP.store(o1, SeqCst);
+    fill(O1, PAGE, ORD);
+    fill(O2, PAGE, ORD + 1);
+    let c = Client {
+        ring: RING,
+        base: 0,
+        send: b_send,
+    };
+    c.send_region(RING, r, PAGE, 1, 0, 0);
+    let ready = until(|| ring(RING).known[0].load(SeqCst) == 1)
+        && c.register(X1, x1, TWO, R1)
+        && c.register(X2, x2, TWO, R2);
+    let f = Family {
+        g0,
+        b_send: parent_rank(b_send, g0),
+        own: parent_rank(own, g0),
+        up: parent_rank(up, g0),
+        down: parent_rank(down, g0),
+    };
+    let setup =
+        settled && s_tid != 0 && parked && ready && [r, o1, x1, x2, o2].iter().all(|&c| c != 0);
+    ledger(1);
+    yarm_user_rt::user_log!(
+        "VS2_SETUP b={} s={} x1={} x2={} ranks={}/{}/{}/{} ok={}",
+        b_tid,
+        s_tid,
+        x1,
+        x2,
+        f.b_send,
+        f.own,
+        f.up,
+        f.down,
+        setup as u8
+    );
+    if !setup {
+        yarm_user_rt::user_log!("VS2_DONE ok=0 reason=setup");
+        return;
+    }
+    let mut w = W {
+        c,
+        f,
+        own,
+        up,
+        down,
+        pm_send,
+        pm_recv,
+        x1,
+        x2,
+        seed: 0x100,
+        holds: [0, 0],
+        failed: 0,
+    };
+    let parent = l8_parent(&mut w);
+    l1_l4(&mut w);
+    ledger(2);
+    l2_l3(&mut w);
+    ledger(3);
+    l5(&mut w);
+    l6(&mut w);
+    ledger(6);
+    l7(&mut w);
+    let child = l8_child(&mut w);
+    let rounds = w.round("after_exits");
+    w.case("L8", parent && child && rounds);
+    l9(&mut w);
+    ledger(9);
+
+    // Everything back, B last.
+    let both = w.c.unregister(0, R1) & w.c.unregister(0, R2);
+    let exiting = w.c.at(0, req(OP_EXIT, 0, 0, 0, 0)) == 1;
+    let gone = w.reaped(b_tid);
+    let released = release(x1, X1, 2)
+        & release(x2, X2, 2)
+        & release(o1, O1, 1)
+        & release(o2, O2, 1)
+        & release(r, RING, 1);
+    ledger(10);
+    let clean = both && exiting && gone && released;
+    yarm_user_rt::user_log!(
+        "VS2_CLEAN unregistered={} backend_exited={} backend_reaped={} released={}",
+        both as u8,
+        exiting as u8,
+        gone as u8,
+        released as u8
+    );
+    yarm_user_rt::user_log!(
+        "VS2_DONE ok={} failed={}",
+        (w.failed == 0 && clean) as u8,
+        w.failed
+    );
+}

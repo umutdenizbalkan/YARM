@@ -376,6 +376,10 @@ storage-transport-witness = ["printk-witness-ring"]
 storage-transport-nc-poll-once = ["storage-transport-witness"]
 storage-transport-nc-cache-echo = ["storage-transport-witness"]
 storage-transport-nc-no-generation = ["storage-transport-witness"]
+# VM-SHARED2 — the live fork-exclusion witness (default off): `kernel::vm_shared2_witness` (ledger,
+# per-process views, placement, the held fork, the failed fork steps); init's cell and PM's reap op
+# are the same-named feature of yarm-control-plane-servers. Accepted in every package.
+vm-shared2-witness = ["printk-witness-ring"]
 # FUTEX-SEAL1 — the live futex seal witness (default off): the kernel half `kernel::seal_witness`
 # (the budget sequence's one induced exhaustion and its record) on top of the FUTEX-TIME1 markers;
 # init's cell is the same-named feature of yarm-control-plane-servers.

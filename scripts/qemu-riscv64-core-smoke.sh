@@ -722,6 +722,11 @@ for pat in "${REJECT_PATTERNS[@]}"; do
         && "$pat" == 'PAGE_FAULT_UNHANDLED' ]]; then
     continue
   fi
+  # VM-SHARED2: L9's child ends on the fault it was told to take. The image's census declaration
+  # below owes exactly that one, by its TID and its address, and no other in the boot.
+  if [[ "${RISCV_WORKLOAD:-core}" == "vm-shared2-witness" && "$pat" == 'PAGE_FAULT_UNHANDLED' ]]; then
+    continue
+  fi
   if rg -n "$pat" "$LOGFILE" >/dev/null 2>&1; then
     echo "[fail] rejected pattern present: $pat"
     failures=$((failures + 1))

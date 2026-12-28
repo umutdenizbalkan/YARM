@@ -1840,6 +1840,13 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
         self.shared.enqueue_on_cpu_split(cpu, tid)
     }
     fn enqueue_balanced(&mut self, tid: u64) -> Result<CpuId, KernelError> {
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        crate::kernel::vm_shared2_witness::child_enqueue(
+            self.shared,
+            self.cpu,
+            self.spawner_tid,
+            tid,
+        )?;
         self.shared.enqueue_task_split(self.cpu, tid)
     }
 
@@ -2105,6 +2112,8 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
     // ── U9-FORK1 §4: the fork operations, off the broad lock. ───────────────────────────
 
     fn fork_parent_snapshot(&mut self, tid: u64) -> Option<super::fork_txn::ForkParentFacts> {
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        crate::kernel::vm_shared2_witness::fork_begins(self.shared, self.cpu, tid);
         self.shared.fork_parent_snapshot_split(tid)
     }
 
@@ -2132,8 +2141,17 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
     ) -> bool {
         // VM-INVALIDATION1: the CPU this fork's trap entered on is the requester — the one CPU
         // the write-protection's shootdown may exclude.
-        self.shared
-            .complete_cow_write_protect_shootdown_split(self.cpu, plan)
+        let complete = self
+            .shared
+            .complete_cow_write_protect_shootdown_split(self.cpu, plan);
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        let complete = {
+            use crate::kernel::vm_shared2_witness as w;
+            let parent = self.spawner_tid.unwrap_or(0);
+            w::hold(self.shared, self.cpu, parent, w::Phase::AfterClone);
+            complete && !w::fails(parent, w::Fault::Shootdown)
+        };
+        complete
     }
 
     fn rollback_cow_clone(&mut self, token: &CowCloneToken) -> CowCloneRollback {
@@ -2145,6 +2163,17 @@ impl SpawnTxnOwners for SharedSpawnOwners<'_> {
         reservation: &SpawnReservationToken,
         publication: &super::fork_txn::ForkChildPublication,
     ) -> Result<(), super::fork_txn::ForkPublishRefusal> {
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        {
+            use crate::kernel::vm_shared2_witness as w;
+            let parent = self.spawner_tid.unwrap_or(0);
+            w::hold(self.shared, self.cpu, parent, w::Phase::BeforePublish);
+            if w::fails(parent, w::Fault::Reservation) {
+                return Err(super::fork_txn::ForkPublishRefusal::Reservation(
+                    crate::kernel::spawn_reservation::ReservationRefusal::TaskMissing,
+                ));
+            }
+        }
         self.shared
             .publish_forked_child_split(reservation, publication)
     }

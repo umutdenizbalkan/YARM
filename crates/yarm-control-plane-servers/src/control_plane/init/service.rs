@@ -2865,6 +2865,11 @@ mod x86_ipc_displace1 {
     }
 }
 
+/// VM-SHARED2 — init's live fork-exclusion witness; see the module.
+#[cfg(all(not(feature = "hosted-dev"), feature = "vm-shared2-witness"))]
+#[path = "vm_shared2_witness.rs"]
+mod vm_shared2_witness;
+
 /// IPC-LEASE1 — init's live acknowledgement-ownership cell (selector 19); see the module.
 #[cfg(all(not(feature = "hosted-dev"), feature = "ipc-lease1-witness"))]
 #[path = "lease1_witness.rs"]
@@ -11359,6 +11364,13 @@ pub fn run() {
         blkcache_admin_send,
         init_virtio_blk_send_cap,
         virtio_blk_admin_send,
+        pm_send,
+        pm_recv,
+    );
+
+    #[cfg(all(not(feature = "hosted-dev"), feature = "vm-shared2-witness"))]
+    vm_shared2_witness::run(
+        [5, 13, 14].map(|slot| yarm_user_rt::runtime::startup_arg_slot(slot).unwrap_or(0)),
         pm_send,
         pm_recv,
     );

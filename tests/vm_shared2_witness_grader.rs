@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Umut Deniz Balkan
+
+//! VM-SHARED2: the grader of the live fork-exclusion witness proves itself on every hosted run,
+//! and the witness stays out of every image that did not ask for it.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+/// One passing boot per port grades clean, and every one-change mutation of each is refused by the
+/// rule that owns it.
+#[test]
+fn the_grader_passes_its_three_boots_and_refuses_every_mutation() {
+    let out = Command::new("python3")
+        .arg("-I")
+        .arg(Path::new(ROOT).join("scripts/grade-vm-shared2-witness.py"))
+        .arg("--self-test")
+        .output()
+        .expect("python3 must be available");
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(out.status.success(), "{text}");
+    assert!(text.contains("self-test ok: 3 logs, "), "{text}");
+}
+
+/// Default off in every package, and no core smoke or witness smoke but its own turns it on.
+#[test]
+fn the_witness_is_off_unless_its_own_smoke_builds_it() {
+    for manifest in [
+        "Cargo.toml",
+        "crates/yarm-control-plane-servers/Cargo.toml",
+        "crates/yarm-driver-servers/Cargo.toml",
+        "crates/yarm-fs-servers/Cargo.toml",
+    ] {
+        let s = fs::read_to_string(Path::new(ROOT).join(manifest)).expect("manifest");
+        assert_eq!(s.matches("vm-shared2-witness").count(), 1, "{manifest}");
+    }
+    for entry in fs::read_dir(Path::new(ROOT).join("scripts")).expect("scripts") {
+        let path = entry.expect("entry").path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !name.ends_with(".sh")
+            || name == "qemu-vm-shared2-witness-smoke.sh"
+            || name == "qemu-riscv64-core-smoke.sh"
+        {
+            continue;
+        }
+        let s = fs::read_to_string(&path).expect("script");
+        assert!(!s.contains("vm-shared2-witness"), "{name}");
+    }
+}

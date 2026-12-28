@@ -4376,6 +4376,8 @@ impl SharedKernel {
         #[cfg(all(feature = "ipc-lease1-witness", not(feature = "hosted-dev")))]
         // IPC-LEASE1 roles
         crate::kernel::ipc_lease1_witness::place_thread(self, parent_tid, tid);
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        crate::kernel::vm_shared2_witness::place(self, parent_tid, tid);
         match self.enqueue_task_split(cpu, tid) {
             Ok(_) => {
                 crate::yarm_log!(

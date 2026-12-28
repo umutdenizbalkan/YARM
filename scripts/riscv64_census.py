@@ -201,16 +201,22 @@ def spawns(ev, named, fails, rule="SPAWN", refusals=0, dispatches=True):
     return len(oks)
 
 
-def forks(ev, pairs, fails, rule="FORK"):
+def forks(ev, pairs, fails, rule="FORK", refused=0):
     """Exactly one NR 12 `result=ok` dispatch, one finalization and one FORK_TXN_COMMITTED per
-    declared (parent, child) fork, and nothing else."""
+    declared (parent, child) fork, and nothing else. A refused fork is answered on the same route
+    (`result=ok`: the error is in the caller's lanes), so a workload that forks to be `refused`
+    owes that many more dispatches and finalizations, and one unwind record for each."""
     d12 = ev.d("12")
     bad = [x for x in d12 if not re.fullmatch(DISPATCH + r"nr=12 cpu=\d+ result=ok", x)]
-    if len(d12) != len(pairs) or bad:
-        fails.append(f"{rule}: NR 12 dispatches {d12}, expected exactly {len(pairs)} `result=ok`")
+    owed = len(pairs) + refused
+    if len(d12) != owed or bad:
+        fails.append(f"{rule}: NR 12 dispatches {d12}, expected exactly {owed} `result=ok`")
     fin = ev.exact["RISCV_SPLIT_FINALIZE_OK nr=12 result=ok"]
-    if fin != len(pairs):
-        fails.append(f"{rule}: {fin} NR 12 finalizations, expected {len(pairs)}")
+    if fin != owed:
+        fails.append(f"{rule}: {fin} NR 12 finalizations, expected {owed}")
+    unwound = len(ev.found.get("FORK_TXN_UNWOUND", ()))
+    if unwound != refused:
+        fails.append(f"{rule}: {unwound} unwound forks, expected {refused}")
     txn = sorted((str(x.get("parent_tid")), str(x.get("child_tid"))) for x in ev.records("FORK_TXN_COMMITTED "))
     if txn != sorted((str(a), str(b)) for a, b in pairs):
         fails.append(f"{rule}: committed forks {txn}, expected exactly {sorted(pairs)}")
@@ -439,9 +445,13 @@ def nr6_dispositions(ev, fails, parks_allowed, rule="DELIVER"):
     return len(ev.d("6"))
 
 
-def reaps(ev, n, fails, rule="REAP"):
-    """Exactly `n` NR 31 dispatches, each `result=ok` and finalized once."""
-    d31 = ev.d("31")
+def reaps(ev, n, fails, rule="REAP", early=0):
+    """Exactly `n` NR 31 dispatches, each `result=ok` and finalized once, and `early` more that
+    asked before the task had left its CPU (`handled_err code=5`)."""
+    every = ev.d("31")
+    d31 = [x for x in every if not re.fullmatch(DISPATCH + r"nr=31 cpu=\d+ result=handled_err code=5", x)]
+    if len(every) - len(d31) != early:
+        fails.append(f"{rule}: {len(every) - len(d31)} NR 31 dispatches of a task still scheduled, expected {early}")
     fin = ev.exact["RISCV_SPLIT_FINALIZE_OK nr=31 result=ok"]
     if len(d31) != n or any(not re.fullmatch(DISPATCH + r"nr=31 cpu=\d+ result=ok", x) for x in d31) or fin != n:
         fails.append(f"{rule}: NR 31 dispatches {d31} ({fin} finalized), expected exactly {n} `result=ok`")

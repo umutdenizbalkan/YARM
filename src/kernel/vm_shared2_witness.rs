@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Umut Deniz Balkan
+
+//! VM-SHARED2 — the kernel half of the live fork-exclusion witness (`vm-shared2-witness`, default
+//! off, never shipped).
+//!
+//! It decides nothing about a mapping, a capability or a transfer. It does four things for init's
+//! cell (`init/vm_shared2_witness.rs`), each asked for by a `CapRelinquish` of a capability value
+//! that names nothing ([`MAGIC`]) and is refused like any other:
+//!
+//! * **print** the objects, frames, CNodes and tasks (`ledger`), and one process's view of
+//!   excluded memory: every page of its address space and every slot of its CNode, compared with
+//!   the live excluded objects by identity (`view`);
+//! * **place** the next fork child or thread of init on a named CPU, and give the backend — the one
+//!   child init asks it for — the RECEIVE right to the backend's endpoint, which init itself never
+//!   holds, so that nothing pending there is something a child of init could receive;
+//! * **hold** the next fork of init, with no lock held, until a sibling thread on ANOTHER CPU has
+//!   registered an excluded object and released it again, which in the cell encloses a whole
+//!   ring submission, completion and check. The hold ends on that event, never on elapsed time; its
+//!   time bound only turns a missing event into a reported failure;
+//! * **fail** one named step of the next fork: the shootdown's answer (the invalidation itself is
+//!   done), the reservation's commit, or the child's enqueue.
+
+use crate::kernel::boot::KernelError;
+use crate::kernel::capabilities::CapObject;
+use crate::kernel::scheduler::CpuId;
+use crate::kernel::vm::{ForkPolicy, PAGE_SIZE};
+use crate::runtime::SharedKernel;
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::SeqCst};
+
+/// The slot-5 selector of init's cell (low 32 bits; the high half carries an endpoint capability).
+pub(crate) const SELECTOR: u64 = 32;
+const MAGIC: u64 = 0x5653;
+const INIT_TID: u64 = 1;
+/// How long a hold may wait for its event before it reports that the event did not come.
+const HOLD_BOUND_NS: u64 = 60_000_000_000;
+
+/// The point of a fork at which it is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub(crate) enum Phase {
+    BeforeClone = 1,
+    AfterClone = 2,
+    BeforePublish = 3,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub(crate) enum Fault {
+    Shootdown = 1,
+    Reservation = 2,
+    Enqueue = 3,
+}
+
+const NONE: u32 = 0;
+/// CPU + 1.
+static HOME: AtomicU32 = AtomicU32::new(NONE);
+/// The backend's endpoint (index, generation), and whether the next child is the backend.
+static BACKEND_EP: [AtomicU64; 2] = [const { AtomicU64::new(u64::MAX) }; 2];
+static BACKEND: AtomicU32 = AtomicU32::new(NONE);
+/// The backend's TID and its capability for that endpoint.
+static BACKEND_CAP: [AtomicU64; 2] = [const { AtomicU64::new(u64::MAX) }; 2];
+static LAST_STATE: AtomicU64 = AtomicU64::new(u64::MAX);
+/// The highest object id at checkpoint 0: later checkpoints list what came after it.
+static MARK: AtomicU64 = AtomicU64::new(u64::MAX);
+static HOLD_AT: AtomicU32 = AtomicU32::new(NONE);
+static FAULT: AtomicU32 = AtomicU32::new(NONE);
+static NEXT_HOLD: AtomicU32 = AtomicU32::new(1);
+/// The open hold's id, its CPU + 1, and the first registration another CPU made inside it.
+static OPEN: AtomicU32 = AtomicU32::new(NONE);
+static OPEN_CPU: AtomicU32 = AtomicU32::new(NONE);
+static SEEN_CAP: AtomicU64 = AtomicU64::new(0);
+static SEEN_CPU: AtomicU32 = AtomicU32::new(NONE);
+static SEEN_RELEASE: AtomicU32 = AtomicU32::new(NONE);
+/// The fork in progress on each CPU: its parent's TID, so a spawn on the same CPU is not taken
+/// for it.
+static FORKING: [AtomicU64; crate::kernel::scheduler::MAX_CPUS] =
+    [const { AtomicU64::new(0) }; crate::kernel::scheduler::MAX_CPUS];
+
+fn now() -> u64 {
+    crate::kernel::timekeeping::monotonic_ns().unwrap_or(0)
+}
+
+/// NR 22, before the ordinary (refusing) path: run the witness command `cap` encodes, if it does.
+/// `true` answers a question with yes, which the caller sees as success; everything else goes on to
+/// the ordinary refusal.
+pub(crate) fn command(shared: &SharedKernel, cpu: CpuId, tid: u64, cap: u64) -> bool {
+    if cap >> 48 != MAGIC {
+        return false;
+    }
+    let (op, sub, arg) = (
+        (cap >> 40) as u8,
+        (cap >> 32) as u8 as u32,
+        cap as u32 as u64,
+    );
+    match op {
+        1 => ledger(shared, cpu, tid, sub),
+        2 => view(shared, sub, arg),
+        3 if tid == INIT_TID => HOME.store(arg as u32 + 1, SeqCst),
+        4 if tid == INIT_TID => HOLD_AT.store(arg as u32, SeqCst),
+        5 if tid == INIT_TID => FAULT.store(arg as u32, SeqCst),
+        6 if tid == INIT_TID => BACKEND.store(1, SeqCst),
+        // The backend: is `arg` my endpoint?
+        7 => return BACKEND_CAP[0].load(SeqCst) == tid && BACKEND_CAP[1].load(SeqCst) == arg,
+        // Is everything the ledger counts as it was at the last call?
+        8 if tid == INIT_TID => {
+            let (list, free) = objects(shared);
+            let used: usize = shared
+                .cnode_capacity_breakdown_split()
+                .iter()
+                .map(|(_, _, used)| used)
+                .sum();
+            let state = (list.len() as u64) << 48 | (used as u64) << 32 | free as u64;
+            return LAST_STATE.swap(state, SeqCst) == state;
+        }
+        _ => crate::yarm_log!("VS2_COMMAND_UNKNOWN tid={} op={} arg={}", tid, op, arg),
+    }
+    false
+}
+
+/// A fork of `parent` starts on `cpu`.
+pub(crate) fn fork_begins(shared: &SharedKernel, cpu: CpuId, parent: u64) {
+    if let Some(slot) = FORKING.get(cpu.0 as usize) {
+        slot.store(parent, SeqCst);
+    }
+    hold(shared, cpu, parent, Phase::BeforeClone);
+}
+
+/// Hold this fork here if init asked for it. No lock is held.
+pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase) {
+    if parent != INIT_TID
+        || HOLD_AT
+            .compare_exchange(phase as u32, NONE, SeqCst, SeqCst)
+            .is_err()
+    {
+        return;
+    }
+    let id = NEXT_HOLD.fetch_add(1, SeqCst);
+    SEEN_CAP.store(0, SeqCst);
+    SEEN_CPU.store(NONE, SeqCst);
+    SEEN_RELEASE.store(NONE, SeqCst);
+    OPEN_CPU.store(cpu.0 as u32 + 1, SeqCst);
+    let opened = now();
+    OPEN.store(id, SeqCst);
+    while SEEN_RELEASE.load(SeqCst) == NONE && now().saturating_sub(opened) < HOLD_BOUND_NS {
+        // The sibling's release waits for this CPU to drop its translation, and this CPU has
+        // interrupts masked: answer from here, as a CPU waiting in a shootdown of its own does.
+        #[cfg(target_arch = "x86_64")]
+        let _ = crate::arch::x86_64::percpu::service_own_tlb_request(cpu);
+        core::hint::spin_loop();
+    }
+    OPEN.store(NONE, SeqCst);
+    let closed = now();
+    crate::yarm_log!(
+        "VS2_HOLD id={} phase={:?} cpu={} parent={} open_ns={} close_ns={} end={} sibling_cpu={} sibling_cap={}",
+        id,
+        phase,
+        cpu.0,
+        parent,
+        opened,
+        closed,
+        if SEEN_RELEASE.load(SeqCst) != NONE {
+            "observed"
+        } else {
+            "bound"
+        },
+        i64::from(SEEN_CPU.load(SeqCst)) - 1,
+        SEEN_CAP.load(SeqCst)
+    );
+}
+
+/// NR 13 created an object for a thread on `cpu` and returned `cap`.
+pub(crate) fn registered(cpu: CpuId, cap: u64) {
+    if OPEN.load(SeqCst) != NONE
+        && OPEN_CPU.load(SeqCst) != cpu.0 as u32 + 1
+        && SEEN_CAP.compare_exchange(0, cap, SeqCst, SeqCst).is_ok()
+    {
+        SEEN_CPU.store(cpu.0 as u32 + 1, SeqCst);
+    }
+}
+
+/// NR 4 released `cap` for a thread on `cpu`.
+pub(crate) fn released(cpu: CpuId, cap: u64) {
+    if OPEN.load(SeqCst) != NONE
+        && SEEN_CPU.load(SeqCst) == cpu.0 as u32 + 1
+        && SEEN_CAP.load(SeqCst) == cap
+    {
+        SEEN_RELEASE.store(1, SeqCst);
+    }
+}
+
+/// Is `fault` asked of this fork? Consumed when it is.
+pub(crate) fn fails(parent: u64, fault: Fault) -> bool {
+    let hit = parent == INIT_TID
+        && FAULT
+            .compare_exchange(fault as u32, NONE, SeqCst, SeqCst)
+            .is_ok();
+    if hit {
+        crate::yarm_log!("VS2_FAULT_INJECTED parent={} step={:?}", parent, fault);
+    }
+    hit
+}
+
+/// The enqueue of a fork's child: place it, or refuse it.
+pub(crate) fn child_enqueue(
+    shared: &SharedKernel,
+    cpu: CpuId,
+    spawner: Option<u64>,
+    child: u64,
+) -> Result<(), KernelError> {
+    let Some(slot) = FORKING.get(cpu.0 as usize) else {
+        return Ok(());
+    };
+    let Some(parent) = spawner.filter(|tid| slot.load(SeqCst) == *tid) else {
+        return Ok(());
+    };
+    slot.store(0, SeqCst);
+    if fails(parent, Fault::Enqueue) {
+        return Err(KernelError::SchedulerFull);
+    }
+    place(shared, parent, child);
+    if parent == INIT_TID && BACKEND.swap(NONE, SeqCst) != NONE {
+        give_backend_endpoint(shared, child);
+    }
+    Ok(())
+}
+
+/// Before the backend can run: RECEIVE on its endpoint, in some slot of its CNode.
+fn give_backend_endpoint(shared: &SharedKernel, child: u64) {
+    use crate::kernel::capabilities::{CapRights, Capability};
+    let object = CapObject::Endpoint {
+        index: BACKEND_EP[0].load(SeqCst) as usize,
+        generation: BACKEND_EP[1].load(SeqCst),
+    };
+    let cap = shared.task_cnode_split(child).and_then(|cnode| {
+        shared.with_capability_state_split_mut(|capability| {
+            let space = capability
+                .cnode_spaces
+                .iter_mut()
+                .flatten()
+                .find(|space| space.id == cnode)?;
+            crate::kernel::boot::kernel_mut(&mut space.cspace)
+                .mint(Capability::new(object, CapRights::RECEIVE))
+                .ok()
+        })
+    });
+    BACKEND_CAP[1].store(cap.map_or(0, |cap| cap.0), SeqCst);
+    BACKEND_CAP[0].store(child, SeqCst);
+    crate::yarm_log!(
+        "VS2_BACKEND_ENDPOINT child={} cap={}",
+        child,
+        cap.map_or(0, |cap| cap.0)
+    );
+}
+
+/// NR 11: place init's next thread.
+pub(crate) fn place(shared: &SharedKernel, parent: u64, tid: u64) {
+    let want = HOME.load(SeqCst);
+    if want == NONE || parent != INIT_TID {
+        return;
+    }
+    let home = shared.fix_home_cpu_split(tid, CpuId(want as u8 - 1));
+    crate::yarm_log!(
+        "VS2_PLACE parent={} tid={} want={} home={}",
+        parent,
+        tid,
+        want - 1,
+        home.0
+    );
+}
+
+struct Object {
+    id: u64,
+    phys: u64,
+    pages: usize,
+    excluded: bool,
+    caps: u32,
+    maps: u32,
+    pins: u32,
+}
+
+fn objects(shared: &SharedKernel) -> (alloc::vec::Vec<Object>, usize) {
+    shared.with_memory_split_mut(|memory| {
+        let list = memory
+            .memory_objects
+            .iter()
+            .flatten()
+            .map(|object| Object {
+                id: object.id,
+                phys: object.phys.0,
+                pages: object.len.div_ceil(PAGE_SIZE),
+                excluded: object.fork_policy == ForkPolicy::Excluded,
+                caps: object.cap_refcount,
+                maps: object.map_refcount,
+                pins: object.pin_refcount,
+            })
+            .collect();
+        (list, memory.frame_allocator.free_frames())
+    })
+}
+
+/// Checkpoint `tag`. The domains are read one after the other, so the cell takes it when nothing
+/// else runs. Lists the excluded objects, and at checkpoint 10, the last, every object made since
+/// checkpoint 0.
+fn ledger(shared: &SharedKernel, cpu: CpuId, tid: u64, tag: u32) {
+    let (list, free) = objects(shared);
+    let (envelopes, transfers) = shared.with_ipc_split_mut(|ipc| {
+        (
+            ipc.transfer_envelopes.iter().flatten().count(),
+            ipc.active_transfer_mappings.iter().flatten().count(),
+        )
+    });
+    let tasks = shared.with_task_tcbs_split_mut(|tcbs| {
+        tcbs.iter()
+            .flatten()
+            .filter(|tcb| tcb.status != crate::kernel::task::TaskStatus::Dead)
+            .count()
+    });
+    let slots = shared.cnode_capacity_breakdown_split();
+    let excluded = list.iter().filter(|object| object.excluded).count();
+    if tag == 0 {
+        MARK.store(
+            list.iter().map(|object| object.id).max().unwrap_or(0),
+            SeqCst,
+        );
+    }
+    crate::yarm_log!(
+        "VS2_LEDGER tag={} tid={} cpu={} ns={} objects={} excluded={} envelopes={} transfers={} tasks={} cnodes={} slots={} free_frames={}",
+        tag,
+        tid,
+        cpu.0,
+        now(),
+        list.len(),
+        excluded,
+        envelopes,
+        transfers,
+        tasks,
+        slots.len(),
+        slots.iter().map(|(_, _, used)| used).sum::<usize>(),
+        free
+    );
+    for object in list
+        .iter()
+        .filter(|o| o.excluded || (tag == 10 && o.id > MARK.load(SeqCst)))
+    {
+        crate::yarm_log!(
+            "VS2_OBJECT tag={} id={} excluded={} phys=0x{:x} pages={} caps={} maps={} pins={}",
+            tag,
+            object.id,
+            u8::from(object.excluded),
+            object.phys,
+            object.pages,
+            object.caps,
+            object.maps,
+            object.pins
+        );
+    }
+}
+
+/// What process `tid` can reach of excluded memory, by identity: the pages of its address space
+/// that translate to a live excluded object's frames, and the slots of its CNode that name one.
+fn view(shared: &SharedKernel, tag: u32, tid: u64) {
+    let (list, _) = objects(shared);
+    let owner = |pa: u64| {
+        list.iter()
+            .find(|o| o.excluded && o.phys <= pa && pa < o.phys + (o.pages * PAGE_SIZE) as u64)
+    };
+    let Some(asid) = shared.task_asid_option_split_read(tid) else {
+        crate::yarm_log!("VS2_VIEW tag={} tid={} present=0", tag, tid);
+        return;
+    };
+    let (mut runs, mut mapped, mut marked, mut writable) = (0usize, 0usize, 0usize, 0usize);
+    let mut first = 0u64;
+    shared.with_vm_user_spaces_split_mut(|spaces| {
+        let Some(space) = spaces.get(asid) else {
+            return;
+        };
+        while let Some((virt, mapping, pages)) = space.run_at(runs) {
+            if space.run_policy_at(runs) == Some(ForkPolicy::Excluded) {
+                marked += pages;
+            }
+            for page in 0..pages as u64 {
+                if owner(mapping.phys.0 + page * PAGE_SIZE as u64).is_some() {
+                    if mapped == 0 {
+                        first = virt.0 + page * PAGE_SIZE as u64;
+                    }
+                    mapped += 1;
+                    writable += usize::from(mapping.flags.write);
+                }
+            }
+            runs += 1;
+        }
+    });
+    let (mut slots, mut memory_caps, mut excluded_caps, mut object, mut slot) =
+        (0usize, 0usize, 0usize, 0u64, 0u64);
+    if let Some(cnode) = shared.task_cnode_split(tid) {
+        shared.with_capability_state_split_mut(|capability| {
+            let Some(space) = capability
+                .cnode_spaces
+                .iter()
+                .flatten()
+                .find(|space| space.id == cnode)
+            else {
+                return;
+            };
+            let cspace = crate::kernel::boot::kernel_ref(&space.cspace);
+            for cap in cspace.live_cap_ids() {
+                slots += 1;
+                let Some(CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. }) =
+                    cspace.get(cap).map(|c| c.object)
+                else {
+                    continue;
+                };
+                memory_caps += 1;
+                if list.iter().any(|o| o.excluded && o.id == id) {
+                    excluded_caps += 1;
+                    (object, slot) = (id, cap.0);
+                }
+            }
+        });
+    }
+    crate::yarm_log!(
+        "VS2_VIEW tag={} tid={} present=1 asid={} runs={} excluded_pages={} marked_pages={} writable_pages={} first=0x{:x} slots={} memory_caps={} excluded_caps={} object={} cap={}",
+        tag,
+        tid,
+        asid.0,
+        runs,
+        mapped,
+        marked,
+        writable,
+        first,
+        slots,
+        memory_caps,
+        excluded_caps,
+        object,
+        slot
+    );
+}
+
+/// The endpoints init's cell uses, packed into its startup slots 5, 13 and 14: SEND on the
+/// backend's endpoint, and three endpoints with both rights.
+pub(crate) fn provision(
+    kernel: &mut crate::kernel::boot::KernelState,
+    init_args: &mut [u64],
+    init_tid: u64,
+) {
+    use crate::kernel::capabilities::{CapRights, Capability};
+    if init_args[5] != 0 || init_args[13] != 0 || init_args[14] != 0 {
+        crate::yarm_log!("VS2_PROVISION_FAIL step=slots_taken");
+        return;
+    }
+    let Some(cnode) = kernel.task_cnode(init_tid) else {
+        crate::yarm_log!("VS2_PROVISION_FAIL step=cnode");
+        return;
+    };
+    let mut caps = [0u64; 4];
+    for (n, slot) in caps.iter_mut().enumerate() {
+        let object = kernel
+            .create_endpoint(8)
+            .ok()
+            .and_then(|(_, _, recv)| kernel.current_task_capability(recv))
+            .map(|c| c.object);
+        let Some(object @ CapObject::Endpoint { index, generation }) = object else {
+            crate::yarm_log!("VS2_PROVISION_FAIL step=endpoint n={}", n);
+            return;
+        };
+        let rights = if n == 0 {
+            BACKEND_EP[0].store(index as u64, SeqCst);
+            BACKEND_EP[1].store(generation, SeqCst);
+            CapRights::SEND
+        } else {
+            CapRights::SEND | CapRights::RECEIVE
+        };
+        match kernel.mint_capability_in_cnode(cnode, Capability::new(object, rights)) {
+            Ok(cap) => *slot = cap.0,
+            Err(e) => {
+                crate::yarm_log!("VS2_PROVISION_FAIL step=mint n={} err={:?}", n, e);
+                return;
+            }
+        }
+    }
+    init_args[5] = SELECTOR | caps[3] << 32;
+    init_args[13] = caps[0];
+    init_args[14] = caps[1] | caps[2] << 32;
+    crate::yarm_log!(
+        "VS2_PROVISION_OK init_tid={} b_send={} own={} up={} down={}",
+        init_tid,
+        caps[0],
+        caps[1],
+        caps[2],
+        caps[3]
+    );
+}

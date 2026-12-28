@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""VM-SHARED2 — grade one boot of the live fork-exclusion witness.
+
+The cell is crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs; the
+kernel half, which reports by object identity and holds or fails a fork, is
+src/kernel/vm_shared2_witness.rs. The cases are L1-L9 of doc/VM_SHARED_DESIGN.md 8.1. A line this
+grader needs must be there exactly as often as it says: missing, duplicated and malformed evidence
+all fail the rule that needs it.
+
+  CORE     the architecture's core smoke passed (strict when run strict).
+  SETUP    one backend made before any excluded object existed, given its endpoint by the kernel
+           half, on CPU 1 with the sibling thread; X1, X2 and the ring are excluded.
+  DONE     every case line once with ok=1, the clean-up line, VS2_DONE ok=1, no failure line of the
+           cell, the backend or a child.
+  CHILD    every child that was reported to init named no excluded address, saw its ordinary memory,
+           and by identity has no excluded page and no excluded capability.
+  L1       WRITE and READ after the fork, exact at the backend, in its file and in init, both
+           excluded objects, with the child alive; the parent's five excluded pages still writable;
+           both ordinary neighbours copy-on-write.
+  L2       a READ accepted before the fork and completed after it is seen by init, and only then.
+  L3       a WRITE accepted before the fork reaches the backend with the original bytes although the
+           child put its own memory at the same addresses.
+  L4       the child's every capability, sent and read back: both ordinary objects, nothing
+           excluded, none lost; the parent's numbers for them lead to nothing excluded.
+  L5       D1: three forks refused for the ONE transfer that was already published, with that
+           object, on that endpoint, by code 7, nothing of the child left and the transfer still
+           pending (a region holds a pin, a bare capability does not); one drain, then a fork that
+           succeeds. An ordinary region on that endpoint and an excluded one on an endpoint the
+           parent only sends to do not refuse.
+  RETURN   the refusal is `None` from the typed fork on this port, from the lanes this port uses;
+           an actual child's TID is at least 10000; both epoch steps were made on every attempt.
+  L6       six forks, two at each of three points, each held on CPU 0 until the sibling on CPU 1 had
+           created, registered, written out, read back, unregistered and released one object
+           inside it: by its capability, its request ids and its clock readings.
+  L7       three forks failed at three steps while a READ was accepted: unwound completely, no task,
+           CNode, envelope or excluded object more or less, every request exact, and the READ
+           completed after them.
+  L8       a child, and a client, exited with a READ in flight. The dead client's objects lived
+           exactly as long as the backend's mapping; no new object took a frame of theirs before,
+           some new object did after, with its own bytes exact.
+  L9       one unhandled fault in the whole boot: that child, that address; everyone else went on.
+  INJECTED the lines the runner excuses from a core smoke's scan are exactly the ones the cases
+           cause: each probe of an excluded address by the child that owed it, no other
+           UserMemoryFault from NR 9 anywhere, and L7's one refused publication.
+  LEDGER   at the end no excluded object, envelope or transfer mapping is left, the backend is the
+           only task and CNode less, and every object more is one private page that a copy-on-write
+           fault of an ordinary page made.
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+RING, X1, X2 = 0x3A000000, 0x3A101000, 0x3A103000
+CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9"]
+CHILD_FORKS = ["L1", "L2", "L5_region_drained", "L5_capability_drained", "L5_ordinary_pending",
+               "L5_send_only_pending", "L7_after", "L8_child", "L9"]
+REFUSED_FORKS = ["L5_region", "L5_capability", "shootdown", "reservation", "enqueue"]
+BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "VS2_BACKEND_BAD",
+       "VS2_BACKEND_RECV_FAIL", "VS2_CHILD_MUTE", "VS2_TOUCH_SURVIVED", "VS2_COMMAND_UNKNOWN",
+       "VS2_PROVISION_FAIL")
+# Two logs can share a line under SMP: a marker is a record only at the start of one, or after the
+# user runtime's prefix.
+RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE)\w*)(?: |$)(.*)$")
+
+
+class Rec(dict):
+    def __getattr__(self, key):
+        return self.get(key, "?")
+
+
+def records(text):
+    out = []
+    for n, line in enumerate(text.splitlines()):
+        m = RECORD.match(line.strip())
+        if m:
+            if m.group(2) == "FUTEX_WAIT_SPLIT_DONE" and "err=UserMemoryFault" not in line:
+                continue
+            r = Rec(re.findall(r"(\w+)=(\S+)", m.group(3)))
+            r.update(_n=n, _tid=m.group(1), _name=m.group(2), _line=line.strip())
+            out.append(r)
+    return out
+
+
+def grade(text, core_rc, arch, smp=2):
+    fails = []
+    recs = records(text)
+
+    def need(rule, ok, why):
+        if not ok:
+            fails.append((rule, why))
+        return ok
+
+    def get(name, **kw):
+        return [r for r in recs if r._name == name and all(r.get(k) == str(v) for k, v in kw.items())]
+
+    def one(rule, name, **kw):
+        got = get(name, **kw)
+        need(rule, len(got) == 1, f"{name} {kw}: {len(got)} lines, not 1")
+        return got[0] if len(got) == 1 else Rec(_n=-1, _line=f"(no {name})")
+
+    def holds(rule, rec, **kw):
+        for k, v in kw.items():
+            need(rule, rec.get(k) == str(v), f"{k}={rec.get(k)}, not {v}: {rec._line[:200]}")
+
+    def num(rec, key):
+        try:
+            return int(rec.get(key), 0)
+        except (TypeError, ValueError):
+            return -(10**30)
+
+    def ledger(rule, tag):
+        return one(rule, "VS2_LEDGER", tag=tag)
+
+    def objects(tag):
+        return get("VS2_OBJECT", tag=tag)
+
+    def excluded(tag):
+        return {r.id: r for r in objects(tag) if r.excluded == "1"}
+
+    def frames(rec):
+        base = num(rec, "phys")
+        return {base + i * 4096 for i in range(num(rec, "pages"))} if base > 0 else set()
+
+    def rounds(rule, label):
+        for reg in (1, 2):
+            r = one(rule, "VS2_ROUND", label=label, reg=reg)
+            holds(rule, r, wrote=-1, file=-1, read=-1, seen=-1, ok=1)
+
+    def view(rule, tag, tid, count=1):
+        got = get("VS2_VIEW", tag=tag, tid=tid)
+        need(rule, len(got) == count, f"VS2_VIEW tag={tag} tid={tid}: {len(got)} lines, not {count}")
+        return got
+
+    def clean_child(rule, tag, tid):
+        for v in view(rule, tag, tid):
+            holds(rule, v, present=1, excluded_pages=0, marked_pages=0, excluded_caps=0)
+
+    need("CORE", core_rc == 0, f"core smoke rc={core_rc}")
+
+    # SETUP
+    setup = one("SETUP", "VS2_SETUP")
+    holds("SETUP", setup, ok=1)
+    for tid in (setup.b, setup.s):
+        holds("SETUP", one("SETUP", "VS2_PLACE", tid=tid), parent=1, want=1, home=1)
+    endpoint = one("SETUP", "VS2_BACKEND_ENDPOINT", child=setup.b)
+    backend = one("SETUP", "VS2_BACKEND")
+    need("SETUP", backend._tid == setup.b and backend.recv == endpoint.cap, "the backend's endpoint")
+    zero = ledger("SETUP", 0)
+    holds("SETUP", zero, excluded=0, envelopes=0, transfers=0)
+    need("SETUP", backend._n < min([r._n for r in get("VS2_OBJECT")] or [-1]),
+         "the backend is older than every excluded object")
+    base = excluded(1)
+    need("SETUP", sorted(num(r, "pages") for r in base.values()) == [1, 2, 2], "ring, X1 and X2")
+    for r in base.values():
+        holds("SETUP", r, caps=2, maps=2 * num(r, "pages"), pins=0)
+
+    # DONE
+    for case in CASES:
+        holds("DONE", one("DONE", "VS2_CASE", case=case), ok=1)
+    need("DONE", len(get("VS2_CASE")) == len(CASES), "one line per case")
+    holds("DONE", one("DONE", "VS2_DONE"), ok=1, failed=0)
+    holds("DONE", one("DONE", "VS2_CLEAN"), unregistered=1, backend_exited=1, backend_reaped=1,
+          released=1)
+    holds("DONE", one("DONE", "VS2_BACKEND_EXIT"), given_back=1)
+    for r in recs:
+        need("DONE", r._name not in BAD, r._line[:200])
+
+    # CHILD, RETURN
+    child = {}
+    forks = get("VS2_FORK")
+    for why in CHILD_FORKS:
+        f = one("RETURN", "VS2_FORK", why=why)
+        holds("RETURN", f, epoch=2)
+        need("RETURN", num(f, "child") >= 10000, f"a child's TID: {f._line}")
+        child[why] = f.child
+        b = one("CHILD", "VS2_BORN", why=why)
+        holds("CHILD", b, tid=f.child, holes="fffff", o1_differs=-1, o2_differs=-1, ok=1)
+        need("CHILD", b.o1 in ("1", "2"), "the probe tells mapped memory from a hole")
+    for why in REFUSED_FORKS:
+        holds("RETURN", one("RETURN", "VS2_FORK", why=why), child=-1, epoch=2)
+    need("RETURN", len(forks) == len(CHILD_FORKS) + len(REFUSED_FORKS), "no other fork line")
+    raw = one("RETURN", "VS2_FORK_RAW")
+    lanes = {"ret0": 0, "err": 7} if arch == "x86_64" else {"ret0": 7, "err": 0}
+    holds("RETURN", raw, epoch=2, **lanes)
+    need("CHILD", len(set(child.values())) == len(child), "one TID per child")
+
+    # L1
+    l1 = one("L1", "VS2_L1")
+    holds("L1", l1, child=child["L1"], before="-1/-1", rounds=1, holes="fffff", child_o1=-1,
+          child_o2=-1, parent_o1=-1, parent_o2=-1)
+    rounds("L1", "child_alive")
+    for v in view("L1", 1, 1):
+        holds("L1", v, excluded_pages=5, marked_pages=5, writable_pages=5, excluded_caps=3)
+    clean_child("CHILD", 1, child["L1"])
+
+    # L2, L3
+    l2, l3 = one("L2", "VS2_L2"), one("L3", "VS2_L3")
+    holds("L2", l2, child=child["L2"], held_across=1, before_gate=-1, seen=-1, seeded=-1)
+    holds("L3", l3, child=child["L2"], held_across=1, overlay="1/1/-1/-1", wrote=-1, file=-1,
+          buffer=-1, look="f1111")
+    need("L2", num(l2, "id") > 0 and l2.id != l3.id, "two requests")
+    clean_child("CHILD", 2, child["L2"])
+
+    # L4
+    l4 = one("L4", "VS2_L4")
+    holds("L4", l4, child=child["L1"], names_excluded=0, names_lost=0, excluded=0, ordinary=2, lost=0,
+          given_back=l4.sendable)
+    need("L4", num(l4, "sendable") == num(l4, "ordinary") + num(l4, "other"), "every one accounted for")
+    clean_child("L4", 4, child["L1"])
+
+    # L5
+    x4 = [k for k in excluded(50) if k not in base]
+    need("L5", len(x4) == 1, f"one new object, not {x4}")
+    x4 = x4[0] if len(x4) == 1 else "?"
+    refused = get("FORK_PENDING_TRANSFER_REFUSED")
+    need("L5", len(refused) == 3, f"{len(refused)} refusals, not 3")
+    need("L5", len({r.endpoint for r in refused}) == 1, "one endpoint")
+    need("L5", len({(r.envelope, r.generation) for r in refused[:2]}) == 1
+         and len({(r.envelope, r.generation) for r in refused}) == 2,
+         "the first two for one transfer, the third for another")
+    for r in refused:
+        holds("L5", r, parent_tid=1, object=x4)
+        u = one("L5", "FORK_TXN_UNWOUND", child_tid=r.child_tid)
+        holds("L5", u, phase="pending_transfer", err="WouldBlock", reservation_restored=1)
+        need("L5", "clone_rollback=Some(Restored" in u._line, u._line[:200])
+    holds("L5", one("L5", "VS2_L5_REGION"), queued=1, code=7, refused=1, parent_exact=1, drained=-1,
+          then_empty=1, retried=1)
+    holds("L5", one("L5", "VS2_L5_CAPABILITY"), sent=1, refused=1, arrived=1, then_empty=1, usable=1,
+          seen=-1, dropped=1, retried=1)
+    holds("L5", one("L5", "VS2_L5_UNRELATED"), ordinary_queued=1, forked=1, seen=-1, then_empty=1,
+          send_only_forked=1, pending_throughout=1, delivered=1)
+    for tag, envelopes, pins in ((50, 0, 0), (51, 1, 1), (52, 1, 0), (53, 1, 1), (54, 0, None)):
+        holds("L5", ledger("L5", tag), envelopes=envelopes, tasks=zero.tasks, cnodes=zero.cnodes)
+        if pins is None:
+            need("L5", x4 not in excluded(tag), "released at the end")
+        else:
+            holds("L5", excluded(tag).get(x4, Rec(_line=f"X4 at {tag}")), pins=pins)
+    rounds("L5", "fork_refused")
+    for v in view("L5", 5, 1):
+        holds("L5", v, excluded_pages=6, marked_pages=6, writable_pages=6, excluded_caps=4)
+
+    # L6
+    holds("L6", one("L6", "VS2_L6"), running=1, forks=6, good=6, bad=0, idle=1, rounds=1)
+    sibling = get("VS2_S")
+    need("L6", all(r._tid == setup.s and r.ok == "1" for r in sibling) and len(sibling) >= 8,
+         f"{len(sibling)} sibling cycles, all of them exact")
+    need("L6", len({r.n for r in sibling}) == len(sibling), "one line per cycle")
+    ids = [r.get(k, "?").split("/")[0] for r in sibling for k in ("w", "r")]
+    need("L6", len(set(ids)) == len(ids) and "0" not in ids, "every request has its own id")
+    held = get("VS2_HOLD")
+    need("L6", [h.phase for h in held] == ["BeforeClone", "AfterClone", "BeforePublish"] * 2,
+         f"holds {[h.phase for h in held]}")
+    l6_forks = get("VS2_L6_FORK")
+    need("L6", len(l6_forks) == 6, f"{len(l6_forks)} forks")
+    for n, h in enumerate(held):
+        holds("L6", h, cpu=0, parent=1, end="observed", sibling_cpu=1)
+        opened, closed = num(h, "open_ns"), num(h, "close_ns")
+        inside = [r for r in sibling if r.cap == h.sibling_cap
+                  and opened <= num(r, "t0") and num(r, "t0") < closed]
+        if not need("L6", len(inside) == 1, f"hold {n}: {len(inside)} cycles with its capability"):
+            continue
+        r = inside[0]
+        for op in ("w", "r"):
+            try:
+                _, sub, acc, done = (int(x) for x in r[op].split("/"))
+            except (KeyError, ValueError):
+                need("L6", False, r._line[:200])
+                continue
+            need("L6", opened <= num(r, "t0") <= sub <= acc <= done <= closed,
+                 f"hold {n}: {op} {r[op]} outside {opened}..{closed}")
+    for r in l6_forks:
+        holds("L6", r, holes="fffff", sibling_holes="ffff", ordinary=-1, ok=1)
+        need("L6", num(r, "child") >= 10000, r._line)
+    for v in view("L6", 6, 1, 6):
+        need("L6", v.excluded_pages == v.writable_pages == v.marked_pages and num(v, "excluded_pages") >= 5,
+             v._line[:200])
+    rounds("L6", "after_overlap")
+
+    # L7
+    before = ledger("L7", 70)
+    gone = []
+    for tag, step, name, phase in ((71, "Shootdown", "FORK_TXN_UNWOUND", "shootdown"),
+                                   (72, "Reservation", "FORK_TXN_UNWOUND", "publish"),
+                                   (73, "Enqueue", "FORK_TXN_UNWOUND_PUBLISHED", "enqueue")):
+        one("L7", "VS2_FAULT_INJECTED", step=step)
+        u = one("L7", name, phase=phase)
+        gone.append(u.child_tid)
+        need("L7", "Restored {" in u._line, u._line[:200])
+        if phase == "enqueue":
+            holds("L7", u, task_removed=1, cnode_reaped=1)
+        else:
+            holds("L7", u, reservation_restored=1)
+        holds("L7", one("L7", "VS2_L7_FAIL", step=step.lower()), refused=1, ordinary=-1, wrote=-1,
+              file=-1, quiet=-1, held=1, ok=1)
+        holds("L7", ledger("L7", tag), excluded=before.excluded, envelopes=before.envelopes,
+              transfers=before.transfers, tasks=before.tasks, cnodes=before.cnodes)
+        need("L7", {k: r.phys for k, r in excluded(tag).items()} == {k: r.phys for k, r in base.items()},
+             f"the excluded objects at {tag}")
+    need("L7", len(get("VS2_FAULT_INJECTED")) == 3, "three injected failures")
+    unwound = gone + [r.child_tid for r in refused]
+    need("L7", not [r for r in recs if r._tid in unwound], "a child of a failed fork spoke")
+    for v in view("L7", 7, 1, 3):
+        holds("L7", v, excluded_pages=5, marked_pages=5, writable_pages=5, excluded_caps=3)
+    holds("L7", one("L7", "VS2_L7"), completed=1, seen=-1, then_forks=1)
+
+    # L8
+    holds("L8", one("L8", "VS2_L8_CHILD"), accepted=1, exited=1, held=1, quiet=-1, completed=1, seen=-1)
+    p = one("L8", "VS2_L8_PARENT")
+    holds("L8", p, known=1, accepted=1, q_buffer=-1, held_at_exit=1, g_holes="fff", reaped=1, gate=1,
+          dropped=2, bystander=-1, reuse=1, g_reaped=1, released=1)
+    dead = {k: r for k, r in excluded(81).items() if k not in base}
+    need("L8", sorted(num(r, "pages") for r in dead.values()) == [1, 2], "the dead client's two objects")
+    for r in dead.values():
+        holds("L8", r, caps=1, maps=r.pages, pins=0)
+    old = set().union(*[frames(r) for r in dead.values()]) if dead else set()
+    early = {k: r for k, r in excluded(82).items() if k not in base and k not in dead}
+    need("L8", len(early) == 1 and dead.keys() <= excluded(82).keys(), "a new owner while they live")
+    need("L8", not any(frames(r) & old for r in early.values()), "a frame reused too early")
+    need("L8", not dead.keys() & excluded(83).keys(), "they end with the backend's mapping")
+    late = {k: r for k, r in excluded(84).items() if k not in base and k not in early}
+    need("L8", len(late) == 2, "two new owners after")
+    need("L8", old and any(frames(r) & old for r in late.values()), "no frame of theirs was reused")
+    need("L8", excluded(85).keys() == base.keys(), "only the setup's objects are left")
+    for tag, tasks in ((80, 0), (81, 1), (82, 1), (83, 1), (84, 1), (85, 0)):
+        need("L8", num(ledger("L8", tag), "tasks") == num(zero, "tasks") + tasks, f"tasks at {tag}")
+    clean_child("L8", 8, p.g)
+    rounds("L8", "after_exits")
+
+    # L9
+    l9 = one("L9", "VS2_L9")
+    holds("L9", l9, child=child["L9"], va=hex(X1), accepted=1, told=1, died=1, silent=1, quiet=-1,
+          completed=1, seen=-1, rounds=1)
+    touch = one("L9", "VS2_TOUCH")
+    need("L9", touch._tid == child["L9"], "the child that was told to")
+    fault = one("L9", "PAGE_FAULT_UNHANDLED")
+    holds("L9", fault, tid=child["L9"], addr=hex(X1), access="Read")
+    need("L9", touch._n < fault._n < l9._n, "in that order")
+    rounds("L9", "after_fault")
+
+    # INJECTED: five addresses at every birth, the sibling's four at each L6 birth, L1's second look
+    # at five, L3's at the ring alone, and three by the dead client's child.
+    probed = {}
+    for r in get("FUTEX_WAIT_SPLIT_DONE", err="UserMemoryFault"):
+        probed[(r.tid, num(r, "addr"))] = probed.get((r.tid, num(r, "addr")), 0) + 1
+    owed = {}
+    five = [RING, X1, X1 + 0x1000, X2, X2 + 0x1000]
+    asks = [(t, five) for t in child.values()] + [(r.child, five + [0x3A300000 + k * 0x2000 for k in range(4)])
+                                                  for r in l6_forks]
+    asks += [(child["L1"], five), (child["L2"], [RING]), (p.g, [0x3A500000, 0x3A580000, 0x3A581000])]
+    for tid, addrs in asks:
+        for a in addrs:
+            owed[(tid, a)] = owed.get((tid, a), 0) + 1
+    need("INJECTED", probed == owed, f"{sum(probed.values())} refused probes, not the {sum(owed.values())} owed: "
+         f"{sorted(set(probed.items()) ^ set(owed.items()))[:4]}")
+    holds("INJECTED", one("INJECTED", "FORK_TXN_UNWOUND", phase="publish"), err="WrongObject")
+
+    # LEDGER
+    end = ledger("LEDGER", 10)
+    holds("LEDGER", end, excluded=0, envelopes=0, transfers=zero.transfers,
+          tasks=num(zero, "tasks") - 1, cnodes=num(zero, "cnodes") - 1)
+    copies = {r.new_pa for r in get("VM_COW_SPLIT_COMMITTED") if r._n > zero._n}
+    left = objects(10)
+    for r in left:
+        holds("LEDGER", r, excluded=0, pages=1, pins=0)
+        need("LEDGER", r.phys in copies, f"not a copy-on-write page: {r._line}")
+    need("LEDGER", num(end, "objects") - len(left) <= num(zero, "objects"), "an object unaccounted for")
+    return fails
+
+
+def excerpt(text):
+    """The lines the grader reads, for a fixture."""
+    return "\n".join(r._line for r in records(text)) + "\n"
+
+
+FIXTURES = Path(__file__).parent / "fixtures" / "vm-shared2"
+# rule: (what it stands for, regex, replacement), each applied to the first match of a passing log.
+MUTATIONS = [
+    ("SETUP", "the backend is not placed", r"(VS2_PLACE .*home=)1", r"\g<1>0"),
+    ("DONE", "a case fails", r"(case=L6 ok=)1", r"\g<1>0"),
+    ("DONE", "a case line is lost", r"USER_LOG tid=1 msg=VS2_CASE case=L3 ok=1\n", ""),
+    ("DONE", "a case line comes twice", r"(USER_LOG tid=1 msg=VS2_CASE case=L3 ok=1\n)", r"\1\1"),
+    ("DONE", "a helper failed", r"(USER_LOG tid=1 msg=VS2_CLEAN)", r"USER_LOG tid=1 msg=VS2_SEND_FAIL va=0x0 err=x\n\1"),
+    ("CHILD", "an excluded page in a child", r"(VS2_VIEW tag=1 tid=1\d{4} .*excluded_pages=)0", r"\g<1>1"),
+    ("CHILD", "a child finds something in the hole", r"(why=L2 .*holes=)fffff", r"\1ff1ff"),
+    ("RETURN", "a refusal taken for child 7", r"(why=L5_region child=)-1", r"\g<1>7"),
+    ("RETURN", "an epoch step missed", r"(why=enqueue child=-1 epoch=)2", r"\g<1>1"),
+    ("L1", "a WRITE differs", r"(label=child_alive reg=1 wrote=)-1", r"\g<1>0"),
+    ("L1", "a READ is not seen", r"(label=child_alive reg=2 .*seen=)-1", r"\g<1>4096"),
+    ("L1", "excluded pages write-protected", r"(VS2_VIEW tag=1 tid=1 .*writable_pages=)5", r"\g<1>0"),
+    ("L2", "the READ is lost", r"(VS2_L2 .*before_gate=-1 seen=)-1", r"\g<1>0"),
+    ("L2", "not held across the fork", r"(VS2_L2 .*held_across=)1", r"\g<1>0"),
+    ("L3", "the child's bytes at the backend", r"(VS2_L3 .*wrote=)-1", r"\g<1>0"),
+    ("L4", "an excluded capability", r"(VS2_L4 .* excluded=)0", r"\g<1>1"),
+    ("L4", "by identity", r"(VS2_VIEW tag=4 .*excluded_caps=)0", r"\g<1>1"),
+    ("L5", "a refusal missing", r"FORK_PENDING_TRANSFER_REFUSED .*\n", ""),
+    ("L5", "for another object", r"(FORK_PENDING_TRANSFER_REFUSED .*object=)\d+", r"\g<1>1"),
+    ("L5", "drained twice", r"(VS2_L5_REGION .*then_empty=)1", r"\g<1>0"),
+    ("L5", "the capability-only transfer has a pin", r"(VS2_OBJECT tag=52 .*excluded=1 .*pins=0\n(?:VS2_OBJECT tag=52 .*\n)*VS2_OBJECT tag=52 .*pins=)0", r"\g<1>1"),
+    ("L5", "the transfer went away", r"(VS2_LEDGER tag=51 .*envelopes=)1", r"\g<1>0"),
+    ("L6", "a hold ended by its bound", r"(VS2_HOLD .*end=)observed", r"\1bound"),
+    ("L6", "the sibling on the same CPU", r"(VS2_HOLD .*sibling_cpu=)1", r"\g<1>0"),
+    ("L6", "a cycle outside its hold", r"(VS2_HOLD .*close_ns=)\d+", r"\g<1>1"),
+    ("L6", "a cycle not exact", r"(VS2_S .*ok=)1", r"\g<1>0"),
+    ("L7", "a partial child", r"(VS2_LEDGER tag=73 .*cnodes=)\d+", r"\g<1>99"),
+    ("L7", "an unwind missing", r"FORK_TXN_UNWOUND_PUBLISHED .*\n", ""),
+    ("L8", "reused too early", r"(VS2_LEDGER tag=82 .*\n(?:VS2_OBJECT tag=82 .*\n)*VS2_OBJECT tag=82 .*phys=)0x[0-9a-f]+", None),
+    ("L8", "never reused", r"(VS2_OBJECT tag=81 .*caps=1 .*\n)", None),
+    ("L9", "another address", r"(PAGE_FAULT_UNHANDLED .*addr=)0x3a101000", r"\g<1>0x3a102000"),
+    ("L9", "a second fault", r"(PAGE_FAULT_UNHANDLED .*\n)", r"\1\1"),
+    ("INJECTED", "a probe lost", r"FUTEX_WAIT_SPLIT_DONE .*err=UserMemoryFault.*\n", ""),
+    ("INJECTED", "another address", r"(FUTEX_WAIT_SPLIT_DONE .*addr=)973078528", r"\g<1>4096"),
+    ("INJECTED", "by another task", r"(FUTEX_WAIT_SPLIT_DONE tid=)\d+( .*UserMemoryFault)", r"\g<1>3\2"),
+    ("LEDGER", "an excluded object left", r"(VS2_LEDGER tag=10 .*excluded=)0", r"\g<1>1"),
+    ("LEDGER", "an unexplained object", r"(VS2_OBJECT tag=10 .*phys=)0x[0-9a-f]+", r"\g<1>0x1000"),
+]
+
+
+def mutate(text, why, pattern, new):
+    if new is not None:
+        out, n = re.subn(pattern, new, text, count=1)
+        return out if n else None
+    dead = re.findall(r"VS2_OBJECT tag=81 .*?phys=(0x[0-9a-f]+) pages=\d+ caps=1 ", text)
+    if len(dead) != 2:
+        return None
+    if why == "reused too early":
+        out, n = re.subn(pattern, lambda m: m.group(1) + dead[0], text, count=1)
+        return out if n else None
+    moved = text
+    for k, phys in enumerate(dead):
+        moved = re.sub(rf"(VS2_OBJECT tag=8[12] .*phys=){phys}", rf"\g<1>0x{0x700000 + k * 0x10000:x}", moved)
+    return moved
+
+
+def self_test():
+    logs = sorted(FIXTURES.glob("*.txt"))
+    assert logs, f"no fixture in {FIXTURES}"
+    for path in logs:
+        arch = path.stem
+        good = path.read_text()
+        assert grade(good, 0, arch) == [], (arch, grade(good, 0, arch)[:4])
+        assert ("CORE", "core smoke rc=1") in grade(good, 1, arch)
+        for rule, why, pattern, new in MUTATIONS:
+            bad = mutate(good, why, pattern, new)
+            assert bad is not None and bad != good, (arch, rule, why, "changed nothing")
+            got = {r for r, _ in grade(bad, 0, arch)}
+            assert rule in got, (arch, rule, why, got)
+        # Nothing at all, and half a log, are not a pass.
+        assert {"DONE", "L1", "L9", "LEDGER"} <= {r for r, _ in grade("", 0, arch)}
+        assert "DONE" in {r for r, _ in grade(good[: len(good) // 2], 0, arch)}
+        # A marker in the middle of another line is not a record.
+        assert "DONE" in {r for r, _ in grade(good.replace("USER_LOG tid=1 msg=VS2_DONE", "x VS2_DONE"), 0, arch)}
+    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS)} mutations each")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--excerpt", action="store_true", help="print the lines the grader reads")
+    ap.add_argument("--arch", default="x86_64", choices=["x86_64", "aarch64", "riscv64"])
+    ap.add_argument("--smp", type=int, default=2)
+    ap.add_argument("--core-rc", type=int, default=1)
+    ap.add_argument("log", nargs="?")
+    args = ap.parse_args()
+    if args.self_test:
+        return self_test()
+    text = Path(args.log).read_text(errors="replace")
+    if args.excerpt:
+        print(excerpt(text), end="")
+        return
+    fails = grade(text, args.core_rc, args.arch, args.smp)
+    for rule, why in fails:
+        print(f"[fail] {rule}: {why}")
+    failed = sorted({rule for rule, _ in fails})
+    print(f"VM_SHARED2_GRADE arch={args.arch} smp={args.smp} result={'fail' if fails else 'ok'} "
+          f"rules_failed={','.join(failed) or 'none'}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

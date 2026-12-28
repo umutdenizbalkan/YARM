@@ -8469,6 +8469,9 @@ pub fn bootstrap_first_user_task(
             crate::yarm_log!("APSW_PROVISION_FAIL err={:?} result=fail", e);
         }
     }
+    // VM-SHARED2: the fork-exclusion witness's endpoints (compile-time gated).
+    #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+    crate::kernel::vm_shared2_witness::provision(kernel, &mut init_args, RING3_INIT_SERVER_TID);
     // RT-SCHED1A: the RT selection witness's two user processes (provisioned, not placed). Compile-
     // time gated and armed only by `yarm.sched_profile=rt`.
     #[cfg(feature = "aarch64-rt-sched-witness")]

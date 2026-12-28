@@ -976,7 +976,7 @@ impl KernelProcessSpawnBackend {
     }
 }
 
-/// STORAGE-TRANSPORT1 witness opcode (`storage-transport-witness` builds only; any other build
+/// STORAGE-TRANSPORT1 witness opcode (`storage-transport-witness` and `vm-shared2-witness` builds only; any other build
 /// answers it `Unsupported`). Deliberately NOT in the frozen process ABI
 /// (`yarm_ipc_abi::process_abi`, whose opcode count the SUP guards pin): init asks PM to reap an
 /// EXITED child of its own (payload: the child's TID, `u64`); PM calls NR 31, which refuses a task
@@ -1952,7 +1952,7 @@ impl ProcessService {
                     .map_err(|_| ProcessManagerError::Malformed)?;
                 Ok(ProcessRequest::LifecycleQuery { tid: args.tid })
             }
-            #[cfg(feature = "storage-transport-witness")]
+            #[cfg(any(feature = "storage-transport-witness", feature = "vm-shared2-witness"))]
             ST1_WITNESS_OP_REAP_EXITED_CHILD => Ok(ProcessRequest::ReapExitedChild {
                 tid: Self::read_u64(msg.as_slice())?,
                 sender_tid: msg.sender_tid.0,

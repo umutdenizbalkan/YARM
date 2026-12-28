@@ -7310,6 +7310,11 @@ fn try_split_cap_relinquish_into_frame(
             Err(_) => Err(TrapHandleError::Syscall(SyscallError::InvalidCapability)),
         });
     }
+    #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+    if crate::kernel::vm_shared2_witness::command(shared, cpu, tid, cap.0) {
+        frame.set_ok(0, 0, crate::kernel::syscall::CAP_RELINQUISH_STATUS_DONE);
+        return Some(Ok(()));
+    }
     let result = run_relinquish(&SplitRelinquishOwners { shared }, tid, cap);
     log_relinquish(tid, cap, &result);
     // VFS-LIFETIME1 witness: the ledger after every NR 22, refused ones included
@@ -10415,6 +10420,8 @@ pub(crate) fn try_split_vm_anon_map_into_frame(
                 )
             }) {
                 Ok((base, map_len, cap)) => {
+                    #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+                    crate::kernel::vm_shared2_witness::registered(cpu, cap.0);
                     frame.set_ok(base, map_len, cap.0 as usize);
                     Ok(())
                 }
@@ -10601,6 +10608,8 @@ fn try_split_transfer_release_into_frame(
     Some(
         match run_transfer_release_transaction(&mut owners, transfer_cap, base_arg, len_arg) {
             Ok(map_len) => {
+                #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+                crate::kernel::vm_shared2_witness::released(cpu, transfer_cap.0);
                 frame.set_ok(map_len, 0, 0);
                 Ok(())
             }

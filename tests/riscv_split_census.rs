@@ -224,6 +224,7 @@ const FIX_MOUNT: &str = include_str!("../scripts/fixtures/riscv-workload/mount-w
 const FIX_LIFE: &str = include_str!("../scripts/fixtures/riscv-workload/lifetime-witness.txt");
 const FIX_ST1: &str =
     include_str!("../scripts/fixtures/riscv-workload/storage-transport-witness.txt");
+const FIX_VS2: &str = include_str!("../scripts/fixtures/riscv-workload/vm-shared2-witness.txt");
 const FIX_PERF: &str = include_str!("../scripts/fixtures/riscv-workload/vfs-perf-witness.txt");
 const HELPER: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -928,6 +929,98 @@ fn st1_an_nr6_or_nr31_dispatch_in_another_image_still_fails() {
             assert!(n > 0, "an NR {nr} dispatch passed in the {w} image:\n{out}");
         }
     }
+}
+
+// ── VM-SHARED2: the fork-exclusion witness's census ──────────────────────────────────────────
+
+const VS2: &str = "vm-shared2-witness";
+
+#[test]
+fn vs2_the_fork_exclusion_image_passes_its_own_obligations_and_no_others() {
+    let (n, out) = smoke_of(FIX_VS2, VS2);
+    assert_eq!(n, 0, "{out}");
+    assert!(
+        out.contains("RISCV_WORKLOAD_OBLIGATIONS workload=vm-shared2-witness result=ok"),
+        "{out}"
+    );
+    for w in [
+        "core",
+        "vfs-fd-witness",
+        "vfs-lifetime-witness",
+        "storage-transport-witness",
+    ] {
+        let (n, out) = census_of(FIX_VS2, w);
+        assert!(n > 0, "the fork-exclusion boot passed as {w}:\n{out}");
+    }
+    for (log, w) in [(FIX_CORE, "core"), (FIX_ST1, "storage-transport-witness")] {
+        let (n, out) = census_of(log, VS2);
+        assert!(
+            n > 0,
+            "the {w} boot passed as the fork-exclusion image:\n{out}"
+        );
+    }
+}
+
+#[test]
+fn vs2_each_fork_refusal_exit_reap_and_the_one_fault_are_owed_exactly() {
+    type Edit = fn(&mut Vec<String>);
+    let cases: [(&str, &str, Edit); 9] = [
+        ("a second fault", "FAULT:", |v| {
+            let i = at(v, "PAGE_FAULT_UNHANDLED ");
+            let l = v[i].clone();
+            v.insert(i, l);
+        }),
+        ("no fault", "FAULT:", |v| {
+            let i = at(v, "PAGE_FAULT_UNHANDLED ");
+            v.remove(i);
+        }),
+        ("a fault elsewhere", "FAULT:", |v| {
+            let i = at(v, "PAGE_FAULT_UNHANDLED ");
+            v[i] = v[i].replace("addr=0x3a101000", "addr=0x0");
+        }),
+        ("a fault of another task", "FAULT:", |v| {
+            let i = at(v, "PAGE_FAULT_UNHANDLED ");
+            v[i] = v[i].replace("tid=1", "tid=7");
+        }),
+        ("a refusal without its unwind", "FORK:", |v| {
+            let i = at(v, "FORK_TXN_UNWOUND");
+            v.remove(i);
+        }),
+        ("a refused fork that was committed", "FORK:", |v| {
+            let i = at(v, "FORK_TXN_COMMITTED ");
+            let l = v[i].clone();
+            v.insert(i, l);
+        }),
+        ("a child reaped twice", "REAP:", |v| {
+            let i = at(v, "msg=PM_ST1_REAP_EXITED_CHILD ");
+            let l = v[i].clone();
+            v.insert(i, l);
+        }),
+        ("an exit lost", "EXIT", |v| {
+            let i = at(v, "EXIT_TASK_CLAIM_RETIRED ");
+            v.remove(i);
+        }),
+        ("a witness that failed", "WITNESS:", |v| {
+            let i = at(v, "msg=VS2_DONE ok=1");
+            v[i] = v[i].replace("ok=1", "ok=0");
+        }),
+    ];
+    for (what, rule, f) in cases {
+        let (n, out) = census_of(&edit(FIX_VS2, f), VS2);
+        assert!(
+            n > 0 && out.contains(&format!("obligation: {rule}")),
+            "{what} was not refused by {rule}\n{out}"
+        );
+    }
+}
+
+/// The core smoke's blanket reject of an unhandled page fault is lifted for this one image, whose
+/// census owes exactly one; in every other image it stands.
+#[test]
+fn vs2_the_fault_reject_is_lifted_for_this_image_only() {
+    let line = r#"if [[ "${RISCV_WORKLOAD:-core}" == "vm-shared2-witness" && "$pat" == 'PAGE_FAULT_UNHANDLED' ]]; then"#;
+    assert_eq!(SMOKE.matches(line).count(), 1);
+    assert_eq!(SMOKE.matches("vm-shared2-witness").count(), 1);
 }
 
 // ── VFS-PERF1: the VFS benchmark's census ─────────────────────────────────────────────────────
