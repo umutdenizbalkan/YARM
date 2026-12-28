@@ -115,9 +115,12 @@ impl KernelState {
             let Some(cap) = next_live_cap else {
                 break;
             };
-            if self.revoke_capability_in_cnode(cnode, cap).is_ok() {
-                telemetry.revoked_caps = telemetry.revoked_caps.saturating_add(1);
+            // VM-REAP1: a revoke that cannot run (no heap for its scratch) would find the same
+            // capability again for ever. What it leaves goes with the space below.
+            if self.revoke_capability_in_cnode(cnode, cap).is_err() {
+                break;
             }
+            telemetry.revoked_caps = telemetry.revoked_caps.saturating_add(1);
         }
 
         let mut removed_delegation_links = 0usize;
@@ -141,38 +144,15 @@ impl KernelState {
         telemetry.removed_delegation_links = telemetry
             .removed_delegation_links
             .saturating_add(removed_delegation_links);
-        // NOTIF-LIFETIME1: the revoke loop above emptied the space through the owners that give
-        // references back; anything still in it when the space goes is recorded here, so
-        // dropping the space cannot leak a Notification reference either.
-        let mut notification_refs = super::notification_lifetime::CspaceNotificationRefs::new();
-        self.with_capability_state_mut(|capability| {
-            if let Some(slot) = capability
-                .cnode_spaces
-                .iter_mut()
-                .find(|slot| slot.as_ref().is_some_and(|space| space.id == cnode))
-            {
-                if let Some(space) = slot.as_ref() {
-                    let cspace = kernel_ref(&space.cspace);
-                    for cap in cspace.live_cap_ids() {
-                        if let Some(held) = cspace.get(cap) {
-                            notification_refs.note(&held);
-                        }
-                    }
-                }
-                *slot = None;
-                telemetry.removed_cnode_space = true;
-            }
-
-            if let Some(slot) = capability
-                .process_cnodes
-                .iter_mut()
-                .find(|slot| slot.is_some_and(|record| record.pid == pid))
-            {
-                *slot = None;
-                telemetry.removed_process_record = true;
-            }
-        });
-        self.release_notification_refs(&notification_refs);
+        // NOTIF-LIFETIME1, VM-REAP1: the revoke loop above emptied the space through the owners
+        // that give references back; anything still in it goes back through the shared teardown.
+        let (removed_cnode_space, removed_process_record) = self
+            .with_capability_state_mut(|capability| {
+                detach_process_cspace_locked(capability, pid, cnode)
+            })
+            .settle_broad(self);
+        telemetry.removed_cnode_space = removed_cnode_space;
+        telemetry.removed_process_record = removed_process_record;
 
         crate::yarm_log!(
             "YARM_PROC_CNODE_CLEANUP pid={} cnode={} slots={} revoked_caps={} removed_links={} removed_cspace={} removed_record={}",
@@ -271,20 +251,11 @@ impl KernelState {
             }
         }
 
-        let mut notification_refs = super::notification_lifetime::CspaceNotificationRefs::new();
-        let mut memory_refs = CspaceMemoryRefs::new();
-        let (removed_cnode_space, removed_process_record) =
-            self.with_capability_state_mut(|capability| {
-                reap_process_cspace_locked(
-                    capability,
-                    pid,
-                    cnode,
-                    &mut notification_refs,
-                    &mut memory_refs,
-                )
-            });
-        self.release_notification_refs(&notification_refs);
-        self.with_memory_state_mut(|memory| release_reaped_grant_refs_locked(memory, &memory_refs));
+        let (removed_cnode_space, removed_process_record) = self
+            .with_capability_state_mut(|capability| {
+                detach_process_cspace_locked(capability, pid, cnode)
+            })
+            .settle_broad(self);
 
         crate::yarm_log!(
             "YARM_PROC_CNODE_CLEANUP_NOALLOC pid={} cnode={} slots={} removed_links={} removed_cspace={} removed_record={}",
@@ -414,143 +385,274 @@ pub(crate) fn link_names_process(source_pid: u64, dest_pid: u64, pid: u64) -> bo
     source_pid == pid || dest_pid == pid
 }
 
-/// U9-SPAWN-TXN3 §3 — THE reap's capability-domain removal: the cspace, then the process record.
+/// U9-SPAWN-TXN3 §3 — THE teardown's capability-domain removal: the cspace, then the process
+/// record. Capability rank 4 and nothing else.
 ///
-/// Capability rank 4 and nothing else. Returns `(removed_cnode_space, removed_process_record)`
-/// so the caller can log exactly what went, which is what the `YARM_PROC_CNODE_CLEANUP_NOALLOC`
-/// marker reports.
+/// VM-REAP1 — the space is MOVED out of the registry, not dropped: its slot storage is the exact
+/// list of the references its capabilities held, and [`DetachedCspace`] gives them back once
+/// rank 4 is released. A capability is removed from the registry and becomes a debt in this one
+/// acquisition, so no other path can remove it as well, and a second teardown finds nothing.
+/// The hold is two table scans and one move of the space's header, whatever its capacity.
 ///
-/// NOTIF-LIFETIME1: dropping the space drops every capability still in it, so each Notification
-/// capability it held is recorded in `notification_refs` for the caller to give back at rank 3.
-/// The walk covers this one space's slots and nothing else.
-///
-/// VFS-LIFETIME1: likewise every MemoryObject capability it held is recorded in `memory_refs`, so
-/// the caller can give the references back at rank 6 ([`release_reaped_grant_refs_locked`]). A
-/// grant held by a process that died holding it is released by this teardown — before, the
-/// space went and its object stayed registered with a reference nothing named.
-pub(crate) fn reap_process_cspace_locked(
+/// `pid` and `cnode` were paired in an earlier acquisition, so the pair is checked again here. If
+/// the record is gone or names another space, nothing is removed and nothing is owed; a space
+/// another process is also recorded on stays with that process.
+pub(crate) fn detach_process_cspace_locked(
     capability: &mut CapabilitySubsystem,
     pid: u64,
     cnode: CNodeId,
-    notification_refs: &mut super::notification_lifetime::CspaceNotificationRefs,
-    memory_refs: &mut CspaceMemoryRefs,
-) -> (bool, bool) {
-    let mut removed_cnode_space = false;
-    let mut removed_process_record = false;
-    if let Some(slot) = capability
-        .cnode_spaces
-        .iter_mut()
-        .find(|slot| slot.as_ref().is_some_and(|space| space.id == cnode))
-    {
-        if let Some(space) = slot.as_ref() {
-            let cspace = kernel_ref(&space.cspace);
-            for cap in cspace.live_cap_ids() {
-                if let Some(held) = cspace.get(cap) {
-                    notification_refs.note(&held);
-                    memory_refs.note(held.object);
-                }
-            }
-        }
-        *slot = None;
-        removed_cnode_space = true;
-    }
-    if let Some(slot) = capability
+) -> DetachedCspace {
+    let record = ProcessCNodeRecord { pid, cnode };
+    let Some(slot) = capability
         .process_cnodes
         .iter_mut()
-        .find(|slot| slot.is_some_and(|record| record.pid == pid))
-    {
-        *slot = None;
-        removed_process_record = true;
+        .find(|slot| **slot == Some(record))
+    else {
+        return DetachedCspace {
+            space: None,
+            removed_process_record: false,
+        };
+    };
+    *slot = None;
+    let shared = capability
+        .process_cnodes
+        .iter()
+        .flatten()
+        .any(|other| other.cnode == cnode);
+    let space = if shared {
+        None
+    } else {
+        capability
+            .cnode_spaces
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|space| space.id == cnode))
+            .and_then(Option::take)
+    };
+    DetachedCspace {
+        space,
+        removed_process_record: true,
     }
-    (removed_cnode_space, removed_process_record)
 }
 
-/// VFS-LIFETIME1 — the MemoryObject references a reaped CNode held, by object, for release at
-/// rank 6 after the rank-4 removal. Bounded: an object past the table is counted in `overflow`
-/// and keeps its reference (the pre-repair behaviour), never released by guess.
-#[derive(Debug, Clone)]
+/// VM-REAP1 — a capability space that has left the registry, with the references its slots still
+/// stand for. Only the settlement consumes it, and it consumes it whole.
+#[must_use = "the references of the detached capabilities are still owed"]
+pub(crate) struct DetachedCspace {
+    space: Option<CNodeSpace>,
+    removed_process_record: bool,
+}
+
+impl DetachedCspace {
+    /// Give back every reference the space held, then free its storage. No domain lock is held on
+    /// entry or between the steps.
+    ///
+    /// Notification references and IRQ lines go first, at rank 3 (NOTIF-LIFETIME1, IRQ-AUTH1), as
+    /// they always did. Then the memory-object references, at rank 6, in batches of at most
+    /// [`CspaceMemoryRefs::DISTINCT`] objects: a slot is cleared as it enters a batch and the
+    /// batch is applied before the next one is read, so each occupied slot is debited exactly once
+    /// and none is left. A batch bounds one rank-6 hold; the number of batches is bounded by the
+    /// slots. Nothing here allocates, fails or returns early.
+    ///
+    /// Returns `(removed_cnode_space, removed_process_record)` for the cleanup markers.
+    fn settle<O>(
+        self,
+        owner: &mut O,
+        give_back_notifications: fn(&mut O, &super::notification_lifetime::CspaceNotificationRefs),
+        give_back_memory: fn(&mut O, &CspaceMemoryRefs) -> ReapedRefs,
+    ) -> (bool, bool) {
+        let Some(mut space) = self.space else {
+            return (false, self.removed_process_record);
+        };
+        let cspace = kernel_mut(&mut space.cspace);
+        let mut notification_refs = super::notification_lifetime::CspaceNotificationRefs::new();
+        for cap in cspace.live_cap_ids() {
+            if let Some(held) = cspace.get(cap) {
+                notification_refs.note(&held);
+            }
+        }
+        give_back_notifications(owner, &notification_refs);
+        #[cfg(test)]
+        settle_hook::run();
+        let mut total = ReapedRefs::default();
+        let mut cursor = 0usize;
+        loop {
+            let mut batch = CspaceMemoryRefs::new();
+            let done = cspace.drain_detached(&mut cursor, |held| batch.note(held.object));
+            if !batch.is_empty() {
+                total.add(give_back_memory(owner, &batch));
+            }
+            if done {
+                break;
+            }
+        }
+        total.log();
+        (true, self.removed_process_record)
+    }
+
+    pub(crate) fn settle_broad(self, kernel: &mut KernelState) -> (bool, bool) {
+        self.settle(
+            kernel,
+            |kernel, refs| kernel.release_notification_refs(refs),
+            |kernel, batch| {
+                kernel.with_memory_state_mut(|memory| release_reaped_refs_locked(memory, batch))
+            },
+        )
+    }
+
+    pub(crate) fn settle_split(self, mut shared: &crate::runtime::SharedKernel) -> (bool, bool) {
+        self.settle(
+            &mut shared,
+            |shared, refs| shared.release_notification_refs_split(refs),
+            |shared, batch| {
+                shared.with_memory_split_mut(|memory| release_reaped_refs_locked(memory, batch))
+            },
+        )
+    }
+}
+
+/// One batch of memory-object references taken out of a detached space: distinct objects, each
+/// with the number of slots that named it.
 pub(crate) struct CspaceMemoryRefs {
-    refs: [(u64, u32); 32],
+    refs: [(u64, u32); Self::DISTINCT],
     len: usize,
-    pub(crate) overflow: usize,
 }
 
 impl CspaceMemoryRefs {
-    pub(crate) const fn new() -> Self {
+    /// Objects one rank-6 hold settles. Not a limit on what a space may hold.
+    pub(crate) const DISTINCT: usize = 32;
+
+    const fn new() -> Self {
         Self {
-            refs: [(0, 0); 32],
+            refs: [(0, 0); Self::DISTINCT],
             len: 0,
-            overflow: 0,
         }
     }
 
-    pub(crate) fn note(&mut self, object: CapObject) {
-        let CapObject::MemoryObject { id } = object else {
-            return;
+    /// Take the reference `object` stands for. `false`: it names one more object than the batch
+    /// has room for, and nothing was taken. A `DmaRegion` is a window of its object and was
+    /// charged to it like any other capability.
+    fn note(&mut self, object: CapObject) -> bool {
+        let (CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. }) = object else {
+            return true;
         };
         if let Some(entry) = self.refs[..self.len].iter_mut().find(|(i, _)| *i == id) {
-            entry.1 = entry.1.saturating_add(1);
-        } else if self.len < self.refs.len() {
-            self.refs[self.len] = (id, 1);
-            self.len += 1;
-        } else {
-            self.overflow += 1;
+            entry.1 += 1;
+            return true;
+        }
+        let Some(entry) = self.refs.get_mut(self.len) else {
+            return false;
+        };
+        *entry = (id, 1);
+        self.len += 1;
+        true
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+}
+
+/// What a teardown did with the memory-object references it owed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct ReapedRefs {
+    released: u32,
+    reclaimed: u32,
+    /// References not given back because the object did not hold them.
+    refused: u32,
+    /// The first of those: `(object, owed, held)`; `held` is `None` if there is no such object.
+    first_refusal: Option<(u64, u32, Option<u32>)>,
+}
+
+impl ReapedRefs {
+    fn add(&mut self, batch: ReapedRefs) {
+        self.released += batch.released;
+        self.reclaimed += batch.reclaimed;
+        self.refused += batch.refused;
+        self.first_refusal = self.first_refusal.or(batch.first_refusal);
+    }
+
+    fn log(&self) {
+        if self.released != 0 {
+            crate::yarm_log!(
+                "REAP_GRANT_REFS_RELEASED released={} reclaimed={}",
+                self.released,
+                self.reclaimed
+            );
+        }
+        if let Some((id, owed, held)) = self.first_refusal {
+            crate::yarm_log!(
+                "REAP_GRANT_REFS_REFUSED refs={} first_object={} owed={} held={:?}",
+                self.refused,
+                id,
+                owed,
+                held
+            );
         }
     }
-
-    pub(crate) fn iter(&self) -> impl Iterator<Item = (u64, u32)> + '_ {
-        self.refs[..self.len].iter().copied()
-    }
 }
 
-impl Default for CspaceMemoryRefs {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// VFS-LIFETIME1, STORAGE-TRANSPORT1 — rank 6: give back the capability references a reaped
-/// CNode's MemoryObjects held, and reclaim each that nothing else references.
+/// VFS-LIFETIME1, STORAGE-TRANSPORT1, VM-REAP1 — rank 6: give back one batch of the capability
+/// references a destroyed space held, and reclaim each object that nothing else references.
 ///
-/// VFS-LIFETIME1 released only BORROWED-backing objects (initramfs file slices). STORAGE-
-/// TRANSPORT1 releases ALLOCATOR-OWNED ones too (NR 13's anonymous objects, the registered-buffer
-/// objects among them), which is sound for the same reason: an object's frames are its own — the
-/// address-space teardown never frees a frame an object describes (`frame_described_by_object_
-/// locked`) — so the extent returns to the allocator exactly once, through the backing-aware
-/// release, when the last of its capability, mapping and pin references goes. The callers drain
-/// the dead process's address spaces before this, so its mapping references are already gone;
-/// a reference held elsewhere (a delegated copy, another mapping) keeps the object alive.
-/// Returns `(references released, objects reclaimed)`.
-pub(crate) fn release_reaped_grant_refs_locked(
+/// One registry lookup per distinct object. An object's frames are its own — the address-space
+/// teardown never frees a frame an object describes (`frame_described_by_object_locked`) — so an
+/// allocator-owned extent returns to the allocator exactly once, through the backing-aware
+/// release, when the last of its capability, mapping and pin references goes; borrowed backing
+/// never does. The callers drain the dead process's address spaces first, so its mapping
+/// references are already gone. A reference held elsewhere (a delegated copy, another mapping, a
+/// pending transfer, the hold of an invalidation nobody acknowledged) keeps the object.
+///
+/// The debit is checked before anything changes. Object ids are never reused and every capability
+/// was charged, so an absent object or a count below what the slots stand for means the accounting
+/// is already wrong: such an object is left exactly as it is and reported, because a debit that
+/// is not covered could free memory another holder still uses.
+fn release_reaped_refs_locked(
     memory: &mut super::MemorySubsystem,
-    refs: &CspaceMemoryRefs,
-) -> (u32, u32) {
-    let mut released = 0u32;
-    let mut reclaimed = 0u32;
-    for (id, count) in refs.iter() {
-        if !memory.memory_objects.iter().flatten().any(|o| o.id == id) {
+    batch: &CspaceMemoryRefs,
+) -> ReapedRefs {
+    let mut done = ReapedRefs::default();
+    for &(id, owed) in &batch.refs[..batch.len] {
+        let slot = memory
+            .memory_objects
+            .iter()
+            .position(|entry| entry.is_some_and(|object| object.id == id));
+        let object = slot.and_then(|slot| memory.memory_objects[slot].as_mut());
+        let held = object.as_ref().map(|object| object.cap_refcount);
+        let (Some(slot), Some(object), Some(left)) =
+            (slot, object, held.and_then(|held| held.checked_sub(owed)))
+        else {
+            done.refused += owed;
+            done.first_refusal = done.first_refusal.or(Some((id, owed, held)));
             continue;
-        }
-        let object = CapObject::MemoryObject { id };
-        for _ in 0..count {
-            KernelState::adjust_memory_object_cap_refcount_locked(memory, object, -1);
-        }
-        released = released.saturating_add(count);
-        KernelState::reclaim_memory_object_if_unreferenced_locked(memory, object);
-        if !memory.memory_objects.iter().flatten().any(|o| o.id == id) {
-            reclaimed += 1;
+        };
+        object.cap_refcount = left;
+        done.released += owed;
+        if left == 0 && object.map_refcount == 0 && object.pin_refcount == 0 {
+            KernelState::release_memory_object_slot_locked(memory, slot);
+            done.reclaimed += 1;
         }
     }
-    released_log(released, reclaimed);
-    (released, reclaimed)
+    done
 }
 
-fn released_log(released: u32, reclaimed: u32) {
-    if released != 0 {
-        crate::yarm_log!(
-            "REAP_GRANT_REFS_RELEASED released={} reclaimed={}",
-            released,
-            reclaimed
-        );
+/// Test only: run once between the detachment of a space and the return of its references.
+#[cfg(test)]
+pub(crate) mod settle_hook {
+    extern crate std;
+    use core::cell::RefCell;
+    use std::boxed::Box;
+
+    std::thread_local! {
+        static HOOK: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
+    }
+
+    pub(crate) fn arm(hook: impl FnOnce() + 'static) {
+        HOOK.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+    }
+
+    pub(super) fn run() {
+        if let Some(hook) = HOOK.with(|slot| slot.borrow_mut().take()) {
+            hook();
+        }
     }
 }

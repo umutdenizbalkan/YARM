@@ -582,6 +582,29 @@ impl CapabilitySpace {
             })
     }
 
+    /// VM-REAP1 — empty a space that has already left the registry, from `*cursor` on.
+    ///
+    /// Each occupied slot is offered to `take`: `true` clears it and moves on, `false` leaves it
+    /// and stops there. Returns `true` once no slot is left. The slots are the record of what is
+    /// still owed, so one that was taken cannot be offered again and one that was not is still
+    /// there. Slot generations do not matter any more: no `CapId` can reach the space.
+    pub(crate) fn drain_detached(
+        &mut self,
+        cursor: &mut usize,
+        mut take: impl FnMut(&Capability) -> bool,
+    ) -> bool {
+        while let Some(slot) = self.slots.get_mut(*cursor) {
+            if let Some(entry) = slot.entry.as_ref() {
+                if !take(&entry.capability) {
+                    return false;
+                }
+                slot.entry = None;
+            }
+            *cursor += 1;
+        }
+        true
+    }
+
     /// Fast revoke a single Reply cap slot — **no heap allocation**.
     ///
     /// Removes the slot entry only if all of these conditions hold:

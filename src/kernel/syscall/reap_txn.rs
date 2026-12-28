@@ -611,25 +611,14 @@ impl ReapOwners for BroadReapOwners<'_> {
             .with_capability_state(|capability| body::cnode_slot_capacity_locked(capability, cnode))
     }
     fn reap_process_cspace(&mut self, pid: u64, cnode: CNodeId) -> (bool, bool) {
-        // NOTIF-LIFETIME1: the dropped space's Notification references go back after rank 4.
-        let mut notification_refs =
-            crate::kernel::boot::notification_lifetime::CspaceNotificationRefs::new();
-        let mut memory_refs = crate::kernel::boot::cnode_state::CspaceMemoryRefs::new();
-        let removed = self.kernel.with_capability_state_mut(|capability| {
-            crate::kernel::boot::cnode_state::reap_process_cspace_locked(
-                capability,
-                pid,
-                cnode,
-                &mut notification_refs,
-                &mut memory_refs,
-            )
-        });
-        self.kernel.release_notification_refs(&notification_refs);
-        // VFS-LIFETIME1: then the dropped space's grant-object references, at rank 6.
-        self.kernel.with_memory_state_mut(|memory| {
-            crate::kernel::boot::cnode_state::release_reaped_grant_refs_locked(memory, &memory_refs)
-        });
-        removed
+        // The space leaves the registry at rank 4; what its capabilities held goes back after.
+        self.kernel
+            .with_capability_state_mut(|capability| {
+                crate::kernel::boot::cnode_state::detach_process_cspace_locked(
+                    capability, pid, cnode,
+                )
+            })
+            .settle_broad(self.kernel)
     }
 
     fn retire_reap_claim(&mut self, claim: ReapClaim) {
@@ -830,26 +819,14 @@ impl ReapOwners for SharedReapOwners<'_> {
         })
     }
     fn reap_process_cspace(&mut self, pid: u64, cnode: CNodeId) -> (bool, bool) {
-        // NOTIF-LIFETIME1: the dropped space's Notification references go back after rank 4.
-        let mut notification_refs =
-            crate::kernel::boot::notification_lifetime::CspaceNotificationRefs::new();
-        let mut memory_refs = crate::kernel::boot::cnode_state::CspaceMemoryRefs::new();
-        let removed = self.shared.with_capability_state_split_mut(|capability| {
-            crate::kernel::boot::cnode_state::reap_process_cspace_locked(
-                capability,
-                pid,
-                cnode,
-                &mut notification_refs,
-                &mut memory_refs,
-            )
-        });
+        // The space leaves the registry at rank 4; what its capabilities held goes back after.
         self.shared
-            .release_notification_refs_split(&notification_refs);
-        // VFS-LIFETIME1: then the dropped space's grant-object references, at rank 6.
-        self.shared.with_memory_split_mut(|memory| {
-            crate::kernel::boot::cnode_state::release_reaped_grant_refs_locked(memory, &memory_refs)
-        });
-        removed
+            .with_capability_state_split_mut(|capability| {
+                crate::kernel::boot::cnode_state::detach_process_cspace_locked(
+                    capability, pid, cnode,
+                )
+            })
+            .settle_split(self.shared)
     }
 
     fn retire_reap_claim(&mut self, claim: ReapClaim) {
