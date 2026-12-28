@@ -1870,6 +1870,17 @@ pub fn smp_tlb_shootdown_cpus(targets: u64, va: u64) -> usize {
             );
             continue;
         };
+        // VM-COW-ORDER1: a mailbox holds one request. With three or more CPUs another requester
+        // may be using this target's, and a second request over the first would lose one address
+        // and let both read one acknowledgement. Wait for our turn, answering our own meanwhile.
+        if !take_tlb_mailbox(cpu, me) {
+            crate::yarm_log!(
+                "{} reason=mailbox_busy cpu={}",
+                tlb_shootdown::MARK_FAIL,
+                cpu.0
+            );
+            continue;
+        }
         // Post the request FIRST (writes req_va then bumps req_gen), then IPI. The
         // returned `want` is the generation the target must publish into its own
         // ack_gen; the BSP never writes ack_gen.
@@ -1898,13 +1909,17 @@ pub fn smp_tlb_shootdown_cpus(targets: u64, va: u64) -> usize {
             }
             cpu_relax();
         }
+        let got_gen = super::percpu::tlb_ack_gen(cpu);
+        let origin = super::percpu::tlb_ack_origin(cpu);
+        // An unanswered request stays posted. The target answers the newest it finds, so the next
+        // requester's wait is still for its own generation.
+        TLB_MAILBOX_BUSY[cpu.0 as usize].store(false, Ordering::Release);
         if got {
             // The target published ack_gen == want, which it does only AFTER the local
             // invalidation AND after recording the origin — so this observation attests the
             // handling, the acknowledgement, and the privilege level the acknowledging 0xF1
             // interrupted. U9-D3 extends the EXISTING marker text with `origin=`; no new marker
             // family is introduced.
-            let origin = super::percpu::tlb_ack_origin(cpu);
             let origin_str = super::percpu::tlb_ack_origin_str(origin);
             crate::yarm_log!(
                 "{} cpu={} gen={} origin={}",
@@ -1922,7 +1937,6 @@ pub fn smp_tlb_shootdown_cpus(targets: u64, va: u64) -> usize {
             );
             acked += 1;
         } else {
-            let got_gen = super::percpu::tlb_ack_gen(cpu);
             crate::yarm_log!(
                 "{} reason=ack_timeout cpu={} want_gen={} got_gen={}",
                 tlb_shootdown::MARK_FAIL,
@@ -1939,6 +1953,27 @@ pub fn smp_tlb_shootdown_cpus(targets: u64, va: u64) -> usize {
         }
     }
     acked
+}
+
+/// VM-COW-ORDER1: a requester has a request in this CPU's TLB mailbox.
+#[cfg(all(not(test), not(feature = "hosted-dev")))]
+static TLB_MAILBOX_BUSY: [AtomicBool; crate::arch::platform_constants::MAX_CPUS] =
+    [const { AtomicBool::new(false) }; crate::arch::platform_constants::MAX_CPUS];
+
+/// Take `target`'s mailbox, or give up after the bound one acknowledgement has. The holder waits
+/// only for `target`'s acknowledgement, which `target` gives from its interrupt stub or from its
+/// own wait, here or for an acknowledgement. So no two CPUs wait for each other.
+#[cfg(all(not(test), not(feature = "hosted-dev")))]
+fn take_tlb_mailbox(target: CpuId, me: CpuId) -> bool {
+    let busy = &TLB_MAILBOX_BUSY[target.0 as usize];
+    for _ in 0..AP_READY_POLL_ITERS {
+        if !busy.load(Ordering::Relaxed) && !busy.swap(true, Ordering::Acquire) {
+            return true;
+        }
+        let _ = super::percpu::service_own_tlb_request(me);
+        cpu_relax();
+    }
+    false
 }
 
 /// QEMU-SMP1 §5: per CPU, how many of its OWN TLB requests it acknowledged from inside an ACK
