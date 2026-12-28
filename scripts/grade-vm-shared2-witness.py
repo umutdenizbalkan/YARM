@@ -201,7 +201,10 @@ def grade(text, core_rc, arch, smp=2):
     holds("L3", l3, child=child["L2"], held_across=1, overlay="1/1/-1/-1", wrote=-1, file=-1,
           buffer=-1, look="f1111")
     need("L2", num(l2, "id") > 0 and l2.id != l3.id, "two requests")
-    clean_child("CHILD", 2, child["L2"])
+    # The held READ's frame was out of the child's reach from its birth (NR 9 on every excluded
+    # address), and the kernel's view of the child after its overlay has none of it either.
+    holds("L2", one("L2", "VS2_BORN", why="L2"), tid=child["L2"], holes="fffff")
+    clean_child("L2", 2, child["L2"])
 
     # L4
     l4 = one("L4", "VS2_L4")
@@ -389,6 +392,7 @@ MUTATIONS = [
     ("L1", "a WRITE differs", r"(label=child_alive reg=1 wrote=)-1", r"\g<1>0"),
     ("L1", "a READ is not seen", r"(label=child_alive reg=2 .*seen=)-1", r"\g<1>4096"),
     ("L1", "excluded pages write-protected", r"(VS2_VIEW tag=1 tid=1 .*writable_pages=)5", r"\g<1>0"),
+    ("L2", "the child could reach the frame", r"(VS2_BORN why=L2 .*holes=)fffff", r"\g<1>11111"),
     ("L2", "the READ is lost", r"(VS2_L2 .*before_gate=-1 seen=)-1", r"\g<1>0"),
     ("L2", "not held across the fork", r"(VS2_L2 .*held_across=)1", r"\g<1>0"),
     ("L3", "the child's bytes at the backend", r"(VS2_L3 .*wrote=)-1", r"\g<1>0"),

@@ -683,8 +683,9 @@ fn child(f: &Family, names: [u64; 2]) -> ! {
                 yarm_user_rt::user_log!("VS2_TOUCH va={:#x}", X1);
                 // SAFETY: deliberately not: X1 is not mapped here, and this process ends on it.
                 let v = unsafe { core::ptr::read_volatile(X1 as *const u8) };
+                // Only a control gets here. It says so and ends, so that the rest of the run shows.
                 yarm_user_rt::user_log!("VS2_TOUCH_SURVIVED value={}", v);
-                a[0] = -1;
+                exit_now();
             }
             _ => exit_now(),
         }

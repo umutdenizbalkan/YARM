@@ -562,8 +562,9 @@ there as a child's TID. It now returns `None`: error codes are at most 255, and 
 ### 13.3 Measured cost
 
 - **Sizes.** `MemoryObject` stays 64 bytes and a mapping run 32. The policy fits existing padding.
-- **Fork.** One owner lookup per page in the preflight, and one read of at most 64 envelopes per pass. The
-  envelope scan is skipped while no excluded object exists.
+- **Fork.** One pass over the object table (512 slots) finds the excluded extents. Each run of the parent is then
+  compared with that list, and each excluded page checked individually. The publication reads the 64 envelopes
+  once or twice, more only if envelopes carry receive rights; it skips them while no excluded object exists.
 - **Sending a capability.** One comparison under the lock already held. No new lock, syscall, copy, shared atomic
   or mapping on any I/O path.
 - No timing was measured, and no speedup is claimed.
