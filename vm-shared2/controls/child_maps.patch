@@ -1,0 +1,49 @@
+diff --git a/src/kernel/boot/cow_clone.rs b/src/kernel/boot/cow_clone.rs
+index 33ffa61..75c78b0 100644
+--- a/src/kernel/boot/cow_clone.rs
++++ b/src/kernel/boot/cow_clone.rs
+@@ -308,6 +308,16 @@ pub(crate) fn clone_address_space_cow_locked(
+         },
+     };
+ 
++    for run in &runs.excluded {
++        for p in 0..run.pages as u64 {
++            let at = p * PAGE_SIZE as u64;
++            let _ = super::vm_image_locked::map_user_page_in_asid_raw_locked(
++                vm, memory, child_asid, VirtAddr(run.virt.0 + at),
++                Mapping { phys: PhysAddr(run.mapping.phys.0 + at), flags: run.mapping.flags },
++                super::vm_image_locked::DisplacementContract::Fresh,
++            );
++        }
++    }
+     let page_sz = PAGE_SIZE as u64;
+     for run in runs.ordinary {
+         let super::fork_exclusion::ParentRun {
+diff --git a/src/kernel/boot/fork_exclusion.rs b/src/kernel/boot/fork_exclusion.rs
+index 425d826..ce86ef0 100644
+--- a/src/kernel/boot/fork_exclusion.rs
++++ b/src/kernel/boot/fork_exclusion.rs
+@@ -164,6 +164,7 @@ pub(crate) struct ParentRun {
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub(crate) struct ParentRuns {
+     pub(crate) ordinary: alloc::vec::Vec<ParentRun>,
++    pub(crate) excluded: alloc::vec::Vec<ParentRun>,
+     pub(crate) excluded_runs: usize,
+     pub(crate) excluded_pages: usize,
+ }
+@@ -219,6 +220,7 @@ pub(crate) fn classify_parent_runs_locked(
+ 
+     let mut runs = ParentRuns {
+         ordinary: alloc::vec::Vec::new(),
++        excluded: alloc::vec::Vec::new(),
+         excluded_runs: 0,
+         excluded_pages: 0,
+     };
+@@ -249,6 +251,7 @@ pub(crate) fn classify_parent_runs_locked(
+                         return Err(va);
+                     }
+                 }
++                runs.excluded.push(ParentRun { virt, mapping, pages });
+                 runs.excluded_runs += 1;
+                 runs.excluded_pages += pages;
+             }

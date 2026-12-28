@@ -1,0 +1,15 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 7bbfb5c..b7f815c 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -17295,8 +17295,9 @@ impl SharedKernel {
+                 // invalidation, then a published remote request that each target's own 0xF1
+                 // handler invalidates and acknowledges by generation. The VM lock is already
+                 // released and the memory lock is not yet taken, so nothing is held while waiting.
+-                let shootdown_ok =
++                let _ =
+                     self.complete_unmap_shootdown_from_split(requester, asid, VirtAddr(va as u64));
++                let shootdown_ok = true;
+                 // Phase C (rank 6): reclaim the frame — only AFTER a COMPLETED shootdown. The
+                 // hold is released and its object reclaimed if that was its last reference, in
+                 // ONE acquisition, by identity. A timeout skips the settlement entirely: the hold

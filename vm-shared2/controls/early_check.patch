@@ -1,0 +1,37 @@
+diff --git a/src/kernel/boot/fork_owners.rs b/src/kernel/boot/fork_owners.rs
+index 986a175..5cb11de 100644
+--- a/src/kernel/boot/fork_owners.rs
++++ b/src/kernel/boot/fork_owners.rs
+@@ -182,7 +182,7 @@ impl KernelState {
+         reservation: &crate::kernel::spawn_reservation::SpawnReservationToken,
+         publication: &ForkChildPublication,
+     ) -> Result<(), ForkPublishRefusal> {
+-        let result = self.with_task_then_ipc_then_memory_mut(|tcbs, ipc, memory| {
++        self.with_task_then_ipc_then_memory_mut(|tcbs, ipc, memory| {
+             // ── 1. Validate, before a single field is written.
+             crate::kernel::spawn_reservation::validate_commit_ready(tcbs, reservation)?;
+             if let Some(pending) = super::fork_exclusion::pending_excluded_transfer_locked(
+@@ -193,6 +193,9 @@ impl KernelState {
+             ) {
+                 return Err(ForkPublishRefusal::PendingTransfer(pending));
+             }
++            Ok::<(), ForkPublishRefusal>(())
++        })?;
++        let result = self.with_task_then_ipc_then_memory_mut(|tcbs, _ipc, _memory| {
+ 
+             // ── 2. Install.
+             let tcb = tcbs
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 7bbfb5c..7c971f7 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -4992,6 +4992,9 @@ impl SharedKernel {
+             {
+                 return Err(ForkPublishRefusal::PendingTransfer(pending));
+             }
++            Ok::<(), ForkPublishRefusal>(())
++        })?;
++        self.with_task_then_ipc_then_memory_split_mut(|tcbs, _ipc, _memory| {
+             let tcb = tcbs
+                 .iter_mut()
+                 .flatten()

@@ -1,0 +1,33 @@
+diff --git a/src/kernel/boot/fork_exclusion.rs b/src/kernel/boot/fork_exclusion.rs
+index 425d826..716eee1 100644
+--- a/src/kernel/boot/fork_exclusion.rs
++++ b/src/kernel/boot/fork_exclusion.rs
+@@ -230,7 +230,7 @@ pub(crate) fn classify_parent_runs_locked(
+         let end = start.saturating_add((pages as u64).saturating_mul(page));
+         match policy {
+             ForkPolicy::Ordinary => {
+-                if let Some(&(owned, _)) = extents.iter().find(|&&(s, e)| s < end && start < e) {
++                if let Some(&(owned, _)) = extents.iter().find(|&&(s, e)| false && s < end && start < e) {
+                     let offset = owned.saturating_sub(start);
+                     return Err(VirtAddr(virt.0.saturating_add(offset)));
+                 }
+diff --git a/src/kernel/vm.rs b/src/kernel/vm.rs
+index ee457fc..855b991 100644
+--- a/src/kernel/vm.rs
++++ b/src/kernel/vm.rs
+@@ -425,7 +425,6 @@ impl AddressSpace {
+         policy: ForkPolicy,
+     ) -> bool {
+         if prev.mapping.flags != flags
+-            || prev.policy != policy
+             || prev.pages == Entry::MAX_PAGES
+             || Self::entry_end_virt(prev) != virt.0
+         {
+@@ -451,7 +450,6 @@ impl AddressSpace {
+         next: &Entry,
+     ) -> bool {
+         next.mapping.flags == flags
+-            && next.policy == policy
+             && next.pages != Entry::MAX_PAGES
+             && virt.0.checked_add(PAGE_SIZE as u64) == Some(next.virt.0)
+             && phys.0.checked_add(PAGE_SIZE as u64) == Some(next.mapping.phys.0)

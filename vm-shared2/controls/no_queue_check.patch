@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/fork_exclusion.rs b/src/kernel/boot/fork_exclusion.rs
+index 425d826..f375fcb 100644
+--- a/src/kernel/boot/fork_exclusion.rs
++++ b/src/kernel/boot/fork_exclusion.rs
+@@ -99,7 +99,7 @@ pub(crate) fn pending_excluded_transfer_locked(
+ ) -> Option<PendingExcludedTransfer> {
+     #[cfg(test)]
+     section_hook::run();
+-    if memory.excluded_objects == 0 || receivable.is_empty() {
++    if true || memory.excluded_objects == 0 || receivable.is_empty() {
+         return None;
+     }
+     let mut reachable = *receivable;

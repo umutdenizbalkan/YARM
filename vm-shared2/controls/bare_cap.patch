@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/fork_exclusion.rs b/src/kernel/boot/fork_exclusion.rs
+index 425d826..4d8ed91 100644
+--- a/src/kernel/boot/fork_exclusion.rs
++++ b/src/kernel/boot/fork_exclusion.rs
+@@ -136,6 +136,7 @@ pub(crate) fn pending_excluded_transfer_locked(
+         .find_map(|(slot, envelope)| {
+             let envelope = envelope.as_ref()?;
+             let endpoint = endpoint_the_child_can_take_from(envelope, &reachable)?;
++            envelope.shared_region?;
+             let object = envelope.source_object;
+             if !KernelState::capability_names_excluded_memory_locked(memory, object) {
+                 return None;

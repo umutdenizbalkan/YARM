@@ -1,0 +1,27 @@
+diff --git a/src/kernel/boot/fork_owners.rs b/src/kernel/boot/fork_owners.rs
+index 986a175..aa91d15 100644
+--- a/src/kernel/boot/fork_owners.rs
++++ b/src/kernel/boot/fork_owners.rs
+@@ -35,7 +35,8 @@ pub(crate) fn retain_inheritable_locked(
+     caps: &mut alloc::vec::Vec<InheritableCap>,
+ ) {
+     caps.retain(|(_, _, object)| {
+-        !KernelState::capability_names_excluded_memory_locked(memory, *object)
++        let _ = (memory, object);
++        true
+     });
+ }
+ 
+diff --git a/src/kernel/boot/memory_lifecycle_state.rs b/src/kernel/boot/memory_lifecycle_state.rs
+index 4d95a06..54fe2a2 100644
+--- a/src/kernel/boot/memory_lifecycle_state.rs
++++ b/src/kernel/boot/memory_lifecycle_state.rs
+@@ -140,7 +140,7 @@ impl KernelState {
+         object: CapObject,
+         fork_inheritance: bool,
+     ) -> bool {
+-        if fork_inheritance && Self::capability_names_excluded_memory_locked(memory, object) {
++        if false && fork_inheritance && Self::capability_names_excluded_memory_locked(memory, object) {
+             return true;
+         }
+         Self::adjust_memory_object_cap_refcount_locked(memory, object, 1);

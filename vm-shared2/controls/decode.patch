@@ -1,0 +1,13 @@
+diff --git a/crates/yarm-user-rt/src/lib.rs b/crates/yarm-user-rt/src/lib.rs
+index ccc5f65..d245296 100644
+--- a/crates/yarm-user-rt/src/lib.rs
++++ b/crates/yarm-user-rt/src/lib.rs
+@@ -669,7 +669,7 @@ pub mod syscall {
+     /// lane. Codes are 1..=11 and 255 and a child TID is never below [`FORK_CHILD_TID_MIN`], so
+     /// the lane alone tells them apart. x86_64 also has the error lane, and the same rule holds.
+     pub const fn decode_fork_return(ret0: u64, error: u64) -> Option<u64> {
+-        if error != 0 || (ret0 != 0 && ret0 < FORK_CHILD_TID_MIN) {
++        if error != 0 {
+             None
+         } else {
+             Some(ret0)

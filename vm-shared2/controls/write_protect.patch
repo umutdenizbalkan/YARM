@@ -1,0 +1,53 @@
+diff --git a/src/kernel/boot/cow_clone.rs b/src/kernel/boot/cow_clone.rs
+index 33ffa61..9c36dce 100644
+--- a/src/kernel/boot/cow_clone.rs
++++ b/src/kernel/boot/cow_clone.rs
+@@ -308,6 +308,15 @@ pub(crate) fn clone_address_space_cow_locked(
+         },
+     };
+ 
++    for run in runs.excluded.iter().filter(|run| run.mapping.flags.write && run.pages > 1) {
++        if let Some(Ok(original)) = vm.get_mut(parent_asid).map(|a| a.write_protect_run_head_in_place(run.virt)) {
++            token.wp.push(CowWpRun { virt: run.virt, original, pages: run.pages });
++            token.shootdown.runs.push(CowRun { virt: run.virt, pages: run.pages });
++            for p in 0..run.pages as u64 {
++                let _ = mark_cow_page_locked(memory, parent_asid, VirtAddr(run.virt.0 + p * PAGE_SIZE as u64));
++            }
++        }
++    }
+     let page_sz = PAGE_SIZE as u64;
+     for run in runs.ordinary {
+         let super::fork_exclusion::ParentRun {
+diff --git a/src/kernel/boot/fork_exclusion.rs b/src/kernel/boot/fork_exclusion.rs
+index 425d826..3c0024d 100644
+--- a/src/kernel/boot/fork_exclusion.rs
++++ b/src/kernel/boot/fork_exclusion.rs
+@@ -164,6 +164,7 @@ pub(crate) struct ParentRun {
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub(crate) struct ParentRuns {
+     pub(crate) ordinary: alloc::vec::Vec<ParentRun>,
++    pub(crate) excluded: alloc::vec::Vec<ParentRun>,
+     pub(crate) excluded_runs: usize,
+     pub(crate) excluded_pages: usize,
+ }
+@@ -219,6 +220,7 @@ pub(crate) fn classify_parent_runs_locked(
+ 
+     let mut runs = ParentRuns {
+         ordinary: alloc::vec::Vec::new(),
++        excluded: alloc::vec::Vec::new(),
+         excluded_runs: 0,
+         excluded_pages: 0,
+     };
+@@ -245,10 +247,11 @@ pub(crate) fn classify_parent_runs_locked(
+                     let va = VirtAddr(virt.0 + p * page);
+                     let pa = start + p * page;
+                     let owned = extents.iter().any(|&(s, e)| s <= pa && pa < e);
+-                    if !owned || super::cow_clone::is_cow_page_locked(memory, asid, va) {
++                    if !owned || false && super::cow_clone::is_cow_page_locked(memory, asid, va) {
+                         return Err(va);
+                     }
+                 }
++                runs.excluded.push(ParentRun { virt, mapping, pages });
+                 runs.excluded_runs += 1;
+                 runs.excluded_pages += pages;
+             }
