@@ -1,4 +1,5 @@
 b2e02fe7b804416a7f0bee8cd7f4f2c047faa578dc1617644e782c047dc5c5d2  ./vm-reap1/ATTEMPTS.md
+572177168ddc222480e0fe3199fa7dd59d02982c92f1ec37f5adb27597d9ba8a  ./vm-reap1/DELIVERY.md
 8161872dd54bb3cc8893d4cb8c2a3079c5524a6933565c74cc025adf25eb8d6b  ./vm-reap1/FINDINGS.md
 163b3686689f371ca6fbe87bc761bd7ed368194767a0bbb1edffbd529b193a64  ./vm-reap1/PREDECLARATION.md
 0a652b1d3a4731e1f3535816ea3be3e25c08f3189e874dd26e9c1dce5cb5e9e6  ./vm-reap1/RESULTS.md
@@ -189,6 +190,7 @@ d54c98b8d033ca16e00a21b8f1f106983f40a865cc7fdb89f76e7512cfe1f484  ./vm-reap1/liv
 b6827b577beeba87b126e520111e1fd33511d5d90d3bccfa8ac2d36f75554a3f  ./vm-reap1/live/x86_64/vm-shared2/smoke.log.gz
 708535a21a365b44005a4e9adb4f5b9ec1a9532b9ce245772665b5380faed2f3  ./vm-reap1/live/x86_64/vm-shared2/stop.txt
 5b2e7ad0398b66824ce3893a6d1f8f44bb637ddfd0dce545dd7cc4ef8955af6d  ./vm-reap1/results/ci-candidate.txt
+37d71640d42f55d3281b36bc0508b6fb6b6bb0b84473c77737ed79985f7fcfa5  ./vm-reap1/results/ci-delivery.txt
 060943ff4962d2da5e5f430e711f9c7e0db96517a6fd2b26fca64655a2184ccf  ./vm-reap1/results/cost/README.md
 33bae20dcf706807defbe9ac7d1220287839330531a488f60972b024030b5486  ./vm-reap1/results/cost/size-probe.patch
 02aa7e2cf793159c8fc0cfc490a1ed4e2b37615d34134487a79621e6e7a3d8bc  ./vm-reap1/results/cost/sizes.txt
