@@ -1,0 +1,10 @@
+[vm-shared2-witness] building riscv64 artifacts with vm-shared2-witness
+[vm-shared2-witness] booting QEMU -smp 2
+scripts/qemu-vm-shared2-witness-smoke.sh: line 89: kill: (16422) - No such process
+[vm-shared2-witness] stopped qemu pid=16420 15s after VS2_DONE at 2026-12-28T10:50:50Z
+stopped qemu pid=16422 15s after VS2_DONE at 2026-12-28T10:50:50Z
+TEARDOWN_PROOF cnode=10031 references=115 distinct=113 past_cutoff=81 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:182,slot:118,before:1/0/0,after:gone returned=115
+TEARDOWN_PROOF cnode=10032 references=118 distinct=116 past_cutoff=84 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:224,slot:121,before:1/0/0,after:gone returned=118
+TEARDOWN_PROOF cnode=10033 references=90 distinct=90 past_cutoff=58 past_cutoff_gone=3 excluded_past_cutoff=2 example=object:243,slot:101,before:2/1/0,after:1/1/0 returned=90
+VM_SHARED2_GRADE arch=riscv64 smp=2 result=ok rules_failed=none
+VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok

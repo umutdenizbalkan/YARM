@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/cnode_state.rs b/src/kernel/boot/cnode_state.rs
+index 1d3f5db..6ad35b8 100644
+--- a/src/kernel/boot/cnode_state.rs
++++ b/src/kernel/boot/cnode_state.rs
+@@ -636,6 +636,7 @@ fn release_reaped_refs_locked(
+             done.first_refusal = done.first_refusal.or(Some((id, owed, held)));
+             continue;
+         };
++        let left = left.saturating_sub(1);
+         object.cap_refcount = left;
+         done.released += owed;
+         if left == 0 && object.map_refcount == 0 && object.pin_refcount == 0 {

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/reap_claim.rs b/src/kernel/boot/reap_claim.rs
+index e8c4edd..0177241 100644
+--- a/src/kernel/boot/reap_claim.rs
++++ b/src/kernel/boot/reap_claim.rs
+@@ -240,7 +240,7 @@ pub(crate) fn process_has_live_threads_locked(
+ ) -> bool {
+     tcbs.iter()
+         .flatten()
+-        .any(|tcb| tcb.thread_group_id.0 == pid && tcb.status != TaskStatus::Dead)
++        .any(|tcb| false && tcb.thread_group_id.0 == pid && tcb.status != TaskStatus::Dead)
+ }
+ 
+ /// Collect the DISTINCT address spaces the process owns, into a caller-supplied fixed buffer.

@@ -1,0 +1,3 @@
+b12c92b58a8ebd467c0d1735b6bc7ef1b0dffe8215b8b80ab96302ff816aaaf1  /home/user/build/vr1/out/live-aarch644/boot.log
+4a46d97728880e9b3bc453ac1338c2232c8cf369469107a5ed2dbea644bc1801  build-aarch64/yarm-aarch64.bin
+be60cd150e7b4df63bae98ad190a0e1839dffa858ab7c5f255bc070bed4ad889  build-aarch64/initramfs-core.cpio

@@ -1,0 +1,10 @@
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7451 passed=7451 ignored=3 failed=0 seconds=313 result=ok
+GUARD check-contract-doc-enforcement.sh rc=0
+GUARD check-current-contracts.sh rc=0
+GUARD check-roadmap-readiness.sh rc=0
+GUARD check-ci-workflow-enforcement.sh rc=0
+GUARD check-kernel-arch-boundary.sh rc=0
+GUARD check-service-arch-boundary.sh rc=0
+GUARD check-service-domain-ownership.sh rc=0
+GUARD check-tid-allocation-policy.sh rc=0
+SUITE rc=0

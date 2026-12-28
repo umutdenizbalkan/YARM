@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/cnode_state.rs b/src/kernel/boot/cnode_state.rs
+index 1d3f5db..e602ca1 100644
+--- a/src/kernel/boot/cnode_state.rs
++++ b/src/kernel/boot/cnode_state.rs
+@@ -630,7 +630,7 @@ fn release_reaped_refs_locked(
+         let object = slot.and_then(|slot| memory.memory_objects[slot].as_mut());
+         let held = object.as_ref().map(|object| object.cap_refcount);
+         let (Some(slot), Some(object), Some(left)) =
+-            (slot, object, held.and_then(|held| held.checked_sub(owed)))
++            (slot, object, held.map(|held| held.saturating_sub(owed)))
+         else {
+             done.refused += owed;
+             done.first_refusal = done.first_refusal.or(Some((id, owed, held)));

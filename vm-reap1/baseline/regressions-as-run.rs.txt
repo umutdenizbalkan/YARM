@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Umut Deniz Balkan
+
+//! VM-REAP1 — a destroyed capability space gives back every memory-object reference it held.
+//!
+//! What is owed is read from the SLOTS of the dying space before the teardown, and what is held
+//! from the object table after it, so neither side trusts the kernel's own release count.
+
+use super::defs::MemoryObjectKind;
+use super::{Bootstrap, KernelState, MAX_MEMORY_OBJECTS, kernel_mut, kernel_ref};
+use crate::kernel::capabilities::{CNodeId, CapId, CapObject, CapRights, Capability};
+use crate::kernel::scheduler::CpuId;
+use crate::kernel::syscall::reap_txn::{BroadReapOwners, SharedReapOwners, run_reap_transaction};
+use crate::kernel::task::{TaskClass, TaskStatus};
+use crate::kernel::vm::{ForkPolicy, Mapping, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
+use crate::runtime::SharedKernel;
+extern crate std;
+use std::collections::BTreeMap;
+use std::vec::Vec;
+
+const PG: usize = PAGE_SIZE;
+const CPU0: CpuId = CpuId(0);
+/// The process that dies, and one that does not.
+const DYING: u64 = 7001;
+const SURVIVOR: u64 = 7002;
+const RIGHTS: CapRights = CapRights::READ.union(CapRights::MAP);
+
+fn big_stack(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(f)
+        .expect("spawn")
+        .join()
+        .expect("join");
+}
+
+fn boot() -> SharedKernel {
+    let mut state = Bootstrap::init().expect("init");
+    for tid in [DYING, SURVIVOR] {
+        state
+            .register_task_with_class(tid, TaskClass::SystemServer)
+            .expect("process");
+    }
+    SharedKernel::new(state)
+}
+
+/// Every way a process capability space is taken down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Route {
+    /// NR 31 as production runs it: the reap transaction over the domain locks.
+    ReapSplit,
+    /// The same transaction under the broad lock.
+    ReapBroad,
+    /// The spawn and fork rollback's owner as production runs it.
+    RollbackSplit,
+    /// The same owner under the broad lock.
+    RollbackBroad,
+    /// `mark_task_dead`: revokes each capability, then removes the space.
+    MarkDead,
+}
+
+const ROUTES: [Route; 5] = [
+    Route::ReapSplit,
+    Route::ReapBroad,
+    Route::RollbackSplit,
+    Route::RollbackBroad,
+    Route::MarkDead,
+];
+
+/// Take thread `tid` down by `route`; `pid` is its process.
+fn teardown(k: &SharedKernel, route: Route, tid: u64, pid: u64) {
+    match route {
+        Route::ReapSplit => {
+            k.with(|s| s.exit_task(tid, 0)).expect("exit");
+            run_reap_transaction(
+                &mut SharedReapOwners {
+                    shared: k,
+                    cpu: CPU0,
+                },
+                tid,
+            )
+            .expect("reaped");
+        }
+        Route::ReapBroad => k.with(|s| {
+            s.exit_task(tid, 0).expect("exit");
+            run_reap_transaction(&mut BroadReapOwners { kernel: s }, tid).expect("reaped");
+        }),
+        Route::RollbackSplit | Route::RollbackBroad => {
+            // The rollback clears the reserved TCB first, so nothing of the process is left.
+            k.with(|s| {
+                s.with_tcbs_mut(|tcbs| {
+                    for slot in tcbs.iter_mut() {
+                        if slot.as_ref().is_some_and(|tcb| tcb.tid.0 == tid) {
+                            *slot = None;
+                        }
+                    }
+                })
+            });
+            if route == Route::RollbackSplit {
+                k.reap_process_cnode_split(pid);
+            } else {
+                k.with(|s| s.maybe_cleanup_process_cnode_for_pid_noalloc_reap(pid));
+            }
+        }
+        Route::MarkDead => k.with(|s| {
+            s.exit_task(tid, 0).expect("exit");
+            s.mark_task_dead(tid).expect("dead");
+        }),
+    }
+}
+
+/// An object of `pages` pages that nobody names yet.
+fn object(k: &SharedKernel, pages: usize, policy: ForkPolicy) -> u64 {
+    k.with(|s| {
+        s.with_memory_state_mut(|m| {
+            let phys = kernel_mut(&mut m.frame_allocator)
+                .alloc_contiguous(pages)
+                .expect("frames");
+            KernelState::create_memory_object_slot_with_policy_locked(
+                m,
+                PhysAddr(phys),
+                pages * PG,
+                MemoryObjectKind::Anonymous,
+                MAX_MEMORY_OBJECTS,
+                policy,
+            )
+            .expect("object")
+        })
+    })
+}
+
+/// A file slice of the boot initrd: backing the allocator does not own.
+fn borrowed(k: &SharedKernel, phys: u64, pages: usize) -> u64 {
+    k.with(|s| {
+        s.with_memory_state_mut(|m| {
+            KernelState::create_memory_object_slot_locked(
+                m,
+                PhysAddr(phys),
+                pages * PG,
+                MemoryObjectKind::InitramfsFileSlice {
+                    initrd_offset: 0,
+                    file_len: (pages * PG) as u64,
+                },
+                MAX_MEMORY_OBJECTS,
+            )
+            .expect("slice")
+        })
+    })
+}
+
+/// One charged capability to `object` in the space of `pid`, by the production mint.
+fn name(k: &SharedKernel, pid: u64, object: CapObject) -> CapId {
+    k.with(|s| {
+        let cnode = s.process_cnode_for_pid(pid).expect("space");
+        s.mint_capability_in_cnode(cnode, Capability::new(object, RIGHTS))
+            .expect("mint")
+    })
+}
+
+fn mem(id: u64) -> CapObject {
+    CapObject::MemoryObject { id }
+}
+
+fn window(id: u64) -> CapObject {
+    CapObject::DmaRegion {
+        id,
+        offset: 0,
+        len: PG as u64,
+    }
+}
+
+/// The memory-object references the slots of `cnode` stand for, by object.
+fn slots_of(k: &SharedKernel, cnode: CNodeId) -> BTreeMap<u64, u32> {
+    k.with(|s| {
+        s.with_capability_state(|c| {
+            let mut owed = BTreeMap::new();
+            for space in c.cnode_spaces.iter().flatten().filter(|sp| sp.id == cnode) {
+                let cspace = kernel_ref(&space.cspace);
+                for cap in cspace.live_cap_ids() {
+                    if let CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } =
+                        cspace.get(cap).expect("live").object
+                    {
+                        *owed.entry(id).or_insert(0) += 1;
+                    }
+                }
+            }
+            owed
+        })
+    })
+}
+
+fn owed(k: &SharedKernel, pid: u64) -> BTreeMap<u64, u32> {
+    k.with(|s| s.process_cnode_for_pid(pid))
+        .map_or_else(BTreeMap::new, |cnode| slots_of(k, cnode))
+}
+
+/// `(cap, map, pin)` references of `id`, or `None` once it is gone.
+fn refs(k: &SharedKernel, id: u64) -> Option<(u32, u32, u32)> {
+    k.with(|s| s.memory_object_refcounts_by_id(id))
+}
+
+/// Every live object with the capability references the kernel counts and the slots, over all
+/// spaces, that name it. At a quiet point the two must be equal for every object.
+fn audit(k: &SharedKernel) -> Vec<(u64, u32, u32)> {
+    let cnodes: Vec<CNodeId> = k.with(|s| {
+        s.with_capability_state(|c| c.cnode_spaces.iter().flatten().map(|sp| sp.id).collect())
+    });
+    let mut slots: BTreeMap<u64, u32> = BTreeMap::new();
+    for cnode in cnodes {
+        for (id, n) in slots_of(k, cnode) {
+            *slots.entry(id).or_insert(0) += n;
+        }
+    }
+    k.with(|s| {
+        s.with_memory_state(|m| {
+            m.memory_objects
+                .iter()
+                .flatten()
+                .map(|o| (o.id, o.cap_refcount, slots.get(&o.id).copied().unwrap_or(0)))
+                .collect()
+        })
+    })
+}
+
+#[track_caller]
+fn exact(k: &SharedKernel) {
+    for (id, counted, slots) in audit(k) {
+        assert_eq!(
+            counted, slots,
+            "object {id}: references counted = slots that name it"
+        );
+    }
+}
+
+fn free_frames(k: &SharedKernel) -> usize {
+    k.with(|s| s.with_memory_state(|m| m.frame_allocator.free_frames()))
+}
+
+fn excluded_count(k: &SharedKernel) -> u32 {
+    k.with(|s| s.with_memory_state(|m| m.excluded_objects))
+}
+
+fn live_objects(k: &SharedKernel) -> usize {
+    k.with(|s| s.with_memory_state(|m| m.memory_objects.iter().flatten().count()))
+}
+
+fn frame_refs(k: &SharedKernel, phys: u64) -> u16 {
+    k.with(|s| s.with_memory_state(|m| m.frame_allocator.frame_refcount(phys)))
+        .unwrap_or(0)
+}
+
+fn phys_of(k: &SharedKernel, id: u64) -> u64 {
+    k.with(|s| {
+        s.with_memory_state(|m| {
+            m.memory_objects
+                .iter()
+                .flatten()
+                .find(|o| o.id == id)
+                .map(|o| o.phys.0)
+        })
+    })
+    .expect("live")
+}
+
+/// The hosted allocator tracks 256 frames, so later objects borrow their backing.
+const OWNED: usize = 120;
+const BORROWED: u64 = 0x7000_0000;
+
+/// `n` distinct objects named by the dying process, in the shape the assignment's collector got
+/// wrong: ordinary, excluded and borrowed, one to three pages, a repeated capability early, one across the
+/// old limit and one after it, other capability types in between, and slot holes.
+fn populate(k: &SharedKernel, pid: u64, n: usize) -> Vec<u64> {
+    let ids: Vec<u64> = (0..n)
+        .map(|i| {
+            if i >= OWNED {
+                return borrowed(k, BORROWED + (i % 9 * PG) as u64, 1 + i % 3);
+            }
+            let policy = [ForkPolicy::Ordinary, ForkPolicy::Excluded][i % 2];
+            object(k, if n > 64 { 1 } else { 1 + i % 3 }, policy)
+        })
+        .collect();
+    let mut holes = Vec::new();
+    for (i, id) in ids.iter().enumerate() {
+        if i % 5 == 0 {
+            holes.push(name(k, pid, mem(*id)));
+        }
+        name(k, pid, mem(*id));
+        if i % 11 == 3 {
+            name(k, pid, CapObject::Kernel);
+        }
+        if i == 1 {
+            name(k, pid, mem(*id));
+        }
+    }
+    if n > 33 {
+        // Early object again after the limit; late objects twice more.
+        name(k, pid, mem(ids[0]));
+        name(k, pid, mem(ids[32]));
+        name(k, pid, mem(ids[n - 1]));
+        name(k, pid, mem(ids[n - 1]));
+    }
+    // An explicit release and a revocation before the teardown owe nothing any more.
+    let cnode = k.with(|s| s.process_cnode_for_pid(pid)).expect("space");
+    for cap in holes {
+        k.with(|s| s.revoke_capability_in_cnode(cnode, cap))
+            .expect("revoke");
+    }
+    ids
+}
+
+/// What one teardown left behind, by object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Left {
+    refs_omitted: u32,
+    objects: usize,
+    frames: usize,
+}
+
+fn one_teardown(route: Route, n: usize) -> Left {
+    let k = boot();
+    let other = object(&k, 2, ForkPolicy::Ordinary);
+    name(&k, SURVIVOR, mem(other));
+    let (objects0, frames0, excluded0) = (live_objects(&k), free_frames(&k), excluded_count(&k));
+    let ids = populate(&k, DYING, n);
+    exact(&k);
+    let owed = owed(&k, DYING);
+    assert_eq!(owed.len(), n, "distinct objects in the slots");
+    let pages = frames0 - free_frames(&k);
+    teardown(&k, route, DYING, DYING);
+    let mut left = Left::default();
+    for (at, id) in ids.iter().enumerate() {
+        if let Some((caps, maps, pins)) = refs(&k, *id) {
+            left.refs_omitted += caps;
+            left.objects += 1;
+            std::println!(
+                "LEFT route={route:?} n={n} at={at} id={id} owed={} caps={caps} maps={maps} pins={pins}",
+                owed[id]
+            );
+        }
+    }
+    left.frames = frames0 - free_frames(&k);
+    std::println!(
+        "TEARDOWN route={route:?} n={n} slots={} distinct={} pages={pages} refs_omitted={} objects_retained={} frames_retained={} excluded={}->{}",
+        owed.values().sum::<u32>(),
+        owed.len(),
+        left.refs_omitted,
+        left.objects,
+        left.frames,
+        excluded0,
+        excluded_count(&k)
+    );
+    assert_eq!(refs(&k, other), Some((1, 0, 0)), "an unrelated live object");
+    if left == Left::default() {
+        assert_eq!(
+            (live_objects(&k), excluded_count(&k)),
+            (objects0, excluded0)
+        );
+        exact(&k);
+    }
+    left
+}
+
+fn returned_in_full(n: usize) {
+    big_stack(move || {
+        let left: Vec<(Route, Left)> = ROUTES.iter().map(|r| (*r, one_teardown(*r, n))).collect();
+        for (route, left) in left {
+            assert_eq!(
+                left,
+                Left::default(),
+                "{route:?} with {n} distinct objects: every reference, object and frame returned"
+            );
+        }
+    });
+}
+
+#[test]
+fn no_objects() {
+    returned_in_full(0);
+}
+#[test]
+fn one_object() {
+    returned_in_full(1);
+}
+#[test]
+fn thirty_one_objects() {
+    returned_in_full(31);
+}
+#[test]
+fn thirty_two_objects() {
+    returned_in_full(32);
+}
+#[test]
+fn thirty_three_objects() {
+    returned_in_full(33);
+}
+#[test]
+fn sixty_four_objects() {
+    returned_in_full(64);
+}
+#[test]
+fn two_hundred_objects() {
+    returned_in_full(200);
+}
+
+/// The whole object table in one space.
+#[test]
+fn every_object_the_table_can_hold() {
+    big_stack(|| {
+        let k = boot();
+        let room = MAX_MEMORY_OBJECTS - live_objects(&k);
+        drop(k);
+        // One entry is the survivor's.
+        for route in [Route::ReapSplit, Route::RollbackSplit] {
+            assert_eq!(one_teardown(route, room - 1), Left::default(), "{route:?}");
+        }
+    });
+}
+
+/// A capability to a window of an object is a reference to the object like any other.
+#[test]
+fn a_window_capability_is_a_reference_too() {
+    big_stack(|| {
+        for route in ROUTES {
+            let k = boot();
+            let frames = free_frames(&k);
+            let only_window = object(&k, 2, ForkPolicy::Ordinary);
+            let both = object(&k, 1, ForkPolicy::Excluded);
+            name(&k, DYING, window(only_window));
+            name(&k, DYING, window(both));
+            name(&k, DYING, mem(both));
+            exact(&k);
+            teardown(&k, route, DYING, DYING);
+            assert_eq!(
+                (refs(&k, only_window), refs(&k, both)),
+                (None, None),
+                "{route:?}: the window's reference is returned"
+            );
+            assert_eq!(free_frames(&k), frames, "{route:?}");
+        }
+    });
+}
+
+/// The same workload again and again: nothing accumulates. On the base this runs out of objects.
+#[test]
+fn capacity_returns_on_every_cycle() {
+    big_stack(|| {
+        let k = boot();
+        let (objects, frames) = (live_objects(&k), free_frames(&k));
+        for cycle in 0..40u64 {
+            let pid = 7100 + cycle;
+            k.with(|s| s.register_task_with_class(pid, TaskClass::SystemServer))
+                .expect("process");
+            populate(&k, pid, 60);
+            let route = [Route::ReapSplit, Route::RollbackSplit][cycle as usize % 2];
+            teardown(&k, route, pid, pid);
+            assert_eq!(
+                (live_objects(&k), free_frames(&k), excluded_count(&k)),
+                (objects, frames, 0),
+                "cycle {cycle}"
+            );
+            exact(&k);
+        }
+    });
+}

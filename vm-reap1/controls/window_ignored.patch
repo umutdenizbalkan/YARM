@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/cnode_state.rs b/src/kernel/boot/cnode_state.rs
+index 1d3f5db..be520c4 100644
+--- a/src/kernel/boot/cnode_state.rs
++++ b/src/kernel/boot/cnode_state.rs
+@@ -543,7 +543,7 @@ impl CspaceMemoryRefs {
+     /// has room for, and nothing was taken. A `DmaRegion` is a window of its object and was
+     /// charged to it like any other capability.
+     fn note(&mut self, object: CapObject) -> bool {
+-        let (CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. }) = object else {
++        let CapObject::MemoryObject { id } = object else {
+             return true;
+         };
+         if let Some(entry) = self.refs[..self.len].iter_mut().find(|(i, _)| *i == id) {

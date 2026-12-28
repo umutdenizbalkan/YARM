@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/cnode_state.rs b/src/kernel/boot/cnode_state.rs
+index 1d3f5db..ca995a4 100644
+--- a/src/kernel/boot/cnode_state.rs
++++ b/src/kernel/boot/cnode_state.rs
+@@ -638,7 +638,7 @@ fn release_reaped_refs_locked(
+         };
+         object.cap_refcount = left;
+         done.released += owed;
+-        if left == 0 && object.map_refcount == 0 && object.pin_refcount == 0 {
++        if left == 0 {
+             KernelState::release_memory_object_slot_locked(memory, slot);
+             done.reclaimed += 1;
+         }

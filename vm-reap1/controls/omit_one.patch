@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/cnode_state.rs b/src/kernel/boot/cnode_state.rs
+index 1d3f5db..4c8ef61 100644
+--- a/src/kernel/boot/cnode_state.rs
++++ b/src/kernel/boot/cnode_state.rs
+@@ -623,6 +623,7 @@ fn release_reaped_refs_locked(
+ ) -> ReapedRefs {
+     let mut done = ReapedRefs::default();
+     for &(id, owed) in &batch.refs[..batch.len] {
++        let owed = owed - u32::from(done.released == 0);
+         let slot = memory
+             .memory_objects
+             .iter()

@@ -1,0 +1,3 @@
+[info] doctests: passed=0 ignored=2 ok=True
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7439 passed=7437 ignored=3 failed=2 seconds=134 result=fail
+rc=1

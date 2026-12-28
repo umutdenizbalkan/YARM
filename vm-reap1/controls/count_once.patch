@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/cnode_state.rs b/src/kernel/boot/cnode_state.rs
+index 1d3f5db..ae45034 100644
+--- a/src/kernel/boot/cnode_state.rs
++++ b/src/kernel/boot/cnode_state.rs
+@@ -547,7 +547,7 @@ impl CspaceMemoryRefs {
+             return true;
+         };
+         if let Some(entry) = self.refs[..self.len].iter_mut().find(|(i, _)| *i == id) {
+-            entry.1 += 1;
++            let _ = &entry.1;
+             return true;
+         }
+         let Some(entry) = self.refs.get_mut(self.len) else {

@@ -1,0 +1,9 @@
+[vm-shared2-witness] building x86_64 artifacts with vm-shared2-witness,timer-contract-witness
+[vm-shared2-witness] booting QEMU -smp 2
+[vm-shared2-witness] stopped qemu pid=26034 15s after VS2_DONE at 2026-12-28T10:54:28Z
+stopped qemu pid=26036 15s after VS2_DONE at 2026-12-28T10:54:28Z
+TEARDOWN_PROOF cnode=10031 references=119 distinct=117 past_cutoff=85 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:191,slot:121,before:1/0/0,after:gone returned=119
+TEARDOWN_PROOF cnode=10032 references=121 distinct=119 past_cutoff=87 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:232,slot:123,before:1/0/0,after:gone returned=121
+TEARDOWN_PROOF cnode=10033 references=90 distinct=90 past_cutoff=58 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:250,slot:102,before:2/1/0,after:1/1/0 returned=90
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=ok rules_failed=none
+VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok

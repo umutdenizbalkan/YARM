@@ -1,0 +1,3 @@
+6b5727b14adb8d7872bef3f321272985ffd817098b4e8cd45aeaaef439064590  /home/user/build/vr1/out/live-x86_644/boot.log
+4c03457f603b904a5a8bde3aac3b7faa04cc18c039b06ae97b6dce02c06934a1  build-x86_64/kernel_boot.elf
+c18d45b0680652fdb76476e3f769984db80e0f9c61da0648fc53a95feb1bc8b1  build-x86_64/initramfs-core.cpio
