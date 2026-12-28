@@ -4925,6 +4925,9 @@ impl SharedKernel {
             plan.pages(),
             if all_acked { "ok" } else { "incomplete" }
         );
+        if all_acked {
+            self.with_vm_then_memory_split_mut(|vm, _| plan.completed_locked(vm));
+        }
         all_acked
     }
 
@@ -8941,10 +8944,12 @@ impl SharedKernel {
     /// to its caller's memory (VM-COPYOUT1). It is a VM operation only. It reads no trap, returns
     /// to no instruction, moves no task and prints no fault marker.
     ///
-    /// `fence_writers`: before the copy, complete an invalidation of the page. A fork that has
-    /// write-protected it may still be waiting for another CPU to drop a writable translation. A
-    /// sibling's store through that translation after the copy would be missing from the private
-    /// page. The fault route passes `false` and behaves as before.
+    /// Before the copy, an invalidation of the page is completed if a fork that has write-protected
+    /// it may still be waiting for another CPU to drop a writable translation. A sibling's store
+    /// through that translation after the copy would be missing from the private page.
+    /// VM-COW-ORDER1: this holds for the fault route as well, and the address space knows whether
+    /// a fork is waiting (`fork_protection_pending`), so an ordinary fault asks no CPU anything.
+    /// `fence_writers` completes it in every case.
     pub(crate) fn cow_private_copy_split(
         &self,
         facts: crate::kernel::boot::CowPage,
@@ -8964,11 +8969,12 @@ impl SharedKernel {
         // (2) rank 5 — the mapping, re-read. It must still be present and still NOT writable:
         // a writable mapping is the broad path's `already_writable` arm, which this route does
         // not admit, and an absent one is a different fault entirely.
-        let (old_mapping, protections) = self.with_vm_user_spaces_split_mut(|spaces| {
+        let (old_mapping, protections, pending) = self.with_vm_user_spaces_split_mut(|spaces| {
             let space = spaces.get(asid);
             (
                 space.and_then(|space| space.resolve(page)),
                 space.map(|space| space.write_protections()),
+                space.is_some_and(|space| space.fork_protection_pending()),
             )
         });
         let Some(old_mapping) = old_mapping else {
@@ -9004,7 +9010,9 @@ impl SharedKernel {
             return R::RefusedIdentityChanged;
         }
         // (3b) no lock — nothing has changed yet, so an unanswered request refuses cleanly.
-        if fence_writers && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page) {
+        if (fence_writers || pending)
+            && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)
+        {
             return R::RefusedInvalidation;
         }
         #[cfg(test)]
@@ -9101,8 +9109,9 @@ impl SharedKernel {
         // VM-COPYOUT1: first, is the page still the one that was copied? No lock was held during
         // the copy. A competing writer that finished in between owns a newer private page, a
         // failed fork may have made the page writable again, and an unmap or a remap took it away.
-        // Installing this copy over any of those would lose what was written since. With
-        // `fence_writers`, a page that became writable and read-only again counts as changed too.
+        // Installing this copy over any of those would lose what was written since. A page that
+        // became writable and read-only again looks the same, so the space's count of
+        // write-protections has to be the same too (VM-COW-ORDER1: for every writer).
         let mut flags = old_mapping.flags;
         flags.write = true;
         enum Install {
@@ -9116,7 +9125,7 @@ impl SharedKernel {
             };
             if space.resolve(page) != Some(old_mapping)
                 || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
-                || (fence_writers && protections != Some(space.write_protections()))
+                || protections != Some(space.write_protections())
             {
                 return Install::Overtaken;
             }
@@ -9534,9 +9543,16 @@ impl SharedKernel {
         {
             return S::Raced;
         }
-        // (4) rank 6 — the only mutation, and it is the broad arm's own clear.
-        self.with_memory_split_mut(|memory| KS::clear_cow_page_locked(memory, asid, page));
-        S::MarkCleared { phys: mapping.phys }
+        // (4) ranks 5 → 6 — the only mutation, and it is the broad arm's own clear. VM-COW-ORDER1:
+        // in one hold with the mapping it is judged by, so the mark of a fork that has protected
+        // the page since (2) is not the one that goes.
+        self.with_vm_then_memory_split_mut(|vm, memory| {
+            if vm.get(asid).and_then(|space| space.resolve(page)) != Some(mapping) {
+                return S::Raced;
+            }
+            KS::clear_cow_page_locked(memory, asid, page);
+            S::MarkCleared { phys: mapping.phys }
+        })
     }
 
     /// U9-PAGEFAULT1 §1d — the demand arm that is NOT a fresh mapping, off the broad lock.
@@ -17284,9 +17300,14 @@ impl SharedKernel {
         )))]
         {
             // The hosted build: no cross-CPU coordinator, so a non-empty remote target set cannot
-            // be acknowledged and must NOT be reported as completed.
+            // be acknowledged and must NOT be reported as completed. A test can play those CPUs.
             let _ = want;
-            false
+            #[cfg(test)]
+            let answered =
+                crate::kernel::boot::cow_clone::cow_hook::answered(targets, asid, virt.0);
+            #[cfg(not(test))]
+            let answered = false;
+            answered
         }
     }
 

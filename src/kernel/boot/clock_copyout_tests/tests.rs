@@ -44,9 +44,9 @@ const REAL: Timespec = Timespec {
     sec: 1_763_000_042,
     nsec: 24,
 };
-type K = Rc<SharedKernel>;
+pub(super) type K = Rc<SharedKernel>;
 
-fn run(f: impl FnOnce() + Send + 'static) {
+pub(super) fn run(f: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
         .stack_size(32 * 1024 * 1024)
         .spawn(|| {
@@ -73,7 +73,7 @@ fn counter(v: u64) {
 }
 
 /// Task 0 in its own address space, with pages `P - PG ..= P + 2 * PG` full of [`old`] bytes.
-fn world() -> K {
+pub(super) fn world() -> K {
     let mut state = Bootstrap::init().expect("init");
     let (asid, _) = state.create_user_address_space().expect("asid");
     state.bind_task_asid(PARENT, asid).expect("bind");
@@ -85,7 +85,7 @@ fn world() -> K {
 }
 
 /// NR 13: one page at `va`, filled.
-fn map(k: &K, va: usize, mode: usize) {
+pub(super) fn map(k: &K, va: usize, mode: usize) {
     let mut f = TrapFrame::new(Syscall::VmAnonMap as usize, [0, va, PG, 0x3, mode, 0]);
     let r = crate::kernel::syscall_split::try_split_vm_anon_map_into_frame(k, CPU0, &mut f)
         .expect("the split route serves NR 13");
@@ -99,21 +99,21 @@ fn map(k: &K, va: usize, mode: usize) {
 }
 
 /// The byte every address holds before anything of interest happens.
-fn old(va: usize) -> u8 {
+pub(super) fn old(va: usize) -> u8 {
     0x80 | ((va ^ (va >> 7)) as u8 & 0x7F)
 }
 
-fn asid_of(k: &K, tid: u64) -> Asid {
+pub(super) fn asid_of(k: &K, tid: u64) -> Asid {
     k.with(|s| s.task_asid(tid)).expect("asid")
 }
 
 /// A user store: only through a mapping that lets the user write.
-fn store(k: &K, asid: Asid, va: usize, bytes: &[u8]) {
+pub(super) fn store(k: &K, asid: Asid, va: usize, bytes: &[u8]) {
     k.with(|s| s.write_user_memory_for_asid(asid, va, bytes))
         .expect("a writable page")
 }
 
-fn load(k: &K, tid: u64, va: usize, len: usize) -> Vec<u8> {
+pub(super) fn load(k: &K, tid: u64, va: usize, len: usize) -> Vec<u8> {
     let asid = asid_of(k, tid);
     (0..len)
         .map(|i| {
@@ -123,18 +123,18 @@ fn load(k: &K, tid: u64, va: usize, len: usize) -> Vec<u8> {
         .collect()
 }
 
-fn page(k: &K, tid: u64, va: usize) -> Option<Mapping> {
+pub(super) fn page(k: &K, tid: u64, va: usize) -> Option<Mapping> {
     let asid = asid_of(k, tid);
     k.with(|s| s.with_user_spaces(|v| v.get(asid)?.resolve(VirtAddr((va & !(PG - 1)) as u64))))
 }
 
-fn cow(k: &K, tid: u64, va: usize) -> bool {
+pub(super) fn cow(k: &K, tid: u64, va: usize) -> bool {
     let asid = asid_of(k, tid);
     k.with(|s| s.is_cow_page(asid, VirtAddr((va & !(PG - 1)) as u64)))
 }
 
 /// Shared with a fork child and waiting for a private copy.
-fn assert_shared(k: &K, tid: u64, va: usize) -> PhysAddr {
+pub(super) fn assert_shared(k: &K, tid: u64, va: usize) -> PhysAddr {
     let m = page(k, tid, va).expect("mapped");
     assert!(!m.flags.write && m.flags.user, "{va:#x} is read-only");
     assert!(cow(k, tid, va), "{va:#x} is copy-on-write");
@@ -142,7 +142,7 @@ fn assert_shared(k: &K, tid: u64, va: usize) -> PhysAddr {
 }
 
 /// The task's own page: writable, not copy-on-write, not on `was`.
-fn assert_private(k: &K, tid: u64, va: usize, was: PhysAddr) {
+pub(super) fn assert_private(k: &K, tid: u64, va: usize, was: PhysAddr) {
     let m = page(k, tid, va).expect("mapped");
     assert!(m.flags.write, "{va:#x} is writable");
     assert!(!cow(k, tid, va), "{va:#x} is no longer marked");
@@ -166,7 +166,7 @@ fn assert_bytes(k: &K, tid: u64, at: Option<(usize, Timespec)>) {
     }
 }
 
-fn fork(k: &K) -> u64 {
+pub(super) fn fork(k: &K) -> u64 {
     fork_process_cow(
         &mut SharedSpawnOwners {
             shared: k,
@@ -227,13 +227,13 @@ fn once(at: Step, mut act: impl FnMut(&K) + 'static) -> impl FnMut(&K, Step) + '
 
 /// What the system owns: live objects, occupied capability slots, free frames.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Owned {
+pub(super) struct Owned {
     objects: usize,
     slots: usize,
     free: usize,
 }
 
-fn owned(k: &K) -> Owned {
+pub(super) fn owned(k: &K) -> Owned {
     k.with(|s| Owned {
         objects: s.with_memory_state(|m| m.memory_objects.iter().flatten().count()),
         slots: s.with_capability_state(|c| {
@@ -249,7 +249,7 @@ fn owned(k: &K) -> Owned {
 
 impl Owned {
     /// `n` private pages more: one object, one capability and one frame each.
-    fn plus(self, n: usize) -> Self {
+    pub(super) fn plus(self, n: usize) -> Self {
         Self {
             objects: self.objects + n,
             slots: self.slots + n,
@@ -260,7 +260,7 @@ impl Owned {
 
 /// Every object's three counts against what exists: the capability slots that name it, the pages
 /// that map it, and `held` of its pages still held for an invalidation.
-fn assert_reconciled(k: &K, held: &[(PhysAddr, u32)]) {
+pub(super) fn assert_reconciled(k: &K, held: &[(PhysAddr, u32)]) {
     k.with(|s| {
         let objects: Vec<_> =
             s.with_memory_state(|m| m.memory_objects.iter().flatten().copied().collect());
@@ -451,12 +451,12 @@ fn repeated_forks_each_keep_the_view_they_were_given() {
 
 // ── 2. What stays refused ────────────────────────────────────────────────────────────────────
 
-fn unmap(k: &K, va: usize) {
+pub(super) fn unmap(k: &K, va: usize) {
     assert!(k.unmap_range_two_phase_from_split(CPU0, asid_of(k, PARENT), va, PG));
 }
 
 /// A page nothing may write to, at `va`.
-fn map_read_only(k: &K, va: usize) -> PhysAddr {
+pub(super) fn map_read_only(k: &K, va: usize) -> PhysAddr {
     let asid = asid_of(k, PARENT);
     k.with(|s| {
         let (_, cap) = s.alloc_anonymous_memory_object().expect("object");
@@ -631,12 +631,12 @@ fn a_mark_does_not_outlive_its_page() {
 
 // ── 3. Against a fork ────────────────────────────────────────────────────────────────────────
 
-fn clone_of(k: &K) -> super::cow_clone::CowCloneToken {
+pub(super) fn clone_of(k: &K) -> super::cow_clone::CowCloneToken {
     k.clone_address_space_cow_split(asid_of(k, PARENT), 7)
         .expect("clone")
 }
 
-fn bytes_in(k: &K, asid: Asid, va: usize, len: usize) -> Vec<u8> {
+pub(super) fn bytes_in(k: &K, asid: Asid, va: usize, len: usize) -> Vec<u8> {
     (0..len)
         .map(|i| {
             k.with(|s| s.read_user_memory_for_asid(asid, va + i, 1))
@@ -844,7 +844,7 @@ fn a_copy_older_than_a_second_write_protection_is_not_installed() {
 
 // ── 4. Against another writer of the page ────────────────────────────────────────────────────
 
-fn fault_facts(k: &K) -> super::PageFaultFacts {
+pub(super) fn fault_facts(k: &K) -> super::PageFaultFacts {
     super::PageFaultFacts {
         cpu: CPU0,
         tid: PARENT,

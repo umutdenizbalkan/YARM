@@ -380,6 +380,10 @@ pub struct AddressSpace {
     /// VM-COPYOUT1 — how many runs have been write-protected in place, wrapping. See
     /// [`Self::write_protections`].
     write_protections: u32,
+    /// VM-COW-ORDER1 — the forks that share this space's pages, and how many of them no CPU can
+    /// write around any more. See [`Self::fork_protection_pending`].
+    forks: u64,
+    forks_fenced: u64,
 }
 
 impl AddressSpace {
@@ -388,6 +392,35 @@ impl AddressSpace {
     /// so an invalidation completed after the first still covers every page at the second.
     pub(crate) fn write_protections(&self) -> u32 {
         self.write_protections
+    }
+
+    /// VM-COW-ORDER1 — is there a fork whose write-protection some CPU may not have seen yet?
+    ///
+    /// A fork takes write permission away in the page tables and then, with no lock held, has
+    /// every CPU drop its old translation. Until that is done another CPU can still store to a
+    /// copy-on-write page of this space. A copy of such a page, or another fork that shares it,
+    /// has to complete an invalidation of its own first. While this is `false`, no CPU can.
+    pub(crate) fn fork_protection_pending(&self) -> bool {
+        self.forks_fenced < self.forks
+    }
+
+    /// The forks of this space so far, less those undone last in, first out. The next one is
+    /// this plus one.
+    pub(crate) fn forks(&self) -> u64 {
+        self.forks
+    }
+
+    /// A fork has shared this space's pages. `owed`: other CPUs are still to be told.
+    pub(crate) fn note_fork(&mut self, owed: bool) {
+        self.forks += 1;
+        if !owed {
+            self.forks_fenced = self.forks;
+        }
+    }
+
+    /// No CPU can write a page that was copy-on-write when fork number `fork` was made.
+    pub(crate) fn note_fork_fenced(&mut self, fork: u64) {
+        self.forks_fenced = self.forks_fenced.max(fork.min(self.forks));
     }
 
     fn find_entry_index(&self, virt: VirtAddr) -> Result<usize, usize> {
@@ -503,6 +536,8 @@ impl AddressSpace {
             entries: [None; MAX_MAPPINGS],
             len: 0,
             write_protections: 0,
+            forks: 0,
+            forks_fenced: 0,
         }
     }
 
@@ -513,6 +548,8 @@ impl AddressSpace {
             entries: [None; MAX_MAPPINGS],
             len: 0,
             write_protections: 0,
+            forks: 0,
+            forks_fenced: 0,
         }
     }
 
@@ -523,6 +560,8 @@ impl AddressSpace {
             entries: [None; MAX_MAPPINGS],
             len: 0,
             write_protections: 0,
+            forks: 0,
+            forks_fenced: 0,
         }
     }
 

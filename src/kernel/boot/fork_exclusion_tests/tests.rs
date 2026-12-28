@@ -257,7 +257,9 @@ fn world(k: &SharedKernel) -> World {
 
 /// Where the production transaction is stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Step {
+pub(super) enum Step {
+    /// Write-protected and shared; no CPU has been told.
+    Cloned,
     BeforeCapSnapshot,
     AfterCapSnapshot,
     BeforePublish,
@@ -266,7 +268,7 @@ enum Step {
 
 /// The step that fails, as its owner is allowed to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Fault {
+pub(super) enum Fault {
     Reservation,
     Shootdown,
     Delegation(usize),
@@ -297,15 +299,31 @@ fn fork_paused(
     fault: Option<Fault>,
     act: &mut dyn FnMut(Step),
 ) -> (Result<u64, KernelError>, Vec<Step>, usize) {
+    fork_paused_by(k, PARENT, CPU0, fault, act)
+}
+
+/// The same for the thread `tid`, running on `cpu`.
+pub(super) fn fork_paused_by(
+    k: &SharedKernel,
+    tid: u64,
+    cpu: CpuId,
+    fault: Option<Fault>,
+    act: &mut dyn FnMut(Step),
+) -> (Result<u64, KernelError>, Vec<Step>, usize) {
     let mut owners = Paused {
-        inner: owners_of(k),
+        inner: SharedSpawnOwners {
+            shared: k,
+            spawner_tid: Some(tid),
+            spawner_cnode: k.task_cnode_split(tid),
+            cpu,
+        },
         fault,
         delegations: 0,
         protected_pages: 0,
         visited: RefCell::new(Vec::new()),
         act: RefCell::new(act),
     };
-    let r = fork_process_cow(&mut owners, PARENT, None);
+    let r = fork_process_cow(&mut owners, tid, None);
     (r, owners.visited.into_inner(), owners.protected_pages)
 }
 
@@ -550,7 +568,11 @@ impl SpawnTxnOwners for Paused<'_, '_> {
         parent_asid: Asid,
         generation: u64,
     ) -> Result<CowCloneToken, KernelError> {
-        self.inner.clone_address_space_cow(parent_asid, generation)
+        let token = self
+            .inner
+            .clone_address_space_cow(parent_asid, generation)?;
+        self.at(Step::Cloned);
+        Ok(token)
     }
     fn complete_cow_shootdown(&mut self, plan: &super::cow_clone::CowShootdownPlan) -> bool {
         self.protected_pages = plan.pages();

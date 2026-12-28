@@ -10745,6 +10745,9 @@ mod cap_relinquish_tests;
 #[path = "clock_copyout_tests/tests.rs"]
 mod clock_copyout_tests;
 #[cfg(test)]
+#[path = "cow_order_tests/tests.rs"]
+mod cow_order_tests;
+#[cfg(test)]
 #[path = "d2_settle_tests/tests.rs"]
 mod d2_settle_tests;
 #[cfg(test)]

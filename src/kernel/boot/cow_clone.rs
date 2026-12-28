@@ -147,9 +147,23 @@ pub(crate) struct CowShootdownPlan {
     pub(crate) asid: Asid,
     /// Every downgraded run. Stored as runs, not pages, so a large mapping costs one entry.
     pub(crate) runs: Vec<CowRun>,
+    /// VM-COW-ORDER1 — the fork this plan completes: the parent's incarnation and the fork's
+    /// number in it. `None` when no write-protection waits for it.
+    pub(crate) fork: Option<(u64, u64)>,
 }
 
 impl CowShootdownPlan {
+    /// Every CPU has done it. Reports that to the address space, if it is still the same one.
+    /// VM rank 5; the caller holds nothing else.
+    pub(crate) fn completed_locked(&self, vm: &mut AddressSpaceManager) {
+        if let Some((incarnation, fork)) = self.fork
+            && vm.generation(self.asid) == Some(incarnation)
+            && let Some(space) = vm.get_mut(self.asid)
+        {
+            space.note_fork_fenced(fork);
+        }
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.runs.is_empty()
     }
@@ -218,6 +232,7 @@ impl CowCloneToken {
                     pages: run.pages,
                 })
                 .collect(),
+            fork: None,
         }
     }
 }
@@ -305,6 +320,7 @@ pub(crate) fn clone_address_space_cow_locked(
         shootdown: CowShootdownPlan {
             asid: parent_asid,
             runs: Vec::new(),
+            fork: None,
         },
     };
 
@@ -421,6 +437,15 @@ pub(crate) fn clone_address_space_cow_locked(
                 }
             }
         }
+    }
+
+    // ── 4. This fork's number in the parent, taken in the acquisition that protected the pages.
+    //       What other CPUs still have to do for it is pending until the plan is completed.
+    let owed = remote_write_protect_work_is_owed() && !token.shootdown.is_empty();
+    let incarnation = vm.generation(parent_asid);
+    if let Some(parent) = vm.get_mut(parent_asid) {
+        parent.note_fork(owed);
+        token.shootdown.fork = incarnation.filter(|_| owed).map(|i| (i, parent.forks()));
     }
 
     Ok(token)
@@ -554,6 +579,19 @@ pub(crate) mod cow_hook {
     }
     pub(crate) fn disarm() {
         HOOK.with(|h| *h.borrow_mut() = None);
+    }
+    type Answer = alloc::rc::Rc<dyn Fn(u64, crate::kernel::vm::Asid, u64) -> bool>;
+    std::thread_local! {
+        static ANSWER: core::cell::RefCell<Option<Answer>> = const { core::cell::RefCell::new(None) };
+    }
+    /// VM-COW-ORDER1 — play the CPUs an invalidation is requested from: `answer(targets, asid,
+    /// va)` says whether all of them did it. Without it no remote CPU of a hosted build answers.
+    pub(crate) fn answer_with(answer: Option<Answer>) {
+        ANSWER.with(|a| *a.borrow_mut() = answer);
+    }
+    pub(crate) fn answered(targets: u64, asid: crate::kernel::vm::Asid, va: u64) -> bool {
+        let answer = ANSWER.with(|a| a.borrow().clone());
+        answer.is_some_and(|answer| answer(targets, asid, va))
     }
     pub(crate) fn at(step: Step) {
         let Some(mut hook) = HOOK.with(|h| h.borrow_mut().take()) else {

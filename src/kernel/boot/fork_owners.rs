@@ -159,6 +159,9 @@ impl KernelState {
             plan.pages(),
             if all_acked { "ok" } else { "incomplete" }
         );
+        if all_acked {
+            self.with_vm_then_memory_mut(|vm, _| plan.completed_locked(vm));
+        }
         all_acked
     }
 
