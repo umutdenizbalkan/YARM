@@ -720,10 +720,10 @@ registration, adoption, lease and submission; no IPC, mapping, lock or allocatio
 original frame, which the child also maps until it writes that page (VF1-F3: child visibility).
 Storage transport's regio clients (blkcache, the block service, the STORAGE-TRANSPORT1 witness's
 own helper) have the same exposure for a client that forks with live registrations; none does
-today, and the runtime check does not cover them (VF1-F2). Closing either needs a kernel VM
-attribute — shared inheritance, or non-inheritance, of an object explicitly marked registered,
-without making every NR 13 object shared across fork — which is warranted as a separate proposal
-if fork with live registrations becomes a requirement. Witness: the ring-quiet lifetime case
+today, and the runtime check does not cover them (VF1-F2). The kernel
+attribute that closes them exists since VM-SHARED2 (NR 13 mode `0x3`, memory excluded from fork,
+`doc/VM_SHARED_DESIGN.md`), but no registration here uses it yet, so both exposures stand for
+every window, ring and storage buffer in use, and the runtime keeps refusing after a fork. Witness: the ring-quiet lifetime case
 `forkwin`, graded by FORKWIN; controls `nc-fork-window`, `nc-fork-data-window`,
 `nc-fork-ctrl-window`; hosted tests `ring_e2e::fork_*` and `yarm-user-rt` `tests/fork_epoch.rs`.
 

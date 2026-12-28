@@ -3,9 +3,16 @@
 
 # Fork, shared memory and registered I/O (VM-SHARED1)
 
-**Status: proposal. Nothing here is implemented.** The current contracts stay in force:
-`doc/VFS.md` §3.8 (registered memory across fork), `doc/SYSCALL_ABI.md` (NR 4, 12, 13, 22) and
-`doc/TLB_INVALIDATION_POLICY.md`. Source facts are from `efc8d1c8`; §12 lists the anchors.
+**Status: stages 1 and 2 are implemented (VM-SHARED2); stages 0, 3, 4 and 5 are not.** The kernel has the
+fork-excluded object, and a witness proves it live on all three ports. **No production service or runtime
+path uses it yet.** RAMFS windows, rings and storage buffers are still ordinary memory, and the runtime
+still refuses them after a fork.
+
+Sections 1 to 11 are the approved proposal, written before the code and in its tense. **§13 says where the
+implementation is more precise than, or differs from, that text, and §13 wins.** The contracts in force are
+`doc/SYSCALL_ABI.md` (NR 4, 12, 13, 22), `doc/VFS.md` §3.8 (registered memory across fork),
+`doc/KERNEL_LOCKING.md` and `doc/TLB_INVALIDATION_POLICY.md`. Source facts in §2 are from `efc8d1c8`; the
+anchors of §12 give the same text at its VM-SHARED2 lines.
 
 ## 1. The decision
 
@@ -374,7 +381,8 @@ This is a requirement list, not a device design.
 
 ## 8. Acceptance tests for the implementation
 
-None of these exist yet. They are specified here so that stages 1 to 4 are measured against fixed criteria.
+§8.1 exists: `scripts/qemu-vm-shared2-witness-smoke.sh`, graded by `scripts/grade-vm-shared2-witness.py`
+(VM-SHARED2). §8.2 belongs to stage 4 and does not exist. Both were specified before the code, as fixed criteria.
 
 ### 8.1 Live witnesses (strict SMP2, x86_64, AArch64 and RISC-V)
 
@@ -420,8 +428,8 @@ bypassing blkcache, as the storage witness already does.
 | Stage | Content | Depends on | Done when |
 |---|---|---|---|
 | 0 | restrict `Window::forged()` | – | only tests and witnesses can call it |
-| **1** | kernel: the flag, the object field, fork steps 2–6, ABI text, the stale limit in `SYSCALL_ABI.md` | approval | hosted tests for every row of §2.6, §5.1 and §5.4; each control fails for its own reason; with the flag unused, behaviour and existing tests are unchanged |
-| **2** | live witnesses L1–L9 with a witness-only user | 1 | all three ports pass; every control is caught |
+| **1** (done) | kernel: the flag, the object field, fork steps 2–6, ABI text, the stale limit in `SYSCALL_ABI.md` | approval | hosted tests for every row of §2.6, §5.1 and §5.4; each control fails for its own reason; with the flag unused, behaviour and existing tests are unchanged |
+| **2** (done) | live witnesses L1–L9 with a witness-only user | 1 | all three ports pass; every control is caught |
 | 3 | runtime: an excluded `RegBuf`, a child-only epoch, child-safe cleanup, fallback to plain memory | 2 | FORKWIN in both modes (§2.1); no safe call faults in a child |
 | 4 | storage: client buffers and staging | 3 | §8.2 passes on all three ports; VF1-F2 closed |
 | 5 | DMA ownership | a driver that needs it | separate proposal |
@@ -451,8 +459,8 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 
 | # | Question | Recommendation |
 |---|---|---|
-| D1 | Refuse fork for a queued excluded region, or treat the inherited receive right as consent? | refuse; it is bounded and keeps the guarantee simple |
-| D2 | Cache the policy in the run, or split runs at fork only? | cache, and check it against the object |
+| D1 | Refuse fork for a queued excluded region, or treat the inherited receive right as consent? | **approved and implemented:** refuse; it is bounded and keeps the guarantee simple |
+| D2 | Cache the policy in the run, or split runs at fork only? | **implemented:** cache, and check it against the object |
 | D3 | Should the runtime require excluded memory for registration once every port has it? | not yet; keep the fallback for old kernels |
 | D4 | Should inherited capabilities follow mappings for plain objects too? | separate question; it would change existing behaviour |
 | D5 | A child also inherits receive rights on the parent's reply endpoint and could take a reply. Restrict it? | separate question; the child's runtime must not receive there |
@@ -467,30 +475,30 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 - A backend that maps a region can always copy it.
 - Descriptors, file grants and unrelated memory behave as today.
 
-## 12. Source anchors (`efc8d1c8`)
+## 12. Source anchors (at VM-SHARED2)
 
 | Id | File and line | Text on that line |
 |---|---|---|
-| A1 | `src/kernel/boot/cow_clone.rs:271` | `fn clone_address_space_cow_locked(` |
-| A2 | `src/kernel/boot/cow_clone.rs:317` | `shared_flags.write = false;` |
-| A3 | `src/runtime.rs:9005` | `self.copy_cow_frame_contents_split(asid` |
-| A4 | `src/kernel/boot/cow_clone.rs:475` | `restore_page_range_flags_in_place(run.virt` |
-| A5 | `src/kernel/syscall/fork_txn.rs:517` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
-| A6 | `src/kernel/syscall/fork_txn.rs:584` | `fn fork_should_inherit_capability(` |
-| A7 | `src/kernel/syscall/fork_txn.rs:300` | `owners.snapshot_inheritable_caps(parent_tid)` |
-| A8 | `src/runtime.rs:4786` | `fn snapshot_inheritable_caps_split(` |
-| A9 | `src/runtime.rs:4895` | `fn complete_cow_write_protect_shootdown_split(` |
-| A10 | `src/kernel/boot/cow_clone.rs:502` | `fn mark_cow_page_locked(` |
-| A11 | `src/kernel/boot/memory_lifecycle_state.rs:173` | `fn reclaim_memory_object_if_unreferenced_locked(` |
-| A12 | `src/kernel/syscall/vm_txn.rs:360` | `fn vm_anon_object_mode(` |
+| A1 | `src/kernel/boot/cow_clone.rs:262` | `fn clone_address_space_cow_locked(` |
+| A2 | `src/kernel/boot/cow_clone.rs:319` | `shared_flags.write = false;` |
+| A3 | `src/runtime.rs:9063` | `self.copy_cow_frame_contents_split(asid` |
+| A4 | `src/kernel/boot/cow_clone.rs:477` | `restore_page_range_flags_in_place(run.virt` |
+| A5 | `src/kernel/syscall/fork_txn.rs:581` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
+| A6 | `src/kernel/syscall/fork_txn.rs:648` | `fn fork_should_inherit_capability(` |
+| A7 | `src/kernel/syscall/fork_txn.rs:323` | `owners.snapshot_inheritable_caps(parent_tid)` |
+| A8 | `src/runtime.rs:4788` | `fn snapshot_inheritable_caps_split(` |
+| A9 | `src/runtime.rs:4904` | `fn complete_cow_write_protect_shootdown_split(` |
+| A10 | `src/kernel/boot/cow_clone.rs:504` | `fn mark_cow_page_locked(` |
+| A11 | `src/kernel/boot/memory_lifecycle_state.rs:228` | `fn reclaim_memory_object_if_unreferenced_locked(` |
+| A12 | `src/kernel/syscall/vm_txn.rs:366` | `fn vm_anon_object_mode(` |
 | A13 | `src/kernel/syscall/xfer_txn.rs:309` | `fn run_transfer_release_transaction<` |
 | A14 | `src/kernel/syscall/reap_txn.rs:319` | `fn reap_process_resources<` |
-| A15 | `src/kernel/vm.rs:183` | `pub const MAX_MAPPINGS: usize` |
-| A16 | `src/kernel/boot/mod.rs:194` | `const MAX_MEMORY_OBJECTS: usize = 512;` |
-| A17 | `src/kernel/boot/mod.rs:10648` | `const MAX_TRANSFER_ENVELOPES: usize = 64;` |
-| A18 | `src/kernel/boot/mod.rs:10659` | `const MAX_DELEGATED_CAPABILITY_LINKS: usize = 2048;` |
-| A19 | `src/kernel/vm.rs:392` | `fn run_precedes_page(` |
-| A20 | `crates/yarm-user-rt/src/lib.rs:659` | `static FORK_EPOCH:` |
+| A15 | `src/kernel/vm.rs:195` | `pub const MAX_MAPPINGS: usize` |
+| A16 | `src/kernel/boot/mod.rs:197` | `const MAX_MEMORY_OBJECTS: usize = 512;` |
+| A17 | `src/kernel/boot/mod.rs:10651` | `const MAX_TRANSFER_ENVELOPES: usize = 64;` |
+| A18 | `src/kernel/boot/mod.rs:10662` | `const MAX_DELEGATED_CAPABILITY_LINKS: usize = 2048;` |
+| A19 | `src/kernel/vm.rs:420` | `fn run_precedes_page(` |
+| A20 | `crates/yarm-user-rt/src/lib.rs:648` | `static FORK_EPOCH:` |
 | A21 | `crates/yarm-user-rt/src/file_session.rs:611` | `pub unsafe fn map(` |
 | A22 | `crates/yarm-user-rt/src/file_session.rs:632` | `pub unsafe fn adopt(` |
 | A23 | `crates/yarm-user-rt/src/file_session.rs:671` | `pub fn forged(` |
@@ -510,6 +518,62 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 | A37 | `crates/yarm-driver-servers/src/drivers/virtio_blk/service.rs:178` | `pub fn handle_reg_io<` |
 | A38 | `crates/yarm-driver-servers/src/drivers/blkcache/cache.rs:571` | `fn fence<` |
 | A39 | `crates/yarm-control-plane-servers/src/control_plane/init/storage_transport_witness.rs:1074` | `fn owner_exit(` |
-| A40 | `src/kernel/boot/memory_lifecycle_state.rs:244` | `fn frame_owner_slot_locked(` |
-| A41 | `src/kernel/syscall_split.rs:11146` | `fn try_split_fork_into_frame(` |
+| A40 | `src/kernel/boot/memory_lifecycle_state.rs:299` | `fn frame_owner_slot_locked(` |
+| A41 | `src/kernel/syscall_split.rs:11156` | `fn try_split_fork_into_frame(` |
 | A42 | `src/kernel/syscall/recv_shared_region_split.rs:87` | `fn complete_recv_boundary_shared_region(` |
+
+## 13. As implemented (VM-SHARED2, ABI v17)
+
+| Topic | Implementation |
+|---|---|
+| Flag | NR 13 `args[4]` = `0x3`. Fixed when the object's slot is written. `0x1` is unchanged, and so is every mode with bit 0 clear, `0x2` included. |
+| Cached copy (D2) | one field on the mapping run, inside its existing padding. Runs with different policies never merge, so fork splits none and needs no extra entries in the parent. |
+| Preflight (§5.2 row 2) | compares every page's cached policy with its object, over whole extents. Any disagreement is `WrongObject`, before anything is written. A frame no object describes (program image, borrowed initramfs slice, stack) is ordinary memory, provided its run is ordinary too. |
+| Capabilities (row 5) | filtered in the snapshot and checked again where the child's reference is taken |
+| Queue check (row 6) | **moved into the child's publication (row 7)**, see below |
+| Failure after publication | the child is removed, then the clone is rolled back; excluded pages were never touched |
+
+### 13.1 Which transfers refuse a fork (D1)
+
+§5.2 put the queue check and the publication in separate steps. A transfer could have slipped between them.
+They are now **one critical section** holding the task, IPC and memory locks (ranks 2, 3 and 6). That section is
+the ordering point.
+
+- **Published before it: pending.** If the child could receive the transfer and it would give the child an
+  excluded object, NR 12 returns `WouldBlock`. No child exists, and the transfer is untouched.
+- **Published after it: a new grant**, on an endpoint that now has two processes able to receive from it.
+
+A sender that is already inside the kernel but has not published counts as *after*. That is a limit, not
+consent: the sender did not choose the child. A process that receives excluded memory on an endpoint must not
+let a child inherit that endpoint and then keep using it.
+
+The check looks at the capability an envelope carries, not at whether it describes a region. So a bare
+MemoryObject capability in an inline message counts as well. An envelope that carries an endpoint's receive
+right is followed to that endpoint. Transfers bound to a waiting thread, and replies, cannot reach a child and
+refuse nothing. The check compares endpoint slots, not generations, because the receive path does the same: it can
+refuse once too often after an endpoint slot is reused, never once too seldom.
+
+### 13.2 What the caller sees
+
+AArch64 and RISC-V return an error in the first result register. The runtime's `fork()` used to read a refusal
+there as a child's TID. It now returns `None`: error codes are at most 255, and dynamic TIDs start at 10 000.
+`fork_raw()` still returns the lanes unchanged. The fork epoch advances on every attempt.
+
+### 13.3 Measured cost
+
+- **Sizes.** `MemoryObject` stays 64 bytes and a mapping run 32. The policy fits existing padding.
+- **Fork.** One owner lookup per page in the preflight, and one read of at most 64 envelopes per pass. The
+  envelope scan is skipped while no excluded object exists.
+- **Sending a capability.** One comparison under the lock already held. No new lock, syscall, copy, shared atomic
+  or mapping on any I/O path.
+- No timing was measured, and no speedup is claimed.
+
+### 13.4 Limits that remain
+
+- The guarantee covers only objects created with the flag. VF1-F3 is closed for those and stays open for every
+  registration in use today. VF1-F2 waits for stage 4.
+- *Existing teardown bound.* An exiting process returns its references for at most 32 distinct memory objects;
+  further ones keep their reference and are never freed (`CspaceMemoryRefs`, `src/kernel/boot/cnode_state.rs`).
+  Each fork followed by writes leaves the parent some extra ordinary objects, so a process that forks often can
+  reach the bound. This leaks memory. It never frees a frame early. It applies to excluded objects too and
+  matters before a long-lived service adopts them.

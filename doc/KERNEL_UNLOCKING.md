@@ -42032,3 +42032,34 @@ and failed attempts. The model checks that the proposed rules are consistent. It
 each failing with its intended assertion; 4 hosted probes; 226 existing hosted tests (24 guard, 74 that read this record,
 86 kernel fork/COW/release/object, 14 runtime and ring, 28 storage). The first run was invalid because it had tested a
 copied build, and was repeated with a check on where each binary came from. No live, timing or concurrency claim.
+
+### VM-SHARED2 — memory excluded from fork: kernel mechanism and live proof (from `d772b4da`)
+
+Stages 1 and 2 of `doc/VM_SHARED_DESIGN.md`. **The kernel now has an opt-in "fork-excluded" MemoryObject. No
+production service, runtime path or driver uses it**, so behaviour changes only for a caller that asks.
+
+**What changed.**
+- *ABI v17.* NR 13 mode `0x3` creates an object that is excluded from fork for its whole life. No syscall number
+  or count changed. Mode `0x1`, and every mode with bit 0 clear, behaves as before.
+- *Fork.* NR 12 leaves the parent's mappings of such an object alone: same frames, same permissions, no
+  copy-on-write mark, no shootdown. The child gets neither a mapping nor a capability.
+- *Consistency.* Before it writes anything, fork compares the parent's page table with the objects, and refuses
+  with `WrongObject` if they disagree.
+- *Pending transfers (D1).* If a published transfer would give the child excluded memory through a receive right it
+  inherits, NR 12 returns `WouldBlock`. No child exists and the transfer stays as it was. The check and the child's
+  publication are one critical section, so there is no gap between them. A transfer published afterwards is a new
+  grant.
+- *Runtime.* `yarm-user-rt`'s `fork()` read a refused fork on AArch64 and RISC-V as a child whose TID was the error
+  code. It now returns `None`. `fork_raw()` and the fork epoch are unchanged.
+
+**Witness.** `scripts/qemu-vm-shared2-witness-smoke.sh ARCH SMP` builds the default-off feature
+`vm-shared2-witness`, runs cases L1 to L9 on the real paths under the architecture's core smoke, and grades them with
+`scripts/grade-vm-shared2-witness.py`. The RISC-V census declares the workload, including its refused forks and its
+one intended page fault.
+
+**Findings.**
+- VF1-F3 (a READ in flight at a fork reaches the child) is closed for excluded memory only. Every registration in use
+  today is ordinary memory and keeps the limitation. VF1-F2 waits for stage 4.
+- An exiting process returns its references for at most 32 distinct memory objects (`CspaceMemoryRefs`); the rest are
+  never freed. This is existing behaviour. Each fork followed by writes leaves the parent a few extra objects, so a
+  process that forks often reaches the bound and leaks. It never frees a frame early. Not changed here.
