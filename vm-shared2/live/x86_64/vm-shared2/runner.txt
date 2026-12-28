@@ -1,0 +1,5 @@
+[vm-shared2-witness] building x86_64 artifacts with vm-shared2-witness,timer-contract-witness
+[vm-shared2-witness] booting QEMU -smp 2
+[vm-shared2-witness] stopped qemu pid=28646 15s after VS2_DONE at 2026-12-28T06:54:49Z
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=ok rules_failed=none
+VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok

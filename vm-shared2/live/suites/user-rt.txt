@@ -1,0 +1,27 @@
+   Compiling yarm-kernel v0.1.0 (/home/user/q1/tree-hosted/crates/yarm-kernel)
+   Compiling yarm-ipc-abi v0.1.0 (/home/user/q1/tree-hosted/crates/yarm-ipc-abi)
+   Compiling yarm-user-rt v0.1.0 (/home/user/q1/tree-hosted/crates/yarm-user-rt)
+warning: duplicate `inline` attributes
+    --> crates/yarm-user-rt/src/lib.rs:2101:5
+     |
+2101 |     #[inline]
+     |     ^^^^^^^^^ help: remove this attribute
+     |
+note: attribute also specified here
+    --> crates/yarm-user-rt/src/lib.rs:2100:5
+     |
+2100 |     #[inline]
+     |     ^^^^^^^^^
+     = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+     = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+warning: `yarm-user-rt` (lib) generated 1 warning
+warning: `yarm-user-rt` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 2.52s
+[info] lib: 166 tests, 0 ignored
+[info] test:fork_epoch: 3 tests, 0 ignored
+[info] test:reply_settlement: 6 tests, 0 ignored
+[info] test:startup_slots_guard_unwind: 1 tests, 0 ignored
+[info] slowest: futex_sync_tests::e03_broadcast_with_mixed_waiters_and_a_timeout_after_requeue 0.3s, futex_sync_tests::e02_timeouts_under_a_held_lock_strand_no_ordinary_waiter 0.1s, tests::startup_slots_exclusive_restores_and_excludes 0.1s
+[info] doctests: passed=0 ignored=0 ok=True
+VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=3 result=ok

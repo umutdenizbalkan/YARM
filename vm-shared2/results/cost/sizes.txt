@@ -1,0 +1,7 @@
+SIZES base x86_64 {'object': 64, 'envelope': 136, 'aspace': 4112, 'memory_subsystem': 258352, 'ipc_subsystem': 3288576, 'kernel_state': 5479936, 'tcb': 1952, 'align': 8}
+SIZES cand x86_64 {'object': 64, 'envelope': 136, 'aspace': 4112, 'memory_subsystem': 258360, 'ipc_subsystem': 3288576, 'kernel_state': 5479936, 'tcb': 1952, 'align': 8}
+SIZES base aarch64 {'object': 64, 'envelope': 136, 'aspace': 4112, 'memory_subsystem': 258352, 'ipc_subsystem': 3288576, 'kernel_state': 5496320, 'tcb': 1984, 'align': 8}
+SIZES cand aarch64 {'object': 64, 'envelope': 136, 'aspace': 4112, 'memory_subsystem': 258360, 'ipc_subsystem': 3288576, 'kernel_state': 5496320, 'tcb': 1984, 'align': 8}
+SIZES base riscv64 {'object': 64, 'envelope': 136, 'aspace': 4112, 'memory_subsystem': 258352, 'ipc_subsystem': 3288576, 'kernel_state': 5217792, 'tcb': 1440, 'align': 8}
+SIZES cand riscv64 {'object': 64, 'envelope': 136, 'aspace': 4112, 'memory_subsystem': 258360, 'ipc_subsystem': 3288576, 'kernel_state': 5217792, 'tcb': 1440, 'align': 8}
+done

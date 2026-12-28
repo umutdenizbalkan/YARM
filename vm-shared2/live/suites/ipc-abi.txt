@@ -1,0 +1,6 @@
+   Compiling yarm-ipc-abi v0.1.0 (/home/user/q1/tree-hosted/crates/yarm-ipc-abi)
+    Finished `test` profile [unoptimized + partial debuginfo] target(s) in 1.64s
+[info] lib: 229 tests, 0 ignored
+[info] slowest: netmgr_abi::tests::netmgr_rejects_unknown_opcode 0.0s, block_abi::tests::block_status_values_are_stable 0.0s, blkcache_abi::tests::frozen_opcode_values 0.0s
+[info] doctests: passed=0 ignored=0 ok=True
+VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=2 result=ok

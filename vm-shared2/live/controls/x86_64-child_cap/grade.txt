@@ -1,0 +1,29 @@
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L4 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] CHILD: excluded_caps=3, not 0: VS2_VIEW tag=1 tid=10014 present=1 asid=16 runs=18 excluded_pages=0 marked_pages=0 writable_pages=0 first=0x0 slots=42 memory_caps=25 excluded_caps=3 object=43 cap=65570
+[fail] L2: excluded_caps=3, not 0: VS2_VIEW tag=2 tid=10015 present=1 asid=17 runs=19 excluded_pages=0 marked_pages=0 writable_pages=0 first=0x0 slots=50 memory_caps=33 excluded_caps=3 object=43 cap=65570
+[fail] L4: names_excluded=2, not 0: USER_LOG tid=1 msg=VS2_L4 child=10014 names_excluded=2 names_lost=0 sendable=25 excluded=2 ordinary=2 other=21 lost=0 given_back=25
+[fail] L4: excluded=2, not 0: USER_LOG tid=1 msg=VS2_L4 child=10014 names_excluded=2 names_lost=0 sendable=25 excluded=2 ordinary=2 other=21 lost=0 given_back=25
+[fail] L4: every one accounted for
+[fail] L4: excluded_caps=3, not 0: VS2_VIEW tag=4 tid=10014 present=1 asid=16 runs=18 excluded_pages=0 marked_pages=0 writable_pages=0 first=0x0 slots=42 memory_caps=25 excluded_caps=3 object=43 cap=65570
+[fail] L5: released at the end
+[fail] L7: the excluded objects at 71
+[fail] L7: the excluded objects at 72
+[fail] L7: the excluded objects at 73
+[fail] L8: caps=2, not 1: VS2_OBJECT tag=81 id=49 excluded=1 phys=0x106b8000 pages=1 caps=2 maps=1 pins=0
+[fail] L8: caps=2, not 1: VS2_OBJECT tag=81 id=50 excluded=1 phys=0x106b9000 pages=2 caps=2 maps=2 pins=0
+[fail] L8: they end with the backend's mapping
+[fail] L8: two new owners after
+[fail] L8: excluded_caps=5, not 0: VS2_VIEW tag=8 tid=10013 present=1 asid=15 runs=17 excluded_pages=0 marked_pages=0 writable_pages=0 first=0x0 slots=43 memory_caps=26 excluded_caps=5 object=50 cap=65575
+[fail] LEDGER: excluded=4, not 0: VS2_LEDGER tag=10 tid=1 cpu=0 ns=16702537728 objects=126 excluded=4 envelopes=0 transfers=0 tasks=15 cnodes=12 slots=212 free_frames=63337
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=78 excluded=1 phys=0x106bf000 pages=1 caps=4 maps=0 pins=0
+[fail] LEDGER: pages=2, not 1: VS2_OBJECT tag=10 id=76 excluded=0 phys=0x106c5000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=76 excluded=0 phys=0x106c5000 pages=2 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=110 excluded=1 phys=0x106e0000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=110 excluded=1 phys=0x106e0000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=137 excluded=1 phys=0x106f2000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=137 excluded=1 phys=0x106f2000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: excluded=1, not 0: VS2_OBJECT tag=10 id=150 excluded=1 phys=0x10702000 pages=1 caps=1 maps=0 pins=0
+[fail] LEDGER: not a copy-on-write page: VS2_OBJECT tag=10 id=150 excluded=1 phys=0x10702000 pages=1 caps=1 maps=0 pins=0
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=CHILD,DONE,L2,L4,L5,L7,L8,LEDGER

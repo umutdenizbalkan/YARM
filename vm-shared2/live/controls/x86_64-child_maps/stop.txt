@@ -1,0 +1,2 @@
+stopped qemu pid=24514 15s after VS2_DONE at 2026-12-28T07:01:43Z
+stopped qemu pid=24516 15s after VS2_DONE at 2026-12-28T07:01:43Z

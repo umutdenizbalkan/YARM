@@ -1,0 +1,137 @@
+[fail] CORE: core smoke rc=1
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L1 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L2 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L3 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L5 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L6 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L7 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L8 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L9 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=17
+[fail] DONE: failed=17, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=17
+[fail] DONE: USER_LOG tid=10015 msg=VS2_OBJECT_FAIL va=0x3a101000 err=InvalidArgs
+[fail] DONE: USER_LOG tid=10015 msg=VS2_OBJECT_FAIL va=0x3a103000 err=InvalidArgs
+[fail] DONE: USER_LOG tid=10034 msg=VS2_TOUCH_SURVIVED value=204
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L1 tid=10014 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L1 tid=10014 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L2 tid=10015 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L2 tid=10015 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L5_region_drained tid=10018 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L5_region_drained tid=10018 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L5_capability_drained tid=10020 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L5_capability_drained tid=10020 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L5_ordinary_pending tid=10021 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L5_ordinary_pending tid=10021 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L5_send_only_pending tid=10022 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L5_send_only_pending tid=10022 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L7_after tid=10032 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L7_after tid=10032 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L8_child tid=10033 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L8_child tid=10033 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L9 tid=10034 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] CHILD: ok=0, not 1: USER_LOG tid=1 msg=VS2_BORN why=L9 tid=10034 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] L1: before=0/0, not -1/-1: USER_LOG tid=1 msg=VS2_L1 child=10014 before=0/0 rounds=0 holes=f1111 child_o1=-1 child_o2=-1 parent_o1=-1 parent_o2=-1
+[fail] L1: rounds=0, not 1: USER_LOG tid=1 msg=VS2_L1 child=10014 before=0/0 rounds=0 holes=f1111 child_o1=-1 child_o2=-1 parent_o1=-1 parent_o2=-1
+[fail] L1: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L1 child=10014 before=0/0 rounds=0 holes=f1111 child_o1=-1 child_o2=-1 parent_o1=-1 parent_o2=-1
+[fail] L1: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L1: excluded_pages=1, not 5: VS2_VIEW tag=1 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=54 memory_caps=37 excluded_caps=3 object=41 cap=65569
+[fail] L1: marked_pages=1, not 5: VS2_VIEW tag=1 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=54 memory_caps=37 excluded_caps=3 object=41 cap=65569
+[fail] L1: writable_pages=1, not 5: VS2_VIEW tag=1 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=54 memory_caps=37 excluded_caps=3 object=41 cap=65569
+[fail] L2: seen=0, not -1: USER_LOG tid=1 msg=VS2_L2 child=10015 id=21 held_across=1 before_gate=-1 seen=0 seeded=-1
+[fail] L3: overlay=0/0/0/0, not 1/1/-1/-1: USER_LOG tid=1 msg=VS2_L3 child=10015 id=22 held_across=1 overlay=0/0/0/0 wrote=0 file=0 buffer=-1 look=f1111
+[fail] L3: wrote=0, not -1: USER_LOG tid=1 msg=VS2_L3 child=10015 id=22 held_across=1 overlay=0/0/0/0 wrote=0 file=0 buffer=-1 look=f1111
+[fail] L3: file=0, not -1: USER_LOG tid=1 msg=VS2_L3 child=10015 id=22 held_across=1 overlay=0/0/0/0 wrote=0 file=0 buffer=-1 look=f1111
+[fail] L2: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_BORN why=L2 tid=10015 holes=f1111 o1=1 o1_differs=-1 o2_differs=-1 ok=0
+[fail] L5: parent_exact=0, not 1: USER_LOG tid=1 msg=VS2_L5_REGION queued=1 code=7 refused=1 parent_exact=0 drained=-1 then_empty=1 retried=1
+[fail] L5: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L5: excluded_pages=2, not 6: VS2_VIEW tag=5 tid=1 present=1 asid=1 runs=20 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=59 memory_caps=42 excluded_caps=4 object=85 cap=65594
+[fail] L5: marked_pages=2, not 6: VS2_VIEW tag=5 tid=1 present=1 asid=1 runs=20 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=59 memory_caps=42 excluded_caps=4 object=85 cap=65594
+[fail] L5: writable_pages=2, not 6: VS2_VIEW tag=5 tid=1 present=1 asid=1 runs=20 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=59 memory_caps=42 excluded_caps=4 object=85 cap=65594
+[fail] L6: good=0, not 6: USER_LOG tid=1 msg=VS2_L6 running=1 forks=6 good=0 cycles=17 bad=0 idle=1 rounds=0
+[fail] L6: rounds=0, not 1: USER_LOG tid=1 msg=VS2_L6 running=1 forks=6 good=0 cycles=17 bad=0 idle=1 rounds=0
+[fail] L6: hold 0: 0 cycles with its capability
+[fail] L6: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L6_FORK n=0 child=10023 cycles=2..3 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_L6_FORK n=0 child=10023 cycles=2..3 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L6_FORK n=1 child=10024 cycles=3..6 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_L6_FORK n=1 child=10024 cycles=3..6 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L6_FORK n=2 child=10025 cycles=6..9 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_L6_FORK n=2 child=10025 cycles=6..9 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L6_FORK n=3 child=10026 cycles=9..11 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_L6_FORK n=3 child=10026 cycles=9..11 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L6_FORK n=4 child=10027 cycles=12..14 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_L6_FORK n=4 child=10027 cycles=12..14 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: holes=f1111, not fffff: USER_LOG tid=1 msg=VS2_L6_FORK n=5 child=10028 cycles=14..16 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_L6_FORK n=5 child=10028 cycles=14..16 holes=f1111 sibling_holes=ffff ordinary=-1 ok=0
+[fail] L6: VS2_VIEW tag=6 tid=1 present=1 asid=1 runs=19 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=80 memory_caps=63 excluded_caps=4 object=114 cap=196684
+[fail] L6: VS2_VIEW tag=6 tid=1 present=1 asid=1 runs=18 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=86 memory_caps=69 excluded_caps=3 object=41 cap=65569
+[fail] L6: VS2_VIEW tag=6 tid=1 present=1 asid=1 runs=19 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=92 memory_caps=75 excluded_caps=4 object=136 cap=196696
+[fail] L6: VS2_VIEW tag=6 tid=1 present=1 asid=1 runs=19 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=97 memory_caps=80 excluded_caps=4 object=143 cap=327768
+[fail] L6: VS2_VIEW tag=6 tid=1 present=1 asid=1 runs=19 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=102 memory_caps=85 excluded_caps=4 object=155 cap=131170
+[fail] L6: VS2_VIEW tag=6 tid=1 present=1 asid=1 runs=19 excluded_pages=2 marked_pages=2 writable_pages=2 first=0x3a000000 slots=107 memory_caps=90 excluded_caps=4 object=164 cap=262242
+[fail] L6: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L6: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L7: wrote=0, not -1: USER_LOG tid=1 msg=VS2_L7_FAIL step=shootdown refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: file=0, not -1: USER_LOG tid=1 msg=VS2_L7_FAIL step=shootdown refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: ok=0, not 1: USER_LOG tid=1 msg=VS2_L7_FAIL step=shootdown refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: wrote=0, not -1: USER_LOG tid=1 msg=VS2_L7_FAIL step=reservation refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: file=0, not -1: USER_LOG tid=1 msg=VS2_L7_FAIL step=reservation refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: ok=0, not 1: USER_LOG tid=1 msg=VS2_L7_FAIL step=reservation refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: wrote=0, not -1: USER_LOG tid=1 msg=VS2_L7_FAIL step=enqueue refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: file=0, not -1: USER_LOG tid=1 msg=VS2_L7_FAIL step=enqueue refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: ok=0, not 1: USER_LOG tid=1 msg=VS2_L7_FAIL step=enqueue refused=1 ordinary=-1 wrote=0 file=0 quiet=-1 held=1 ok=0
+[fail] L7: excluded_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: marked_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: writable_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: excluded_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: marked_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: writable_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: excluded_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: marked_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: writable_pages=1, not 5: VS2_VIEW tag=7 tid=1 present=1 asid=1 runs=19 excluded_pages=1 marked_pages=1 writable_pages=1 first=0x3a000000 slots=111 memory_caps=94 excluded_caps=3 object=41 cap=65569
+[fail] L7: seen=0, not -1: USER_LOG tid=1 msg=VS2_L7 id=127 completed=1 seen=0 then_forks=1
+[fail] L8: seen=0, not -1: USER_LOG tid=1 msg=VS2_L8_CHILD accepted=1 exited=1 held=1 quiet=-1 completed=1 seen=0
+[fail] L8: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L8: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: seen=0, not -1: USER_LOG tid=1 msg=VS2_L9 child=10034 va=0x3a101000 accepted=1 told=1 died=1 silent=1 quiet=-1 completed=1 seen=0 rounds=0
+[fail] L9: rounds=0, not 1: USER_LOG tid=1 msg=VS2_L9 child=10034 va=0x3a101000 accepted=1 told=1 died=1 silent=1 quiet=-1 completed=1 seen=0 rounds=0
+[fail] L9: PAGE_FAULT_UNHANDLED {}: 0 lines, not 1
+[fail] L9: tid=None, not 10034: (no PAGE_FAULT_UNHANDLED)
+[fail] L9: addr=None, not 0x3a101000: (no PAGE_FAULT_UNHANDLED)
+[fail] L9: access=None, not Read: (no PAGE_FAULT_UNHANDLED)
+[fail] L9: in that order
+[fail] L9: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=1 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: wrote=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: file=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: seen=0, not -1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] L9: ok=0, not 1: USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=2 wrote=0 file=0 read=-1 seen=0 ok=0
+[fail] INJECTED: 44 refused probes, not the 108 owed: [(('10014', 974131200), 2), (('10014', 974135296), 2), (('10014', 974139392), 2), (('10014', 974143488), 2)]
+VM_SHARED2_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9

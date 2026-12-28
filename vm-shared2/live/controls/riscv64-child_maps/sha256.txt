@@ -1,0 +1,3 @@
+ac9a9fddbf58a7eb55fafce76cb9efce6c51aacf706917dde827945bc0ebb9b4  /home/user/q1/out/controls/riscv64-child_maps/boot.log
+d45ebb4a07e065cc032d6bdd075150424fdfd7ff97f08c8bfa30126e837de23e  build-riscv64/yarm-riscv64.bin
+a9ce1deb2865798821db37b839778137bb8c4e4cc6b6c71cd63eebd9705d7877  build-riscv64/initramfs-core.cpio

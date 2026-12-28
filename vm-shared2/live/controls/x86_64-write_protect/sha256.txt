@@ -1,0 +1,3 @@
+d2672af75e5be38311f56263ac661e513a5ef8f6c0068df38962956b2d3ac3e7  /home/user/q1/out/controls/x86_64-write_protect/boot.log
+2eff8d401c9d6e1b86b568dc25547d634a886025c88e88924be25f6a98aef647  build-x86_64/kernel_boot.elf
+7fe5f18b3fbf3c3d2910a5a940284382565ab697014859804c80d6bb0c8d28d5  build-x86_64/initramfs-core.cpio

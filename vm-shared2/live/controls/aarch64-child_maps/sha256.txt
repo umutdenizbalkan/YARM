@@ -1,0 +1,3 @@
+87c46c5be3e07cec0f5087db90fbfce376a942d0e0028c046d0cc40dd0aa85d9  /home/user/q1/out/controls/aarch64-child_maps/boot.log
+85b5359cff5c1e5daf8934f1695da0573c8e3243921d90f2b5ffad373d282b08  build-aarch64/yarm-aarch64.bin
+9b9d06896ca39779225899ab2ad046b10871c11ff786d50499b5ce6aa104876e  build-aarch64/initramfs-core.cpio

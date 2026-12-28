@@ -28,3 +28,12 @@ They are why the candidate changed again.
 | `child_maps`, `run_head` (live) | the run did not end | a child that survives L9's touch now says so and exits |
 | `write_protect` (live) | stopped by hand: the ring page diverged too, so nothing could report | the control spares the one-page ring |
 | `no_queue_check`, `bare_cap`, `child_cap`, `run_head`, `decode` (live) | caught by the intended rule | – |
+
+A second trial, at the candidate's own commit, ran the clean image and the changed controls. All passed
+(`dev/control-trials/second.txt`).
+
+## Qualification
+
+| Attempt | Outcome |
+|---|---|
+| 1, 2026-12-28 06:48 to 07:15 UTC | every expectation held; no step was repeated |

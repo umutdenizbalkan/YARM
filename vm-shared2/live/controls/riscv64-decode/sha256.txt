@@ -1,0 +1,3 @@
+09dc34b00cc7d26cb66aa90a3497c89bf3b027894e4ac5c275cc3ed3f34c87fb  /home/user/q1/out/controls/riscv64-decode/boot.log
+9d57f1d7c398c5fbc8f2b1a8e97f2168cbe284400b8e4550abe1bbba923e64db  build-riscv64/yarm-riscv64.bin
+bcef73a034f71ec80b4b3e03094569d5ef28423c63444f9b719ccd02147e684d  build-riscv64/initramfs-core.cpio

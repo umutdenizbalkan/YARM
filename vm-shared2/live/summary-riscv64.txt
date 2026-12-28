@@ -1,0 +1,5 @@
+SOURCE arch=riscv64 head=56ca1ebf3f081c8f8d05413495545e5bc3da2a27 dirty=0 start=2026-12-28T06:48:10Z
+STEP arch=riscv64 name=build-default rc=0 secs=105 :: [next] run smoke boot: scripts/qemu-riscv64-core-smoke.sh
+STEP arch=riscv64 name=vm-shared2 rc=0 secs=105 :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+STEP arch=riscv64 name=ring-quiet rc=0 secs=75 :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-quiet result=ok
+ARCH_DONE arch=riscv64 dirty=0 end=2026-12-28T06:52:55Z

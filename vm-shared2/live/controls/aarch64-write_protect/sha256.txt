@@ -1,0 +1,3 @@
+f22704509dca64d71cd0edfc02df0311c48ceccdbcbb1cf0305d76a5ad9620bc  /home/user/q1/out/controls/aarch64-write_protect/boot.log
+975bd0edc5e34064b3ca0782d10a373b189364b1d662e29ffa8b37ea318baa0a  build-aarch64/yarm-aarch64.bin
+9b9d06896ca39779225899ab2ad046b10871c11ff786d50499b5ce6aa104876e  build-aarch64/initramfs-core.cpio

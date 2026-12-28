@@ -1,0 +1,55 @@
+== x86_64
+base text=1703716 data=218848 bss=41713675
+cand text=1709740 data=218784 bss=41715160
+1
+1239
+1
+1247
+== aarch64
+base text=1172001 data=174616 bss=107314112
+cand text=1178197 data=174616 bss=107316824
+1
+1201
+1
+1214
+== riscv64
+base text=937755 data=172384 bss=109258320
+cand text=941687 data=172384 bss=109257904
+1
+1214
+1
+1221
+STACK x86_64 max 5567672 -> 5567672 frames_over_4096 27 -> 27
+  104 -> 168 <yarm::runtime::SharedKernel>::snapshot_inheritable_caps_split
+  4472 -> 4488 yarm::kernel::boot::vm_image_locked::reclaim_drained_mappings_locked
+  3704 -> 3816 yarm::kernel::syscall::fork_txn::fork_process_cow::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+  187528 -> 187512 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+  3112 -> 3128 yarm::kernel::syscall::spawn_txn::spawn_user_task_from_image::<yarm::kernel::syscall::spawn_txn::BroadSpawnOwners>
+  2696 -> 2712 yarm::kernel::syscall::spawn_txn::spawn_user_task_from_image::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+  296 -> 56 yarm::kernel::syscall::yield_txn::settle_caller_yield_decline::<yarm::kernel::syscall::yield_txn::SharedYieldOwners>
+STACK aarch64 max 5584000 -> 5584000 frames_over_4096 22 -> 27
+  368 -> 8336 <yarm::kernel::boot::KernelState>::create_user_address_space
+  48 -> 8304 <yarm::kernel::boot::KernelState>::with_vm_then_memory_mut::<core::result::Result<(), yarm::kernel::boot::types::KernelError>, <yarm::kernel::boot::Ke
+  368 -> 64 <yarm::runtime::SharedKernel>::ensure_cnode_space_split
+  400 -> 80 <yarm::runtime::SharedKernel>::ensure_process_cnode_split
+  128 -> 192 <yarm::runtime::SharedKernel>::snapshot_inheritable_caps_split
+  32 -> 96 <yarm::runtime::SharedKernel>::with_memory_split_mut::<(), <yarm::runtime::SharedKernel>::cow_settle_non_private_copy_split::{closure#3}>
+  None -> 8304 <yarm::runtime::SharedKernel>::with_vm_then_memory_split_mut::<core::result::Result<(), yarm::kernel::boot::types::KernelError>, <yarm::kernel::syscal
+  48 -> 4192 <yarm::runtime::SharedKernel>::with_vm_then_memory_split_mut::<core::result::Result<[core::option::Option<yarm::kernel::vm::DrainedMapping>; 128], yar
+  1152 -> None <yarm::runtime::SharedRegionOffLockCtx as yarm::kernel::boot::shared_region_txn::SharedRegionExecCtx>::ctx_map_page
+  416 -> 8336 yarm::kernel::boot::cow_clone::rollback_cow_clone_locked
+  464 -> 368 yarm::kernel::boot::process_cnode_txn::provision_process_cnode_locked
+  320 -> 8304 yarm::kernel::boot::spawn_image_provision::rollback_provision_locked
+  12400 -> 12384 yarm::kernel::boot::vm_image_locked::destroy_unresident_address_space_locked
+  4208 -> None yarm::kernel::boot::vm_image_locked::drain_address_space_locked
+  128 -> 192 yarm::kernel::boot::vm_image_locked::map_user_page_holding_displaced_locked
+  4544 -> 4560 yarm::kernel::boot::vm_image_locked::reclaim_drained_mappings_locked
+  3824 -> 3952 yarm::kernel::syscall::fork_txn::fork_process_cow::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+  187584 -> 187568 yarm::kernel::syscall::reap_txn::run_reap_transaction::<yarm::kernel::syscall::reap_txn::SharedReapOwners>
+STACK riscv64 max 5305536 -> 5305536 frames_over_4096 26 -> 26
+  512 -> 448 <yarm::kernel::boot::defs::IpcSubsystem>::publish_endpoint_waiter
+  560 -> 464 <yarm::runtime::SharedKernel>::sr_claim_endpoint_waiter_split
+  4544 -> 4560 yarm::kernel::boot::vm_image_locked::reclaim_drained_mappings_locked
+  2160 -> 2288 yarm::kernel::syscall::fork_txn::fork_process_cow::<yarm::kernel::syscall::spawn_txn::SharedSpawnOwners>
+  48 -> 128 yarm::kernel::syscall::vm_txn::release_settled_pins::<yarm::kernel::syscall::vm_split::SplitVmOwners>
+  368 -> 128 yarm::kernel::syscall::vm_txn::run_vm_brk_transaction::<yarm::kernel::syscall::vm_split::SplitVmOwners>

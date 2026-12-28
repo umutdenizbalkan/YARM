@@ -1,0 +1,25 @@
+[fail] CORE: core smoke rc=1
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L5 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] RETURN: child=10017, not -1: USER_LOG tid=1 msg=VS2_FORK why=L5_region child=10017 epoch=2
+[fail] RETURN: child=10019, not -1: USER_LOG tid=1 msg=VS2_FORK why=L5_capability child=10019 epoch=2
+[fail] RETURN: ret0=10016, not 7: USER_LOG tid=1 msg=VS2_FORK_RAW ret0=10016 ret1=0 ret2=0 err=0 epoch=2
+[fail] L5: 0 refusals, not 3
+[fail] L5: one endpoint
+[fail] L5: the first two for one transfer, the third for another
+[fail] L5: code=10016, not 7: USER_LOG tid=1 msg=VS2_L5_REGION queued=1 code=10016 refused=0 parent_exact=1 drained=-1 then_empty=1 retried=1
+[fail] L5: refused=0, not 1: USER_LOG tid=1 msg=VS2_L5_REGION queued=1 code=10016 refused=0 parent_exact=1 drained=-1 then_empty=1 retried=1
+[fail] L5: refused=0, not 1: USER_LOG tid=1 msg=VS2_L5_CAPABILITY sent=1 refused=0 arrived=1 then_empty=1 usable=1 seen=-1 dropped=1 retried=1
+[fail] L5: tasks=17, not 16: VS2_LEDGER tag=51 tid=1 cpu=0 ns=13337472240 objects=63 excluded=4 envelopes=1 transfers=3 tasks=17 cnodes=14 slots=262 free_frames=233239
+[fail] L5: cnodes=14, not 13: VS2_LEDGER tag=51 tid=1 cpu=0 ns=13337472240 objects=63 excluded=4 envelopes=1 transfers=3 tasks=17 cnodes=14 slots=262 free_frames=233239
+[fail] L5: tasks=17, not 16: VS2_LEDGER tag=52 tid=1 cpu=0 ns=15660879152 objects=69 excluded=4 envelopes=1 transfers=3 tasks=17 cnodes=14 slots=266 free_frames=233233
+[fail] L5: cnodes=14, not 13: VS2_LEDGER tag=52 tid=1 cpu=0 ns=15660879152 objects=69 excluded=4 envelopes=1 transfers=3 tasks=17 cnodes=14 slots=266 free_frames=233233
+[fail] L5: tasks=17, not 16: VS2_LEDGER tag=53 tid=1 cpu=0 ns=21993715888 objects=84 excluded=4 envelopes=1 transfers=3 tasks=17 cnodes=14 slots=275 free_frames=233218
+[fail] L5: cnodes=14, not 13: VS2_LEDGER tag=53 tid=1 cpu=0 ns=21993715888 objects=84 excluded=4 envelopes=1 transfers=3 tasks=17 cnodes=14 slots=275 free_frames=233218
+[fail] L5: tasks=17, not 16: VS2_LEDGER tag=54 tid=1 cpu=0 ns=24255375456 objects=89 excluded=3 envelopes=0 transfers=3 tasks=17 cnodes=14 slots=278 free_frames=233213
+[fail] L5: cnodes=14, not 13: VS2_LEDGER tag=54 tid=1 cpu=0 ns=24255375456 objects=89 excluded=3 envelopes=0 transfers=3 tasks=17 cnodes=14 slots=278 free_frames=233213
+[fail] INJECTED: 118 refused probes, not the 108 owed: [(('10017', 973078528), 1), (('10017', 974131200), 1), (('10017', 974135296), 1), (('10017', 974139392), 1)]
+[fail] LEDGER: tasks=16, not 15: VS2_LEDGER tag=10 tid=1 cpu=0 ns=56081780720 objects=133 excluded=0 envelopes=0 transfers=0 tasks=16 cnodes=13 slots=266 free_frames=233174
+[fail] LEDGER: cnodes=13, not 12: VS2_LEDGER tag=10 tid=1 cpu=0 ns=56081780720 objects=133 excluded=0 envelopes=0 transfers=0 tasks=16 cnodes=13 slots=266 free_frames=233174
+VM_SHARED2_GRADE arch=aarch64 smp=2 result=fail rules_failed=CORE,DONE,INJECTED,L5,LEDGER,RETURN

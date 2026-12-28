@@ -1,0 +1,64 @@
+ok   x86_64 source
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 ring-quiet
+ok   x86_64 storage
+ok   x86_64 no other step
+ok   x86_64 L1-L9 grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 source
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 ring-quiet
+ok   aarch64 no other step
+ok   aarch64 L1-L9 grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 source
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 ring-quiet
+ok   riscv64 no other step
+ok   riscv64 L1-L9 grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   control x86_64 child_maps -> L2 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L4,L6,L8,L9
+ok   control x86_64 child_cap -> L4 rules_failed=CHILD,DONE,L2,L4,L5,L7,L8,LEDGER
+ok   control x86_64 write_protect -> L1 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9
+ok   control x86_64 run_head -> L1 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9
+ok   control x86_64 no_queue_check -> L5 rules_failed=DONE,INJECTED,L5,L6,LEDGER,RETURN
+ok   control x86_64 bare_cap -> L5 rules_failed=DONE,INJECTED,L5,RETURN
+ok   control aarch64 child_maps -> L2 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L4,L6,L8,L9
+ok   control aarch64 child_cap -> L4 rules_failed=CHILD,DONE,L2,L4,L5,L6,L7,L8,LEDGER
+ok   control aarch64 write_protect -> L1 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9
+ok   control aarch64 run_head -> L1 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9
+ok   control aarch64 no_queue_check -> L5 rules_failed=CORE,DONE,INJECTED,L5,LEDGER,RETURN
+ok   control aarch64 bare_cap -> L5 rules_failed=DONE,INJECTED,L5,RETURN
+ok   control aarch64 decode -> RETURN rules_failed=CHILD,CORE,DONE,INJECTED,L5,L6,L7,L8,L9,LEDGER,RETURN
+ok   control riscv64 child_maps -> L2 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L4,L6,L8,L9
+ok   control riscv64 child_cap -> L4 rules_failed=CHILD,CORE,DONE,L2,L4,L5,L7,L8,LEDGER
+ok   control riscv64 write_protect -> L1 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9
+ok   control riscv64 run_head -> L1 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9
+ok   control riscv64 no_queue_check -> L5 rules_failed=CORE,DONE,INJECTED,L5,L6,LEDGER,RETURN
+ok   control riscv64 bare_cap -> L5 rules_failed=CORE,DONE,INJECTED,L5,RETURN
+ok   control riscv64 decode -> RETURN rules_failed=CHILD,CORE,DONE,INJECTED,L5,L6,L7,L8,L9,LEDGER,RETURN
+ok   hosted unpatched
+ok   hosted child_maps adjacent_objects_keep_their_own_policy_in_both_orders
+ok   hosted child_cap the_reference_commit_asks_again
+ok   hosted write_protect adjacent_objects_keep_their_own_policy_in_both_orders
+ok   hosted run_head adjacent_objects_keep_their_own_policy_in_both_orders
+ok   hosted no_queue_check a_pending_transfer_refuses_the_fork_then_drains_once_and_the_retry_succeeds
+ok   hosted bare_cap a_pending_transfer_refuses_the_fork_then_drains_once_and_the_retry_succeeds
+ok   hosted decode a_refused_fork_is_not_a_child
+ok   hosted early_check the_child_exists_when_the_section_that_checked_is_left
+ok   hosted unacked_release an_unacknowledged_invalidation_refuses_only_a_fork_that_owes_one
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=3 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=8 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=4 resul
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=2 result=ok
+ok   guards
+VERDICT candidate=56ca1ebf3f081c8f8d05413495545e5bc3da2a27 failures=0 result=ok

@@ -1,0 +1,21 @@
+diff --git a/src/kernel/boot/defs.rs b/src/kernel/boot/defs.rs
+index 65bbc47..bc5ae40 100644
+--- a/src/kernel/boot/defs.rs
++++ b/src/kernel/boot/defs.rs
+@@ -741,3 +741,16 @@ pub(crate) fn map_ipc_error(err: IpcError) -> KernelError {
+         | IpcError::InvalidEndpointDepth => KernelError::WrongObject,
+     }
+ }
++
++#[used]
++#[unsafe(no_mangle)]
++pub static VS2_SIZES: [usize; 8] = [
++    core::mem::size_of::<Option<MemoryObject>>(),
++    core::mem::size_of::<Option<TransferEnvelope>>(),
++    core::mem::size_of::<crate::kernel::vm::AddressSpace>(),
++    core::mem::size_of::<MemorySubsystem>(),
++    core::mem::size_of::<IpcSubsystem>(),
++    core::mem::size_of::<super::KernelState>(),
++    core::mem::size_of::<crate::kernel::task::ThreadControlBlock>(),
++    core::mem::align_of::<Option<TransferEnvelope>>(),
++];

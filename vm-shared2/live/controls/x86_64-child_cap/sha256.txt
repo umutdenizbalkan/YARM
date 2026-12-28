@@ -1,0 +1,3 @@
+90ba92476ba9c519325de7f215ec25783db93f4aaf36483104d3ceba2b1d1259  /home/user/q1/out/controls/x86_64-child_cap/boot.log
+88dddde599c891bd2f6425c507e30a1892f09756494d3f207056434c050b8b08  build-x86_64/kernel_boot.elf
+7fe5f18b3fbf3c3d2910a5a940284382565ab697014859804c80d6bb0c8d28d5  build-x86_64/initramfs-core.cpio

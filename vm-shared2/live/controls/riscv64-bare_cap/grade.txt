@@ -1,0 +1,10 @@
+[fail] CORE: core smoke rc=1
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=L5 ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] RETURN: child=10019, not -1: USER_LOG tid=1 msg=VS2_FORK why=L5_capability child=10019 epoch=2
+[fail] L5: 2 refusals, not 3
+[fail] L5: the first two for one transfer, the third for another
+[fail] L5: refused=0, not 1: USER_LOG tid=1 msg=VS2_L5_CAPABILITY sent=1 refused=0 arrived=1 then_empty=1 usable=1 seen=-1 dropped=1 retried=1
+[fail] INJECTED: 113 refused probes, not the 108 owed: [(('10019', 973078528), 1), (('10019', 974131200), 1), (('10019', 974135296), 1), (('10019', 974139392), 1)]
+VM_SHARED2_GRADE arch=riscv64 smp=2 result=fail rules_failed=CORE,DONE,INJECTED,L5,RETURN

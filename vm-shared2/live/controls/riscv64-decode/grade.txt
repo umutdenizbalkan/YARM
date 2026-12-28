@@ -1,0 +1,312 @@
+[fail] CORE: core smoke rc=1
+[fail] DONE: VS2_CASE {'case': 'L5'}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_CASE)
+[fail] DONE: VS2_CASE {'case': 'L6'}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_CASE)
+[fail] DONE: VS2_CASE {'case': 'L7'}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_CASE)
+[fail] DONE: VS2_CASE {'case': 'L8'}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_CASE)
+[fail] DONE: VS2_CASE {'case': 'L9'}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_CASE)
+[fail] DONE: one line per case
+[fail] DONE: VS2_DONE {}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_DONE)
+[fail] DONE: failed=None, not 0: (no VS2_DONE)
+[fail] DONE: VS2_CLEAN {}: 0 lines, not 1
+[fail] DONE: unregistered=None, not 1: (no VS2_CLEAN)
+[fail] DONE: backend_exited=None, not 1: (no VS2_CLEAN)
+[fail] DONE: backend_reaped=None, not 1: (no VS2_CLEAN)
+[fail] DONE: released=None, not 1: (no VS2_CLEAN)
+[fail] DONE: VS2_BACKEND_EXIT {}: 0 lines, not 1
+[fail] DONE: given_back=None, not 1: (no VS2_BACKEND_EXIT)
+[fail] RETURN: VS2_FORK {'why': 'L5_region_drained'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L5_region_drained'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: VS2_FORK {'why': 'L5_capability_drained'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L5_capability_drained'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: VS2_FORK {'why': 'L5_ordinary_pending'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L5_ordinary_pending'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: VS2_FORK {'why': 'L5_send_only_pending'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L5_send_only_pending'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: VS2_FORK {'why': 'L7_after'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L7_after'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: VS2_FORK {'why': 'L8_child'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L8_child'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: VS2_FORK {'why': 'L9'}: 0 lines, not 1
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: a child's TID: (no VS2_FORK)
+[fail] CHILD: VS2_BORN {'why': 'L9'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] RETURN: child=7, not -1: USER_LOG tid=1 msg=VS2_FORK why=L5_region child=7 epoch=2
+[fail] RETURN: VS2_FORK {'why': 'L5_capability'}: 0 lines, not 1
+[fail] RETURN: child=None, not -1: (no VS2_FORK)
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: VS2_FORK {'why': 'shootdown'}: 0 lines, not 1
+[fail] RETURN: child=None, not -1: (no VS2_FORK)
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: VS2_FORK {'why': 'reservation'}: 0 lines, not 1
+[fail] RETURN: child=None, not -1: (no VS2_FORK)
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: VS2_FORK {'why': 'enqueue'}: 0 lines, not 1
+[fail] RETURN: child=None, not -1: (no VS2_FORK)
+[fail] RETURN: epoch=None, not 2: (no VS2_FORK)
+[fail] RETURN: no other fork line
+[fail] CHILD: one TID per child
+[fail] L5: 2 refusals, not 3
+[fail] L5: the first two for one transfer, the third for another
+[fail] L5: VS2_L5_REGION {}: 0 lines, not 1
+[fail] L5: queued=None, not 1: (no VS2_L5_REGION)
+[fail] L5: code=None, not 7: (no VS2_L5_REGION)
+[fail] L5: refused=None, not 1: (no VS2_L5_REGION)
+[fail] L5: parent_exact=None, not 1: (no VS2_L5_REGION)
+[fail] L5: drained=None, not -1: (no VS2_L5_REGION)
+[fail] L5: then_empty=None, not 1: (no VS2_L5_REGION)
+[fail] L5: retried=None, not 1: (no VS2_L5_REGION)
+[fail] L5: VS2_L5_CAPABILITY {}: 0 lines, not 1
+[fail] L5: sent=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: refused=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: arrived=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: then_empty=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: usable=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: seen=None, not -1: (no VS2_L5_CAPABILITY)
+[fail] L5: dropped=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: retried=None, not 1: (no VS2_L5_CAPABILITY)
+[fail] L5: VS2_L5_UNRELATED {}: 0 lines, not 1
+[fail] L5: ordinary_queued=None, not 1: (no VS2_L5_UNRELATED)
+[fail] L5: forked=None, not 1: (no VS2_L5_UNRELATED)
+[fail] L5: seen=None, not -1: (no VS2_L5_UNRELATED)
+[fail] L5: then_empty=None, not 1: (no VS2_L5_UNRELATED)
+[fail] L5: send_only_forked=None, not 1: (no VS2_L5_UNRELATED)
+[fail] L5: pending_throughout=None, not 1: (no VS2_L5_UNRELATED)
+[fail] L5: delivered=None, not 1: (no VS2_L5_UNRELATED)
+[fail] L5: VS2_LEDGER {'tag': 51}: 0 lines, not 1
+[fail] L5: envelopes=None, not 1: (no VS2_LEDGER)
+[fail] L5: tasks=None, not 16: (no VS2_LEDGER)
+[fail] L5: cnodes=None, not 13: (no VS2_LEDGER)
+[fail] L5: pins=None, not 1: X4 at 51
+[fail] L5: VS2_LEDGER {'tag': 52}: 0 lines, not 1
+[fail] L5: envelopes=None, not 1: (no VS2_LEDGER)
+[fail] L5: tasks=None, not 16: (no VS2_LEDGER)
+[fail] L5: cnodes=None, not 13: (no VS2_LEDGER)
+[fail] L5: pins=None, not 0: X4 at 52
+[fail] L5: VS2_LEDGER {'tag': 53}: 0 lines, not 1
+[fail] L5: envelopes=None, not 1: (no VS2_LEDGER)
+[fail] L5: tasks=None, not 16: (no VS2_LEDGER)
+[fail] L5: cnodes=None, not 13: (no VS2_LEDGER)
+[fail] L5: pins=None, not 1: X4 at 53
+[fail] L5: VS2_LEDGER {'tag': 54}: 0 lines, not 1
+[fail] L5: envelopes=None, not 0: (no VS2_LEDGER)
+[fail] L5: tasks=None, not 16: (no VS2_LEDGER)
+[fail] L5: cnodes=None, not 13: (no VS2_LEDGER)
+[fail] L5: VS2_ROUND {'label': 'fork_refused', 'reg': 1}: 0 lines, not 1
+[fail] L5: wrote=None, not -1: (no VS2_ROUND)
+[fail] L5: file=None, not -1: (no VS2_ROUND)
+[fail] L5: read=None, not -1: (no VS2_ROUND)
+[fail] L5: seen=None, not -1: (no VS2_ROUND)
+[fail] L5: ok=None, not 1: (no VS2_ROUND)
+[fail] L5: VS2_ROUND {'label': 'fork_refused', 'reg': 2}: 0 lines, not 1
+[fail] L5: wrote=None, not -1: (no VS2_ROUND)
+[fail] L5: file=None, not -1: (no VS2_ROUND)
+[fail] L5: read=None, not -1: (no VS2_ROUND)
+[fail] L5: seen=None, not -1: (no VS2_ROUND)
+[fail] L5: ok=None, not 1: (no VS2_ROUND)
+[fail] L5: VS2_VIEW tag=5 tid=1: 0 lines, not 1
+[fail] L6: VS2_L6 {}: 0 lines, not 1
+[fail] L6: running=None, not 1: (no VS2_L6)
+[fail] L6: forks=None, not 6: (no VS2_L6)
+[fail] L6: good=None, not 6: (no VS2_L6)
+[fail] L6: bad=None, not 0: (no VS2_L6)
+[fail] L6: idle=None, not 1: (no VS2_L6)
+[fail] L6: rounds=None, not 1: (no VS2_L6)
+[fail] L6: 0 sibling cycles, all of them exact
+[fail] L6: holds []
+[fail] L6: 0 forks
+[fail] L6: VS2_VIEW tag=6 tid=1: 0 lines, not 6
+[fail] L6: VS2_ROUND {'label': 'after_overlap', 'reg': 1}: 0 lines, not 1
+[fail] L6: wrote=None, not -1: (no VS2_ROUND)
+[fail] L6: file=None, not -1: (no VS2_ROUND)
+[fail] L6: read=None, not -1: (no VS2_ROUND)
+[fail] L6: seen=None, not -1: (no VS2_ROUND)
+[fail] L6: ok=None, not 1: (no VS2_ROUND)
+[fail] L6: VS2_ROUND {'label': 'after_overlap', 'reg': 2}: 0 lines, not 1
+[fail] L6: wrote=None, not -1: (no VS2_ROUND)
+[fail] L6: file=None, not -1: (no VS2_ROUND)
+[fail] L6: read=None, not -1: (no VS2_ROUND)
+[fail] L6: seen=None, not -1: (no VS2_ROUND)
+[fail] L6: ok=None, not 1: (no VS2_ROUND)
+[fail] L7: VS2_LEDGER {'tag': 70}: 0 lines, not 1
+[fail] L7: VS2_FAULT_INJECTED {'step': 'Shootdown'}: 0 lines, not 1
+[fail] L7: FORK_TXN_UNWOUND {'phase': 'shootdown'}: 0 lines, not 1
+[fail] L7: (no FORK_TXN_UNWOUND)
+[fail] L7: reservation_restored=None, not 1: (no FORK_TXN_UNWOUND)
+[fail] L7: VS2_L7_FAIL {'step': 'shootdown'}: 0 lines, not 1
+[fail] L7: refused=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: ordinary=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: wrote=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: file=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: quiet=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: held=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: ok=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: VS2_LEDGER {'tag': 71}: 0 lines, not 1
+[fail] L7: excluded=None, not ?: (no VS2_LEDGER)
+[fail] L7: envelopes=None, not ?: (no VS2_LEDGER)
+[fail] L7: transfers=None, not ?: (no VS2_LEDGER)
+[fail] L7: tasks=None, not ?: (no VS2_LEDGER)
+[fail] L7: cnodes=None, not ?: (no VS2_LEDGER)
+[fail] L7: the excluded objects at 71
+[fail] L7: VS2_FAULT_INJECTED {'step': 'Reservation'}: 0 lines, not 1
+[fail] L7: FORK_TXN_UNWOUND {'phase': 'publish'}: 0 lines, not 1
+[fail] L7: (no FORK_TXN_UNWOUND)
+[fail] L7: reservation_restored=None, not 1: (no FORK_TXN_UNWOUND)
+[fail] L7: VS2_L7_FAIL {'step': 'reservation'}: 0 lines, not 1
+[fail] L7: refused=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: ordinary=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: wrote=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: file=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: quiet=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: held=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: ok=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: VS2_LEDGER {'tag': 72}: 0 lines, not 1
+[fail] L7: excluded=None, not ?: (no VS2_LEDGER)
+[fail] L7: envelopes=None, not ?: (no VS2_LEDGER)
+[fail] L7: transfers=None, not ?: (no VS2_LEDGER)
+[fail] L7: tasks=None, not ?: (no VS2_LEDGER)
+[fail] L7: cnodes=None, not ?: (no VS2_LEDGER)
+[fail] L7: the excluded objects at 72
+[fail] L7: VS2_FAULT_INJECTED {'step': 'Enqueue'}: 0 lines, not 1
+[fail] L7: FORK_TXN_UNWOUND_PUBLISHED {'phase': 'enqueue'}: 0 lines, not 1
+[fail] L7: (no FORK_TXN_UNWOUND_PUBLISHED)
+[fail] L7: task_removed=None, not 1: (no FORK_TXN_UNWOUND_PUBLISHED)
+[fail] L7: cnode_reaped=None, not 1: (no FORK_TXN_UNWOUND_PUBLISHED)
+[fail] L7: VS2_L7_FAIL {'step': 'enqueue'}: 0 lines, not 1
+[fail] L7: refused=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: ordinary=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: wrote=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: file=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: quiet=None, not -1: (no VS2_L7_FAIL)
+[fail] L7: held=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: ok=None, not 1: (no VS2_L7_FAIL)
+[fail] L7: VS2_LEDGER {'tag': 73}: 0 lines, not 1
+[fail] L7: excluded=None, not ?: (no VS2_LEDGER)
+[fail] L7: envelopes=None, not ?: (no VS2_LEDGER)
+[fail] L7: transfers=None, not ?: (no VS2_LEDGER)
+[fail] L7: tasks=None, not ?: (no VS2_LEDGER)
+[fail] L7: cnodes=None, not ?: (no VS2_LEDGER)
+[fail] L7: the excluded objects at 73
+[fail] L7: three injected failures
+[fail] L7: VS2_VIEW tag=7 tid=1: 0 lines, not 3
+[fail] L7: VS2_L7 {}: 0 lines, not 1
+[fail] L7: completed=None, not 1: (no VS2_L7)
+[fail] L7: seen=None, not -1: (no VS2_L7)
+[fail] L7: then_forks=None, not 1: (no VS2_L7)
+[fail] L8: VS2_L8_CHILD {}: 0 lines, not 1
+[fail] L8: accepted=None, not 1: (no VS2_L8_CHILD)
+[fail] L8: exited=None, not 1: (no VS2_L8_CHILD)
+[fail] L8: held=None, not 1: (no VS2_L8_CHILD)
+[fail] L8: quiet=None, not -1: (no VS2_L8_CHILD)
+[fail] L8: completed=None, not 1: (no VS2_L8_CHILD)
+[fail] L8: seen=None, not -1: (no VS2_L8_CHILD)
+[fail] L8: VS2_ROUND {'label': 'after_exits', 'reg': 1}: 0 lines, not 1
+[fail] L8: wrote=None, not -1: (no VS2_ROUND)
+[fail] L8: file=None, not -1: (no VS2_ROUND)
+[fail] L8: read=None, not -1: (no VS2_ROUND)
+[fail] L8: seen=None, not -1: (no VS2_ROUND)
+[fail] L8: ok=None, not 1: (no VS2_ROUND)
+[fail] L8: VS2_ROUND {'label': 'after_exits', 'reg': 2}: 0 lines, not 1
+[fail] L8: wrote=None, not -1: (no VS2_ROUND)
+[fail] L8: file=None, not -1: (no VS2_ROUND)
+[fail] L8: read=None, not -1: (no VS2_ROUND)
+[fail] L8: seen=None, not -1: (no VS2_ROUND)
+[fail] L8: ok=None, not 1: (no VS2_ROUND)
+[fail] L9: VS2_L9 {}: 0 lines, not 1
+[fail] L9: child=None, not ?: (no VS2_L9)
+[fail] L9: va=None, not 0x3a101000: (no VS2_L9)
+[fail] L9: accepted=None, not 1: (no VS2_L9)
+[fail] L9: told=None, not 1: (no VS2_L9)
+[fail] L9: died=None, not 1: (no VS2_L9)
+[fail] L9: silent=None, not 1: (no VS2_L9)
+[fail] L9: quiet=None, not -1: (no VS2_L9)
+[fail] L9: completed=None, not 1: (no VS2_L9)
+[fail] L9: seen=None, not -1: (no VS2_L9)
+[fail] L9: rounds=None, not 1: (no VS2_L9)
+[fail] L9: VS2_TOUCH {}: 0 lines, not 1
+[fail] L9: PAGE_FAULT_UNHANDLED {}: 0 lines, not 1
+[fail] L9: tid=None, not ?: (no PAGE_FAULT_UNHANDLED)
+[fail] L9: addr=None, not 0x3a101000: (no PAGE_FAULT_UNHANDLED)
+[fail] L9: access=None, not Read: (no PAGE_FAULT_UNHANDLED)
+[fail] L9: in that order
+[fail] L9: VS2_ROUND {'label': 'after_fault', 'reg': 1}: 0 lines, not 1
+[fail] L9: wrote=None, not -1: (no VS2_ROUND)
+[fail] L9: file=None, not -1: (no VS2_ROUND)
+[fail] L9: read=None, not -1: (no VS2_ROUND)
+[fail] L9: seen=None, not -1: (no VS2_ROUND)
+[fail] L9: ok=None, not 1: (no VS2_ROUND)
+[fail] L9: VS2_ROUND {'label': 'after_fault', 'reg': 2}: 0 lines, not 1
+[fail] L9: wrote=None, not -1: (no VS2_ROUND)
+[fail] L9: file=None, not -1: (no VS2_ROUND)
+[fail] L9: read=None, not -1: (no VS2_ROUND)
+[fail] L9: seen=None, not -1: (no VS2_ROUND)
+[fail] L9: ok=None, not 1: (no VS2_ROUND)
+[fail] INJECTED: 19 refused probes, not the 54 owed: [(('?', 973078528), 7), (('?', 974131200), 7), (('?', 974135296), 7), (('?', 974139392), 7)]
+[fail] INJECTED: FORK_TXN_UNWOUND {'phase': 'publish'}: 0 lines, not 1
+[fail] INJECTED: err=None, not WrongObject: (no FORK_TXN_UNWOUND)
+[fail] LEDGER: VS2_LEDGER {'tag': 10}: 0 lines, not 1
+[fail] LEDGER: excluded=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: envelopes=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: transfers=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: tasks=None, not 15: (no VS2_LEDGER)
+[fail] LEDGER: cnodes=None, not 12: (no VS2_LEDGER)
+VM_SHARED2_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,CORE,DONE,INJECTED,L5,L6,L7,L8,L9,LEDGER,RETURN

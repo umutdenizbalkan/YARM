@@ -1,0 +1,3 @@
+306be8f5881eb89ea8f550d5612bc30767684437ec428df57ad02108c4a02078  /home/user/q1/out/controls/x86_64-no_queue_check/boot.log
+dbef356f5db83a89e1ff8543309c255fbfd3384547675618e3390be6b5ea1997  build-x86_64/kernel_boot.elf
+7fe5f18b3fbf3c3d2910a5a940284382565ab697014859804c80d6bb0c8d28d5  build-x86_64/initramfs-core.cpio

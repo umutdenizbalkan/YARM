@@ -1,0 +1,3 @@
+f065ca3ff1e8165688ba2b5dfa98929b3b18fbf48b26b19667d721fa5496b40d  /home/user/q1/out/controls/aarch64-child_cap/boot.log
+858349c0ee81878b09489c6a3da671710f597145a592b66581df8f7c29639f62  build-aarch64/yarm-aarch64.bin
+9b9d06896ca39779225899ab2ad046b10871c11ff786d50499b5ce6aa104876e  build-aarch64/initramfs-core.cpio

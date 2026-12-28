@@ -1,0 +1,23 @@
+LIVE arch=riscv64 control=child_maps rule=L2 rc=0 secs=174 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L4,L6,L8,L9 result=ok control_detected=1
+LIVE arch=riscv64 control=child_cap rule=L4 rc=0 secs=122 rules_failed=CHILD,CORE,DONE,L2,L4,L5,L7,L8,LEDGER result=ok control_detected=1
+LIVE arch=aarch64 control=child_maps rule=L2 rc=0 secs=236 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L4,L6,L8,L9 result=ok control_detected=1
+LIVE arch=riscv64 control=write_protect rule=L1 rc=0 secs=131 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9 result=ok control_detected=1
+LIVE arch=aarch64 control=child_cap rule=L4 rc=0 secs=122 rules_failed=CHILD,DONE,L2,L4,L5,L6,L7,L8,LEDGER result=ok control_detected=1
+LIVE arch=x86_64 control=child_maps rule=L2 rc=0 secs=145 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L4,L6,L8,L9 result=ok control_detected=1
+LIVE arch=riscv64 control=run_head rule=L1 rc=0 secs=109 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9 result=ok control_detected=1
+LIVE arch=x86_64 control=child_cap rule=L4 rc=0 secs=70 rules_failed=CHILD,DONE,L2,L4,L5,L7,L8,LEDGER result=ok control_detected=1
+LIVE arch=aarch64 control=write_protect rule=L1 rc=0 secs=108 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9 result=ok control_detected=1
+LIVE arch=riscv64 control=no_queue_check rule=L5 rc=0 secs=100 rules_failed=CORE,DONE,INJECTED,L5,L6,LEDGER,RETURN result=ok control_detected=1
+LIVE arch=x86_64 control=write_protect rule=L1 rc=0 secs=70 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9 result=ok control_detected=1
+LIVE arch=x86_64 control=run_head rule=L1 rc=0 secs=66 rules_failed=CHILD,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9 result=ok control_detected=1
+LIVE arch=riscv64 control=bare_cap rule=L5 rc=0 secs=113 rules_failed=CORE,DONE,INJECTED,L5,RETURN result=ok control_detected=1
+LIVE arch=aarch64 control=run_head rule=L1 rc=0 secs=118 rules_failed=CHILD,CORE,DONE,INJECTED,L1,L2,L3,L5,L6,L7,L8,L9 result=ok control_detected=1
+LIVE arch=x86_64 control=no_queue_check rule=L5 rc=0 secs=63 rules_failed=DONE,INJECTED,L5,L6,LEDGER,RETURN result=ok control_detected=1
+LIVE arch=aarch64 control=no_queue_check rule=L5 rc=0 secs=104 rules_failed=CORE,DONE,INJECTED,L5,LEDGER,RETURN result=ok control_detected=1
+LIVE arch=x86_64 control=bare_cap rule=L5 rc=0 secs=69 rules_failed=DONE,INJECTED,L5,RETURN result=ok control_detected=1
+LIVE_DONE x86_64
+LIVE arch=aarch64 control=bare_cap rule=L5 rc=0 secs=89 rules_failed=DONE,INJECTED,L5,RETURN result=ok control_detected=1
+LIVE arch=riscv64 control=decode rule=RETURN rc=0 secs=285 rules_failed=CHILD,CORE,DONE,INJECTED,L5,L6,L7,L8,L9,LEDGER,RETURN result=ok control_detected=1
+LIVE_DONE riscv64
+LIVE arch=aarch64 control=decode rule=RETURN rc=0 secs=393 rules_failed=CHILD,CORE,DONE,INJECTED,L5,L6,L7,L8,L9,LEDGER,RETURN result=ok control_detected=1
+LIVE_DONE aarch64

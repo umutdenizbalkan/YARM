@@ -1,0 +1,33 @@
+RUN id=52242304999 name=core-qemu-smoke head=56ca1ebf3f081c8f8d05413495545e5bc3da2a27 conclusion=success
+  success aarch64-core-smoke-strict
+  success riscv64-core-smoke
+  success x86_64-core-smoke-strict
+  success riscv64-core-smoke-strict
+  success x86_64-core-smoke
+  success aarch64-core-smoke
+RUN id=52241190957 name=compatibility-gates head=56ca1ebf3f081c8f8d05413495545e5bc3da2a27 conclusion=success
+  success service-boundary-check
+  success mount-failure-matrix-sim-gate
+  success driver-runtime-entrypoint-boundary-check
+  success arch-boundary-check
+  success phase4-ui-smoke-marker
+  success service-domain-ownership-check
+  success ui-runtime-entrypoint-boundary-check
+  success kernel-nofp-gates
+  success fs-runtime-entrypoint-boundary-check
+  success ci-workflow-enforcement
+  success phase4-ui-gates
+  success network-runtime-entrypoint-boundary-check
+  success phase5-boundary-gates
+  success posix-compat-profile
+  success control-plane-hosted-suite
+  success storage-contract-fast-lane
+  success phase2-driver-gates
+  success phase3-4-strict-runtime-gate
+  success roadmap-readiness-check
+  success tid-allocation-policy-gates
+  success phase3-network-gates
+  success core-profile
+VERIFIED_TESTS mode=suite package=yarm features=posix-compat targets=48 selected=7429 passed=7429 ignored=3 failed=0 seconds=229 result=ok
+VERIFIED_TESTS mode=suite package=yarm-control-plane-servers features=default targets=1 selected=293 passed=293 ignored=0 failed=0 seconds=16 result=ok
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7429 passed=7429 ignored=3 failed=0 seconds=157 result=ok

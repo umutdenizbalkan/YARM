@@ -1,0 +1,3 @@
+0846ec8b476f06c27f9109e91f91ef40d3f9474af38c222b3293bc2665d03018  /home/user/q1/out/controls/aarch64-decode/boot.log
+7244788ab41dbf00e5cf56a8732cf3f96b2dd41d405c29cd0ff9fb1dcf921d6c  build-aarch64/yarm-aarch64.bin
+27e25fdb7daabbce9a71418e44e9643121cd80c6919196dfebb51cc1d7f965c1  build-aarch64/initramfs-core.cpio
