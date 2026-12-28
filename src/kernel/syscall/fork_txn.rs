@@ -348,6 +348,13 @@ pub(crate) fn fork_process_cow<O: SpawnTxnOwners>(
                 }
                 grants.push(grant)
             }
+            // VM-COW-ORDER1: another thread of the parent gave this one up after the snapshot. A
+            // store fault does so with the capability of a copy that was overtaken, and this fork
+            // may be what overtook it. The parent does not have it, so the child does not either.
+            Err(_)
+                if owners
+                    .snapshot_inheritable_caps(parent_tid)
+                    .is_ok_and(|now| now.iter().all(|(listed, _)| *listed != cap)) => {}
             Err(err) => {
                 unwind(
                     owners,

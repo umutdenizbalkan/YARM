@@ -110,10 +110,10 @@ impl KernelState {
         memory: &mut MemorySubsystem,
         object: CapObject,
         delta: i32,
-    ) {
+    ) -> bool {
         let id = match object {
             CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } => id,
-            _ => return,
+            _ => return false,
         };
         if let Some(slot) = memory
             .memory_objects
@@ -128,13 +128,16 @@ impl KernelState {
                 memory_object.cap_refcount =
                     memory_object.cap_refcount.saturating_sub((-delta) as u32);
             }
+            return true;
         }
+        false
     }
 
     /// VM-SHARED2 — commit the capability reference a delegation minted at rank 4 owes `object`.
     /// For a fork's inheritance the object's policy is read first, in this same acquisition: an
     /// excluded object takes NO reference and `true` comes back, for the caller to take the
-    /// delegation out again.
+    /// delegation out again. So does an object that is gone: the parent's last reference to it
+    /// was given up since rank 4 (VM-COW-ORDER1), and there is nothing to inherit.
     pub(crate) fn commit_delegated_memory_ref_locked(
         memory: &mut MemorySubsystem,
         object: CapObject,
@@ -143,8 +146,8 @@ impl KernelState {
         if fork_inheritance && Self::capability_names_excluded_memory_locked(memory, object) {
             return true;
         }
-        Self::adjust_memory_object_cap_refcount_locked(memory, object, 1);
-        false
+        let counted = Self::adjust_memory_object_cap_refcount_locked(memory, object, 1);
+        fork_inheritance && !counted
     }
 
     /// U9-MO2 — THE release of one MemoryObject slot whose refcounts are already zero.

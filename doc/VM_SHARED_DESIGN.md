@@ -486,13 +486,13 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 | A2 | `src/kernel/boot/cow_clone.rs:348` | `shared_flags.write = false;` |
 | A3 | `src/runtime.rs:9109` | `self.copy_cow_frame_contents_split(asid` |
 | A4 | `src/kernel/boot/cow_clone.rs:565` | `restore_page_range_flags_in_place(at(first)` |
-| A5 | `src/kernel/syscall/fork_txn.rs:581` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
-| A6 | `src/kernel/syscall/fork_txn.rs:648` | `fn fork_should_inherit_capability(` |
+| A5 | `src/kernel/syscall/fork_txn.rs:588` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
+| A6 | `src/kernel/syscall/fork_txn.rs:655` | `fn fork_should_inherit_capability(` |
 | A7 | `src/kernel/syscall/fork_txn.rs:323` | `owners.snapshot_inheritable_caps(parent_tid)` |
 | A8 | `src/runtime.rs:4778` | `fn snapshot_inheritable_caps_split(` |
 | A9 | `src/runtime.rs:4894` | `fn complete_cow_write_protect_shootdown_split(` |
 | A10 | `src/kernel/boot/cow_clone.rs:592` | `fn mark_cow_page_locked(` |
-| A11 | `src/kernel/boot/memory_lifecycle_state.rs:228` | `fn reclaim_memory_object_if_unreferenced_locked(` |
+| A11 | `src/kernel/boot/memory_lifecycle_state.rs:231` | `fn reclaim_memory_object_if_unreferenced_locked(` |
 | A12 | `src/kernel/syscall/vm_txn.rs:366` | `fn vm_anon_object_mode(` |
 | A13 | `src/kernel/syscall/xfer_txn.rs:309` | `fn run_transfer_release_transaction<` |
 | A14 | `src/kernel/syscall/reap_txn.rs:319` | `fn reap_process_resources<` |
@@ -521,7 +521,7 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 | A37 | `crates/yarm-driver-servers/src/drivers/virtio_blk/service.rs:178` | `pub fn handle_reg_io<` |
 | A38 | `crates/yarm-driver-servers/src/drivers/blkcache/cache.rs:571` | `fn fence<` |
 | A39 | `crates/yarm-control-plane-servers/src/control_plane/init/storage_transport_witness.rs:1074` | `fn owner_exit(` |
-| A40 | `src/kernel/boot/memory_lifecycle_state.rs:299` | `fn frame_owner_slot_locked(` |
+| A40 | `src/kernel/boot/memory_lifecycle_state.rs:302` | `fn frame_owner_slot_locked(` |
 | A41 | `src/kernel/syscall_split.rs:11168` | `fn try_split_fork_into_frame(` |
 | A42 | `src/kernel/syscall/recv_shared_region_split.rs:87` | `fn complete_recv_boundary_shared_region(` |
 

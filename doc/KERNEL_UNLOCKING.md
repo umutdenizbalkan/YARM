@@ -42295,7 +42295,12 @@ a page that only A had protected, because B's own invalidation left out pages th
   nothing the other fork still has to do.
 - There is no fork lock, nobody waits for a fork, and no fork is refused because of another. No error code is new.
 
-**Two more defects on the way.**
+**Three more defects on the way.**
+- *A fork refused because of a sibling's store.* A copy in progress has a capability of its own in the process. If the
+  copy is overtaken, it gives it back. A fork that had listed it by then failed with `InvalidCapability`. The counter in
+  concern A makes this more likely, because the fork itself is what overtakes the copy. CI's run of the real-thread test
+  found it. A fork now goes on without a capability that the parent no longer has. It also takes back a slot whose
+  memory object went away before the reference was counted.
 - *A mark that outlived its page.* The NR 13 installer kept the copy-on-write mark of a page that had been unmapped at
   the address. A store then made a new read-only page writable. It now always clears the mark. (VM-COPYOUT1 repaired the
   other two installers.)
@@ -42304,7 +42309,7 @@ a page that only A had protected, because B's own invalidation left out pages th
   mailbox first, for at most the bound of one acknowledgement, and answers its own requests while it waits.
   This was read from the source. It runs in the three-CPU boot, but no test forces the collision.
 
-**Tests.** `src/kernel/boot/cow_order_tests/`: 12 hosted tests on the production owners. A model of each CPU's
+**Tests.** `src/kernel/boot/cow_order_tests/`: 14 hosted tests on the production owners. A model of each CPU's
 translations stores through them, and pauses at the real steps force each order. They cover both sides of a missing
 answer, an exhausted allocation, address-space reuse, both outcomes of A at every step after its clone, private, replaced and
 already shared pages, and two real threads that fork and store. The tests written for a defect fail on the base. Hosted user bytes are kept per address space, so isolation is asserted on frames.
@@ -42330,4 +42335,6 @@ The new kernel state is 16 bytes in each address space and, on x86_64, one byte 
 - If a fork fails for a missing answer after another has overlapped it, the address space can count as pending until its
   next complete fork. Its store faults then ask twice. That is safe.
 - Two CPUs asking one x86_64 target at once are not forced by a test.
+- A child can inherit the capability of a copy that is overtaken just after. It then keeps one unused page of its own
+  parent's data until it exits.
 - Receives and the other syscalls that write to user memory still refuse a copy-on-write page (table above).

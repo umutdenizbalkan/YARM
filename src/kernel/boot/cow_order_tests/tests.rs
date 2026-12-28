@@ -692,6 +692,90 @@ fn a_page_mapped_where_a_shared_one_was_is_not_copy_on_write() {
     });
 }
 
+/// A fork takes the page away from a copy in progress. The copy gives its capability back, and the
+/// fork has already listed it: it goes on without it, and the child has only what the parent has.
+#[test]
+fn a_fork_goes_on_when_a_copy_it_overtook_gives_its_capability_back() {
+    run(|| {
+        let k = world();
+        thread(&k, WRITER);
+        run_on(&k, WRITER, CPU1);
+        every_cpu_answers();
+        drop(clone_of(&k));
+        // A private page, for the fork to protect: that is what overtakes every copy in progress.
+        let private = fault(&k, PARENT, CPU0, P + PG);
+        assert!(matches!(private, CowRecovery::Committed { .. }));
+        let shared: &crate::runtime::SharedKernel = &k;
+        let listed = || {
+            shared
+                .snapshot_inheritable_caps_split(PARENT)
+                .expect("caps")
+        };
+        let before = listed().len();
+        let (copied, wait_copied) = std::sync::mpsc::channel();
+        let (go_on, wait_go_on) = std::sync::mpsc::channel::<()>();
+        let child = std::thread::scope(|scope| {
+            let store = scope.spawn(move || {
+                every_cpu_answers();
+                cow_hook::arm(Box::new(move |step| {
+                    if step == Copy::BeforeInstall {
+                        copied.send(()).expect("the fork waits");
+                        wait_go_on.recv().expect("the fork goes on");
+                    }
+                }));
+                shared.cow_recover_private_copy_split(facts_of(asid_in(shared), WRITER, CPU1))
+            });
+            wait_copied.recv().expect("a copy in hand");
+            let mut store = Some(store);
+            let (r, _, _) = fork_paused_by(shared, PARENT, CPU0, None, &mut |step| {
+                if step == Step::AfterCapSnapshot
+                    && let Some(store) = store.take()
+                {
+                    assert_eq!(
+                        listed().len(),
+                        before + 1,
+                        "the copy's capability is listed"
+                    );
+                    go_on.send(()).expect("the store waits");
+                    let r = store.join().expect("store");
+                    assert_eq!(r, CowRecovery::RefusedOvertaken);
+                    assert_eq!(listed().len(), before, "and gone");
+                }
+            });
+            r.expect("the fork is not refused for it")
+        });
+        assert_eq!(
+            shared
+                .snapshot_inheritable_caps_split(child)
+                .expect("caps")
+                .len(),
+            before
+        );
+        assert_isolated(&k, "after the fork");
+        assert_reconciled(&k, &[]);
+    });
+}
+
+/// The same, later: the reference is taken at rank 6, after the child's slot was filled at rank 4.
+/// An object that has gone in between is not inherited. Only a fork asks.
+#[test]
+fn a_fork_takes_no_reference_to_an_object_that_is_gone() {
+    run(|| {
+        let k = world();
+        let commit = |id, fork| {
+            k.with_memory_split_mut(|memory| {
+                crate::kernel::boot::KernelState::commit_delegated_memory_ref_locked(
+                    memory,
+                    crate::kernel::capabilities::CapObject::MemoryObject { id },
+                    fork,
+                )
+            })
+        };
+        assert!(commit(u64::MAX, true), "taken out again");
+        assert!(!commit(u64::MAX, false), "as before");
+    });
+}
+
 /// Real threads: two fork the same process at once, over and over, and one of them always fails;
 /// a third stores to the shared pages. After every round no writable frame is shared, and no
 /// child has a byte from after its fork.
@@ -702,11 +786,16 @@ fn overlapping_forks_and_stores_on_real_threads() {
         for round in 0..24usize {
             let k = world();
             thread(&k, FORKER);
+            thread(&k, WRITER);
+            run_on(&k, WRITER, CPU1);
+            run_on(&k, FORKER, CPU2);
+            every_cpu_answers();
             let shared: &crate::runtime::SharedKernel = &k;
             let gate = &std::sync::Barrier::new(3);
             let (failed, kept, stored) = std::thread::scope(|scope| {
                 let failing = scope.spawn(move || {
                     let mut pending = Vec::new();
+                    every_cpu_answers();
                     gate.wait();
                     let (r, _, _) =
                         fork_paused_by(shared, FORKER, CPU2, Some(Fault::Publish), &mut |step| {
@@ -723,6 +812,7 @@ fn overlapping_forks_and_stores_on_real_threads() {
                     pending
                 });
                 let keeping = scope.spawn(move || {
+                    every_cpu_answers();
                     gate.wait();
                     let (r, _, _) = fork_paused_by(shared, PARENT, CPU0, None, &mut |_| ());
                     r.expect("commits")
@@ -730,8 +820,8 @@ fn overlapping_forks_and_stores_on_real_threads() {
                 gate.wait();
                 let mut stored = 0;
                 for _ in 0..200 {
-                    if let CowRecovery::Committed { .. } =
-                        shared.cow_recover_private_copy_split(facts_of(asid_in(shared), P))
+                    if let CowRecovery::Committed { .. } = shared
+                        .cow_recover_private_copy_split(facts_of(asid_in(shared), WRITER, CPU1))
                     {
                         stored += 1;
                     }
@@ -759,12 +849,17 @@ fn asid_in(k: &crate::runtime::SharedKernel) -> Asid {
     k.task_asid_option_split_read(PARENT).expect("asid")
 }
 
-fn facts_of(asid: Asid, va: usize) -> PageFaultFacts {
+fn every_cpu_answers() {
+    cow_hook::answer_with(Some(Rc::new(|_, _, _| true)));
+}
+
+/// A store fault on `P`.
+fn facts_of(asid: Asid, tid: u64, cpu: CpuId) -> PageFaultFacts {
     PageFaultFacts {
-        cpu: CPU0,
-        tid: PARENT,
+        cpu,
+        tid,
         asid,
-        page: VirtAddr(va as u64),
+        page: VirtAddr(P as u64),
         access: crate::kernel::trap::FaultAccess::Write,
         mapping_present: true,
         mapping_writable: false,

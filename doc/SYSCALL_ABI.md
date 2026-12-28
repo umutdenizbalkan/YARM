@@ -731,7 +731,8 @@ relative sleep on `CLOCK_MONOTONIC`).
   receiving excluded memory on an endpoint it lets a child inherit has to stop doing one of the two.
 - Two threads of one process may fork at the same time (VM-COW-ORDER1). Neither waits for the other or
   is refused because of it. Each child has memory as it was at its own fork, whichever fork finishes
-  first, and a fork that fails changes nothing for the other's child.
+  first, and a fork that fails changes nothing for the other's child. A capability that another thread
+  gives up while the fork runs is not inherited; it does not make the fork fail.
 - A refused `Fork` puts its error code in the first return lane on AArch64 and RISC-V (`x0` / `a0`),
   like every other syscall there. Codes are 1..=11 and 255; a child TID is at least `10000`
   (`INITIAL_DYNAMIC_TID`), so the lane is unambiguous.
