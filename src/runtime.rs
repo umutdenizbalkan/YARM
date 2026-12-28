@@ -4926,9 +4926,18 @@ impl SharedKernel {
             if all_acked { "ok" } else { "incomplete" }
         );
         if all_acked {
-            self.with_vm_then_memory_split_mut(|vm, _| plan.completed_locked(vm));
+            self.note_cow_write_protect_completed_split(plan);
         }
         all_acked
+    }
+
+    /// rank 5 → 6, ONE acquisition, after the last acknowledgement: the parent's address space
+    /// learns that no CPU can write through a translation older than `plan`'s fork.
+    fn note_cow_write_protect_completed_split(
+        &self,
+        plan: &crate::kernel::boot::cow_clone::CowShootdownPlan,
+    ) {
+        self.with_vm_then_memory_split_mut(|vm, _| plan.completed_locked(vm));
     }
 
     /// rank 5 → 6, ONE acquisition — the clone's exact inverse.

@@ -61928,8 +61928,14 @@ mod stage183_ap_idle_admit {
             .nth(1)
             .expect("own");
         assert!(own[..own.find("\n}\n").unwrap()].contains("(*base).tlb_ack_gen), generation)"));
-        assert_eq!(SMP_SRC.matches("service_own_tlb_request(").count(), 1);
-        assert!(SMP_SRC.contains("super::percpu::service_own_tlb_request(me)"));
+        // VM-COW-ORDER1: and in the same way while it waits for its turn to ask. Both name `me`.
+        assert_eq!(SMP_SRC.matches("service_own_tlb_request(").count(), 2);
+        assert_eq!(
+            SMP_SRC
+                .matches("super::percpu::service_own_tlb_request(me)")
+                .count(),
+            2
+        );
         assert!(SMP_SRC.contains("let me = super::descriptor_tables::current_cpu_id();"));
         // The coordinator's only ack writer is the target-modeling method, and it
         // exposes no initiator-side ack writer.
