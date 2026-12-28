@@ -9024,6 +9024,10 @@ impl SharedKernel {
         {
             return R::RefusedInvalidation;
         }
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        if fence_writers || pending {
+            crate::kernel::vm_shared2_witness::copy_fenced(facts, pending);
+        }
         #[cfg(test)]
         crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeCopy);
 
@@ -9109,6 +9113,8 @@ impl SharedKernel {
 
         #[cfg(test)]
         crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeInstall);
+        #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+        crate::kernel::vm_shared2_witness::copy_in_hand(facts);
 
         // (7) rank 5 → 6, ONE acquisition — replace the mapping with the private writable copy.
         // Permissions are the ORIGINAL flags with `write` set, exactly as the broad path derives

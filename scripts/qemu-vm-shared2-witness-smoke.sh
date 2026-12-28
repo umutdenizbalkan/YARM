@@ -6,7 +6,9 @@
 # other CPU, and one fork child per case. Between L7 and L8, VM-REAP1: a process that dies owning more
 # than 32 distinct memory objects, twice, and the accounting of every process teardown in the cell.
 # Between L6 and L7, VM-COPYOUT1: seven NR 18 into copy-on-write pages, two of them on CPU 1 while a fork
-# is held on CPU 0, each asked once.
+# is held on CPU 0, each asked once. After that, VM-COW-ORDER1: a store by a sibling, and two whole
+# forks by it, inside a fork that is held on CPU 0; the two then fail. With smp=3 (x86_64) a third
+# thread also stores through a translation from before the fork while the sibling's copy is in hand.
 #
 # Usage: scripts/qemu-vm-shared2-witness-smoke.sh [x86_64|aarch64|riscv64] [smp]
 #
@@ -74,7 +76,7 @@ fi
 # each of these lines in exactly the number, and by the tasks, the cases cause. The kernel cuts a log
 # line at its buffer's end, which can take the last letters of that unwind's closing word. L9's unhandled fault
 # is not in it: only the RISC-V smoke rejects that marker, and its census owes exactly that one.
-INJECTED='FUTEX_WAIT_SPLIT_DONE tid=100[0-9][0-9] addr=(973078528|974131200|974135296|974139392|974143488|976224256|976232448|976240640|976248832|978321408|978845696|978849792) result=value_check err=UserMemoryFault cpu=[01]$|FORK_TXN_UNWOUND child_tid=100[0-9][0-9] phase=publish err=WrongObject delegations_released=[0-9]+ clone_rollback=Some\(Restored \{ child_runs: [0-9]+, wp_runs: [0-9]+ \}\) reservation_restored=1 reservation_canc(e|el|ell|elle|elled)$'
+INJECTED='FUTEX_WAIT_SPLIT_DONE tid=100[0-9][0-9] addr=(973078528|974131200|974135296|974139392|974143488|976224256|976232448|976240640|976248832|978321408|978845696|978849792) result=value_check err=UserMemoryFault cpu=[0-2]$|FORK_TXN_UNWOUND child_tid=100[0-9][0-9] phase=publish err=WrongObject delegations_released=[0-9]+ clone_rollback=Some\(Restored \{ child_runs: [0-9]+, wp_runs: [0-9]+ \}\) reservation_restored=1 reservation_canc(e|el|ell|elle|elled)$'
 
 # As in the storage transport witness: x86_64 and RISC-V run QEMU to TIMEOUT_SECS, so a watcher
 # stops this boot's QEMU once the witness is done and says so in stop.txt. AArch64 stops on

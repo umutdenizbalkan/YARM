@@ -2,13 +2,15 @@
 // Copyright 2026 Umut Deniz Balkan
 
 //! VM-SHARED2 — init's live fork-exclusion witness (`vm-shared2-witness`, default off), cases
-//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, VM-REAP1's process teardown and VM-COPYOUT1's clock.
+//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, VM-REAP1's process teardown, VM-COPYOUT1's clock and
+//! VM-COW-ORDER1's stores and overlapping forks.
 //!
 //! The processes and threads, all real, over real syscalls only:
 //!
 //! ```text
 //! P  init's main thread, CPU 0   the client, and the process that forks
 //! S  a second thread, CPU 1      registers, submits, checks and unregisters in a loop (L6)
+//! T  a third thread, CPU 2      only with three CPUs: it stores through an old translation
 //! B  a fork child, CPU 1         the backend: made before any excluded memory exists, so it can
 //!                                only reach that memory through the regions sent to it
 //! C  fork children, CPU 0        one per case
@@ -66,6 +68,11 @@ const CLK: usize = 0x3A68_0000;
 const CLK_ONE: usize = CLK + 64;
 const CLK_CHILD: usize = CLK + 128;
 const CLK_EDGE: usize = CLK + PAGE - 8;
+/// The store cases use the same two pages, mapped anew: P's, S's, T's and a child's own words.
+const BY_P: usize = CLK + 64;
+const BY_S: usize = CLK + 512;
+const BY_T: usize = CLK + 1024;
+const BY_C: usize = CLK + 2048;
 const V_ORDINARY: usize = 24;
 const V_EXCLUDED: usize = 12;
 const V_OBJECTS: usize = V_ORDINARY + V_EXCLUDED;
@@ -709,6 +716,7 @@ const NAMES: i64 = 3;
 const TOUCH: i64 = 4;
 const EXIT: i64 = 5;
 const CLOCK: i64 = 6;
+const PAGES: i64 = 7;
 
 /// Everything a child needs, computed by its parent before the fork.
 #[derive(Clone, Copy)]
@@ -766,6 +774,14 @@ fn child(f: &Family, names: [u64; 2]) -> ! {
                 clock_call("child", CLK_CHILD);
                 a[3] = clk_differs(seed, &[CLK_EDGE, CLK_CHILD]);
                 a[4..6].copy_from_slice(&words_at(CLK_EDGE).map(|w| w as i64));
+            }
+            PAGES => {
+                // What it was given, all of it; then a word of its own in each page.
+                let seed = order[1] as u32;
+                a[0] = clk_differs(seed, &[]);
+                a[1] = (store_word(BY_C, 0xC1) & store_word(BY_C + PAGE, 0xC2)) as i64;
+                a[2] = clk_differs(seed, &[BY_C, BY_C + PAGE]);
+                command(13, 2, 0);
             }
             NAMES => a = try_names(own, f.g0, names, [order[1] as u32, order[2] as u32]),
             TOUCH => {
@@ -870,9 +886,26 @@ const S_REG: u32 = 40;
 const S_FILE: usize = 8 * PAGE;
 
 #[repr(C, align(16))]
-struct Stack([u8; 16384]);
-static mut S_STACK: Stack = Stack([0; 16384]);
+struct Stack([u8; STACK]);
+const STACK: usize = 32768;
+static mut S_STACK: Stack = Stack([0; STACK]);
 static mut S_TLS: [u8; 256] = [0; 256];
+/// The store cases' use of S and T: the job each has, whether it is done, and what came of it.
+static JOB: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
+static JOB_OK: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
+const JOB_NONE: u32 = 0;
+const JOB_STORE: u32 = 1;
+const JOB_FORK: u32 = 2;
+const JOB_RACE: u32 = 3;
+const S: usize = 0;
+const T: usize = 1;
+/// T has its writable translation.
+static T_WARM: AtomicU32 = AtomicU32::new(0);
+static mut T_STACK: Stack = Stack([0; STACK]);
+static mut T_TLS: [u8; 256] = [0; 256];
+/// What a child of S needs to know, and its TID.
+static S_FAMILY: [AtomicU64; 7] = [const { AtomicU64::new(0) }; 7];
+static S_CHILD: AtomicU64 = AtomicU64::new(0);
 
 /// One cycle: a new excluded object at one of four addresses, registered, written out, read back
 /// from another part of the file, checked, unregistered and released.
@@ -957,6 +990,83 @@ fn sibling_clock() {
     S_CLOCK.store(CLOCK_DONE, SeqCst);
 }
 
+/// A word of its own at `at`, which this thread has not touched since it was mapped. A store
+/// instruction is all there is: whatever fault it takes, it completes.
+fn store_word(at: usize, value: u64) -> bool {
+    // SAFETY: `at` is in the CLK pages, and each writer has its own word.
+    unsafe {
+        core::ptr::write_volatile(at as *mut u64, value);
+        core::ptr::read_volatile(at as *const u64) == value
+    }
+}
+
+/// S's part of a store case, all of it while P's fork is held on CPU 0.
+fn sibling_job() {
+    let job = JOB[S].load(SeqCst);
+    let mut ok = until(fork_is_held);
+    match job {
+        JOB_STORE => {
+            ok &= store_word(BY_S + PAGE, 0x5A5A);
+            command(13, 1, 0);
+        }
+        JOB_RACE => {
+            // The kernel keeps this store's copy in hand until T has stored to the same page.
+            command(14, 0, 0);
+            ok &= store_word(BY_S, 0x5A5A);
+            ok &= until(|| JOB[T].load(SeqCst) == JOB_NONE);
+            command(13, 1, 0);
+        }
+        _ => {
+            let w: [u64; 7] = core::array::from_fn(|i| S_FAMILY[i].load(SeqCst));
+            let f = Family {
+                g0: w[0],
+                b_send: w[1] as usize,
+                own: w[2] as usize,
+                up: w[3] as usize,
+                down: w[4] as usize,
+            };
+            let t0 = now();
+            // SAFETY: the child runs `child`, which uses no other thread and none of P's locks.
+            let r = unsafe { sys::fork() };
+            if r == Some(0) {
+                child(&f, [w[5], w[6]]);
+            }
+            yarm_user_rt::user_log!(
+                "VS2_ORDER_FORK child={} t0={} t1={}",
+                r.map_or(-1, |tid| tid as i64),
+                t0,
+                now()
+            );
+            S_CHILD.store(r.unwrap_or(0), SeqCst);
+            ok &= r.is_some();
+        }
+    }
+    // The hold ends here, on another CPU than the one it stops.
+    command(12, 0, 0);
+    JOB_OK[S].store(ok as u32, SeqCst);
+    JOB[S].store(JOB_NONE, SeqCst);
+}
+
+/// T: warm its translation, wait until S's copy is in hand, and store through whatever it has.
+extern "C" fn third() -> ! {
+    loop {
+        while JOB[T].load(SeqCst) == JOB_NONE {
+            let _ = sys::futex_wait(JOB[T].as_ptr(), JOB_NONE, FutexScope::Private);
+        }
+        // SAFETY: T's word; the bytes are the ones that are there.
+        unsafe {
+            let p = BY_T as *mut u64;
+            core::ptr::write_volatile(p, core::ptr::read_volatile(p));
+        }
+        T_WARM.store(1, SeqCst);
+        let ok = until(|| ask(15, 0));
+        let stored = store_word(BY_T, 0x7E7E);
+        command(16, 0, 0);
+        JOB_OK[T].store((ok && stored) as u32, SeqCst);
+        JOB[T].store(JOB_NONE, SeqCst);
+    }
+}
+
 extern "C" fn sibling() -> ! {
     let c = Client {
         ring: RING,
@@ -969,6 +1079,11 @@ extern "C" fn sibling() -> ! {
             let _ = sys::futex_wait(S_RUN.as_ptr(), 0, FutexScope::Private);
         }
         S_IDLE.store(0, SeqCst);
+        if JOB[S].load(SeqCst) != JOB_NONE {
+            S_RUN.store(0, SeqCst);
+            sibling_job();
+            continue;
+        }
         if S_CLOCK.load(SeqCst) == CLOCK_ASKED {
             sibling_clock();
             continue;
@@ -982,12 +1097,25 @@ extern "C" fn sibling() -> ! {
 extern "C" fn sibling_entry() -> ! {
     core::arch::naked_asm!("call {body}", "ud2", body = sym sibling)
 }
+#[cfg(target_arch = "x86_64")]
+#[unsafe(naked)]
+extern "C" fn third_entry() -> ! {
+    core::arch::naked_asm!("call {body}", "ud2", body = sym third)
+}
 #[cfg(not(target_arch = "x86_64"))]
-use sibling as sibling_entry;
+use {sibling as sibling_entry, third as third_entry};
+
+fn start_third() -> u64 {
+    let entry = third_entry as *const () as usize;
+    let top = (core::ptr::addr_of_mut!(T_STACK) as usize + STACK) & !0xF;
+    let tls = core::ptr::addr_of_mut!(T_TLS) as usize;
+    // SAFETY: as for S.
+    unsafe { sys::spawn_thread(tls, top, entry) }.unwrap_or(0)
+}
 
 fn start_sibling() -> u64 {
     let entry = sibling_entry as *const () as usize;
-    let top = (core::ptr::addr_of_mut!(S_STACK) as usize + 16384) & !0xF;
+    let top = (core::ptr::addr_of_mut!(S_STACK) as usize + STACK) & !0xF;
     let tls = core::ptr::addr_of_mut!(S_TLS) as usize;
     // SAFETY: the entry never returns; its stack and TLS are statics of this module.
     unsafe { sys::spawn_thread(tls, top, entry) }.unwrap_or(0)
@@ -1079,6 +1207,11 @@ impl W {
     /// Fork, and read the child's first report: nothing excluded is there, the ordinary memory is.
     fn born(&mut self, why: &str) -> Option<u64> {
         let tid = self.fork_child(why)?;
+        self.first_report(why, tid);
+        Some(tid)
+    }
+
+    fn first_report(&mut self, why: &str, tid: u64) {
         let b = hear(self.up, BORN);
         let ok = b.is_some_and(|b| {
             b[0] == ALL_GONE as i64 && b[1] != i64::from(GONE) && b[2] == -1 && b[3] == -1
@@ -1095,7 +1228,6 @@ impl W {
             ok as u8
         );
         self.failed += !ok as u32;
-        Some(tid)
     }
 
     fn gate(&self, open: bool) {
@@ -1131,9 +1263,12 @@ impl W {
         ok
     }
 
-    /// Fork refused, and nothing of a child left: used by L5 and L7.
+    /// Fork refused, and nothing of a child left: used by L5, L7 and the overlapping forks.
     fn refused(&mut self, why: &str) -> bool {
         let r = self.fork_child(why);
+        self.none_was_made(r)
+    }
+    fn none_was_made(&self, r: Option<u64>) -> bool {
         if let Some(tid) = r {
             // A child that must not exist: let it finish so that later cases still mean something.
             let _ = hear(self.up, BORN);
@@ -1609,6 +1744,138 @@ fn clock(w: &mut W) {
     w.case("CLOCK", good == 3 && released);
 }
 
+/// VM-COW-ORDER1: stores through the fault route, and forks of one process that overlap.
+///
+/// * `store` — S stores to a shared page while P's fork is held after it protected the pages and
+///   before it told any CPU. The store takes a private copy; the child keeps the old page.
+/// * `early`, `late` — while P's fork is held at that point, or after every CPU was told, S forks
+///   too, and its child lives. P's fork then fails: as if a CPU had not answered, or at the child's
+///   enqueue. P stores to both pages, and S's child must not see it.
+/// * `race` — with three CPUs: P's fork is held as in `store`; S's store faults and its copy is
+///   kept in hand; T, which has written the page before, stores to it. Neither store may be lost.
+fn order(w: &mut W, third: bool) {
+    let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
+    command(18, 0, CLK as u64);
+    let f = w.f;
+    for (i, v) in [
+        f.g0,
+        f.b_send as u64,
+        f.own as u64,
+        f.up as u64,
+        f.down as u64,
+        w.x1,
+        w.x2,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        S_FAMILY[i].store(v, SeqCst);
+    }
+    let cases = [
+        ("store", JOB_STORE, 4, 0),
+        ("early", JOB_FORK, 4, 1),
+        ("late", JOB_FORK, 2, 3),
+        ("race", JOB_RACE, 4, 0),
+    ];
+    let cases = &cases[..if third { 4 } else { 3 }];
+    let mut good = 0;
+    for (n, &(label, job, phase, fault)) in cases.iter().enumerate() {
+        let seed = 0xD0 + n as u32;
+        fill(CLK, TWO, seed);
+        let mut ready = true;
+        if job == JOB_RACE {
+            T_WARM.store(0, SeqCst);
+            JOB[T].store(job, SeqCst);
+            let _ = sys::futex_wake(JOB[T].as_ptr(), 1, FutexScope::Private);
+            ready = until(|| T_WARM.load(SeqCst) == 1);
+        }
+        JOB_OK[S].store(0, SeqCst);
+        JOB[S].store(job, SeqCst);
+        S_RUN.store(1, SeqCst);
+        let _ = sys::futex_wake(S_RUN.as_ptr(), 1, FutexScope::Private);
+        command(4, 0, 0x20 | phase);
+        if fault != 0 {
+            command(5, 0, fault);
+        }
+        let done = || {
+            until(|| JOB[S].load(SeqCst) == JOB_NONE)
+                && until(|| S_IDLE.load(SeqCst) == 1)
+                && JOB_OK[S].load(SeqCst) == 1
+        };
+        let mut mine: [(usize, u64); 4] = [(BY_P, 0x1111), (BY_P + PAGE, 0x2222), (0, 0), (0, 0)];
+        let (refused, tid) = if job == JOB_FORK {
+            let refused = w.refused(["", "ORDER_early", "ORDER_late"][n]);
+            ready &= done();
+            let tid = S_CHILD.load(SeqCst);
+            let why = ["", "ORDER_early_kept", "ORDER_late_kept"][n];
+            if tid != 0 {
+                w.first_report(why, tid);
+            }
+            (refused, tid)
+        } else {
+            let tid = w.born(if job == JOB_RACE {
+                "ORDER_race"
+            } else {
+                "ORDER_store"
+            });
+            ready &= done();
+            if job == JOB_RACE {
+                ready &= JOB_OK[T].load(SeqCst) == 1;
+                mine[2] = (BY_S, 0x5A5A);
+                mine[3] = (BY_T, 0x7E7E);
+            } else {
+                mine[2] = (BY_S + PAGE, 0x5A5A);
+            }
+            (true, tid.unwrap_or(0))
+        };
+        command(13, 3, 0);
+        let stored = store_word(mine[0].0, mine[0].1) & store_word(mine[1].0, mine[1].1);
+        command(13, 4, 0);
+        let a = if tid == 0 {
+            [-9; WORDS]
+        } else {
+            w.order_with(PAGES, [seed, 0]).unwrap_or([-9; WORDS])
+        };
+        // Every word this process stored, and nothing else, whoever stored it.
+        let lost = mine
+            .iter()
+            .filter(|(at, _)| *at != 0)
+            // SAFETY: both pages are mapped.
+            .find(|(at, v)| unsafe { core::ptr::read_volatile(*at as *const u64) } != *v)
+            .map_or(-1, |(at, _)| (at - CLK) as i64);
+        let kept = clk_differs(seed, &mine.map(|(at, _)| at));
+        let gone = tid != 0 && {
+            w.dismiss();
+            w.reaped(tid)
+        };
+        let ok =
+            ready && refused && stored && lost == -1 && kept == -1 && a[..3] == [-1, 1, -1] && gone;
+        good += ok as usize;
+        yarm_user_rt::user_log!(
+            "VS2_ORDER_CASE label={} child={} ready={} refused={} lost={} kept={} child_saw={} child_kept={} reaped={} ok={}",
+            label,
+            tid,
+            ready as u8,
+            refused as u8,
+            lost,
+            kept,
+            a[0],
+            a[2],
+            gone as u8,
+            ok as u8
+        );
+    }
+    command(18, 0, 0);
+    let released = release(objects[0], CLK, 1) & release(objects[1], CLK + PAGE, 1);
+    yarm_user_rt::user_log!(
+        "VS2_ORDER_END cases={} good={} released={}",
+        cases.len(),
+        good,
+        released as u8
+    );
+    w.case("ORDER", good == cases.len() && released);
+}
+
 /// L7: three forks that fail at three steps, with a READ accepted before the first and carried out
 /// after the last.
 fn l7(w: &mut W) {
@@ -2044,6 +2311,12 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
     S_SEND.store(b_send, SeqCst);
     let s_tid = start_sibling();
     let parked = until(|| S_IDLE.load(SeqCst) == 1);
+    let third = ask(17, 0);
+    if third {
+        next_child_on(2);
+        let t_tid = start_third();
+        yarm_user_rt::user_log!("VS2_THIRD t={}", t_tid);
+    }
     next_child_on(0);
     let settled = settle();
     ledger(0);
@@ -2114,6 +2387,7 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
     l6(&mut w);
     ledger(6);
     clock(&mut w);
+    order(&mut w, third);
     l7(&mut w);
     for round in 0..2 {
         teardown(&mut w, round);

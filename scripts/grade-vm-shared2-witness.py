@@ -39,6 +39,15 @@ all fail the rule that needs it.
            time between two other readings; the pages it found, its private copies and the pages it
            left agree by frame; the child has all of an earlier answer or none of a later one. No
            NR 18 of the boot was refused.
+  ORDER    VM-COW-ORDER1. A store by the sibling while a fork is held between its clone and the
+           first word to any CPU: the fault completes an invalidation before the copy (x86_64 and
+           RISC-V; AArch64's was broadcast in the clone), the parent has the store and the child the
+           page as it was. Twice, a fork by the sibling that starts and commits inside a hold of
+           init's, which then fails at an earlier or a later step: init still finds its pages
+           shared, its stores make copies, and the sibling's child has none of them. By frame: each
+           page a child copies is the one its parent had at the fork. On three CPUs also the store
+           of a third thread, with a translation from before the fork, while the sibling's copy of
+           that page is in hand: the store faults, and both stores are in the page.
   L7       three forks failed at three steps while a READ was accepted: unwound completely, no task,
            CNode, envelope or excluded object more or less, every request exact, and the READ
            completed after them.
@@ -68,10 +77,11 @@ import sys
 from pathlib import Path
 
 RING, X1, X2 = 0x3A000000, 0x3A101000, 0x3A103000
-CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "CLOCK", "L7", "L8", "L9"]
+CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "CLOCK", "ORDER", "L7", "L8", "L9"]
 CHILD_FORKS = ["L1", "L2", "L5_region_drained", "L5_capability_drained", "L5_ordinary_pending",
-               "L5_send_only_pending", "CLOCK_alone", "CLOCK_first", "CLOCK_during", "L7_after", "L8_child", "L9"]
+               "L5_send_only_pending", "CLOCK_alone", "CLOCK_first", "CLOCK_during", "ORDER_store", "L7_after", "L8_child", "L9"]
 REFUSED_FORKS = ["L5_region", "L5_capability", "shootdown", "reservation", "enqueue"]
+OVERLAPPED = ["ORDER_early", "ORDER_late"]
 BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "VS2_BACKEND_BAD",
        "VS2_BACKEND_RECV_FAIL", "VS2_CHILD_MUTE", "VS2_TOUCH_SURVIVED", "VS2_COMMAND_UNKNOWN",
        "VS2_PROVISION_FAIL", "VS2_CLOCK_FAIL")
@@ -185,7 +195,8 @@ def grade(text, core_rc, arch, smp=2):
     # CHILD, RETURN
     child = {}
     forks = get("VS2_FORK")
-    for why in CHILD_FORKS:
+    child_forks = CHILD_FORKS + ["ORDER_race"] * (smp > 2)
+    for why in child_forks:
         f = one("RETURN", "VS2_FORK", why=why)
         holds("RETURN", f, epoch=2)
         need("RETURN", num(f, "child") >= 10000, f"a child's TID: {f._line}")
@@ -195,7 +206,16 @@ def grade(text, core_rc, arch, smp=2):
         need("CHILD", b.o1 in ("1", "2"), "the probe tells mapped memory from a hole")
     for why in REFUSED_FORKS:
         holds("RETURN", one("RETURN", "VS2_FORK", why=why), child=-1, epoch=2)
-    need("RETURN", len(forks) == len(CHILD_FORKS) + len(REFUSED_FORKS), "no other fork line")
+    # Two of init's forks fail while the sibling makes one: four steps, and the child is its.
+    for why in OVERLAPPED:
+        holds("RETURN", one("RETURN", "VS2_FORK", why=why), child=-1, epoch=4)
+    made = get("VS2_ORDER_FORK")
+    need("RETURN", len(made) == 2 and all(num(r, "child") >= 10000 for r in made), "the sibling's two forks")
+    for why, r in zip(OVERLAPPED, made):
+        child[why] = r.child
+        holds("CHILD", one("CHILD", "VS2_BORN", why=why + "_kept"), tid=r.child, holes="fffff", o1_differs=-1,
+              o2_differs=-1, ok=1)
+    need("RETURN", len(forks) == len(child_forks) + len(REFUSED_FORKS) + 2, "no other fork line")
     raw = one("RETURN", "VS2_FORK_RAW")
     lanes = {"ret0": 0, "err": 7} if arch == "x86_64" else {"ret0": 7, "err": 0}
     holds("RETURN", raw, epoch=2, **lanes)
@@ -299,8 +319,17 @@ def grade(text, core_rc, arch, smp=2):
     # CLOCK
     clock_case(need, holds, one, get, num, setup.s, child)
 
-    # L7
+    # ORDER
+    third = one("ORDER", "VS2_THIRD").t if smp > 2 else None
+    need("ORDER", smp > 2 or not get("VS2_THIRD"), "a third thread on two CPUs")
+    if third:
+        holds("ORDER", one("ORDER", "VS2_PLACE", tid=third), parent=1, want=2, home=2)
+    overlapped = order_case(need, holds, one, get, num, setup.s, third, child, arch)
+
+    # L7: what the overlapping forks left is before it.
     before = ledger("L7", 70)
+    whole = recs
+    recs = [r for r in whole if r._n > before._n]
     gone = []
     for tag, step, name, phase in ((71, "Shootdown", "FORK_TXN_UNWOUND", "shootdown"),
                                    (72, "Reservation", "FORK_TXN_UNWOUND", "publish"),
@@ -320,7 +349,8 @@ def grade(text, core_rc, arch, smp=2):
         need("L7", {k: r.phys for k, r in excluded(tag).items()} == {k: r.phys for k, r in base.items()},
              f"the excluded objects at {tag}")
     need("L7", len(get("VS2_FAULT_INJECTED")) == 3, "three injected failures")
-    unwound = gone + [r.child_tid for r in refused]
+    recs = whole
+    unwound = gone + overlapped + [r.child_tid for r in refused]
     need("L7", not [r for r in recs if r._tid in unwound], "a child of a failed fork spoke")
     for v in view("L7", 7, 1, 3):
         holds("L7", v, excluded_pages=5, marked_pages=5, writable_pages=5, excluded_caps=3)
@@ -350,7 +380,7 @@ def grade(text, core_rc, arch, smp=2):
     rounds("L8", "after_exits")
 
     # TEARDOWN
-    init_side = {"1", setup.s, setup.b}
+    init_side = {"1", setup.s, setup.b, third}
     teardowns(need, holds, one, get, ledger, excluded, num,
               list(child.values()) + unwound + [r.child for r in l6_forks] + [p.q, p.g, setup.b],
               p.q, init_side)
@@ -472,6 +502,110 @@ def clock_case(need, holds, one, get, num, s, child):
     for r, view in zip(cases, ("before", "answer", "before")):
         holds(rule, r, ready=1, kept=-1, still=1, view=view, child_kept="-1/-1", reaped=1, ok=1)
     holds(rule, one(rule, "VS2_CLOCK_END"), good=3, released=1)
+
+
+def order_case(need, holds, one, get, num, s, t, child, arch):
+    """VM-COW-ORDER1: returns the children of init's two failed forks. Every fault, copy and page of
+    a case lies between its line and the one before."""
+    rule = "ORDER"
+    labels = ["store", "early", "late"] + (["race"] if t else [])
+    kids = [child.get(k, "?") for k in ["ORDER_store"] + OVERLAPPED + (["ORDER_race"] if t else [])]
+    cases = get("VS2_ORDER_CASE")
+    if not need(rule, [(r.label, r.child) for r in cases] == list(zip(labels, kids)),
+                f"cases {[(r.label, r.child) for r in cases]}"):
+        return []
+    holds(rule, one(rule, "VS2_ORDER_END"), cases=len(labels), good=len(labels), released=1)
+    held, faults = get("VS2_ORDER_HOLD"), get("VS2_FAULT_INJECTED")
+    phases = ["Protected", "Protected", "AfterClone", "Protected"][: len(labels)]
+    if not need(rule, [h.phase for h in held] == phases, f"holds {[h.phase for h in held]}"):
+        return []
+    start, gone = one(rule, "VS2_CLOCK_END")._n, []
+    for case, label, kid, h in zip(cases, labels, kids, held):
+        def inside(name, **kw):
+            return [r for r in get(name, **kw) if start < r._n < case._n]
+
+        def page(tag, tid):
+            got = inside("VS2_PAGES", tag=tag, tid=tid)
+            m = re.fullmatch(r"([01])/([01])/([0-9a-f]+),([01])/([01])/([0-9a-f]+)", got[0].pages) if len(got) == 1 else None
+            need(rule, m, f"{label}: the pages {tag} of {tid}: {len(got)} lines")
+            m = m.groups() if m else "??????"
+            return [(m[:2], m[2]), (m[3:5], m[5])]
+
+        def copies(tid, n):
+            """The private copies `tid` made of page n in this case, and that its fault route did."""
+            made = inside("VM_COW_SPLIT_COMMITTED", tid=tid, va=hex(CLK + n * PAGE))
+            done = inside("VS2_STORE_FAULT", tid=tid, va=hex(CLK + n * PAGE), outcome="committed")
+            need(rule, len(made) == len(done), f"{label}: {len(made)} copies by {tid}, {len(done)} faults")
+            return [(m.old_pa[2:], m.new_pa[2:]) for m in made]
+
+        holds(rule, case, ready=1, refused=1, lost=-1, kept=-1, child_saw=-1, child_kept=-1, reaped=1, ok=1)
+        holds(rule, h, cpu=0, parent=1, end="observed", sibling_cpu=1)
+        need(rule, start < h._n < case._n, f"{label}: the hold is not in its case")
+        # Which frames the child was given, and what the parent has when the fork is over.
+        now = page(3, "1")
+        fenced = inside("VS2_FENCED")
+        asked = {"store": [(s, "1", hex(CLK + PAGE))], "race": None}.get(label, [])
+        if arch == "aarch64":
+            asked = []  # nothing is left to ask: the clone broadcast it
+        if label == "store":
+            seen = page(1, s)
+            made = copies(s, 1)
+            need(rule, len(made) == 1 and seen == now and now[1] == (PRIVATE, made[0][1])
+                 and now[0][0] == SHARED, f"{label}: {made} and then {now}")
+            given = [now[0][1], made[0][0] if made else "?"]
+            for r in inside("VS2_STORE_FAULT", tid=s) + inside("VS2_PAGES", tag=1):
+                holds(rule, r, cpu=1, hold=h.id)
+        elif label == "race":
+            seen = page(1, s)
+            both = copies(s, 0) + copies(t, 0)
+            need(rule, len(both) == 1 and seen == now and now[0] == (PRIVATE, both[0][1])
+                 and now[1][0] == SHARED, f"{label}: {both} and then {now}")
+            given = [both[0][0] if both else "?", now[1][1]]
+            hand = one(rule, "VS2_IN_HAND")
+            holds(rule, hand, tid=s, cpu=1, va=hex(CLK), hold=h.id, stored_cpu=2)
+            # The one copy is the third thread's: its store faulted while the other was in hand.
+            stored = inside("VS2_STORE_FAULT", tid=t)
+            need(rule, len(stored) == 1 and stored[0]._n < hand._n, f"{label}: {len(stored)} faults of the third")
+            late = [r.outcome for r in inside("VS2_STORE_FAULT", tid=s)]
+            need(rule, late in (["overtaken"], ["already_writable"]), f"{label}: the sibling's copy: {late}")
+            for r in stored:
+                holds(rule, r, cpu=2, hold=h.id)
+            need(rule, num(h, "open_ns") <= num(hand, "begin_ns") < num(hand, "end_ns") <= num(h, "close_ns"),
+                 f"{label}: outside the hold: {hand._line[:160]}")
+            asked = [(s, "1", hex(CLK)), (t, "2", hex(CLK))]
+        else:
+            given = [p[1] for p in now]
+            need(rule, [p[0] for p in now] == [SHARED, SHARED],
+                 f"{label}: init can write a page the sibling's child has: {now}")
+            n = OVERLAPPED.index("ORDER_" + label)
+            made = get("VS2_ORDER_FORK")[n]
+            holds(rule, made, child=kid)
+            need(rule, made._tid == s and num(h, "open_ns") <= num(made, "t0") < num(made, "t1") <= num(h, "close_ns"),
+                 f"{label}: not inside the hold: {made._line[:160]}")
+            step, name, phase = (("Shootdown", "FORK_TXN_UNWOUND", "shootdown"),
+                                 ("Enqueue", "FORK_TXN_UNWOUND_PUBLISHED", "enqueue"))[n]
+            need(rule, [r.step for r in inside("VS2_FAULT_INJECTED")] == [step], f"{label}: the failure")
+            u = inside(name, phase=phase)
+            if need(rule, len(u) == 1 and u[0]._n > h._n, f"{label}: {len(u)} unwinds after the hold"):
+                gone.append(u[0].child_tid)
+                need(rule, "Restored {" in u[0]._line and u[0].child_tid != kid, u[0]._line[:200])
+        need(rule, sorted((r.tid, r.cpu, r.va) for r in fenced) == sorted(asked or []),
+             f"{label}: invalidations before a copy: {[r._line for r in fenced]}")
+        for r in fenced:
+            holds(rule, r, hold=h.id, pending=1)
+        # Init stores to both, and the child after it: each to a frame of its own.
+        after, own = page(4, "1"), page(2, kid)
+        for who, was, then in (("1", now, after), (kid, [(SHARED, g) for g in given], own)):
+            for n in (0, 1):
+                got = copies(who, n)
+                want = [(was[n][1], then[n][1])] if was[n][0] == SHARED else []
+                need(rule, then[n][0] == PRIVATE and got == want and (want or then[n] == was[n]),
+                     f"{label}: page {n} of {who}: {got}, {was[n]} -> {then[n]}")
+        need(rule, len({f for p in (after, own) for _, f in p} | set(given)) == 6,
+             f"{label}: a frame twice: {given} {after} {own}")
+        start = case._n
+    need(rule, len([r for r in faults if r._n < start]) == 2, "two failed forks of init's")
+    return gone
 
 
 CUTOFF = 32  # the distinct objects a teardown used to give back
@@ -631,8 +765,25 @@ MUTATIONS = [
     ("CLOCK", "the call was not in the hold", r"(VS2_CLOCK_HOLD .*open_ns=)\d+", r"\g<1>99999999999999"),
     ("CLOCK", "both on one CPU", r"(VS2_CLOCK_HOLD .*sibling_cpu=)1", r"\g<1>0"),
     ("CLOCK", "an overlap missing", r"VS2_CLOCK_HOLD .*phase=Protected.*\n", ""),
+    ("ORDER", "the sibling's store lost", r"(VS2_ORDER_CASE label=store .*lost=)-1", r"\g<1>4608"),
+    ("ORDER", "the child sees a later store", r"(VS2_ORDER_CASE label=early .*child_saw=)-1", r"\g<1>64"),
+    ("ORDER", "a page writable again under the child", r"(VS2_PAGES tag=3 tid=1 .*pages=)0/1(/[0-9a-f]+,0/1)", r"\g<1>1/0\2"),
+    ("ORDER", "the child has another frame", r"(VS2_PAGES tag=3 tid=1 .*pages=0/1/)[0-9a-f]+(,0/1)", r"\g<1>1000\2"),
+    ("ORDER", "a store without a fault", r"VS2_STORE_FAULT tid=1 .*\n", ""),
+    ("ORDER", "a store without a copy", r"(VS2_STORE_FAULT tid=1 .*va=0x3a680000 .*\n(?:.*\n)*?)VM_COW_SPLIT_COMMITTED cpu=\d tid=1 .*va=0x3a680000 .*\n", r"\1"),
+    ("ORDER", "the store outside the hold", r"(VS2_STORE_FAULT tid=\d+ cpu=1 .*hold=)\d+", r"\g<1>0"),
+    ("ORDER", "the store on the fork's CPU", r"(VS2_STORE_FAULT tid=\d+ cpu=)1", r"\g<1>0"),
+    ("ORDER", "one frame for two", r"(VS2_PAGES tag=2 .*pages=1/0/)([0-9a-f]+)(,1/0/)[0-9a-f]+", r"\1\2\3\2"),
+    ("ORDER", "a hold ended by its bound", r"(VS2_ORDER_HOLD .*end=)observed", r"\1bound"),
+    ("ORDER", "a hold lost", r"VS2_ORDER_HOLD .*phase=AfterClone.*\n", ""),
+    ("ORDER", "the forks did not overlap", r"(VS2_ORDER_FORK .*t1=)\d+", r"\g<1>99999999999999"),
+    ("ORDER", "the first fork did not fail", r"VS2_FAULT_INJECTED parent=1 step=Shootdown\n", ""),
+    ("ORDER", "its unwind is missing", r"FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*\n", ""),
+    ("ORDER", "a case lost", r"USER_LOG tid=1 msg=VS2_ORDER_CASE label=late .*\n", ""),
+    ("ORDER", "a case twice", r"(USER_LOG tid=1 msg=VS2_ORDER_CASE label=late .*\n)", r"\1\1"),
+    ("ORDER", "pages cut short", r"(VS2_PAGES tag=4 .*),.*\n", "\\1\n"),
     ("L7", "a partial child", r"(VS2_LEDGER tag=73 .*cnodes=)\d+", r"\g<1>99"),
-    ("L7", "an unwind missing", r"FORK_TXN_UNWOUND_PUBLISHED .*\n", ""),
+    ("L7", "an unwind missing", r"(VS2_LEDGER tag=70 .*\n(?:.*\n)*?)FORK_TXN_UNWOUND_PUBLISHED .*\n", r"\1"),
     ("L8", "reused too early", r"(VS2_LEDGER tag=82 .*\n(?:VS2_OBJECT tag=82 .*\n)*VS2_OBJECT tag=82 .*phys=)0x[0-9a-f]+", None),
     ("L8", "never reused", r"(VS2_OBJECT tag=81 .*caps=1 .*\n)", None),
     ("TEARDOWN", "a listed object lost", r"(VS2_DEBTS cnode=\d+ from=32 rows=)[^,]*,", r"\1"),
@@ -660,6 +811,18 @@ MUTATIONS = [
     ("LEDGER", "an excluded object left", r"(VS2_LEDGER tag=10 .*excluded=)0", r"\g<1>1"),
     ("LEDGER", "an unexplained object", r"(VS2_OBJECT tag=10 .*phys=)0x[0-9a-f]+", r"\g<1>0x1000"),
 ]
+# The third thread's case, on three CPUs.
+THREE = [
+    ("ORDER", "its store lost", r"(VS2_ORDER_CASE label=race .*lost=)-1", r"\g<1>1024"),
+    ("ORDER", "its store needed no fault", r"VS2_STORE_FAULT tid=\d+ cpu=2 .*\n", ""),
+    ("ORDER", "no copy was in hand", r"VS2_IN_HAND .*\n", ""),
+    ("ORDER", "it never stored", r"(VS2_IN_HAND .*stored_cpu=)2", r"\g<1>-1"),
+    ("ORDER", "two roles on one CPU", r"(VS2_IN_HAND .*stored_cpu=)2", r"\g<1>1"),
+    ("ORDER", "the older copy was installed", r"(VS2_STORE_FAULT tid=\d+ cpu=1 asid=1 va=0x3a680000 .*outcome=)overtaken", r"\1committed"),
+    ("ORDER", "no invalidation before the copy", r"VS2_FENCED tid=\d+ cpu=1 va=0x3a680000 .*\n", ""),
+    ("ORDER", "the fork was over", r"(VS2_FENCED tid=\d+ cpu=1 va=0x3a680000 .*pending=)1", r"\g<1>0"),
+    ("ORDER", "the third thread is elsewhere", r"(VS2_PLACE parent=1 tid=\d+ want=2 home=)2", r"\g<1>1"),
+]
 
 
 def mutate(text, why, pattern, new):
@@ -682,22 +845,23 @@ def self_test():
     logs = sorted(FIXTURES.glob("*.txt"))
     assert logs, f"no fixture in {FIXTURES}"
     for path in logs:
-        arch = path.stem
+        arch, _, cpus = path.stem.partition("-smp")
+        smp = int(cpus or 2)
         good = path.read_text()
-        assert grade(good, 0, arch) == [], (arch, grade(good, 0, arch)[:4])
-        assert ("CORE", "core smoke rc=1") in grade(good, 1, arch)
-        for rule, why, pattern, new in MUTATIONS:
+        assert grade(good, 0, arch, smp) == [], (arch, grade(good, 0, arch, smp)[:4])
+        assert ("CORE", "core smoke rc=1") in grade(good, 1, arch, smp)
+        for rule, why, pattern, new in MUTATIONS + (THREE if smp > 2 else []):
             bad = mutate(good, why, pattern, new)
             assert bad is not None and bad != good, (arch, rule, why, "changed nothing")
-            got = {r for r, _ in grade(bad, 0, arch)}
+            got = {r for r, _ in grade(bad, 0, arch, smp)}
             assert rule in got, (arch, rule, why, got)
         # Nothing at all, and half a log, are not a pass.
-        assert {"DONE", "L1", "L9", "LEDGER"} <= {r for r, _ in grade("", 0, arch)}
-        assert "DONE" in {r for r, _ in grade(good[: len(good) // 2], 0, arch)}
-        assert "TEARDOWN" in {r for r, _ in grade(good[: good.index("VS2_DEBTS") + 60], 0, arch)}
+        assert {"DONE", "L1", "L9", "LEDGER"} <= {r for r, _ in grade("", 0, arch, smp)}
+        assert "DONE" in {r for r, _ in grade(good[: len(good) // 2], 0, arch, smp)}
+        assert "TEARDOWN" in {r for r, _ in grade(good[: good.index("VS2_DEBTS") + 60], 0, arch, smp)}
         # A marker in the middle of another line is not a record.
-        assert "DONE" in {r for r, _ in grade(good.replace("USER_LOG tid=1 msg=VS2_DONE", "x VS2_DONE"), 0, arch)}
-    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS)} mutations each")
+        assert "DONE" in {r for r, _ in grade(good.replace("USER_LOG tid=1 msg=VS2_DONE", "x VS2_DONE"), 0, arch, smp)}
+    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS)} mutations each, {len(THREE)} more with three CPUs")
 
 
 def main():

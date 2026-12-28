@@ -1517,6 +1517,8 @@ fn try_split_cow_page_fault_into_frame(
     // (3) The transaction. Everything fallible is revalidated inside it before the first
     // mutation, so a `Refused*` outcome is still safe to hand to the broad arm.
     let outcome = shared.cow_recover_private_copy_split(facts);
+    #[cfg(feature = "vm-shared2-witness")]
+    crate::kernel::vm_shared2_witness::fault_copied(facts.cow_page(), outcome);
     match outcome {
         R::Committed { old_phys, new_phys } => {
             if crate::kernel::boot::vm_cow_enabled() {

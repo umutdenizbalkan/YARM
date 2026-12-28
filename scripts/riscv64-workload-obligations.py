@@ -167,7 +167,7 @@ Subcommands (each prints `[fail] …` lines and exits 1 on any failure, 0 otherw
   vs2 LOG                   the fork-exclusion witness's extra obligations (VM-SHARED2): no NR 29
                             beyond the core five; NR 12 `result=ok` once per child init names
                             (VS2_SETUP b, VS2_FORK child, VS2_L6_FORK child, VS2_TEARDOWN_ROUND v,
-                            VS2_L8_PARENT q, and g by q), plus one per fork it says was refused (VS2_FORK child=-1,
+                            VS2_L8_PARENT q, g by q, and the sibling's VS2_ORDER_FORK child), plus one per fork it says was refused (VS2_FORK child=-1,
                             VS2_FORK_RAW), each with its unwind record; one NR 16 with its exit
                             records per child except L9's, whose one PAGE_FAULT_UNHANDLED is the only
                             one of the boot; NR 31 `result=ok` once per child, PM's
@@ -217,7 +217,7 @@ TAGS = frozenset((
     "ST1_CACHE_REPLACE", "INIT_BLKCACHE_SPAWN_V5_CALL_RETURN", "PM_ST1_REAP_EXITED_CHILD", "VP1_BEGIN",
     "VP1_SEAL", "VP1_MOUNT_B", "VP1_CLIENT", "VS1_ABANDON", "VS1_D_EXIT", "VR1_EXIT", "VR1_FORK_PARENT",
     "VS1_FULL_D", "VR1_SETTLE_PAIR_SECOND", "VS2_BEGIN", "VS2_DONE", "VS2_SETUP", "VS2_FORK", "VS2_FORK_RAW",
-    "VS2_L6_FORK", "VS2_L8_PARENT", "VS2_L9", "VS2_TEARDOWN_ROUND"))
+    "VS2_L6_FORK", "VS2_ORDER_FORK", "VS2_L8_PARENT", "VS2_L9", "VS2_TEARDOWN_ROUND"))
 SUBSTRINGS = ("VL1_GRANT_USE ", "msg=VL1_PM_SPAWN_REFUSED_EXPECTED ", "msg=ST1_QUEUE_BEGIN ", "msg=ST1_QUEUE ",
               "FORK_TXN_UNWOUND", "PAGE_FAULT_UNHANDLED ")
 
@@ -478,12 +478,17 @@ def vs2(src):
     children = [setup[1].get("b"), q] + [c for c in named if c != "-1"]
     children += [f.get("child") for t, f in ev.users("VS2_L6_FORK") if t == init]
     children += [f.get("v") for t, f in ev.users("VS2_TEARDOWN_ROUND") if t == init]
-    every = children + [g]
+    # VM-COW-ORDER1: the sibling thread's own forks, inside init's.
+    sibling, by_sibling = setup[1].get("s"), ev.users("VS2_ORDER_FORK")
+    if any(t != sibling for t, _ in by_sibling):
+        fails.append(f"WITNESS: a VS2_ORDER_FORK that is not the sibling {sibling}'s: {by_sibling}")
+    theirs = [f.get("child") for _, f in by_sibling]
+    every = children + [g] + theirs
     facts.update(init=init, children=len(every), refused=refused)
     if len(set(every)) != len(every) or None in every or "0" in every or faulted not in children:
         fails.append(f"WITNESS: the children {every} (L9's {faulted}) are not distinct tasks")
     C.spawns(ev, [], fails)
-    n12 = C.forks(ev, [(init, c) for c in children] + [(q, g)], fails, refused=refused)
+    n12 = C.forks(ev, [(init, c) for c in children] + [(q, g)] + [(sibling, c) for c in theirs], fails, refused=refused)
     n16 = C.exits(ev, [c for c in every if c != faulted], fails)
     # FAULT: L9's child, at the address it was told to touch, and nothing else in the boot.
     faults = [(kv(x).get("tid"), kv(x).get("addr")) for _, x in ev.found["PAGE_FAULT_UNHANDLED "]]
