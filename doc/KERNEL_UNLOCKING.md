@@ -42130,6 +42130,30 @@ the occupied slots (449 against 214 on x86_64). The first sum covered only the o
 covered every occupied slot of every type. So the difference was not a leak size. The excess itself was real:
 references of children already gone, whose teardowns had stopped at `released=32`.
 
+**Checked** (candidate `2c2f24e3`, predeclared, one run; evidence branch `wip/vm-reap1-evidence`, `vm-reap1/`).
+
+| What | Result |
+|---|---|
+| base, NR 31, hosted | 32 objects: nothing lost. 33: one reference, one object, three frames. 64: 35 references, 32 objects, 64 frames. 511: 482 references, 479 objects |
+| repaired, the same workload, all five routes | nothing lost at any size |
+| teardown tests | 22 of 22. They include a CNode of the largest legal size (65,536 slots), each kind of surviving hold, a competing last release in every order, and accounting that is already wrong |
+| live witness, strict, two CPUs, x86_64, AArch64, RISC-V | L1 to L9 and TEARDOWN pass on each port |
+| the dying process, live | 112 to 121 distinct objects, 114 to 123 references, all returned, twice in each boot. Its 12 excluded objects lie past the 32nd in slot order |
+| L8's client, live | 88 to 92 distinct objects, all references returned |
+| negative controls | 10 of 10 hosted. With the old limit back, on x86_64: 32 references returned out of 121, and TEARDOWN and L8 fail |
+| CI `compatibility-gates`, `core-qemu-smoke` | every job passes; `yarm` suite 7451 of 7451 in both profiles |
+| x86_64 one-CPU smoke, strict optional-FS (x86_64, AArch64), ring witness on each port, storage transport witness | pass, FORKWIN lines unchanged |
+
+**Cost.** No structure or table changed size. The deepest reap stack grows by 176 to 240 bytes (it was 189 KB). Kernel
+text changes by -2.1 to +3.3 KB. Nothing was timed on a port.
+
+**What the evidence does not show.**
+- The spawn and fork rollback removes an empty CNode in every live case, because a failed fork returns its delegated
+  references first. That route with a full CNode is covered by hosted tests only.
+- The `DmaRegion` loss, the competing releases, the unacknowledged shootdown and an uncovered debit are hosted only.
+- Init still gains ordinary objects as it forks and writes. Each is one of its own copy-on-write pages, matched to the
+  frame. A long-lived process that forks often keeps them until it exits.
+
 **Found on the way, not changed.** NR 18 returns `UserMemoryFault` for a valid address if another thread's fork has just
 made that page copy-on-write: the kernel's copy-out does not copy the page. The witness's clock helper takes such a
 reading again. Other syscalls that write to user memory were not examined.
