@@ -42027,3 +42027,8 @@ the flag; the exact-sector test is specified in §8.2 of the proposal.
 
 **Evidence.** Branch `wip/vm-shared1-evidence`, `vm-shared1/`: predeclaration, model, controls, probes, results
 and failed attempts. The model checks that the proposed rules are consistent. It does not qualify a kernel.
+
+**Checked** (hosted only; candidate `55b4d369`). 42 source anchors at the base; 20 model cases and 17 one-change controls,
+each failing with its intended assertion; 4 hosted probes; 226 existing hosted tests (24 guard, 74 that read this record,
+86 kernel fork/COW/release/object, 14 runtime and ring, 28 storage). The first run was invalid because it had tested a
+copied build, and was repeated with a check on where each binary came from. No live, timing or concurrency claim.
