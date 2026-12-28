@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..3f1c6b4 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9163,7 +9163,7 @@ impl SharedKernel {
+             // The bytes were read long ago. A frame without an object has no identity hold, and
+             // another CPU may still read it through the old translation: there the copy's own hold
+             // stays until the invalidation completes.
+-            let keep = source_held && hold.is_none();
++            let keep = false;
+             if source_held && !keep {
+                 KS::release_frame_hold_locked(memory, old_phys);
+             }

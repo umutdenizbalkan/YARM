@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..03bce19 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9206,7 +9206,7 @@ impl SharedKernel {
+             });
+         }
+ 
+-        if keep && shootdown_acked {
++        if keep {
+             drop_source(self);
+         }
+ 

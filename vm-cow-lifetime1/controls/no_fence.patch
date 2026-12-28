@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..67d14ec 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9046,7 +9046,7 @@ impl SharedKernel {
+         #[cfg(test)]
+         crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::Observed);
+         // (3b) no lock — nothing has changed yet, so an unanswered request refuses cleanly.
+-        if (fence_writers || pending)
++        if (fence_writers || pending && false)
+             && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)
+         {
+             drop_source(self);

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/cow_clone.rs b/src/kernel/boot/cow_clone.rs
+index 7cfde6a..c91184f 100644
+--- a/src/kernel/boot/cow_clone.rs
++++ b/src/kernel/boot/cow_clone.rs
+@@ -450,7 +450,7 @@ pub(crate) fn clone_address_space_cow_locked(
+                     token.inherited_cow.push(pv);
+                     // The child shares this page too, and the fork that protected it may not have
+                     // told every CPU yet. This fork may not rely on that one: it can still fail.
+-                    if earlier_pending {
++                    if earlier_pending && false {
+                         match token.shootdown.runs.last_mut() {
+                             Some(run) if run.virt.0 + run.pages as u64 * page_sz == pv.0 => {
+                                 run.pages += 1

@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..bf93042 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9079,7 +9079,7 @@ impl SharedKernel {
+             shared.with_memory_split_mut(|memory| {
+                 let _ = crate::kernel::boot::kernel_mut(&mut memory.frame_allocator)
+                     .free_frame(new_phys.0);
+-                if source_held {
++                if source_held && false {
+                     KS::release_frame_hold_locked(memory, source);
+                 }
+             });

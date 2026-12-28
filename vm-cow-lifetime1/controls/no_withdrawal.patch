@@ -1,0 +1,14 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..b2af1aa 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9148,9 +9148,6 @@ impl SharedKernel {
+                     flags,
+                 },
+             ) {
+-                crate::kernel::boot::private_page::withdraw_locked(
+-                    capability, memory, cnode, published,
+-                );
+                 return Install::Failed(e);
+             }
+             // (8) rank 6 — the refcount transition and the COW-mark clear.

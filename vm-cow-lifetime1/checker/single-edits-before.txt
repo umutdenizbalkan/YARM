@@ -1,0 +1,15 @@
+original: pass
+ 1 as expected passed   T's copy: acked=0: 
+ 2 as expected passed   T's copy: asid=99: 
+ 3 as expected passed   T's copy: cpu=0: 
+ 4 as expected passed   T's fault: asid=99: 
+ 5 as expected passed   S's outcome: already_writable: 
+ 6 as expected passed   S's fault: hold=11: 
+ 7 as expected passed   T's fault: two outcomes: 
+ 8 as expected passed   early unwind: reservation_restored=0: 
+ 9 as expected passed   late unwind: task_removed=0: 
+10 as expected passed   T's invalidation after its copy: 
+11 as expected passed   the late hold has the early one's number: 
+12 as expected rejected hold 12 ended by its bound: ORDER: end=bound, not observed: VS2_ORDER_HOLD id=12 phase=Protected cpu=0 parent=1 open_ns=18694009613 close_ns=18836122186 end=bound sibling_cpu=1
+13 as expected rejected T's fault is missing: ORDER: race: 1 copies by 10012, 0 faults; ORDER: race: 0 faults of the third
+SINGLE_EDITS n=13 wrong=0

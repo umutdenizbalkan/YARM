@@ -1,0 +1,15 @@
+original: pass
+ 1 as expected rejected T's copy: acked=0: ORDER: acked=0, not 1: VM_COW_SPLIT_COMMITTED cpu=2 tid=10012 asid=1 va=0x3a680000 old_pa=0x1074c000 new_pa=0x10752000 acked=0
+ 2 as expected rejected T's copy: asid=99: ORDER: asid=99, not 1: VM_COW_SPLIT_COMMITTED cpu=2 tid=10012 asid=99 va=0x3a680000 old_pa=0x1074c000 new_pa=0x10752000 acked=1
+ 3 as expected rejected T's copy: cpu=0: ORDER: cpu=0, not 2: VM_COW_SPLIT_COMMITTED cpu=0 tid=10012 asid=1 va=0x3a680000 old_pa=0x1074c000 new_pa=0x10752000 acked=1
+ 4 as expected rejected T's fault: asid=99: ORDER: asid=99, not 1: VS2_STORE_FAULT tid=10012 cpu=2 asid=99 va=0x3a680000 hold=12 outcome=committed
+ 5 as expected rejected S's outcome: already_writable: ORDER: outcome=already_writable, not overtaken: VS2_STORE_FAULT tid=10011 cpu=1 asid=1 va=0x3a680000 hold=12 outcome=already_writable
+ 6 as expected rejected S's fault: hold=11: ORDER: hold=11, not 12: VS2_STORE_FAULT tid=10011 cpu=1 asid=1 va=0x3a680000 hold=11 outcome=overtaken
+ 7 as expected rejected T's fault: two outcomes: FIELDS: ['outcome'] twice: VS2_STORE_FAULT tid=10012 cpu=2 asid=1 va=0x3a680000 hold=12 outcome=overtaken outcome=committed
+ 8 as expected rejected early unwind: reservation_restored=0: ORDER: reservation_restored=0, not 1: FORK_TXN_UNWOUND child_tid=10032 phase=shootdown err=WouldBlock delegations_released=0 clone_rollback=Some(Restored { child_runs: 23, wp_ru
+ 9 as expected rejected late unwind: task_removed=0: ORDER: task_removed=0, not 1: FORK_TXN_UNWOUND_PUBLISHED child_tid=10034 phase=enqueue err=SchedulerFull task_removed=0 delegations_released=159 clone_rollback=Restored { child_
+10 as expected rejected T's invalidation after its copy: ORDER: race: out of order: VS2_FENCED tid=10012 cpu=2 va=0x3a680000 hold=12 pending=1 -- VS2_STORE_FAULT tid=10012 cpu=2 asid=1 va=0x3a680000 hold=12 outcome=committed
+11 as expected rejected the late hold has the early one's number: ORDER: hold numbers [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 12]
+12 as expected rejected hold 12 ended by its bound: ORDER: end=bound, not observed: VS2_ORDER_HOLD id=12 phase=Protected cpu=0 parent=1 open_ns=18694009613 close_ns=18836122186 end=bound sibling_cpu=1
+13 as expected rejected T's fault is missing: ORDER: race: VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'}: 0 lines, not 1; ORDER: outcome=None, not committed: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'}); ORDER: cpu=None, not 2: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'})
+SINGLE_EDITS n=13 wrong=0

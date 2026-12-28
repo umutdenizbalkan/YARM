@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..b0b3afe 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9085,6 +9085,8 @@ impl SharedKernel {
+             });
+         };
+ 
++        drop_source(self);
++        let source_held = false;
+         // (6) The page copy. No lock is held: nothing can reach the destination yet.
+         if let Err(e) = self.copy_cow_frame_contents_split(asid, old_mapping.phys, new_phys) {
+             rollback(self);

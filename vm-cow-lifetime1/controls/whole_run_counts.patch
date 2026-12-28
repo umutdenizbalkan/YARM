@@ -1,0 +1,14 @@
+diff --git a/src/kernel/boot/cow_order_tests/tests.rs b/src/kernel/boot/cow_order_tests/tests.rs
+index 8a6e59a..be914c9 100644
+--- a/src/kernel/boot/cow_order_tests/tests.rs
++++ b/src/kernel/boot/cow_order_tests/tests.rs
+@@ -797,7 +797,8 @@ fn met(did: &[Did]) -> (bool, bool) {
+     let (Some(from), Some(to)) = (at(Did::FailingCloned), at(Did::FailingUnwinds)) else {
+         return (false, false);
+     };
+-    let during = &did[from.min(to)..to];
++    let _ = from.min(to);
++    let during = did;
+     let began = during.iter().position(|d| *d == Did::CopyBegan);
+     (
+         during

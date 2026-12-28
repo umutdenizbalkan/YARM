@@ -1,0 +1,43 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..0e2d28b 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9073,9 +9073,19 @@ impl SharedKernel {
+             return R::RefusedAllocation;
+         };
+         let new_phys = PhysAddr(new_phys_raw);
++        let max_objects = self.runtime_capacity_config_split_read().max_memory_objects;
++        let Ok(early) = self.with_capability_then_vm_memory_split_mut(|capability, _, memory| {
++            crate::kernel::boot::private_page::publish_locked(capability, memory, cnode, new_phys, max_objects)
++        }) else {
++            drop_source(self);
++            return R::RefusedAllocation;
++        };
+         // From here every failure runs this exact inverse: the frame goes back, and so does the
+         // hold on the page that was read.
+         let rollback = |shared: &Self| {
++            shared.with_capability_then_vm_memory_split_mut(|capability, _, memory| {
++                crate::kernel::boot::private_page::withdraw_locked(capability, memory, cnode, early)
++            });
+             shared.with_memory_split_mut(|memory| {
+                 let _ = crate::kernel::boot::kernel_mut(&mut memory.frame_allocator)
+                     .free_frame(new_phys.0);
+@@ -9132,15 +9142,10 @@ impl SharedKernel {
+             {
+                 return Install::Overtaken;
+             }
+-            let Ok(published) = crate::kernel::boot::private_page::publish_locked(
+-                capability,
+-                memory,
+-                cnode,
+-                new_phys,
+-                max_objects,
+-            ) else {
++            let published = early;
++            if max_objects == 0 {
+                 return Install::Exhausted;
+-            };
++            }
+             if let Err(e) = space.map_page(
+                 page,
+                 Mapping {

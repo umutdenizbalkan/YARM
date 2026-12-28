@@ -1,0 +1,80 @@
+INPUT live/x86_64/vm-shared2 sha256=698834224bb3d356d4104f38b563ba28c65190b11e43f7520aafa165d5462275
+  before rc=0 VM_SHARED2_GRADE arch=x86_64 smp=2 result=ok rules_failed=none
+  after rc=0 VM_SHARED2_GRADE arch=x86_64 smp=2 result=ok rules_failed=none
+INPUT live/x86_64/vm-shared2-smp3 sha256=b69fc32da63d4a1e5c7cd998da16ea9a221b607ba1c2c8905249fd40f5aba378
+  before rc=0 VM_SHARED2_GRADE arch=x86_64 smp=3 result=ok rules_failed=none
+  after rc=0 VM_SHARED2_GRADE arch=x86_64 smp=3 result=ok rules_failed=none
+INPUT live/aarch64/vm-shared2 sha256=2007ce0a9edc705cf681e4e56f6c8a746ed3996762bc7ea7f959ac25fd433fa7
+  before rc=0 VM_SHARED2_GRADE arch=aarch64 smp=2 result=ok rules_failed=none
+  after rc=0 VM_SHARED2_GRADE arch=aarch64 smp=2 result=ok rules_failed=none
+INPUT live/riscv64/vm-shared2 sha256=bbb0a44b23aa49a262c7d63f59b1f288601e5a2b374796bbffdfa322cff02bc7
+  before rc=0 VM_SHARED2_GRADE arch=riscv64 smp=2 result=ok rules_failed=none
+  after rc=0 VM_SHARED2_GRADE arch=riscv64 smp=2 result=ok rules_failed=none
+INPUT controls-results/controls/x86_64-smp3-no_fence sha256=49bdb09d6778a91cc2cd03bf5e455e36c2da0d46a92549753335ac5d44bac92c
+  before rc=1 VM_SHARED2_GRADE arch=x86_64 smp=3 result=fail rules_failed=DONE,ORDER
+  after rc=1 VM_SHARED2_GRADE arch=x86_64 smp=3 result=fail rules_failed=DONE,ORDER
+    [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=ORDER ok=0
+    [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+    [fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+    [fail] ORDER: good=3, not 4: USER_LOG tid=1 msg=VS2_ORDER_END cases=4 good=3 released=1
+    [fail] ORDER: lost=1024, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+    [fail] ORDER: child_saw=1024, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+    [fail] ORDER: child_kept=1024, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+    [fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=race child=10036 ready=1 refused=1 lost=1024 kept=-1 child_saw=1024 child_kept=1024 reaped=1 ok=0
+    [fail] ORDER: race: invalidations before a copy, not 2
+    [fail] ORDER: race: VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'}: 0 lines, not 1
+    [fail] ORDER: race: VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'}: 0 lines, not 1
+    [fail] ORDER: outcome=None, not committed: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: cpu=None, not 2: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: asid=None, not 1: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: hold=None, not 12: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: acked=None, not 1: (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: cpu=None, not 2: (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: asid=None, not 1: (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: race: out of order: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'}) -- (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: outcome=committed, not overtaken: VS2_STORE_FAULT tid=10011 cpu=1 asid=1 va=0x3a680000 hold=12 outcome=committed
+    [fail] ORDER: race: 0 refused copies of the sibling's
+    [fail] ORDER: cpu=None, not 1: (none)
+    [fail] ORDER: va=None, not 0x3a680000: (none)
+    [fail] ORDER: reason=None, not overtaken: (none)
+    [fail] ORDER: race: VS2_FENCED {'tid': '10012', 'va': '0x3a680000'}: 0 lines, not 1
+    [fail] ORDER: cpu=None, not 2: (no VS2_FENCED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: hold=None, not 12: (no VS2_FENCED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: pending=None, not 1: (no VS2_FENCED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: race: out of order: VS2_FENCED tid=10011 cpu=1 va=0x3a680000 hold=12 pending=1 -- (no VS2_FENCED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: race: out of order: (no VS2_FENCED {'tid': '10012', 'va': '0x3a680000'}) -- (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: race: out of order: (no VS2_STORE_FAULT {'tid': '10012', 'va': '0x3a680000'}) -- (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'})
+    [fail] ORDER: race: out of order: (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'}) -- VS2_IN_HAND tid=10011 cpu=1 va=0x3a680000 hold=12 begin_ns=35553033468 end_ns=35556405329 stored_cpu=2
+    [fail] ORDER: race: out of order: VS2_STORE_FAULT tid=10011 cpu=1 asid=1 va=0x3a680000 hold=12 outcome=committed -- (none)
+    [fail] ORDER: race: out of order: (none) -- VS2_PAGES tag=1 tid=10011 cpu=1 asid=1 hold=12 pages=1/0/1074f000,0/1/1074b000
+    [fail] ORDER: race: (no VM_COW_SPLIT_COMMITTED {'tid': '10012', 'va': '0x3a680000'}) and then [(('1', '0'), '1074f000'), (('0', '1'), '1074b000')]
+    [fail] ORDER: race: page 0 of 10036: ('1074a000', '10758000'), (('0', '1'), '') -> (('1', '0'), '10758000')
+    [fail] ORDER: race: 4 faults on the two pages
+INPUT controls-results/controls/x86_64-smp2-undo_shared sha256=0e26cd648a18d182a362d4bda16d42cf1cf2c3d169bc92157eef1f8d62e68b4d
+  before rc=1 VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=DONE,ORDER
+  after rc=1 VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=DONE,ORDER
+    [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=ORDER ok=0
+    [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+    [fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+    [fail] ORDER: good=1, not 3: USER_LOG tid=1 msg=VS2_ORDER_END cases=3 good=1 released=1
+    [fail] ORDER: child_saw=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10032 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+    [fail] ORDER: child_kept=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10032 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+    [fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=early child=10032 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+    [fail] ORDER: early: init can write a page the sibling's child has: [(('1', '0'), '10730000'), (('1', '0'), '10729000')]
+    [fail] ORDER: FORK_TXN_UNWOUND child_tid=10031 phase=shootdown err=WouldBlock delegations_released=0 clone_rollback=Some(Restored { child_runs: 23, wp_runs: 4 }) reservation_restored=1 reservation_cancelled
+    [fail] ORDER: early: a frame twice: ['10730000', '10729000'] [(('1', '0'), '10730000'), (('1', '0'), '10729000')] [(('1', '0'), '1073b000'), (('1', '0'), '1073c000')]
+    [fail] ORDER: child_saw=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10034 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+    [fail] ORDER: child_kept=64, not -1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10034 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+    [fail] ORDER: ok=0, not 1: USER_LOG tid=1 msg=VS2_ORDER_CASE label=late child=10034 ready=1 refused=1 lost=-1 kept=-1 child_saw=64 child_kept=64 reaped=1 ok=0
+    [fail] ORDER: late: init can write a page the sibling's child has: [(('1', '0'), '10730000'), (('1', '0'), '10729000')]
+    [fail] ORDER: FORK_TXN_UNWOUND_PUBLISHED child_tid=10033 phase=enqueue err=SchedulerFull task_removed=1 delegations_released=154 clone_rollback=Restored { child_runs: 23, wp_runs: 4 } cnode_reaped=1
+    [fail] ORDER: late: a frame twice: ['10730000', '10729000'] [(('1', '0'), '10730000'), (('1', '0'), '10729000')] [(('1', '0'), '10745000'), (('1', '0'), '10746000')]
+INPUT controls-results/controls/x86_64-smp2-forks_in_turn sha256=1f7d48a2e1c5788343d62053ce85482cd843336e530903fd8f081032c7d906b0
+  before rc=1 VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=ORDER,RETURN
+  after rc=1 VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=ORDER,RETURN
+    [fail] RETURN: epoch=3, not 4: USER_LOG tid=1 msg=VS2_FORK why=ORDER_early child=-1 epoch=3
+    [fail] ORDER: early: not inside the hold: USER_LOG tid=10011 msg=VS2_ORDER_FORK child=10032 t0=30598577251 t1=31499317235
+    [fail] ORDER: early: out of order: USER_LOG tid=10011 msg=VS2_ORDER_FORK child=10032 t0=30598577251 t1=31499317235 -- VS2_ORDER_HOLD id=10 phase=Protected cpu=0 parent=1 open_ns=30506811215 close_ns=30589797722 end=observed sibling_cpu=1
+    [fail] ORDER: late: not inside the hold: USER_LOG tid=10011 msg=VS2_ORDER_FORK child=10034 t0=32269130970 t1=32765425377
+    [fail] ORDER: FORK_TXN_UNWOUND_PUBLISHED child_tid=10033 phase=enqueue err=SchedulerFull task_removed=1 delegations_released=156 clone_rollback=Restored { child_runs: 22, wp_runs: 3 } cnode_reaped=1
+    [fail] ORDER: late: out of order: USER_LOG tid=10011 msg=VS2_ORDER_FORK child=10034 t0=32269130970 t1=32765425377 -- VS2_ORDER_HOLD id=11 phase=AfterClone cpu=0 parent=1 open_ns=32199608536 close_ns=32264038311 end=observed sibling_cpu=1

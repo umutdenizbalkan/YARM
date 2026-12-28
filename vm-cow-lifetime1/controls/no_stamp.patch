@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..6cd991d 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9128,7 +9128,7 @@ impl SharedKernel {
+             };
+             if space.resolve(page) != Some(old_mapping)
+                 || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
+-                || protections != space.write_protections()
++                || fence_writers && protections != space.write_protections()
+             {
+                 return Install::Overtaken;
+             }

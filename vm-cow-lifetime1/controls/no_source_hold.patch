@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..3b5b372 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9006,7 +9006,7 @@ impl SharedKernel {
+                 mapping,
+                 space.write_protections(),
+                 space.fork_protection_pending(),
+-                KS::hold_frame_locked(memory, mapping.phys),
++                false,
+             )
+         });
+         // U9-PAGEFAULT2 §3: three distinct states, three distinct refusals. They used to share

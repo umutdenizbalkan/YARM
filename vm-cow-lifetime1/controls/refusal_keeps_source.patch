@@ -1,0 +1,12 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..3c53a75 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -9049,7 +9049,6 @@ impl SharedKernel {
+         if (fence_writers || pending)
+             && !self.complete_unmap_shootdown_from_split(facts.cpu, asid, page)
+         {
+-            drop_source(self);
+             return R::RefusedInvalidation;
+         }
+         #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]

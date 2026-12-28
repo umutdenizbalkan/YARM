@@ -1,0 +1,52 @@
+rc=101
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+somebody else has the page that is being read
+PMEM_RESERVE_RANGE start=0x0 end=0x1000
+thread '<unnamed>' (13103) panicked at src/kernel/boot/cow_lifetime_tests/tests.rs:708:13:
+test kernel::boot::cow_lifetime_tests::a_page_stays_its_own_until_it_has_been_read ... FAILED
+test kernel::boot::cow_lifetime_tests::a_copy_that_cannot_commit_leaves_nothing ... FAILED
+test kernel::boot::cow_lifetime_tests::a_replaced_page_waits_for_every_cpu ... FAILED
+test kernel::boot::cow_lifetime_tests::copies_that_are_overtaken_leave_nothing_however_often ... FAILED
+test kernel::boot::cow_lifetime_tests::the_abi_says_when_a_capability_is_inherited ... FAILED
+test kernel::boot::cow_lifetime_tests::every_ending_gives_the_page_back_once ... FAILED
+test kernel::boot::cow_lifetime_tests::no_child_gets_the_page_of_a_copy_in_progress ... FAILED
+test kernel::boot::cow_lifetime_tests::nobody_can_name_a_copy_in_progress ... FAILED
+test kernel::boot::cow_order_tests::a_fork_does_not_list_a_copy_it_overtakes ... FAILED
+test result: FAILED. 87 passed; 9 failed; 0 ignored; 0 measured; 6948 filtered out; finished in 23.38s
+done
