@@ -1,0 +1,32 @@
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=CLOCK ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] CLOCK: one by 1: page 0 is not private after it: ('0', '1', '106f4000') -> ('0', '1', '106f4000')
+[fail] CLOCK: one by 1: page 0: 0 copies
+[fail] CLOCK: mixed by 1: the pages were [('0', '1', '106f4000'), ('0', '1', '106f5000')]
+[fail] CLOCK: mixed by 1: page 1 is not private after it: ('0', '1', '106f5000') -> ('0', '1', '106f5000')
+[fail] CLOCK: mixed by 1: page 1: 0 copies
+[fail] CLOCK: child by 10027: page 0 is not private after it: ('0', '1', '106f4000') -> ('0', '1', '106f4000')
+[fail] CLOCK: child by 10027: page 0: 0 copies
+[fail] CLOCK: child by 10028: page 0 is not private after it: ('0', '1', '106fb000') -> ('0', '1', '106fb000')
+[fail] CLOCK: child by 10028: page 0: 0 copies
+[fail] CLOCK: sibling by 10011: page 0 is not private after it: ('0', '1', '10708000') -> ('0', '1', '10708000')
+[fail] CLOCK: sibling by 10011: page 0: 0 copies
+[fail] CLOCK: sibling by 10011: page 1 is not private after it: ('0', '1', '10709000') -> ('0', '1', '10709000')
+[fail] CLOCK: sibling by 10011: page 1: 0 copies
+[fail] CLOCK: child by 10029: page 0 is not private after it: ('0', '1', '10708000') -> ('0', '1', '10708000')
+[fail] CLOCK: child by 10029: page 0: 0 copies
+[fail] CLOCK: kept=128, not -1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=alone child=10027 ready=1 kept=128 still=1 view=answer child_kept=64/64 reaped=1 ok=0
+[fail] CLOCK: view=answer, not before: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=alone child=10027 ready=1 kept=128 still=1 view=answer child_kept=64/64 reaped=1 ok=0
+[fail] CLOCK: child_kept=64/64, not -1/-1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=alone child=10027 ready=1 kept=128 still=1 view=answer child_kept=64/64 reaped=1 ok=0
+[fail] CLOCK: ok=0, not 1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=alone child=10027 ready=1 kept=128 still=1 view=answer child_kept=64/64 reaped=1 ok=0
+[fail] CLOCK: kept=128, not -1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=first child=10028 ready=1 kept=128 still=1 view=answer child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: ok=0, not 1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=first child=10028 ready=1 kept=128 still=1 view=answer child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: kept=128, not -1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=during child=10029 ready=1 kept=128 still=1 view=answer child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: view=answer, not before: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=during child=10029 ready=1 kept=128 still=1 view=answer child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: ok=0, not 1: USER_LOG tid=1 msg=VS2_CLOCK_CASE label=during child=10029 ready=1 kept=128 still=1 view=answer child_kept=-1/-1 reaped=1 ok=0
+[fail] CLOCK: good=0, not 3: USER_LOG tid=1 msg=VS2_CLOCK_END good=0 released=1
+TEARDOWN_PROOF cnode=10034 references=146 distinct=144 past_cutoff=112 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:227,slot:148,before:1/0/0,after:gone returned=146
+TEARDOWN_PROOF cnode=10035 references=148 distinct=146 past_cutoff=114 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:268,slot:150,before:1/0/0,after:gone returned=148
+TEARDOWN_PROOF cnode=10036 references=117 distinct=117 past_cutoff=85 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:286,slot:129,before:2/1/0,after:1/1/0 returned=117
+VM_SHARED2_GRADE arch=x86_64 smp=2 result=fail rules_failed=CLOCK,DONE

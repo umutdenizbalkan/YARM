@@ -1,0 +1,4 @@
+TEARDOWN_PROOF cnode=10034 references=145 distinct=143 past_cutoff=111 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:228,slot:148,before:1/0/0,after:gone returned=145
+TEARDOWN_PROOF cnode=10035 references=148 distinct=146 past_cutoff=114 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:269,slot:151,before:1/0/0,after:gone returned=148
+TEARDOWN_PROOF cnode=10036 references=119 distinct=119 past_cutoff=87 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:290,slot:131,before:2/1/0,after:1/1/0 returned=119
+VM_SHARED2_GRADE arch=aarch64 smp=2 result=ok rules_failed=none

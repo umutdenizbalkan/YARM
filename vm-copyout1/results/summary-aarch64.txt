@@ -1,0 +1,6 @@
+SOURCE arch=aarch64 head=6517c59c220273bd27159fd4c89fba4251950716 dirty=0 start=2026-12-28T15:55:32Z
+STEP arch=aarch64 name=build-default rc=0 secs=148 :: [ok] kernel binary image: build-aarch64/yarm-aarch64.bin
+STEP arch=aarch64 name=optional-fs rc=0 secs=121 :: [ok] aarch64 optional-FS smoke: all checks passed (status=124)
+STEP arch=aarch64 name=vm-shared2 rc=0 secs=151 :: VM_SHARED2_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok
+STEP arch=aarch64 name=ring-quiet rc=0 secs=68 :: VFS_PERF_SMOKE arch=aarch64 smp=2 profile=ring-quiet result=ok
+ARCH_DONE arch=aarch64 dirty=0 end=2026-12-28T16:03:40Z

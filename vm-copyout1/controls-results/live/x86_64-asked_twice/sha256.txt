@@ -1,0 +1,3 @@
+4dde94ef099a678874ad9ac82636c107d6dd26aedcb3326502d93466f530ed7b  /home/user/q2/out/controls/x86_64-asked_twice/boot.log
+934a8cdf1eeff81d8d98a983fc25707c5626293c372c99fbbf636e340aa3d466  build-x86_64/kernel_boot.elf
+42d3183782098230aa4224eb47bcb1a06c41d24498aee0f96db45299fcd95699  build-x86_64/initramfs-core.cpio

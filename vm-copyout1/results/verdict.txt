@@ -1,0 +1,58 @@
+ok   x86_64 source
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 ring-quiet
+ok   x86_64 storage
+ok   x86_64 no other step
+ok   x86_64 L1-L9, TEARDOWN and CLOCK grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 source
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 ring-quiet
+ok   aarch64 no other step
+ok   aarch64 L1-L9, TEARDOWN and CLOCK grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 source
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 ring-quiet
+ok   riscv64 no other step
+ok   riscv64 L1-L9, TEARDOWN and CLOCK grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   x86_64 over the old limit references/distinct/past/gone 147/145/113/38 149/147/115/38 118/118/86/2
+ok   x86_64 no refused debit
+ok   aarch64 over the old limit references/distinct/past/gone 145/143/111/37 148/146/114/37 119/119/87/2
+ok   aarch64 no refused debit
+ok   riscv64 over the old limit references/distinct/past/gone 146/144/112/38 149/147/115/38 120/120/88/2
+ok   riscv64 no refused debit
+ok   x86_64 NR 18 on the first attempt attempts=7 other_copies=6
+ok   aarch64 NR 18 on the first attempt attempts=7 other_copies=2
+ok   riscv64 NR 18 on the first attempt attempts=7 other_copies=3
+ok   control x86_64 old_refusal -> CLOCK rules_failed=CLOCK,DONE
+ok   control x86_64 shared_frame -> CLOCK rules_failed=CLOCK,DONE
+ok   control x86_64 asked_twice -> CLOCK rules_failed=CLOCK
+ok   hosted unpatched
+ok   hosted old_refusal one_call_into_a_page_a_fork_left_shared_succeeds
+ok   hosted first_page_only a_refused_call_changes_nothing
+ok   hosted shared_frame one_call_into_a_page_a_fork_left_shared_succeeds
+ok   hosted two_holds a_resource_that_runs_out_at_the_second_page_leaves_every_byte
+ok   hosted no_recheck a_fault_that_was_overtaken_does_not_undo_a_finished_call
+ok   hosted no_stamp a_copy_older_than_a_second_write_protection_is_not_installed
+ok   hosted no_fence the_copy_waits_for_the_other_cpus_answer
+ok   hosted overtaken_leak a_failed_forks_unwind_wins_over_a_copy_in_progress
+ok   hosted early_free an_unanswered_second_invalidation_fails_the_call_and_keeps_the_old_page
+ok   hosted stale_mark a_mark_does_not_outlive_its_page
+ok   hosted store_ends_thread a_store_that_faulted_before_the_copy_is_run_again
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=4 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=8 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=4 resul
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=2 result=ok
+ok   guards
+VERDICT candidate=6517c59c220273bd27159fd4c89fba4251950716 failures=0 result=ok

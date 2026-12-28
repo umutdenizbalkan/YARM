@@ -1,0 +1,3 @@
+825266b15e74728be8db04127261b63f6c4b5426407486d6065db9d5674979e3  /home/user/q2/out/controls/x86_64-shared_frame/boot.log
+871b188c3baa112757dd47b12df20fdaad851248014eb838d6c2c5f6a74c2225  build-x86_64/kernel_boot.elf
+454caa5b36539116aba7722c1400e7b65ba7b744082560802353e4dc6a3ab73b  build-x86_64/initramfs-core.cpio

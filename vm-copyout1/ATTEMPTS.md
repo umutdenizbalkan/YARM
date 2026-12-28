@@ -23,3 +23,9 @@ Nothing here was rerun until it passed. Each failure has a cause and a change.
 All eleven hosted and three live controls failed the assertion they were written for (`dev/control-trials/`).
 `old_refusal` and `shared_frame` also fail DONE live, because the cell itself notices.
 A first hosted trial was started before all patches were written, stopped, and its output removed.
+
+## Qualification
+
+| Attempt | Outcome |
+|---|---|
+| 1, 2026-12-28 15:55 to 16:11 UTC, candidate `6517c59c` | every expectation held; no step was repeated |
