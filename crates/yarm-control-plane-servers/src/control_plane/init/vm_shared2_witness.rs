@@ -95,10 +95,20 @@ fn differs(va: usize, len: usize, seed: u32) -> i64 {
 
 /// NR 18 cannot write its answer into a page a fork on the other CPU has just made copy-on-write:
 /// it returns `PageFault` (existing behaviour). Each attempt stores to the page first, which copies
-/// it, so a further attempt succeeds.
+/// it, unless this CPU still holds the old translation; that ends when it takes the fork's
+/// shootdown. So a refused reading is taken again. The bound is never reached unless the clock is
+/// broken, and a reading of 0 then fails the case that uses it.
 fn now() -> u64 {
-    (0..8)
-        .find_map(|_| sys::clock_gettime(sys::CLOCK_MONOTONIC).ok()?.as_ns())
+    (0..2_000)
+        .find_map(|_| {
+            let t = sys::clock_gettime(sys::CLOCK_MONOTONIC)
+                .ok()
+                .and_then(|t| t.as_ns());
+            if t.is_none() {
+                (0..5_000).for_each(|_| core::hint::spin_loop());
+            }
+            t
+        })
         .unwrap_or(0)
 }
 
