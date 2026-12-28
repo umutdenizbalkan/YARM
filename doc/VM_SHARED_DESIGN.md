@@ -7,6 +7,7 @@
 fork-excluded object, and a witness proves it live on all three ports. **No production service or runtime
 path uses it yet.** RAMFS windows, rings and storage buffers are still ordinary memory, and the runtime
 still refuses them after a fork.
+Qualification: `doc/KERNEL_UNLOCKING.md`, VM-SHARED2.
 
 Sections 1 to 11 are the approved proposal, written before the code and in its tense. **§13 says where the
 implementation is more precise than, or differs from, that text, and §13 wins.** The contracts in force are
@@ -481,7 +482,7 @@ Branch `wip/vm-shared1-evidence`, directory `vm-shared1/`.
 |---|---|---|
 | A1 | `src/kernel/boot/cow_clone.rs:262` | `fn clone_address_space_cow_locked(` |
 | A2 | `src/kernel/boot/cow_clone.rs:319` | `shared_flags.write = false;` |
-| A3 | `src/runtime.rs:9063` | `self.copy_cow_frame_contents_split(asid` |
+| A3 | `src/runtime.rs:9069` | `self.copy_cow_frame_contents_split(asid` |
 | A4 | `src/kernel/boot/cow_clone.rs:477` | `restore_page_range_flags_in_place(run.virt` |
 | A5 | `src/kernel/syscall/fork_txn.rs:581` | `let _ = owners.complete_cow_shootdown(&clone.restoration_shootdown());` |
 | A6 | `src/kernel/syscall/fork_txn.rs:648` | `fn fork_should_inherit_capability(` |

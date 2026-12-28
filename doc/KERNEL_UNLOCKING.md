@@ -42063,3 +42063,27 @@ one intended page fault.
 - An exiting process returns its references for at most 32 distinct memory objects (`CspaceMemoryRefs`); the rest are
   never freed. This is existing behaviour. Each fork followed by writes leaves the parent a few extra objects, so a
   process that forks often reaches the bound and leaks. It never frees a frame early. Not changed here.
+
+**Checked** (candidate `56ca1ebf`, predeclared; evidence branch `wip/vm-shared2-evidence`, `vm-shared2/`).
+
+| What | Result |
+|---|---|
+| L1 to L9, strict boots with two CPUs, x86_64, AArch64 and RISC-V | pass on each port, first qualification run |
+| negative controls, live | 20 of 20 fail the predeclared assertion: six defects on each port, the result decoder on AArch64 and RISC-V |
+| negative controls, hosted | 9 of 9 |
+| `yarm` suite, default and `posix-compat` (CI) | 7429 of 7429 each |
+| control-plane (CI), user-rt, IPC ABI, fs and driver suites | 293, 176, 229, 666 and 103, all pass |
+| CI `compatibility-gates` and `core-qemu-smoke` | every job passes |
+| x86_64 one-CPU smoke; strict optional-FS (x86_64, AArch64); storage transport witness (x86_64) | pass |
+| ring witness on each port | passes, both FORKWIN lines unchanged |
+
+**Cost.** No table grew: a MemoryObject slot, an envelope, a mapping run and `KernelState` have the same size on all
+three ports. Kernel text grows by 4 to 6 KB. No timing was measured.
+
+**What the evidence does not show.**
+- Two controls run only as hosted tests: a gap between the queue check and the publication, and a release after an
+  unacknowledged shootdown. L8 proves safe reuse in the ordinary order, not under a lost acknowledgement.
+- L7's failures are injected by the witness's half of the kernel, at the real decision points.
+- One boot per port and case. Nothing is claimed about rates or speed.
+- Trying out the controls beforehand found two blind spots, both closed before the candidate was fixed: no hosted test noticed the
+  check and the publication being separated, and L2 did not look at the child.
