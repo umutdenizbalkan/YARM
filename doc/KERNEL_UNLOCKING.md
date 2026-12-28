@@ -42156,4 +42156,85 @@ text changes by -2.1 to +3.3 KB. Nothing was timed on a port.
 
 **Found on the way, not changed.** NR 18 returns `UserMemoryFault` for a valid address if another thread's fork has just
 made that page copy-on-write: the kernel's copy-out does not copy the page. The witness's clock helper takes such a
-reading again. Other syscalls that write to user memory were not examined.
+reading again. Other syscalls that write to user memory were not examined. *(NR 18 repaired by VM-COPYOUT1, below, which also lists the
+others. The witness no longer repeats a reading.)*
+
+### VM-COPYOUT1 — NR 18 answers into copy-on-write memory on the first call (from `8354ec96`)
+
+**Defect.** A fork leaves every writable page of both processes read-only until its owner writes to it. A store then gets
+a private copy from the page-fault route. NR 18 read the same page as memory the caller may not write and returned
+`PageFault`. It happened to any thread whose process had just forked and whose buffer had not been stored to since. On two
+CPUs a sibling's fork was enough: the store the runtime makes to its local `Timespec` could still go through this CPU's
+old translation. Both NR 18 routes did it. They alone use the all-or-nothing copy-out.
+
+A second defect was in the same helper: it checked the 16 bytes one at a time, and then looked up and wrote each byte
+again, 32 lock acquisitions in all. A fork between two of them gave the child half an answer.
+
+**Repair.**
+- *One judgement, one write, one hold.* `write_user_all_or_nothing_locked` (`vm_image_locked.rs`) judges both pages before
+  the first byte and writes in the same hold of ranks 5 and 6. A fork's clone and its rollback, an unmap, a remap and any
+  private copy change the mapping under rank 5, so the mapping cannot move between judgement and last byte. The clone
+  holds both ranks for its whole body. That hold is therefore the ordering point with a fork.
+- *What may be copied.* A page that is present, readable by the user, ordinary memory, in the copy-on-write set, and on
+  the same frame in the page table and the address space. The set is the authority. A read-only page, a hole, an
+  excluded child's window and a missing demand page are refused as before, and before anything is prepared.
+- *The copy* is the page-fault route's transaction, split from it as a VM operation (`cow_private_copy_split`): same
+  allocation, accounting, capability, generation-matched invalidation, hold of the old frame and rollback. It knows no
+  trap, scheduler or fault marker. The copy-out judges again afterwards, at most 16 times, and never spins on another CPU.
+- *Broad route.* The same judgement and write, with the broad copy-on-write owner. Production never takes it for NR 18.
+
+**Four faults of the shared machinery**, each failing on the base first (`src/kernel/boot/clock_copyout_tests/`):
+
+| Fault | Effect on the base | Now |
+|---|---|---|
+| The copy was installed without looking at the mapping again | a finished clock write, or a sibling's store, replaced by an older copy | step 7 compares the mapping and the mark in the hold that installs it. A copy that was overtaken is given back (`RefusedOvertaken`), and the fault runs its instruction again |
+| The copy did not wait for other CPUs' writable translations | a store by a sibling, after the copy, was lost | the copy-out completes an invalidation of the page before it reads it, and compares a counter of write protections at step 7. **The page-fault route still copies without it** (see limits) |
+| A store that faulted just before another owner made the page writable was classed as a violation, outside the heap and the stack | its thread ended | a write to a page that is writable now is a stale translation in any region: it is dropped and the store runs again |
+| A copy-on-write mark could outlive its page: unmap keeps it, and a read-only mapping over the hole did not clear it | a write into the new read-only page was let through as copy-on-write | both installers clear it |
+
+**All or nothing.** The bytes are written by one loop that runs only when every page of the range has been judged
+writable in the same hold. Every refusal and every resource failure returns before that loop. A page that had its copy by
+then stays private, which a program cannot tell from having stored to it: one page, one object and one capability of its
+own. An unacknowledged second invalidation leaves the private page in place and the old frame held for good
+(quarantined), and the call fails without writing.
+
+**Waiting.** Both invalidations run with no domain lock held. A CPU that waits for one answers its own requests on
+x86_64; AArch64 broadcasts in hardware and RISC-V asks the firmware. The witness has both CPUs in this at once.
+
+**Cost.** A writable buffer takes one lock pair instead of 32 single VM acquisitions and 16 memory acquisitions, and no
+allocation. A copy-on-write buffer costs what a store there costs, plus one invalidation and one judgement per page.
+ABI v17, lock ranks and error numbers are unchanged. NR 18 can now return `Internal` and `WouldBlock`
+(`doc/SYSCALL_ABI.md`).
+
+**Tests.** 21 hosted tests on the production owners: each mix of private and shared pages, parent and child as the writer,
+repeated forks, every refusal in the order of the checks, and forced orderings against a fork, a failed fork, a second
+fork, another writer, unmap and remap, exhausted frames, objects and capability slots, and missing acknowledgements.
+Hosted user bytes are kept per address space, not in shared frames, so the tests bind frames, marks and counts too.
+
+**Live.** `scripts/qemu-vm-shared2-witness-smoke.sh` keeps L1 to L9 and TEARDOWN and adds the case and grader rule
+`CLOCK`: seven raw NR 18 into two pages that nothing stored to since the fork. Init makes two alone; a sibling on CPU 1
+makes two while init's fork is held on CPU 0, once before the clone and once after it but before any CPU was told; three
+children make one each. The kernel half reports each attempt, its pages before and after and its copies, on RISC-V too,
+where the trap path prints no NR 18 line. Any refused NR 18 of the whole boot fails the rule. The witness's clock helper
+used to repeat a refused reading up to 2,000 times. It now asks once.
+
+**Other syscall outputs** (read from the source, not tested; none was changed). All use the ordinary copy, which refuses a
+copy-on-write page:
+
+| Group | Helper | Destination | When it refuses |
+|---|---|---|---|
+| NR 18 | all-or-nothing | caller | repaired here |
+| NR 2 and 5, message taken by the receiver itself; recv-v2 metadata and payload | `copy_to_user_split` (`recv_core.rs`) | caller | the message is already taken. Metadata goes first, so a failure at the payload leaves the metadata written |
+| the same, delivered by a sender or a wake | `copy_to_user_split` | **another task**, blocked or being resumed | the waiter's completion carries the error |
+| shared-region receive (NR 2/5) and NR 30 | `copy_to_user_split` (`recv_shared_region_split.rs`, `recv_v3_split.rs`) | caller | the received capability is given back and the sender is released |
+| NR 23 and 29, admin endpoint out-address | `copy_to_user` through `SpawnOwners` | caller | probed before anything exists; a refusal at the end unwinds the spawn |
+| spawn and exec: startup arguments, program image | `copy_to_user_locked` and the same | a new process nobody runs | no fork can have shared it |
+
+**Limits.**
+- The page-fault route's own private copy still does not wait for other CPUs before it reads the page. A sibling that
+  stores through an old translation in that window can lose the store. This is old, needs two threads and a fork, and was
+  not reproduced; it would add an invalidation to every copy-on-write fault.
+- Read from the source only: if two threads fork at once and the first fork then fails, its rollback can make a page
+  writable that the second child shares.
+- Another process thread that forks or unmaps in each of 16 consecutive copies makes the call fail with `WouldBlock`.
+- Each private copy leaves its process an object and a capability until it exits, as each store does.

@@ -34,7 +34,7 @@ kernel-extension slots.
 | `15` | `DebugLog` | public debug logging syscall |
 | `16` | `ExitCurrentTask` | public; terminates the **calling** task. Never returns on success — the trap disposition is non-returning, so there is no return-register contract for the success case. `16` was audited unused before assignment: the `0..=31` space held `0..=15`, `23`, `24`, `26`, `28..=31`, leaving `16..=22`, `25` and `27` free. |
 | `17` | `FutexCmpRequeue` | public (`arg0=source`, `arg1=target`, both 4-byte aligned; `arg2=expected`, `arg3=wake`, `arg4=requeue`, each `u32`; `arg5=flags`: bit 0 source shared, bit 1 target shared) — FUTEX-REQUEUE1, ABI v11. `17` is the lowest number of the former reserved gap `17..=22`. |
-| `18` | `ClockGetTime` | public (`arg0=clock_id`: `0` `CLOCK_REALTIME`, `1` `CLOCK_MONOTONIC`; `arg1=ts_ptr`, 8-aligned, 16 writable bytes) — writes one `Timespec`; SCHED-TIME-FOUNDATION1, ABI v12 |
+| `18` | `ClockGetTime` | public (`arg0=clock_id`: `0` `CLOCK_REALTIME`, `1` `CLOCK_MONOTONIC`; `arg1=ts_ptr`, 8-aligned, 16 bytes the caller may write, copy-on-write memory included) — writes one `Timespec`; SCHED-TIME-FOUNDATION1, ABI v12 |
 | `19` | `ClockSetRealtime` | public control-plane ABI (`arg0=ts_ptr`, 8-aligned `Timespec`, UTC since the Unix epoch); policy-gated: only a `SystemServer` caller may initialize `CLOCK_REALTIME`, others receive `MissingRight` — SCHED-TIME-FOUNDATION1, ABI v12 |
 | `20` | `ClockNanosleep` | public (`arg0=clock_id`; `arg1=flags`: bit 0 `TIMER_ABSTIME`; `arg2=req_ptr`, 8-aligned `Timespec`; `arg3=rem_ptr`, `0` or 8-aligned, never written) — blocks until a `CLOCK_MONOTONIC` deadline; returns `0`. SCHED-TIME-FOUNDATION1, ABI v12 |
 | `21` | `IpcCallerSession` | public (`arg0=op`: `0` = the process behind the reply capability `arg1` — `ret0` thread-group id, `ret1` process incarnation, `ret2` caller TID; `1` = live thread count of the process `arg1` (thread-group id), `arg2` (incarnation) in `ret0`, `ret1 = 1`, `SystemServer` only) — VFS-CORRECT1C (ABI v14) |
@@ -578,9 +578,23 @@ semantics; nothing in those paths reads this clock.
   changed. Setting realtime does not move `CLOCK_MONOTONIC`.
 - **`ClockGetTime(clock_id, ts_ptr)`** (NR 18): checks run in this order. An unknown clock, a null
   pointer, a pointer that is not 8-aligned, or a range that wraps returns `InvalidArgs`. If the
-  clock has no value, it returns `Unavailable`. If any of the 16 bytes is not a writable user
-  mapping, it returns `PageFault` and writes nothing (every byte is validated before any is
-  written). Otherwise it writes one `Timespec` and returns `0`.
+  clock has no value, it returns `Unavailable`. If the caller may not write to any of the 16 bytes
+  (nothing mapped, read-only, the hole a fork leaves for excluded memory), it returns `PageFault`.
+  Otherwise it writes one `Timespec` and returns `0`.
+  - *Copy-on-write* (VM-COPYOUT1). A page that a fork left read-only until its first write is
+    writable memory. The kernel makes the caller's private copy, as a store would, and the call
+    succeeds the first time. No other process sees the write. A caller needs no retry and no
+    store to the page beforehand. Demand-backed memory that is not mapped yet is not mapped by
+    this call: that is `PageFault`.
+  - *Resource failure.* If a private copy cannot be made, the call returns `Internal` (`255`: no
+    frame, memory object or capability slot), or `WouldBlock` (`7`) when another CPU did not
+    acknowledge an invalidation, or when other threads of the process changed the page during each
+    of 16 attempts. Trying again later is correct.
+  - *All or nothing.* On every error none of the 16 bytes is written. If the first of two pages
+    already had its private copy, it keeps it: same bytes, one more private page of the caller's.
+  - *Order against a fork.* A child gets the 16 bytes from before the write or all of the answer,
+    across a page boundary too. An unsynchronized thread that reads them meanwhile has no such
+    promise.
 - **`ClockSetRealtime(ts_ptr)`** (NR 19): the pointer is checked first (`InvalidArgs`), then the
   policy. A caller that is not `SystemServer` gets `MissingRight`, and nothing is read or changed.
   Then come the copy-in (`PageFault`), the value check (`InvalidArgs`) and publication; it returns
@@ -601,7 +615,10 @@ semantics; nothing in those paths reads this clock.
 - **Conversion** of `delta * 1e9 / freq` is done in 128 bits. A result that would not fit `u64`
   (about 584 years of uptime) is refused rather than wrapped.
 - **Locking**: NR 18 and NR 19 are split from birth on every port and take no broad lock. The clock
-  read takes no lock. The copy uses only the caller's VM and memory seams (ranks 5 and 6). The
+  read takes no lock. The copy-out judges and writes all 16 bytes in one hold of the caller's VM and
+  memory seams (ranks 5 and 6), and nothing else if the pages are writable. A private copy runs
+  between two such holds through the owners the page-fault route uses; no domain lock is held while
+  it waits for another CPU. The
   realtime writer claims the sequence with one compare-and-swap; it does not spin.
 
 ### Userspace clock fast path (VDSO-TIME1): deferred

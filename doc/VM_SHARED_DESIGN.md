@@ -579,3 +579,8 @@ there as a child's TID. It now returns `None`: error codes are at most 255, and 
   (`DetachedCspace`, `src/kernel/boot/cnode_state.rs`; record in `doc/KERNEL_UNLOCKING.md`). What remains is growth in
   a *living* process: each fork followed by writes leaves the parent some extra ordinary objects, one capability each,
   until it exits.
+- *NR 18 on two CPUs: repaired by VM-COPYOUT1.* A clock reading by one thread could fail because another had just
+  forked, so a client had to repeat it. It now succeeds at once. The other syscalls that write to user memory still
+  refuse a copy-on-write page (table in `doc/KERNEL_UNLOCKING.md`), message receives among them. The runtime stores to
+  its receive buffers first, which is enough on one CPU. If another thread forks at that moment it is not, for the
+  reason it was not for the clock. Read from the source, not reproduced.

@@ -1,8 +1,8 @@
 # VM-SHARED2 workload fixture: vm-shared2-witness
-# source: VM-REAP1 strict SMP2 dev boot live-riscv643 (passed), wip/vm-reap1-evidence dev/live-riscv643/boot.log.gz
-# source sha256: 1ac16f51a4d7e3973cc64d4cbba5bf179c6fedbde99e54935c4846a83e6f76ae
-# selection: vm-reap1/tools/extract_riscv_fixture.py (evidence branch); every kept line is verbatim, CR removed.
-# omitted: nr=0 dispatch lines after the first 40: 1420 nr=2 dispatch lines after the first 40: 126 nr=5 dispatch lines after the first 40: 491 YIELD_SPLIT_COMMITTED lines after the first 40: 1420 repeated D2_RECV_WAITER_PUBLISH of one task and endpoint: 668
+# source: VM-COPYOUT1 strict SMP2 dev boot riscv64-1 (passed), wip/vm-copyout1-evidence dev/riscv64-1/boot.log.gz
+# source sha256: 7cdf9d1a11b92152310f1e035aa9bd93fc5ca9950a7db8b77a902f9d89a23119
+# selection: vm-copyout1/tools/extract_riscv_fixture.py (evidence branch); every kept line is verbatim, CR removed.
+# omitted: nr=0 dispatch lines after the first 40: 3213 nr=2 dispatch lines after the first 40: 134 nr=5 dispatch lines after the first 40: 883 YIELD_SPLIT_COMMITTED lines after the first 40: 3213 repeated D2_RECV_WAITER_PUBLISH of one task and endpoint: 1065
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=15 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=15 result=ok
 IPCCALL_QUEUED_SPLIT_OK tid=2 endpoint=0 endpoint_generation=1 reply_cap=65541 record_index=0 record_generation=1 len=10 result=ok
@@ -13,15 +13,10 @@ USER_LOG tid=1 msg=INIT_BEFORE_RUN
 USER_LOG tid=1 msg=INIT_RUN_ENTER
 USER_LOG tid=1 msg=INIT_PM_CAPS send=65536 reply=65537
 USER_LOG tid=1 msg=INIT_SPAWN_V5_CALL_BEGIN
-D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
-D2_RECV_WAITER_PUBLISH endpoint=0 tid=3 asid=3 recv_cap=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=131074 record_index=1 record_generation=1 len=50 result=ok
+IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=0 endpoint_generation=1 reply_cap=65552 record_index=1 record_generation=1 len=50 result=ok
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
 D2_RECV_WAITER_PUBLISH endpoint=1 tid=1 asid=1 recv_cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=65537
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 KSPAWN_ENTER image_id=4 parent_pid=0 args_count=18
 KSPAWN_PATH path=sbin/initramfs_srv
 KSPAWN_ELF_FOUND size=108728
@@ -34,11 +29,10 @@ KSPAWN_RECV_CAP_DELEGATED tid=10000 local_cap=65536
 KSPAWN_TASK_READY tid=10000
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=23 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=23 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=0 tid=3 asid=3 recv_cap=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
+D2_RECV_WAITER_PUBLISH endpoint=4 tid=2 asid=2 recv_cap=65539
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
-USER_LOG tid=10000 msg=INITRAMFS_SRV_ENTRY
-D2_RECV_WAITER_PUBLISH endpoint=10 tid=10000 asid=4 recv_cap=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[10, 27, 0, 0, 0, 0, 0, 0, 4, 0, 1, 0, 0, 0, 0, 0]
@@ -50,6 +44,9 @@ USER_LOG tid=1 msg=INIT_DEVFS_SPAWN_V5_CALL_BEGIN
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=196610 record_index=1 record_generation=2 len=50 result=ok
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=65537
+USER_LOG tid=10000 msg=INITRAMFS_SRV_ENTRY
+D2_RECV_WAITER_PUBLISH endpoint=10 tid=10000 asid=4 recv_cap=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
 KSPAWN_ENTER image_id=5 parent_pid=0 args_count=18
 KSPAWN_PATH path=sbin/devfs_srv
 KSPAWN_ELF_FOUND size=77968
@@ -64,9 +61,6 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=23 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=23 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
-USER_LOG tid=10001 msg=DEVFS_SRV_ENTRY
-D2_RECV_WAITER_PUBLISH endpoint=12 tid=10001 asid=5 recv_cap=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10001 captured=1 committed=0 a0=65536
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[11, 27, 0, 0, 0, 0, 0, 0, 9, 0, 1, 0, 0, 0, 0, 0]
@@ -78,16 +72,19 @@ USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_BEGIN
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=262146 record_index=1 record_generation=3 len=50 result=ok
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=65537
+USER_LOG tid=10001 msg=DEVFS_SRV_ENTRY
+D2_RECV_WAITER_PUBLISH endpoint=12 tid=10001 asid=5 recv_cap=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10001 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 KSPAWN_ENTER image_id=6 parent_pid=1 args_count=18
 KSPAWN_PATH path=sbin/vfs_server
-KSPAWN_ELF_FOUND size=225312
+KSPAWN_ELF_FOUND size=229088
 KSPAWN_ELF_PARSED entry=4195258
 KSPAWN_ASID_OK tid=10002 asid=6
 KSPAWN_LOAD_OK tid=10002
 KSPAWN_EP_CREATED spawner_tid=3 send_cap=65550 recv_cap=65551
 KSPAWN_ADMIN_EP_CREATED spawner_tid=3 send_cap=65554 recv_cap=65555
-KSPAWN_PARENT_SEND_DELEGATED parent_tid=1 cap=65552
+KSPAWN_PARENT_SEND_DELEGATED parent_tid=1 cap=131088
 KSPAWN_BEFORE_SPAWN_TASK tid=10002 asid=6 entry=0x4003ba parent_pid=1 image_id=6
 KSPAWN_RECV_CAP_DELEGATED tid=10002 local_cap=65536
 KSPAWN_ADMIN_RECV_CAP_DELEGATED tid=10002 local_cap=65538
@@ -97,6 +94,7 @@ KSPAWN_TASK_READY tid=10002
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=23 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=23 result=ok
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
 USER_LOG tid=10002 msg=VFS_BIN_ENTRY_START
 USER_LOG tid=10002 msg=VFS_BIN_BEFORE_RUN
 USER_LOG tid=10002 msg=VFS_SRV_ENTRY
@@ -111,35 +109,35 @@ USER_LOG tid=10002 msg=VFS_FD_SPACE_READY max_descriptors=32 max_per_session=16 
 USER_LOG tid=10002 msg=VFS_SRV_BLOCKING_RECV_LOOP dispatch=lanes_when_armed
 D2_RECV_WAITER_PUBLISH endpoint=14 tid=10002 asid=6 recv_cap=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[12, 27, 0, 0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, 10, 0, 2, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[12, 27, 0, 0, 0, 0, 0, 0, 10, 0, 2, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[12, 27, 0, 0, 0, 0, 0, 0, 10, 0, 2, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10002
 USER_LOG tid=1 msg=INIT_VFS_SPAWN_V5_CALL_RETURN ok=1 child_tid=10002
-USER_LOG tid=1 msg=INIT_VFS_SPAWN_CAPS recv_cap=65552 initramfs_send=65540 devfs_send=65545
+USER_LOG tid=1 msg=INIT_VFS_SPAWN_CAPS recv_cap=131088 initramfs_send=65540 devfs_send=65545
 USER_LOG tid=1 msg=INIT_VFS_ADMIN_CAP present=1 init_local=65553
 USER_LOG tid=1 msg=INIT_VFS_LANES_ARMED ok=1
 USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_BEGIN
-IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=0 endpoint_generation=1 reply_cap=65554 record_index=1 record_generation=4 len=50 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=327682 record_index=1 record_generation=4 len=50 result=ok
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=0 a0=65537
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=7 path=/initramfs/sbin/driver_manager
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=65541 record_index=2 record_generation=1 len=57 result=ok
 D2_RECV_WAITER_PUBLISH endpoint=2 tid=3 asid=3 recv_cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65537
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=65538 record_index=3 record_generation=1 len=57 result=ok
 D2_RECV_WAITER_PUBLISH endpoint=15 tid=10002 asid=6 recv_cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65537
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=7 fd=3
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=131077 record_index=2 record_generation=2 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65537
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=131074 record_index=3 record_generation=2 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65537
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
@@ -156,7 +154,6 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed 
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 SPAWN_FROM_MO_ENTER image_id=7 mo_cap=65556 parent_pid=0
 KSPAWN_ASID_OK tid=10003 asid=7
 KSPAWN_LOAD_OK tid=10003
@@ -168,6 +165,7 @@ SPAWN_FROM_MO_OK image_id=7 spawned_tid=10003
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=10003 msg=DRIVER_MANAGER_ENTRY
 D2_RECV_WAITER_PUBLISH endpoint=17 tid=10003 asid=7 recv_cap=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10003 captured=1 committed=0 a0=65536
@@ -177,7 +175,6 @@ USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[13, 27, 0, 0, 
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[13, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10003
 USER_LOG tid=1 msg=INIT_DRIVER_MANAGER_SPAWN_V5_CALL_RETURN ok=1 child_tid=10003
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_BEGIN
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=393218 record_index=1 record_generation=5 len=50 result=ok
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BEGIN cap=65537
@@ -186,37 +183,38 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed 
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=8 path=/initramfs/sbin/blkcache_srv
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=262149 record_index=2 record_generation=4 len=55 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65537
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=262146 record_index=3 record_generation=4 len=55 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65537
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=8 fd=3
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=327685 record_index=2 record_generation=5 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65537
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=327682 record_index=3 record_generation=5 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65537
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=8 len=86504 cap=131092
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=393221 record_index=2 record_generation=6 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65537
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=393218 record_index=3 record_generation=6 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10000 captured=1 committed=0 a0=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 SPAWN_FROM_MO_ENTER image_id=8 mo_cap=131092 parent_pid=1
 KSPAWN_ASID_OK tid=10004 asid=8
 KSPAWN_LOAD_OK tid=10004
 KSPAWN_EP_CREATED spawner_tid=3 send_cap=65563 recv_cap=65564
 KSPAWN_ADMIN_EP_CREATED spawner_tid=3 send_cap=65567 recv_cap=65568
-KSPAWN_PARENT_SEND_DELEGATED parent_tid=1 cap=131090
+KSPAWN_PARENT_SEND_DELEGATED parent_tid=1 cap=65554
 KSPAWN_BEFORE_SPAWN_TASK tid=10004 asid=8 entry=0x400002 parent_pid=1 image_id=8
 KSPAWN_RECV_CAP_DELEGATED tid=10004 local_cap=65536
 KSPAWN_ADMIN_RECV_CAP_DELEGATED tid=10004 local_cap=65538
@@ -224,16 +222,17 @@ KSPAWN_TASK_READY tid=10004
 SPAWN_FROM_MO_OK image_id=8 spawned_tid=10004
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=0 a0=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=10004 msg=BLKCACHE_SRV_ENTRY
 D2_RECV_WAITER_PUBLISH endpoint=19 tid=10004 asid=8 recv_cap=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=10004 captured=1 committed=0 a0=65536
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=2 cpu=0 result=queue_advance_committed outgoing=3 captured=1 committed=0 a0=65536
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0, 0, 0]
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0, 0, 0]
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[14, 27, 0, 0, 0, 0, 0, 0, 12, 0, 2, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[14, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[14, 27, 0, 0, 0, 0, 0, 0, 12, 0, 1, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10004
 USER_LOG tid=1 msg=INIT_BLKCACHE_SPAWN_V5_CALL_RETURN ok=1 child_tid=10004
 USER_LOG tid=1 msg=INIT_VIRTIO_BLK_SPAWN_V5_CALL_BEGIN
@@ -245,18 +244,17 @@ USER_LOG tid=3 msg=PM_VFS_GRANT_RO_BEGIN image_id=9 path=/initramfs/sbin/virtio_
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=458757 record_index=2 record_generation=7 len=57 result=ok
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=458754 record_index=3 record_generation=7 len=57 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_OPENAT image_id=9 fd=3
 IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=524293 record_index=2 record_generation=8 len=34 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=524290 record_index=3 record_generation=8 len=34 result=ok
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=9 len=59432 cap=196628
-IPCCALL_QUEUED_SPLIT_OK tid=3 endpoint=14 endpoint_generation=1 reply_cap=65569 record_index=2 record_generation=9 len=34 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=589829 record_index=2 record_generation=9 len=34 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=589826 record_index=3 record_generation=9 len=34 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 SPAWN_FROM_MO_ENTER image_id=9 mo_cap=196628 parent_pid=1
 KSPAWN_ASID_OK tid=10005 asid=9
 KSPAWN_LOAD_OK tid=10005
@@ -271,6 +269,8 @@ SPAWN_FROM_MO_OK image_id=9 spawned_tid=10005
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
+D2_RECV_WAITER_PUBLISH endpoint=22 tid=10005 asid=9 recv_cap=65536
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[15, 27, 0, 0, 0, 0, 0, 0, 14, 0, 1, 0, 0, 0, 0, 0]
@@ -288,12 +288,12 @@ USER_LOG tid=1 msg=INIT_BLOCK_ADMIN_CAPS blkcache=1 virtio_blk=1
 USER_LOG tid=1 msg=INIT_VFS_SMOKE_BEGIN path=/initramfs/boot-marker
 USER_LOG tid=1 msg=INIT_VFS_SMOKE_CALL_BEGIN
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=655365 record_index=1 record_generation=7 len=49 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=22 tid=10005 asid=9 recv_cap=65536
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10004 server_tid=10005 endpoint=22 endpoint_generation=1 server_reply_cap=65539 record_index=2 record_generation=10 len=18 result=ok
 D2_RECV_WAITER_PUBLISH endpoint=20 tid=10004 asid=8 recv_cap=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=10004 captured=1 committed=0 a0=65537
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=655362 record_index=3 record_generation=10 len=49 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10004 server_tid=10005 endpoint=22 endpoint_generation=1 server_reply_cap=131075 record_index=2 record_generation=11 len=18 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=10004 captured=1 committed=0 a0=65537
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
@@ -304,22 +304,22 @@ IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_gener
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10001 endpoint=12 endpoint_generation=1 server_reply_cap=65538 record_index=2 record_generation=12 len=36 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_VFS_DEV_SMOKE_CALL_RETURN ok=1 status=2305843009213694336
 USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_BEGIN path=/initramfs/boot-marker
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=786437 record_index=1 record_generation=9 len=49 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=720898 record_index=2 record_generation=13 len=49 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_VFS_OPEN_SMOKE_CALL_RETURN ok=1 fd=3
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_BEGIN fd=3
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=851973 record_index=1 record_generation=10 len=34 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=786434 record_index=2 record_generation=14 len=34 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 USER_LOG tid=1 msg=INIT_VFS_READ_SMOKE_CALL_RETURN ok=1 len=0
 USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_BEGIN fd=3
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=917509 record_index=1 record_generation=11 len=34 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=5 cpu=0 result=queue_advance_committed outgoing=2 captured=1 committed=0 a0=65539
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10002 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=851970 record_index=2 record_generation=15 len=34 result=ok
 USER_LOG tid=1 msg=INIT_VFS_CLOSE_SMOKE_CALL_RETURN ok=1 status=0
 USER_LOG tid=1 msg=INIT_BLKCACHE_SMOKE_BEGIN
@@ -357,6 +357,7 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 USER_LOG tid=10006 msg=RAMFS_SRV_ENTRY
+D2_RECV_WAITER_PUBLISH endpoint=25 tid=10006 asid=10 recv_cap=65536
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=1
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[16, 27, 0, 0, 0, 0, 0, 0, 16, 0, 1, 0, 0, 0, 0, 0]
@@ -364,11 +365,10 @@ USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=1 bytes=[16, 2
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10006
 USER_LOG tid=1 msg=INIT_RAMFS_SPAWN_OK child_tid=10006 send_cap=65558 prefix=/ram
 USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_RAMFS_BEGIN prefix=/ram init_local_backend=65558
-IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=25 endpoint_generation=1 reply_cap=65560 record_index=1 record_generation=14 len=2 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10006 endpoint=25 endpoint_generation=1 server_reply_cap=65539 record_index=1 record_generation=14 len=2 result=ok
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
-D2_RECV_WAITER_PUBLISH endpoint=25 tid=10006 asid=10 recv_cap=65536
-USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=65558 lane_ep=65561
-USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram lane_ep=65561 ok=1
+USER_LOG tid=1 msg=INIT_VFS_LANE_EP backend_send=65558 lane_ep=65560
+USER_LOG tid=1 msg=INIT_MOUNT_STAGE_LANE prefix=/ram lane_ep=65560 ok=1
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10006 endpoint=25 endpoint_generation=1 server_reply_cap=131075 record_index=1 record_generation=15 len=10 result=ok
 USER_LOG tid=1 msg=INIT_RAMFS_SESSIONS prefix=/ram admin_send=65559 staged=1 vfs_tgid=10002 trusted=1
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=1179653 record_index=1 record_generation=16 len=6 result=ok
@@ -376,9 +376,9 @@ USER_LOG tid=10002 msg=VFS_ADMIN_SELF_SEND sender_tid=1 cap=327686 accepted=1
 USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_LANE sender_tid=1 prefix=/ram reply_ep=65543 staged=1
 USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_ADMIN sender_tid=1 prefix=/ram admin_send=65544 staged=1
 USER_LOG tid=10002 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ram flags=0 vfs_local_cap=65545 sender_local_cap=65558
-SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10007 entry=0x40cb2a stack=0x468020 tls=0x498030 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=1 a0=1
+SPAWN_THREAD_SPLIT_OK parent_tid=10002 tid=10007 entry=0x40caf0 stack=0x469020 tls=0x499030 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=10 cpu=1 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10002 captured=1 committed=1 a0=1
 RISCV_SPLIT_FINALIZE_OK nr=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 USER_LOG tid=10002 msg=VFS_LANE_START lane=0 tid=10007 reply_ep=65537 instance=0
@@ -387,12 +387,12 @@ IPCCALL_DIRECT_SPLIT_OK caller_tid=10007 server_tid=10006 endpoint=25 endpoint_g
 D2_RECV_WAITER_PUBLISH endpoint=15 tid=10007 asid=6 recv_cap=65537
 USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ram vfs_local_cap=65545 sender_local_cap=65558 entries=3 instance=3
 USER_LOG tid=10007 msg=VFS_MOUNT_BACKEND_ADMIN prefix=/ram instance=3 admin_send=65544 recorded=1
-SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10008 entry=0x40cb2a stack=0x478020 tls=0x498130 result=ok
+SPAWN_THREAD_SPLIT_OK parent_tid=10007 tid=10008 entry=0x40caf0 stack=0x479020 tls=0x499130 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
 USER_LOG tid=10007 msg=VFS_LANE_START lane=1 tid=10008 reply_ep=65543 instance=3
 USER_LOG tid=10007 msg=VFS_MOUNT_LANE prefix=/ram instance=3 lane=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=0 result=queue_advance_committed outgoing=10008 captured=1 committed=1 a0=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
@@ -417,82 +417,49 @@ DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_ordinary_cap result=ok
 USER_LOG tid=3 msg=PM_VFS_GRANT_RO_RECEIVED image_id=12 len=67232 cap=327700
-IPCCALL_DIRECT_SPLIT_OK caller_tid=3 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=1376261 record_index=2 record_generation=23 len=34 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
+IPCCALL_QUEUED_SPLIT_OK tid=3 endpoint=14 endpoint_generation=1 reply_cap=65583 record_index=2 record_generation=23 len=34 result=ok
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10007 server_tid=10000 endpoint=10 endpoint_generation=1 server_reply_cap=1245186 record_index=3 record_generation=16 len=34 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 SPAWN_FROM_MO_ENTER image_id=12 mo_cap=327700 parent_pid=1
 KSPAWN_ASID_OK tid=10009 asid=11
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 KSPAWN_LOAD_OK tid=10009
 KSPAWN_EP_CREATED spawner_tid=3 send_cap=65584 recv_cap=65585
-KSPAWN_PARENT_SEND_DELEGATED parent_tid=1 cap=131096
+KSPAWN_PARENT_SEND_DELEGATED parent_tid=1 cap=65561
 KSPAWN_BEFORE_SPAWN_TASK tid=10009 asid=11 entry=0x40001a parent_pid=1 image_id=12
 KSPAWN_RECV_CAP_DELEGATED tid=10009 local_cap=65536
 KSPAWN_TASK_READY tid=10009
 SPAWN_FROM_MO_OK image_id=12 spawned_tid=10009
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=29 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=29 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
-D2_RECV_WAITER_PUBLISH endpoint=28 tid=10009 asid=11 recv_cap=65536
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_OK status=na sender_tid=3 payload_len=16 opcode=0 flags=0
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 18, 0, 2, 0, 0, 0, 0, 0]
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 18, 0, 2, 0, 0, 0, 0, 0]
-USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 18, 0, 2, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV_BYTES len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE_INPUT len=16 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
+USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_RECV len=16 opcode=0 flags=0 bytes=[19, 27, 0, 0, 0, 0, 0, 0, 19, 0, 1, 0, 0, 0, 0, 0]
 USER_LOG tid=1 msg=INIT_SPAWN_V5_REPLY_DECODE ok=1 child_tid=10009
-USER_LOG tid=1 msg=INIT_EXT4_SPAWN_OK child_tid=10009 send_cap=131096
-USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_BEGIN prefix=/ext4 init_local_backend=131096
+USER_LOG tid=1 msg=INIT_EXT4_SPAWN_OK child_tid=10009 send_cap=65561
+USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_BEGIN prefix=/ext4 init_local_backend=65561
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10002 endpoint=14 endpoint_generation=1 server_reply_cap=1441797 record_index=1 record_generation=18 len=7 result=ok
-USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ext4 flags=1 vfs_local_cap=131082 sender_local_cap=131096
+D2_RECV_WAITER_PUBLISH endpoint=28 tid=10009 asid=11 recv_cap=65536
+USER_LOG tid=10007 msg=VFS_MOUNT_STAGE_RECEIVED sender_tid=1 prefix=/ext4 flags=1 vfs_local_cap=131082 sender_local_cap=65561
 IPCCALL_DIRECT_SPLIT_OK caller_tid=10007 server_tid=10009 endpoint=28 endpoint_generation=1 server_reply_cap=65538 record_index=2 record_generation=24 len=32 result=ok
-USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ext4 vfs_local_cap=131082 sender_local_cap=131096 entries=4 instance=4
+USER_LOG tid=10007 msg=VFS_MOUNT_PUBLISHED prefix=/ext4 vfs_local_cap=131082 sender_local_cap=65561 entries=4 instance=4
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 USER_LOG tid=1 msg=VFS_MOUNT_REGISTER_EXT4_OK prefix=/ext4
 USER_LOG tid=1 msg=VS2_BEGIN b_send=65539 own=65540 up=65541 down=65542
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10007 captured=1 committed=1 a0=1
 FORK_TXN_COMMITTED parent_tid=1 child_tid=10010 parent_asid=1 child_asid=12 cpu=1 inherited_caps=26 wp_runs=2
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-SPAWN_THREAD_SPLIT_OK parent_tid=1 tid=10011 entry=0x412368 stack=0x475550 tls=0x475570 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+SPAWN_THREAD_SPLIT_OK parent_tid=1 tid=10011 entry=0x40c62e stack=0x468040 tls=0x468070 result=ok
 USER_LOG tid=10010 msg=VS2_BACKEND file=1 recv=65562
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
@@ -504,6 +471,19 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed 
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
@@ -534,17 +514,6 @@ YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-YIELD_SPLIT_COMMITTED cpu=1 tid=10010
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
@@ -553,6 +522,28 @@ YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
 YIELD_SPLIT_COMMITTED cpu=1 tid=10010
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
+YIELD_SPLIT_COMMITTED cpu=1 tid=10010
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=0 cpu=1 result=queue_advance_committed outgoing=10010 captured=1 committed=1 a0=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
@@ -562,28 +553,35 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-USER_LOG tid=1 msg=VS2_SETUP b=10010 s=10011 x1=65568 x2=65569 ranks=3/4/5/6 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10012 parent_asid=1 child_asid=13 cpu=0 inherited_caps=33 wp_runs=7
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+USER_LOG tid=1 msg=VS2_SETUP b=10010 s=10011 x1=65569 x2=65570 ranks=3/4/5/6 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10012 parent_asid=1 child_asid=13 cpu=0 inherited_caps=34 wp_runs=8
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10012 asid=13 recv_cap=65542
 USER_LOG tid=1 msg=VS2_FORK why=L1 child=10012 epoch=2
+D2_RECV_WAITER_PUBLISH endpoint=8 tid=1 asid=1 recv_cap=65541
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 USER_LOG tid=1 msg=VS2_BORN why=L1 tid=10012 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10012 asid=13 recv_cap=65542
 USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=1 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 USER_LOG tid=1 msg=VS2_ROUND label=child_alive reg=2 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-D2_RECV_WAITER_PUBLISH endpoint=8 tid=1 asid=1 recv_cap=65541
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 USER_LOG tid=1 msg=VS2_L1 child=10012 before=-1/-1 rounds=1 holes=fffff child_o1=-1 child_o2=-1 parent_o1=-1 parent_o2=-1
 USER_LOG tid=1 msg=VS2_CASE case=L1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-USER_LOG tid=1 msg=VS2_L4 child=10012 names_excluded=0 names_lost=0 sendable=18 excluded=0 ordinary=2 other=16 lost=0 given_back=18
-USER_LOG tid=1 msg=VS2_CASE case=L4 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+USER_LOG tid=1 msg=VS2_L4 child=10012 names_excluded=0 names_lost=0 sendable=19 excluded=0 ordinary=2 other=17 lost=0 given_back=19
+USER_LOG tid=1 msg=VS2_CASE case=L4 ok=1
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=655362 record_index=1 record_generation=19 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10012 asid=13 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10012 asid=13 pid=10012 code=0 token=1 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
@@ -594,12 +592,16 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10012 sender_tid=1 status=0
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10013 parent_asid=1 child_asid=14 cpu=0 inherited_caps=39 wp_runs=5
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10013 parent_asid=1 child_asid=14 cpu=0 inherited_caps=40 wp_runs=6
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10013 asid=14 recv_cap=65542
 USER_LOG tid=1 msg=VS2_FORK why=L2 child=10013 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10013 asid=14 recv_cap=65542
 USER_LOG tid=1 msg=VS2_BORN why=L2 tid=10013 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
@@ -613,31 +615,26 @@ USER_LOG tid=1 msg=VS2_CASE case=L3 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=720898 record_index=1 record_generation=20 len=10 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=handled_err code=5
-RISCV_SPLIT_FINALIZE_OK nr=31 result=handled_err
-USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10013 sender_tid=1 status=6
 EXIT_TASK_SPLIT_ENTER tid=10013 asid=14 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10013 asid=14 pid=10013 code=0 token=2 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10013 asid=14 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10013 asid=14 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10013 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10013 captured=0 committed=0 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=786434 record_index=1 record_generation=21 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10013 sender_tid=1 status=0
-FORK_TXN_UNWOUND child_tid=10014 phase=pending_transfer err=WouldBlock delegations_released=43 clone_rollback=Some(Restored { child_runs: 15, wp_runs: 3 }) reservation_restored=1 reservation_c
+FORK_TXN_UNWOUND child_tid=10014 phase=pending_transfer err=WouldBlock delegations_released=44 clone_rollback=Some(Restored { child_runs: 17, wp_runs: 4 }) reservation_restored=1 reservation_c
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK_RAW ret0=7 ret1=0 ret2=0 err=0 epoch=2
-FORK_TXN_UNWOUND child_tid=10015 phase=pending_transfer err=WouldBlock delegations_released=43 clone_rollback=Some(Restored { child_runs: 15, wp_runs: 3 }) reservation_restored=1 reservation_c
+FORK_TXN_UNWOUND child_tid=10015 phase=pending_transfer err=WouldBlock delegations_released=44 clone_rollback=Some(Restored { child_runs: 17, wp_runs: 4 }) reservation_restored=1 reservation_c
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=L5_region child=-1 epoch=2
 USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=1 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 USER_LOG tid=1 msg=VS2_ROUND label=fork_refused reg=2 wrote=-1 file=-1 read=-1 seen=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10016 parent_asid=1 child_asid=17 cpu=0 inherited_caps=43 wp_runs=3
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10016 parent_asid=1 child_asid=17 cpu=0 inherited_caps=44 wp_runs=4
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=L5_region_drained child=10016 epoch=2
@@ -647,7 +644,7 @@ D2_RECV_WAITER_PUBLISH endpoint=9 tid=10016 asid=17 recv_cap=65542
 USER_LOG tid=1 msg=VS2_BORN why=L5_region_drained tid=10016 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=851970 record_index=1 record_generation=22 len=10 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=786434 record_index=1 record_generation=21 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10016 asid=17 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10016 asid=17 pid=10016 code=0 token=3 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10016 asid=17 target=self result=ok
@@ -658,19 +655,21 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10016 sender_tid=1 status=0
 USER_LOG tid=1 msg=VS2_L5_REGION queued=1 code=7 refused=1 parent_exact=1 drained=-1 then_empty=1 retried=1
-FORK_TXN_UNWOUND child_tid=10017 phase=pending_transfer err=WouldBlock delegations_released=46 clone_rollback=Some(Restored { child_runs: 15, wp_runs: 2 }) reservation_restored=1 reservation_c
+FORK_TXN_UNWOUND child_tid=10017 phase=pending_transfer err=WouldBlock delegations_released=47 clone_rollback=Some(Restored { child_runs: 17, wp_runs: 3 }) reservation_restored=1 reservation_c
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=L5_capability child=-1 epoch=2
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10018 parent_asid=1 child_asid=19 cpu=0 inherited_caps=46 wp_runs=2
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10018 parent_asid=1 child_asid=19 cpu=0 inherited_caps=47 wp_runs=3
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10018 asid=19 recv_cap=65542
 USER_LOG tid=1 msg=VS2_FORK why=L5_capability_drained child=10018 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10018 asid=19 recv_cap=65542
 USER_LOG tid=1 msg=VS2_BORN why=L5_capability_drained tid=10018 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=917506 record_index=1 record_generation=23 len=10 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=851970 record_index=1 record_generation=22 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10018 asid=19 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10018 asid=19 pid=10018 code=0 token=4 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10018 asid=19 target=self result=ok
@@ -681,17 +680,15 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10018 sender_tid=1 status=0
 USER_LOG tid=1 msg=VS2_L5_CAPABILITY sent=1 refused=1 arrived=1 then_empty=1 usable=1 seen=-1 dropped=1 retried=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10019 parent_asid=1 child_asid=20 cpu=0 inherited_caps=49 wp_runs=2
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10019 parent_asid=1 child_asid=20 cpu=0 inherited_caps=50 wp_runs=3
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-USER_LOG tid=1 msg=VS2_FORK why=L5_ordinary_pending child=10019 epoch=2
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 D2_RECV_WAITER_PUBLISH endpoint=9 tid=10019 asid=20 recv_cap=65542
+USER_LOG tid=1 msg=VS2_FORK why=L5_ordinary_pending child=10019 epoch=2
 USER_LOG tid=1 msg=VS2_BORN why=L5_ordinary_pending tid=10019 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=983042 record_index=1 record_generation=24 len=10 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=917506 record_index=1 record_generation=23 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10019 asid=20 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10019 asid=20 pid=10019 code=0 token=5 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10019 asid=20 target=self result=ok
@@ -701,33 +698,46 @@ YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10019 sender_tid=1 status=0
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10020 parent_asid=1 child_asid=21 cpu=0 inherited_caps=52 wp_runs=3
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10020 parent_asid=1 child_asid=21 cpu=0 inherited_caps=53 wp_runs=3
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=L5_send_only_pending child=10020 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 D2_RECV_WAITER_PUBLISH endpoint=9 tid=10020 asid=21 recv_cap=65542
 USER_LOG tid=1 msg=VS2_BORN why=L5_send_only_pending tid=10020 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1048578 record_index=1 record_generation=25 len=10 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=983042 record_index=1 record_generation=24 len=10 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=handled_err code=5
+RISCV_SPLIT_FINALIZE_OK nr=31 result=handled_err
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10020 sender_tid=1 status=6
 EXIT_TASK_SPLIT_ENTER tid=10020 asid=21 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10020 asid=21 pid=10020 code=0 token=6 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10020 asid=21 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10020 asid=21 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10020 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10020 captured=0 committed=0 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=20 cpu=0 result=queue_advance_committed outgoing=1 captured=1 committed=1 a0=255
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1048578 record_index=1 record_generation=25 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10020 sender_tid=1 status=0
 USER_LOG tid=1 msg=VS2_L5_UNRELATED ordinary_queued=1 forked=1 seen=-1 then_empty=1 send_only_forked=1 pending_throughout=1 delivered=1
 USER_LOG tid=1 msg=VS2_CASE case=L5 ok=1
-USER_LOG tid=10011 msg=VS2_S n=0 cap=65596 t0=28620381900 t1=29178140000 w=25/28810901800/28847741700/28847848900 r=27/29029998700/29059102400/29059208700 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=1 cap=131132 t0=29179620000 t1=29733513900 w=30/29407820000/29434393600/29434500900 r=32/29594254900/29627793200/29627888100 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=2 cap=196668 t0=29741668100 t1=30308175700 w=35/29949588800/29982479100/29982581400 r=37/30077527800/30168364100/30168479500 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=3 cap=262204 t0=30316503800 t1=30927304100 w=40/30590505100/30621556100/30621660700 r=42/30717132700/30821625400/30821717800 wrote=-1 file=-1 read=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10021 parent_asid=1 child_asid=22 cpu=0 inherited_caps=57 wp_runs=5
+USER_LOG tid=10011 msg=VS2_S n=0 cap=65598 t0=31237947800 t1=31669111000 w=25/31401588000/31413485200/31413561700 r=27/31461570100/31475510000/31475567500 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=1 cap=131134 t0=31670138600 t1=31970106100 w=30/31801353000/31815395800/31815510500 r=32/31856966700/31904036100/31904129400 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=2 cap=196670 t0=31971407000 t1=32265506000 w=35/32082842900/32099366300/32099485900 r=37/32145925300/32161652700/32161749100 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=3 cap=262206 t0=32266569600 t1=32533939500 w=40/32341538200/32363273600/32363431500 r=42/32431016600/32446270700/32446378700 wrote=-1 file=-1 read=-1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10021 parent_asid=1 child_asid=22 cpu=0 inherited_caps=61 wp_runs=6
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=10011 msg=VS2_S n=4 cap=327742 t0=32534906200 t1=33108239000 w=45/32632063800/32651096500/32651193800 r=47/32989252900/33009616500/33009718400 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=5 cap=65603 t0=33141606900 t1=33392964100 w=50/33218724500/33322083300/33322196100 r=52/33356172200/33366935600/33366996200 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=6 cap=131139 t0=33397521400 t1=33543131400 w=55/33456536500/33463015900/33463065300 r=57/33499939100/33509896900/33509954600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=7 cap=196675 t0=33543736700 t1=33688880000 w=60/33600403000/33606410900/33606468400 r=62/33646145200/33650406900/33650463200 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=8 cap=262211 t0=33689486300 t1=33953233500 w=65/33780097200/33796136600/33796255100 r=67/33849511500/33869599400/33869687000 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=9 cap=327747 t0=33954709600 t1=34198535800 w=70/34039897100/34076917700/34077035300 r=72/34125157100/34141691500/34141783000 wrote=-1 file=-1 read=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 EXIT_TASK_SPLIT_ENTER tid=10021 asid=22 result=ok
@@ -737,17 +747,21 @@ EXIT_TASK_LIFECYCLE_TRANSITION tid=10021 asid=22 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10021 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10021 captured=0 committed=0 a0=0
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1114114 record_index=1 record_generation=26 len=10 result=ok
-USER_LOG tid=10011 msg=VS2_S n=4 cap=327740 t0=30930440500 t1=31952309400 w=45/31585288500/31614740200/31614851200 r=47/31704645400/31740345100/31740443200 wrote=-1 file=-1 read=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10021 sender_tid=1 status=0
+USER_LOG tid=10011 msg=VS2_S n=10 cap=393283 t0=34205379900 t1=34696763800 w=75/34501075500/34514957800/34515064200 r=77/34630225500/34645508300/34645603600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=11 cap=458819 t0=34701356800 t1=34976924000 w=80/34810129100/34822635200/34822738300 r=82/34877141700/34885186500/34885277500 wrote=-1 file=-1 read=-1 ok=1
 USER_LOG tid=1 msg=VS2_L6_FORK n=0 child=10021 cycles=2..5 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=5 cap=393276 t0=31953932900 t1=32811206600 w=50/32628904800/32652520900/32652623300 r=52/32708719600/32727794700/32727871200 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=6 cap=458812 t0=32813047600 t1=33238179100 w=55/32912400200/33006035900/33006144400 r=57/33102396600/33135428100/33135506100 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=7 cap=524348 t0=33241673900 t1=33778267900 w=60/33466807000/33498311300/33498424400 r=62/33646335300/33676719700/33676813800 wrote=-1 file=-1 read=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10022 parent_asid=1 child_asid=23 cpu=0 inherited_caps=64 wp_runs=5
+USER_LOG tid=10011 msg=VS2_S n=12 cap=524355 t0=34977819300 t1=35585276300 w=85/35200275800/35461942800/35462003800 r=87/35521244700/35524829600/35524889600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=13 cap=65607 t0=35601076700 t1=35761730800 w=90/35649679200/35659679700/35659754200 r=92/35714572400/35718980700/35719022800 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=14 cap=131143 t0=35770001700 t1=35942630600 w=95/35816587800/35851713200/35851788900 r=97/35874736700/35884735900/35884786300 wrote=-1 file=-1 read=-1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10022 parent_asid=1 child_asid=23 cpu=0 inherited_caps=68 wp_runs=5
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=10011 msg=VS2_S n=15 cap=196679 t0=35943286300 t1=36155532200 w=100/36007839100/36019093100/36019151600 r=102/36114355500/36125131100/36125193800 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=16 cap=262215 t0=36162046900 t1=36295188900 w=105/36221935100/36230456700/36230520400 r=107/36252902300/36261744600/36261791100 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=17 cap=327751 t0=36296548000 t1=36444985500 w=110/36365030500/36368512300/36368583800 r=112/36399930400/36407061100/36407101500 wrote=-1 file=-1 read=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 EXIT_TASK_SPLIT_ENTER tid=10022 asid=23 result=ok
@@ -756,44 +770,42 @@ EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10022 asid=23 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10022 asid=23 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10022 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10022 captured=0 committed=0 a0=0
+USER_LOG tid=10011 msg=VS2_S n=18 cap=393287 t0=36446073000 t1=36662523300 w=115/36527095800/36531908500/36531960700 r=117/36599505500/36607794700/36607852000 wrote=-1 file=-1 read=-1 ok=1
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1179650 record_index=1 record_generation=27 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
-USER_LOG tid=10011 msg=VS2_S n=8 cap=589884 t0=33786924100 t1=34480896300 w=65/34041372300/34088206600/34088313200 r=67/34316170400/34358834400/34358937600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=19 cap=458823 t0=36665538700 t1=36862473100 w=120/36766756800/36776988000/36777070200 r=122/36820468600/36831725700/36831786900 wrote=-1 file=-1 read=-1 ok=1
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10022 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_L6_FORK n=1 child=10022 cycles=6..9 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=9 cap=655420 t0=34483574700 t1=35367338600 w=70/35036950600/35070144000/35070248300 r=72/35234586100/35264848100/35264938400 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=10 cap=720956 t0=35370742200 t1=35901592800 w=75/35591263000/35624705300/35624810700 r=77/35779785700/35811131200/35811222400 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=11 cap=786492 t0=35909483300 t1=36468894200 w=80/36121898300/36153344000/36153445000 r=82/36251188000/36340723800/36340816600 wrote=-1 file=-1 read=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10023 parent_asid=1 child_asid=24 cpu=0 inherited_caps=67 wp_runs=5
+USER_LOG tid=1 msg=VS2_L6_FORK n=1 child=10022 cycles=13..16 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=20 cap=524359 t0=36863530200 t1=37289453600 w=125/37185167900/37188896600/37188975500 r=127/37224753000/37236540700/37236633300 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=21 cap=65613 t0=37309860700 t1=37473475300 w=130/37366736300/37374845300/37374916400 r=132/37405755200/37415240900/37415281000 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=22 cap=131149 t0=37478561800 t1=37642384300 w=135/37531378300/37543722400/37543789000 r=137/37570832100/37579247400/37579302800 wrote=-1 file=-1 read=-1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10023 parent_asid=1 child_asid=24 cpu=0 inherited_caps=73 wp_runs=6
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1245186 record_index=1 record_generation=28 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10023 asid=24 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10023 asid=24 pid=10023 code=0 token=9 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10023 asid=24 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10023 asid=24 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10023 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10023 captured=0 committed=0 a0=0
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1245186 record_index=1 record_generation=28 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10023 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_L6_FORK n=2 child=10023 cycles=10..13 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=12 cap=852028 t0=36478413500 t1=37162656400 w=85/36784304100/36817704200/36817815600 r=87/37026747200/37067665500/37067770000 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=13 cap=917564 t0=37171427600 t1=37704331900 w=90/37386592600/37421276900/37421386300 r=92/37520200700/37593684000/37593784600 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=14 cap=983100 t0=37713023500 t1=38260565700 w=95/37943616000/37978683000/37978800900 r=97/38064777900/38097940700/38098042600 wrote=-1 file=-1 read=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10024 parent_asid=1 child_asid=25 cpu=0 inherited_caps=74 wp_runs=5
+USER_LOG tid=1 msg=VS2_L6_FORK n=2 child=10023 cycles=21..24 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=23 cap=196685 t0=37643442100 t1=37967062200 w=140/37693613300/37705860100/37705912800 r=142/37748938500/37752359100/37752412600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=24 cap=262221 t0=37968380000 t1=38137829500 w=145/38042796700/38050650100/38050723600 r=147/38076216000/38090518900/38090563300 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=25 cap=327757 t0=38138509400 t1=38302883400 w=150/38208747200/38211900900/38211951800 r=152/38237128000/38253939800/38254000500 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=26 cap=393293 t0=38303945500 t1=38682841300 w=155/38364840000/38367869700/38367920100 r=157/38393070800/38409095900/38409148800 wrote=-1 file=-1 read=-1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10024 parent_asid=1 child_asid=25 cpu=0 inherited_caps=80 wp_runs=6
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-USER_LOG tid=10011 msg=VS2_S n=15 cap=1048636 t0=38264296700 t1=38954113700 w=100/38745190500/38763628700/38763761500 r=102/38849071800/38869228900/38869311200 wrote=-1 file=-1 read=-1 ok=1
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 EXIT_TASK_SPLIT_ENTER tid=10024 asid=25 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10024 asid=25 pid=10024 code=0 token=10 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10024 asid=25 target=self result=ok
-USER_LOG tid=10011 msg=VS2_S n=16 cap=1114172 t0=38955503100 t1=39291252400 w=105/39032778900/39064256200/39064622400 r=107/39188869500/39205732700/39205823000 wrote=-1 file=-1 read=-1 ok=1
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10024 asid=25 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10024 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10024 captured=0 committed=0 a0=0
@@ -801,33 +813,38 @@ IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10024 sender_tid=1 status=0
-USER_LOG tid=10011 msg=VS2_S n=17 cap=1179708 t0=39291872700 t1=39676346600 w=110/39481394900/39497283600/39497381800 r=112/39603301000/39621771700/39621861400 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=1 msg=VS2_L6_FORK n=3 child=10024 cycles=13..16 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=18 cap=1245244 t0=39677713700 t1=40276274000 w=115/39770228300/39859003200/40005714900 r=117/40159916100/40176378200/40176469400 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=19 cap=1310780 t0=40277029200 t1=40688223100 w=120/40433191100/40460794800/40460901600 r=122/40556705700/40576824600/40576963200 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=20 cap=1376316 t0=40689947500 t1=41016395700 w=125/40824861000/40851905000/40852024700 r=127/40898188700/40913842800/40913926100 wrote=-1 file=-1 read=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10025 parent_asid=1 child_asid=26 cpu=0 inherited_caps=79 wp_runs=5
+USER_LOG tid=1 msg=VS2_L6_FORK n=3 child=10024 cycles=24..28 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=27 cap=65620 t0=38745871800 t1=39122161400 w=160/38845346500/38856869600/38856918400 r=162/38940025600/38947286200/38947387800 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=28 cap=65625 t0=39381104700 t1=39542901000 w=165/39428424800/39445866400/39445932000 r=167/39473131200/39476254400/39476291600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=29 cap=131161 t0=39543975600 t1=39718672000 w=170/39603708100/39610776000/39610825200 r=172/39639497700/39653506400/39653559200 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=30 cap=196697 t0=39719755900 t1=39846760800 w=175/39766794900/39780716700/39780767000 r=177/39800545400/39813084900/39813141800 wrote=-1 file=-1 read=-1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10025 parent_asid=1 child_asid=26 cpu=0 inherited_caps=86 wp_runs=6
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=10011 msg=VS2_S n=31 cap=262233 t0=39853216500 t1=40022668000 w=180/39904881400/39911030500/39911081000 r=182/39952367800/39962684600/39962745700 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=32 cap=65626 t0=40028868400 t1=40185501500 w=185/40088794100/40092252900/40092364000 r=187/40124432800/40137720100/40137773200 wrote=-1 file=-1 read=-1 ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1376258 record_index=1 record_generation=30 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10025 asid=26 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10025 asid=26 pid=10025 code=0 token=11 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10025 asid=26 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10025 asid=26 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10025 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10025 captured=0 committed=0 a0=0
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1376258 record_index=1 record_generation=30 len=10 result=ok
+USER_LOG tid=10011 msg=VS2_S n=33 cap=65628 t0=40186372000 t1=40437841100 w=190/40234160200/40243982500/40244048600 r=192/40267451900/40274624500/40274682500 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=34 cap=131164 t0=40441398300 t1=40602250700 w=195/40509535400/40521972500/40522042000 r=197/40547164300/40561703300/40561766700 wrote=-1 file=-1 read=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10025 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_L6_FORK n=4 child=10025 cycles=19..22 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=21 cap=1441852 t0=41017873100 t1=41968527300 w=130/41108460300/41125677100/41125769200 r=132/41472680400/41583500700/41888875800 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=22 cap=1507388 t0=41978188600 t1=42482950200 w=135/42152533400/42185674600/42185778600 r=137/42344861300/42377738400/42377817200 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=23 cap=1572924 t0=42486489300 t1=43018684400 w=140/42703128700/42734003500/42734111200 r=142/42889874000/42922866900/42922955300 wrote=-1 file=-1 read=-1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10026 parent_asid=1 child_asid=27 cpu=0 inherited_caps=82 wp_runs=5
+USER_LOG tid=1 msg=VS2_L6_FORK n=4 child=10025 cycles=28..33 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=35 cap=196700 t0=40603620700 t1=41010615900 w=200/40673250300/40678049000/40678119500 r=202/40936115500/40950038400/40950101600 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=36 cap=65631 t0=41022679400 t1=41171371200 w=205/41067094300/41074897800/41074966300 r=207/41104981500/41121062500/41121117400 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=37 cap=131167 t0=41172184800 t1=41314379400 w=210/41216690400/41227738300/41227804200 r=212/41269431300/41282995800/41283045900 wrote=-1 file=-1 read=-1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10026 parent_asid=1 child_asid=27 cpu=0 inherited_caps=89 wp_runs=4
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+USER_LOG tid=10011 msg=VS2_S n=38 cap=196703 t0=41315266500 t1=41487623900 w=215/41356796900/41371639800/41371702700 r=217/41410732900/41437063100/41437113800 wrote=-1 file=-1 read=-1 ok=1
 EXIT_TASK_SPLIT_ENTER tid=10026 asid=27 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10026 asid=27 pid=10026 code=0 token=12 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10026 asid=27 target=self result=ok
@@ -835,93 +852,128 @@ EXIT_TASK_LIFECYCLE_TRANSITION tid=10026 asid=27 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10026 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10026 captured=0 committed=0 a0=0
 IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1441794 record_index=1 record_generation=31 len=10 result=ok
+USER_LOG tid=10011 msg=VS2_S n=39 cap=262239 t0=41493645300 t1=41758809700 w=220/41540792600/41566904900/41566962400 r=222/41709167600/41726100200/41726162800 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=40 cap=327775 t0=41759493300 t1=41910797000 w=225/41827548200/41834728900/41834779200 r=227/41870626200/41875290400/41875388400 wrote=-1 file=-1 read=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10026 sender_tid=1 status=0
-USER_LOG tid=10011 msg=VS2_S n=24 cap=1638460 t0=43027778700 t1=43645773900 w=145/43254456700/43294912600/43295040900 r=147/43395014500/43448170400/43514025800 wrote=-1 file=-1 read=-1 ok=1
-USER_LOG tid=1 msg=VS2_L6_FORK n=5 child=10026 cycles=22..25 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
-USER_LOG tid=10011 msg=VS2_S n=25 cap=1703996 t0=43646799200 t1=44254081200 w=150/43884250700/43905447400/43905565600 r=152/44031457600/44076110000/44076207500 wrote=-1 file=-1 read=-1 ok=1
+USER_LOG tid=1 msg=VS2_L6_FORK n=5 child=10026 cycles=36..39 holes=fffff sibling_holes=ffff ordinary=-1 ok=1
+USER_LOG tid=10011 msg=VS2_S n=41 cap=393311 t0=41911457000 t1=42159977900 w=230/42002864600/42007572600/42007626600 r=232/42119499500/42134434600/42134487000 wrote=-1 file=-1 read=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
 USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=1 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 USER_LOG tid=1 msg=VS2_ROUND label=after_overlap reg=2 wrote=-1 file=-1 read=-1 seen=-1 ok=1
-USER_LOG tid=1 msg=VS2_L6 running=1 forks=6 good=6 cycles=26 bad=0 idle=1 rounds=1
+USER_LOG tid=1 msg=VS2_L6 running=1 forks=6 good=6 cycles=42 bad=0 idle=1 rounds=1
 USER_LOG tid=1 msg=VS2_CASE case=L6 ok=1
-FORK_TXN_SHOOTDOWN_INCOMPLETE parent_tid=1 asid=1 runs=5 pages=5
-FORK_TXN_UNWOUND child_tid=10027 phase=shootdown err=WouldBlock delegations_released=0 clone_rollback=Some(Restored { child_runs: 16, wp_runs: 5 }) reservation_restored=1 reservation_cancelled
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10027 parent_asid=1 child_asid=28 cpu=0 inherited_caps=97 wp_runs=8
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=1 msg=VS2_FORK why=CLOCK_alone child=10027 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10027 asid=28 recv_cap=65542
+USER_LOG tid=1 msg=VS2_BORN why=CLOCK_alone tid=10027 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+USER_LOG tid=1 msg=VS2_CLOCK_CALL label=one at=0x3a680040 t0=44569956200 t1=44573225600 ret0=0 err=0 sec=44 nsec=570473000
+USER_LOG tid=1 msg=VS2_CLOCK_CALL label=mixed at=0x3a680ff8 t0=44577363400 t1=44584952600 ret0=0 err=0 sec=44 nsec=577413500
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+USER_LOG tid=10027 msg=VS2_CLOCK_CALL label=child at=0x3a680080 t0=44613431900 t1=44622882700 ret0=0 err=0 sec=44 nsec=613545600
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1507330 record_index=1 record_generation=32 len=10 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=handled_err code=5
+RISCV_SPLIT_FINALIZE_OK nr=31 result=handled_err
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10027 sender_tid=1 status=6
+EXIT_TASK_SPLIT_ENTER tid=10027 asid=28 result=ok
+EXIT_TASK_CLAIM_RETIRED tid=10027 asid=28 pid=10027 code=0 token=13 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10027 asid=28 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10027 asid=28 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10027 cpu=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10027 captured=0 committed=0 a0=0
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1572866 record_index=1 record_generation=33 len=10 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10027 sender_tid=1 status=0
+USER_LOG tid=1 msg=VS2_CLOCK_CASE label=alone child=10027 ready=1 kept=-1 still=1 view=before child_kept=-1/-1 reaped=1 ok=1
+USER_LOG tid=10011 msg=VS2_CLOCK_CALL label=sibling at=0x3a680ff8 t0=45039518700 t1=45040706900 ret0=0 err=0 sec=45 nsec=39574500
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10028 parent_asid=1 child_asid=29 cpu=0 inherited_caps=105 wp_runs=7
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=1 msg=VS2_FORK why=CLOCK_first child=10028 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+USER_LOG tid=1 msg=VS2_BORN why=CLOCK_first tid=10028 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+USER_LOG tid=10028 msg=VS2_CLOCK_CALL label=child at=0x3a680080 t0=45698288100 t1=45699755700 ret0=0 err=0 sec=45 nsec=698396800
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10028 asid=29 recv_cap=65542
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1638402 record_index=1 record_generation=34 len=10 result=ok
+EXIT_TASK_SPLIT_ENTER tid=10028 asid=29 result=ok
+EXIT_TASK_CLAIM_RETIRED tid=10028 asid=29 pid=10028 code=0 token=14 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10028 asid=29 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10028 asid=29 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10028 cpu=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10028 captured=0 committed=0 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10028 sender_tid=1 status=0
+USER_LOG tid=1 msg=VS2_CLOCK_CASE label=first child=10028 ready=1 kept=-1 still=1 view=answer child_kept=-1/-1 reaped=1 ok=1
+USER_LOG tid=10011 msg=VS2_CLOCK_CALL label=sibling at=0x3a680ff8 t0=46463266100 t1=46503848800 ret0=0 err=0 sec=46 nsec=463299400
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=9 cpu=1 result=queue_advance_committed outgoing=10011 captured=1 committed=1 a0=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10029 parent_asid=1 child_asid=30 cpu=0 inherited_caps=118 wp_runs=7
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=1 msg=VS2_FORK why=CLOCK_during child=10029 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10029 asid=30 recv_cap=65542
+USER_LOG tid=1 msg=VS2_BORN why=CLOCK_during tid=10029 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+USER_LOG tid=10029 msg=VS2_CLOCK_CALL label=child at=0x3a680080 t0=46999716800 t1=47007448000 ret0=0 err=0 sec=46 nsec=999776400
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+EXIT_TASK_SPLIT_ENTER tid=10029 asid=30 result=ok
+EXIT_TASK_CLAIM_RETIRED tid=10029 asid=30 pid=10029 code=0 token=15 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10029 asid=30 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10029 asid=30 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10029 cpu=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10029 captured=0 committed=0 a0=0
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1703938 record_index=1 record_generation=35 len=10 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10029 sender_tid=1 status=0
+USER_LOG tid=1 msg=VS2_CLOCK_CASE label=during child=10029 ready=1 kept=-1 still=1 view=before child_kept=-1/-1 reaped=1 ok=1
+USER_LOG tid=1 msg=VS2_CLOCK_END good=3 released=1
+USER_LOG tid=1 msg=VS2_CASE case=CLOCK ok=1
+FORK_TXN_SHOOTDOWN_INCOMPLETE parent_tid=1 asid=1 runs=6 pages=6
+FORK_TXN_UNWOUND child_tid=10030 phase=shootdown err=WouldBlock delegations_released=0 clone_rollback=Some(Restored { child_runs: 17, wp_runs: 6 }) reservation_restored=1 reservation_cancelled
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=shootdown child=-1 epoch=2
 USER_LOG tid=1 msg=VS2_L7_FAIL step=shootdown refused=1 ordinary=-1 wrote=-1 file=-1 quiet=-1 held=1 ok=1
-FORK_TXN_UNWOUND child_tid=10028 phase=publish err=WrongObject delegations_released=88 clone_rollback=Some(Restored { child_runs: 16, wp_runs: 6 }) reservation_restored=1 reservation_cancelled
+FORK_TXN_UNWOUND child_tid=10031 phase=publish err=WrongObject delegations_released=120 clone_rollback=Some(Restored { child_runs: 17, wp_runs: 7 }) reservation_restored=1 reservation_cancelle
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=reservation child=-1 epoch=2
 USER_LOG tid=1 msg=VS2_L7_FAIL step=reservation refused=1 ordinary=-1 wrote=-1 file=-1 quiet=-1 held=1 ok=1
-FORK_TXN_UNWOUND_PUBLISHED child_tid=10029 phase=enqueue err=SchedulerFull task_removed=1 delegations_released=88 clone_rollback=Restored { child_runs: 16, wp_runs: 6 } cnode_reaped=1
+FORK_TXN_UNWOUND_PUBLISHED child_tid=10032 phase=enqueue err=SchedulerFull task_removed=1 delegations_released=120 clone_rollback=Restored { child_runs: 17, wp_runs: 7 } cnode_reaped=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
 USER_LOG tid=1 msg=VS2_FORK why=enqueue child=-1 epoch=2
 USER_LOG tid=1 msg=VS2_L7_FAIL step=enqueue refused=1 ordinary=-1 wrote=-1 file=-1 quiet=-1 held=1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10030 parent_asid=1 child_asid=31 cpu=0 inherited_caps=88 wp_runs=6
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10033 parent_asid=1 child_asid=34 cpu=0 inherited_caps=120 wp_runs=7
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10030 asid=31 recv_cap=65542
-USER_LOG tid=1 msg=VS2_FORK why=L7_after child=10030 epoch=2
-USER_LOG tid=1 msg=VS2_BORN why=L7_after tid=10030 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1507330 record_index=1 record_generation=32 len=10 result=ok
-EXIT_TASK_SPLIT_ENTER tid=10030 asid=31 result=ok
-EXIT_TASK_CLAIM_RETIRED tid=10030 asid=31 pid=10030 code=0 token=13 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
-EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10030 asid=31 target=self result=ok
-EXIT_TASK_LIFECYCLE_TRANSITION tid=10030 asid=31 syscall_returns=0 result=ok
-QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10030 cpu=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10030 captured=0 committed=0 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
-USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10030 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_L7 id=163 completed=1 seen=-1 then_forks=1
-USER_LOG tid=1 msg=VS2_CASE case=L7 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10031 parent_asid=1 child_asid=32 cpu=0 inherited_caps=91 wp_runs=2
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10031 asid=32 recv_cap=65542
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1572866 record_index=1 record_generation=33 len=10 result=ok
-EXIT_TASK_SPLIT_ENTER tid=10031 asid=32 result=ok
-EXIT_TASK_CLAIM_RETIRED tid=10031 asid=32 pid=10031 code=0 token=14 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
-EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10031 asid=32 target=self result=ok
-EXIT_TASK_LIFECYCLE_TRANSITION tid=10031 asid=32 syscall_returns=0 result=ok
-QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10031 cpu=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10031 captured=0 committed=0 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
-USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10031 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_TEARDOWN_ROUND round=0 v=10031 ordinary=24 excluded=12 twice=2 differs=-1 shared=-1 reaped=1 after=-1 written=-1 released=1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10032 parent_asid=1 child_asid=33 cpu=0 inherited_caps=94 wp_runs=3
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10032 asid=33 recv_cap=65542
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1638402 record_index=1 record_generation=34 len=10 result=ok
-EXIT_TASK_SPLIT_ENTER tid=10032 asid=33 result=ok
-EXIT_TASK_CLAIM_RETIRED tid=10032 asid=33 pid=10032 code=0 token=15 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
-EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10032 asid=33 target=self result=ok
-EXIT_TASK_LIFECYCLE_TRANSITION tid=10032 asid=33 syscall_returns=0 result=ok
-QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10032 cpu=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10032 captured=0 committed=0 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
-USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10032 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_TEARDOWN_ROUND round=1 v=10032 ordinary=24 excluded=12 twice=2 differs=-1 shared=-1 reaped=1 after=-1 written=-1 released=1 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10033 parent_asid=1 child_asid=34 cpu=0 inherited_caps=98 wp_runs=4
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-FORK_TXN_COMMITTED parent_tid=10033 child_tid=10034 parent_asid=34 child_asid=35 cpu=1 inherited_caps=102 wp_runs=4
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
-RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10033 asid=34 recv_cap=65542
+USER_LOG tid=1 msg=VS2_FORK why=L7_after child=10033 epoch=2
+USER_LOG tid=1 msg=VS2_BORN why=L7_after tid=10033 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 EXIT_TASK_SPLIT_ENTER tid=10033 asid=34 result=ok
@@ -930,76 +982,130 @@ EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10033 asid=34 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10033 asid=34 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10033 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10033 captured=0 committed=0 a0=0
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1703938 record_index=1 record_generation=35 len=10 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10034 asid=35 recv_cap=65542
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1769474 record_index=1 record_generation=36 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10033 sender_tid=1 status=0
+USER_LOG tid=1 msg=VS2_L7 id=243 completed=1 seen=-1 then_forks=1
+USER_LOG tid=1 msg=VS2_CASE case=L7 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10034 parent_asid=1 child_asid=35 cpu=0 inherited_caps=123 wp_runs=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10034 asid=35 recv_cap=65542
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1769474 record_index=1 record_generation=36 len=10 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1835010 record_index=1 record_generation=37 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10034 asid=35 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10034 asid=35 pid=10034 code=0 token=17 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10034 asid=35 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10034 asid=35 syscall_returns=0 result=ok
-QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10034 cpu=1
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=1 result=queue_advance_committed outgoing=10034 captured=0 committed=0 a0=0
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10034 cpu=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10034 captured=0 committed=0 a0=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10034 sender_tid=1 status=0
-USER_LOG tid=1 msg=VS2_L8_PARENT q=10033 g=10034 known=1 accepted=1 q_buffer=-1 held_at_exit=1 g_holes=fff reaped=1 gate=1 dropped=2 bystander=-1 reuse=1 g_reaped=1 released=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10035 parent_asid=1 child_asid=36 cpu=0 inherited_caps=102 wp_runs=4
+USER_LOG tid=1 msg=VS2_TEARDOWN_ROUND round=0 v=10034 ordinary=24 excluded=12 twice=2 differs=-1 shared=-1 reaped=1 after=-1 written=-1 released=1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10035 parent_asid=1 child_asid=36 cpu=0 inherited_caps=126 wp_runs=3
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-USER_LOG tid=1 msg=VS2_FORK why=L8_child child=10035 epoch=2
-YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
-DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
 D2_RECV_WAITER_PUBLISH endpoint=9 tid=10035 asid=36 recv_cap=65542
-USER_LOG tid=1 msg=VS2_BORN why=L8_child tid=10035 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1900546 record_index=1 record_generation=38 len=10 result=ok
 EXIT_TASK_SPLIT_ENTER tid=10035 asid=36 result=ok
 EXIT_TASK_CLAIM_RETIRED tid=10035 asid=36 pid=10035 code=0 token=18 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10035 asid=36 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10035 asid=36 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10035 cpu=0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10035 captured=0 committed=0 a0=0
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1835010 record_index=1 record_generation=37 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10035 sender_tid=1 status=0
+USER_LOG tid=1 msg=VS2_TEARDOWN_ROUND round=1 v=10035 ordinary=24 excluded=12 twice=2 differs=-1 shared=-1 reaped=1 after=-1 written=-1 released=1 ok=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10036 parent_asid=1 child_asid=37 cpu=0 inherited_caps=130 wp_runs=4
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+FORK_TXN_COMMITTED parent_tid=10036 child_tid=10037 parent_asid=37 child_asid=38 cpu=1 inherited_caps=134 wp_runs=4
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=1 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10037 asid=38 recv_cap=65542
+EXIT_TASK_SPLIT_ENTER tid=10036 asid=37 result=ok
+EXIT_TASK_CLAIM_RETIRED tid=10036 asid=37 pid=10036 code=0 token=19 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10036 asid=37 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10036 asid=37 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10036 cpu=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10036 captured=0 committed=0 a0=0
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1966082 record_index=1 record_generation=39 len=10 result=ok
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10036 sender_tid=1 status=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=2031618 record_index=1 record_generation=40 len=10 result=ok
+EXIT_TASK_SPLIT_ENTER tid=10037 asid=38 result=ok
+EXIT_TASK_CLAIM_RETIRED tid=10037 asid=38 pid=10037 code=0 token=20 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10037 asid=38 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10037 asid=38 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10037 cpu=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=1 result=queue_advance_committed outgoing=10037 captured=0 committed=0 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10037 sender_tid=1 status=0
+USER_LOG tid=1 msg=VS2_L8_PARENT q=10036 g=10037 known=1 accepted=1 q_buffer=-1 held_at_exit=1 g_holes=fff reaped=1 gate=1 dropped=2 bystander=-1 reuse=1 g_reaped=1 released=1
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10038 parent_asid=1 child_asid=39 cpu=0 inherited_caps=134 wp_runs=4
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
+USER_LOG tid=1 msg=VS2_FORK why=L8_child child=10038 epoch=2
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10038 asid=39 recv_cap=65542
+USER_LOG tid=1 msg=VS2_BORN why=L8_child tid=10038 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=2097154 record_index=1 record_generation=41 len=10 result=ok
+EXIT_TASK_SPLIT_ENTER tid=10038 asid=39 result=ok
+EXIT_TASK_CLAIM_RETIRED tid=10038 asid=39 pid=10038 code=0 token=21 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10038 asid=39 target=self result=ok
+EXIT_TASK_LIFECYCLE_TRANSITION tid=10038 asid=39 syscall_returns=0 result=ok
+QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10038 cpu=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=0 result=queue_advance_committed outgoing=10038 captured=0 committed=0 a0=0
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
+RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10038 sender_tid=1 status=0
 USER_LOG tid=1 msg=VS2_L8_CHILD accepted=1 exited=1 held=1 quiet=-1 completed=1 seen=-1
 USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=1 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 USER_LOG tid=1 msg=VS2_ROUND label=after_exits reg=2 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 USER_LOG tid=1 msg=VS2_CASE case=L8 ok=1
-FORK_TXN_COMMITTED parent_tid=1 child_tid=10036 parent_asid=1 child_asid=37 cpu=0 inherited_caps=106 wp_runs=3
+FORK_TXN_COMMITTED parent_tid=1 child_tid=10039 parent_asid=1 child_asid=40 cpu=0 inherited_caps=138 wp_runs=4
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=12 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=12 result=ok
-D2_RECV_WAITER_PUBLISH endpoint=9 tid=10036 asid=37 recv_cap=65542
-USER_LOG tid=1 msg=VS2_FORK why=L9 child=10036 epoch=2
-USER_LOG tid=1 msg=VS2_BORN why=L9 tid=10036 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+USER_LOG tid=1 msg=VS2_FORK why=L9 child=10039 epoch=2
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
 DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
-USER_LOG tid=10036 msg=VS2_TOUCH va=0x3a101000
-PAGE_FAULT_UNHANDLED tid=10036 addr=0x3a101000 access=Read rip=0x4115d8
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1900546 record_index=1 record_generation=38 len=10 result=ok
+D2_RECV_WAITER_PUBLISH endpoint=9 tid=10039 asid=40 recv_cap=65542
+USER_LOG tid=1 msg=VS2_BORN why=L9 tid=10039 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=1 cpu=0 result=post_work_committed finalized=1
+DISPATCH_POST_WORK_DONE kind=blocked_waiter_plain result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=2162690 record_index=1 record_generation=42 len=10 result=ok
+USER_LOG tid=10039 msg=VS2_TOUCH va=0x3a101000
+PAGE_FAULT_UNHANDLED tid=10039 addr=0x3a101000 access=Read rip=0x40b7e0
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
-USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10036 sender_tid=1 status=0
+USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10039 sender_tid=1 status=0
 USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=1 wrote=-1 file=-1 read=-1 seen=-1 ok=1
 USER_LOG tid=1 msg=VS2_ROUND label=after_fault reg=2 wrote=-1 file=-1 read=-1 seen=-1 ok=1
-USER_LOG tid=1 msg=VS2_L9 child=10036 va=0x3a101000 accepted=1 told=1 died=1 silent=1 quiet=-1 completed=1 seen=-1 rounds=1
+USER_LOG tid=1 msg=VS2_L9 child=10039 va=0x3a101000 accepted=1 told=1 died=1 silent=1 quiet=-1 completed=1 seen=-1 rounds=1
 USER_LOG tid=1 msg=VS2_CASE case=L9 ok=1
 USER_LOG tid=10010 msg=VS2_BACKEND_EXIT given_back=1
 EXIT_TASK_SPLIT_ENTER tid=10010 asid=12 result=ok
-EXIT_TASK_CLAIM_RETIRED tid=10010 asid=12 pid=10010 code=0 token=19 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
+EXIT_TASK_CLAIM_RETIRED tid=10010 asid=12 pid=10010 code=0 token=22 caller_records=0 replier_records=0 links=0 joiners=0 server_death=0
 EXIT_TASK_SYSCALL_DISPATCHED nr=16 tid=10010 asid=12 target=self result=ok
 EXIT_TASK_LIFECYCLE_TRANSITION tid=10010 asid=12 syscall_returns=0 result=ok
 QUEUE_ADVANCING_DISPATCH_DEFERRED reason=exit_current_task_switch_required tid=10010 cpu=1
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=16 cpu=1 result=queue_advance_committed outgoing=10010 captured=0 committed=0 a0=0
-IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1966082 record_index=1 record_generation=39 len=10 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=2228226 record_index=1 record_generation=43 len=10 result=ok
 YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=31 cpu=0 result=ok
 RISCV_SPLIT_FINALIZE_OK nr=31 result=ok
 USER_LOG tid=3 msg=PM_ST1_REAP_EXITED_CHILD tid=10010 sender_tid=1 status=0
