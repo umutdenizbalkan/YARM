@@ -42129,3 +42129,7 @@ every checkpoint each live object's count must equal the slots that name it.
 the occupied slots (449 against 214 on x86_64). The first sum covered only the objects made during the cell. The second
 covered every occupied slot of every type. So the difference was not a leak size. The excess itself was real:
 references of children already gone, whose teardowns had stopped at `released=32`.
+
+**Found on the way, not changed.** NR 18 returns `UserMemoryFault` for a valid address if another thread's fork has just
+made that page copy-on-write: the kernel's copy-out does not copy the page. The witness's clock helper takes such a
+reading again. Other syscalls that write to user memory were not examined.
