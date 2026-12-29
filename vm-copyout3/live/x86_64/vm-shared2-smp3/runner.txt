@@ -1,0 +1,8 @@
+[vm-shared2-witness] booting QEMU -smp 3
+[vm-shared2-witness] stopped qemu pid=5152 15s after VS2_DONE at 2026-12-29T19:51:27Z
+stopped qemu pid=5154 15s after VS2_DONE at 2026-12-29T19:51:27Z
+TEARDOWN_PROOF cnode=10049 references=253 distinct=251 past_cutoff=219 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:402,slot:256,before:1/0/0,after:gone returned=253
+TEARDOWN_PROOF cnode=10050 references=256 distinct=254 past_cutoff=222 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:444,slot:259,before:1/0/0,after:gone returned=256
+TEARDOWN_PROOF cnode=10051 references=227 distinct=227 past_cutoff=195 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:462,slot:238,before:2/1/0,after:1/1/0 returned=227
+VM_SHARED2_GRADE arch=x86_64 smp=3 result=ok rules_failed=none
+VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=3 expect_rule=none result=ok

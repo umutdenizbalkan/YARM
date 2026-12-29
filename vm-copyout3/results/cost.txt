@@ -1,0 +1,6 @@
+x86_64 store_us writable [160] two_cow_pages [3267, 664, 454, 3802, 1423, 2342]
+x86_64 deliveries by class {'blocked_waiter_plain': 32, 'blocked_waiter_ordinary_cap': 1, 'blocked_waiter_reply_cap': 0} private 12 refused 0
+aarch64 store_us writable [207] two_cow_pages [3664, 6035, 1501, 2141, 946, 739]
+aarch64 deliveries by class {'blocked_waiter_plain': 29, 'blocked_waiter_ordinary_cap': 1, 'blocked_waiter_reply_cap': 0} private 12 refused 0
+riscv64 store_us writable [230] two_cow_pages [2010, 8465, 16725, 29525, 3643, 7378]
+riscv64 deliveries by class {'blocked_waiter_plain': 30, 'blocked_waiter_ordinary_cap': 1, 'blocked_waiter_reply_cap': 0} private 12 refused 0

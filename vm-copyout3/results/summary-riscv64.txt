@@ -1,0 +1,14 @@
+SOURCE arch=riscv64 head=b623e0fbbb0e41eb4949b32d56a8ceb5cb43de26 dirty=0 start=2026-12-29T19:40:36Z
+STEP arch=riscv64 name=build-default rc=0 secs=155 :: [next] run smoke boot: scripts/qemu-riscv64-core-smoke.sh
+STEP arch=riscv64 name=vm-shared2 rc=0 secs=211 :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+STEP arch=riscv64 name=vm-copyout3 rc=0 secs=104 :: VM_COPYOUT3_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+STEP arch=riscv64 name=queued-cap rc=0 secs=229 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=riscv64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+STEP arch=riscv64 name=park rc=0 secs=63 :: IPC_RESIDUAL2_PARK_SEAL arch=riscv64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok
+STEP arch=riscv64 name=d2-settle rc=0 secs=59 :: D2SW_SEAL arch=riscv64 cases=recv injected=recv result=pass
+STEP arch=riscv64 name=ring-quiet rc=0 secs=91 :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-quiet result=ok
+STEP arch=riscv64 name=displace1 rc=0 secs=229 :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2_cpus=0 cross_cpu_rounds=0 witn
+STEP arch=riscv64 name=reply-timeout rc=0 secs=575 :: result=ok
+STEP arch=riscv64 name=server-dies rc=0 secs=187 :: STAGE_200D2B1C_RISCV64_SERVER_DIES_SEAL arch=riscv64 sha=b623e0fbbb0e41eb4949b32d56a8ceb5cb43de26 tree=f4dbc3a1b08cb32c54c3d06901e20550bd85777f live_cells=1 caller_wakes=1 peer_death_winners=1 exit_re
+STEP arch=riscv64 name=settle rc=1 secs=1913 :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-settle result=fail grade_rc=1
+STEP arch=riscv64 name=live-control rc=0 secs=220 :: LIVE_CONTROL patch=inferred_claim arch=riscv64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+ARCH_DONE arch=riscv64 dirty=0 end=2026-12-29T20:47:52Z

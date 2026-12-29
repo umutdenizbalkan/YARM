@@ -1,0 +1,3 @@
+SOURCE arch=x86_64 head=b623e0fbbb0e41eb4949b32d56a8ceb5cb43de26 dirty=0 start=2026-12-29T20:51:30Z
+STEP arch=x86_64 name=settle rc=0 secs=791 killed_for_memory=0 :: VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-settle result=ok
+ARCH_DONE arch=x86_64 dirty=0 end=2026-12-29T21:04:41Z

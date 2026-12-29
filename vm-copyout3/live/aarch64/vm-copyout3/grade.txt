@@ -1,0 +1,1 @@
+VM_COPYOUT3_GRADE arch=aarch64 smp=2 result=ok rules_failed=none

@@ -1,0 +1,7 @@
+[vm-shared2-witness] building aarch64 artifacts with vm-shared2-witness
+[vm-shared2-witness] booting QEMU -smp 2
+TEARDOWN_PROOF cnode=10047 references=247 distinct=245 past_cutoff=213 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:401,slot:250,before:1/0/0,after:gone returned=247
+TEARDOWN_PROOF cnode=10048 references=250 distinct=248 past_cutoff=216 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:445,slot:253,before:1/0/0,after:gone returned=250
+TEARDOWN_PROOF cnode=10049 references=220 distinct=220 past_cutoff=188 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:460,slot:232,before:2/1/0,after:1/1/0 returned=220
+VM_SHARED2_GRADE arch=aarch64 smp=2 result=ok rules_failed=none
+VM_SHARED2_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok

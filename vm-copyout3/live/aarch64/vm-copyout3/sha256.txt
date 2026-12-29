@@ -1,0 +1,3 @@
+1947fb66d7fe1bbc3b2e9a4a021cc10bf459c0437a9fcdd7affc24fe5f28b1c5  build-aarch64/yarm-aarch64.elf
+9d5f554ee37ff95891b4af278eb57280372f998937e8277fd744be2b7e86e293  build-aarch64/yarm-aarch64.bin
+9a33176b3c4db74c30a485c1af9d13c4e4a2916faeb3ea9534d973698af1ef7d  build-aarch64/initramfs-core.cpio

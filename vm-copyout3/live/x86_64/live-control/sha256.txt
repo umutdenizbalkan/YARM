@@ -1,0 +1,3 @@
+5ea3790d3f56523d2ac58e70cd134aef1281aea93ae73bdbd5eb189368511a3f  /dev/shm/c3q/out/x86_64/live-control/boot.log
+fea68277034d995f5aacad9bb7790ebf1b6acbe1a85db68e61f1e12688ce367a  build-x86_64/kernel_boot.elf
+7e1370ef001695f78d9f01a25184ec2892f056134b91e8b97ac0145026599879  build-x86_64/initramfs-core.cpio

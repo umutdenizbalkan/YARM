@@ -1,0 +1,6 @@
+[vm-copyout3-witness] building riscv64 artifacts with vm-copyout3-witness
+[vm-copyout3-witness] booting QEMU -smp 2
+[vm-copyout3-witness] stopped qemu pid=26766 15s after VS2_DONE at 2026-12-29T19:48:23Z
+stopped qemu pid=26768 15s after VS2_DONE at 2026-12-29T19:48:23Z
+VM_COPYOUT3_GRADE arch=riscv64 smp=2 result=ok rules_failed=none
+VM_COPYOUT3_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
