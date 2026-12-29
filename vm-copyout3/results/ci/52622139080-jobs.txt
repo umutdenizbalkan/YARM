@@ -1,0 +1,6 @@
+162839076974	aarch64-core-smoke	success
+162839077280	x86_64-core-smoke-strict	success
+162839077335	aarch64-core-smoke-strict	success
+162839077354	x86_64-core-smoke	success
+162839077824	riscv64-core-smoke	success
+162839093975	riscv64-core-smoke-strict	success

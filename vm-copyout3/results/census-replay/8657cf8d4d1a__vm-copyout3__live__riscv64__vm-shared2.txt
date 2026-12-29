@@ -1,0 +1,11 @@
+REPLAY_BOOT ref=8657cf8d4d1a1c6290a10ce677ecad55c7d6187d dir=vm-copyout3/live/riscv64/vm-shared2
+REPLAY_LOG sha256_16=9f98eff0e893eeaf bytes=8907971
+REPLAY_CALL riscv64_split_census
+RISCV_WORKLOAD_OBLIGATIONS workload=vm-shared2-witness result=ok fails=0 children=34 early=5 init=1 nr12=42 nr16=33 nr31=34 nr6=0 refused=8
+RISCV_WORKLOAD_CENSUS workload=vm-shared2-witness nr29_extra=0 nr29_refusals=0 nrs=6,12,16,31
+[info] RISCV-STRICT1: workload=vm-shared2-witness nr29_owed=5 nr12=42 nr16=33 nr6=0 nr31=39
+FAILURES=0
+REPLAY_COST secs=0.45 maxrss_kb=19908
+REPLAY_CALL riscv64_registration_obligation
+FAILURES=0
+REPLAY_COST secs=0.01 maxrss_kb=13424

@@ -1,0 +1,4 @@
+label	ref	dir	workload	census	registration	rules	secs	maxrss_kb
+8657cf8d4d1a__vm-copyout3__live-2__riscv64__settle	8657cf8d4d1a1c6290a10ce677ecad55c7d6187d	vm-copyout3/live-2/riscv64/settle	vfs-perf-witness	0	0	-	7.55	271412
+8657cf8d4d1a__vm-copyout3__live__riscv64__vm-copyout3	8657cf8d4d1a1c6290a10ce677ecad55c7d6187d	vm-copyout3/live/riscv64/vm-copyout3	vm-copyout3-witness	0	0	-	0.26	19700
+8657cf8d4d1a__vm-copyout3__live__riscv64__vm-shared2	8657cf8d4d1a1c6290a10ce677ecad55c7d6187d	vm-copyout3/live/riscv64/vm-shared2	vm-shared2-witness	0	0	-	0.46	19908

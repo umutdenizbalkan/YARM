@@ -1,0 +1,1 @@
+REGRADE arch=aarch64 head=551b337d06f6eebf8795220d09e308248dd940eb rc=0 core_rc=0 failed_lines=0 same_log=yes killed_for_memory=0 :: VFS_PERF_SMOKE arch=aarch64 smp=2 profile=sync-settle result=ok

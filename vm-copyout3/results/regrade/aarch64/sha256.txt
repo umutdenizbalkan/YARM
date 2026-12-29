@@ -1,0 +1,3 @@
+1add23380ec3919181808422977c0bcd4675072995ddff129151ba511a1aebbc  /dev/shm/c3q/regrade/aarch64/boot.log
+7f7d7f6066bd21fd4948ebb0b9ce936022ded593522bb45295f4930780b1bfb9  build-aarch64/yarm-aarch64.bin
+b743dc0420d6435adf87d94e8f60d44a6de10b9b494d0f6f7ff589d2ebaad299  build-aarch64/initramfs-core.cpio

@@ -1,0 +1,4 @@
+RISCV_WORKLOAD profile=vfs-perf-witness
+RISCV_WORKLOAD_OBLIGATIONS workload=vfs-perf-witness result=ok fails=0 delivered=659 exited=10016,10017,10018 init=1 nr29_ok=12 nr6=662 parks=3 settle_thread=10015 settle_witness=1 spawned=10010,10012,10013,10014
+RISCV_WORKLOAD_CENSUS workload=vfs-perf-witness nr29_extra=7 nr29_refusals=0 nrs=6,12,16
+[ok] qemu-riscv64-core-smoke passed (smp=2, qemu_status=0)

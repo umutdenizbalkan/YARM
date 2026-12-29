@@ -1,0 +1,60 @@
+== x86_64
+ grew 8192 5567672 5575864 <yarm::kernel::boot::Bootstrap>::init_state_into
+ grew 1024 1608 2632 <yarm::kernel::scheduler::SchedDomain>::exclusive
+ grew 288 888 1176 <yarm::runtime::SharedKernel>::ipc_reply_direct_txn_claimed
+ grew 288 712 1000 <yarm::runtime::SharedKernel>::ipc_call_direct_request_txn_claimed
+ grew 192 1144 1336 <yarm::kernel::boot::recv_commit::Next>::settle
+ grew 48 1272 1320 <yarm::kernel::boot::cnode_state::DetachedCspace>::settle_split
+ grew 32 8232 8264 yarm::kernel::boot::vm_image_locked::destroy_unresident_address_space_locked
+ new 1112 <yarm::runtime::SharedKernel>::deliver_to_parked_receiver_split
+ new 776 <yarm::runtime::SharedKernel>::with_parked_output_split::<core::option::Option<yarm::kernel::boot::recv_commit
+ new 568 yarm::runtime::sr_claim_endpoint_waiter_locked
+ new 536 <yarm::runtime::SharedKernel>::commit_buffered_fault_report_shared
+ new 424 <yarm::runtime::SharedKernel>::settle_delivered_reply_continuation_split
+ new 360 <yarm::runtime::SharedKernel>::with_parked_output_split::<yarm::runtime::WaiterClaim, <yarm::runtime::SharedKe
+ gone 552 <yarm::runtime::SharedKernel>::sr_claim_endpoint_waiter_split
+ gone 296 yarm::arch::x86_64::trap::settle_post_lock_terminal_idle
+ gone 184 yarm::kernel::boot::fork_exclusion::classify_parent_runs_locked
+ gone 168 yarm::kernel::syscall::plan_blocked_waiter_delivery_prelude
+ gone 168 <yarm::runtime::SharedKernel>::with_capability_then_vm_memory_split_mut::<<yarm::runtime::SharedKernel>::cow_p
+ trap [1512] [1528]
+== aarch64
+ grew 8192 5584000 5592192 <yarm::kernel::boot::Bootstrap>::init_state_into
+ grew 336 848 1184 <yarm::runtime::SharedKernel>::ipc_call_direct_request_txn_claimed
+ grew 320 944 1264 <yarm::runtime::SharedKernel>::ipc_reply_direct_txn_claimed
+ grew 240 1136 1376 <yarm::kernel::boot::recv_commit::Next>::settle
+ grew 16 82192 82208 <yarm::runtime::SharedKernel>::plan_revoke_user_held_capability_split
+ grew 16 5904 5920 <yarm::runtime::SharedKernel>::revoke_capability_no_vm_split
+ grew 16 1760 1776 yarm::arch::trap_entry::handle_trap_entry_shared
+ new 1168 <yarm::runtime::SharedKernel>::deliver_to_parked_receiver_split
+ new 800 <yarm::runtime::SharedKernel>::with_parked_output_split::<core::option::Option<yarm::kernel::boot::recv_commit
+ new 640 yarm::kernel::syscall_split::settle_terminal_user_fault
+ new 640 <yarm::runtime::SharedKernel>::capture_outgoing_recv_user_context_split
+ new 576 <yarm::runtime::SharedKernel>::commit_buffered_fault_report_shared
+ new 496 <yarm::runtime::SharedKernel>::settle_overtaken_deferral_split::<yarm::arch::trap_entry::handle_trap_entry_sha
+ gone 496 <yarm::runtime::SharedKernel>::settle_overtaken_deferral_split::<yarm::arch::trap_entry::handle_trap_entry_sha
+ gone 496 <yarm::runtime::SharedKernel>::settle_overtaken_deferral_split::<yarm::arch::trap_entry::handle_trap_entry_sha
+ gone 480 <yarm::runtime::SharedKernel>::settle_overtaken_deferral_split::<yarm::arch::trap_entry::handle_trap_entry_sha
+ gone 480 <yarm::runtime::SharedKernel>::settle_overtaken_deferral_split::<yarm::arch::trap_entry::handle_trap_entry_sha
+ gone 464 <yarm::runtime::SharedKernel>::sr_claim_endpoint_waiter_split
+ trap [1760] [1776]
+== riscv64
+ grew 8240 48 8288 <yarm::kernel::boot::KernelState>::with_vm_then_memory_mut::<core::result::Result<(), yarm::kernel::
+ grew 8192 5305600 5313792 <yarm::kernel::boot::Bootstrap>::init_state_into
+ grew 8192 288 8480 yarm::kernel::boot::cow_clone::rollback_cow_clone_locked
+ grew 7984 304 8288 yarm::kernel::boot::spawn_image_provision::rollback_provision_locked
+ grew 7968 352 8320 <yarm::kernel::boot::KernelState>::create_user_address_space
+ grew 384 928 1312 <yarm::runtime::SharedKernel>::ipc_reply_direct_txn_claimed
+ grew 336 816 1152 <yarm::runtime::SharedKernel>::ipc_call_direct_request_txn_claimed
+ new 8288 <yarm::runtime::SharedKernel>::with_vm_then_memory_split_mut::<core::result::Result<(), yarm::kernel::boot::ty
+ new 1248 <yarm::runtime::SharedKernel>::deliver_to_parked_receiver_split
+ new 816 <yarm::runtime::SharedKernel>::with_parked_output_split::<core::option::Option<yarm::kernel::boot::recv_commit
+ new 624 <yarm::runtime::SharedKernel>::capture_outgoing_recv_user_context_split
+ new 592 yarm::runtime::sr_claim_endpoint_waiter_locked
+ new 592 <yarm::runtime::SharedKernel>::commit_buffered_fault_report_shared
+ gone 464 <yarm::runtime::SharedKernel>::sr_claim_endpoint_waiter_split
+ gone 352 yarm::kernel::syscall::plan_blocked_waiter_plain_delivery
+ gone 272 <yarm::kernel::capabilities::CapabilitySpace>::revoke_reporting::<<yarm::kernel::boot::KernelState>::revoke_ca
+ gone 240 <yarm::runtime::SharedKernel>::with_capability_then_vm_memory_split_mut::<<yarm::runtime::SharedKernel>::cow_p
+ gone 224 <alloc::collections::btree::map::entry::OccupiedEntry<u16, alloc::collections::btree::set::BTreeSet<u64>>>::re
+ trap None None

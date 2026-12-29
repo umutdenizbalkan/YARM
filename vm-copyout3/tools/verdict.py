@@ -149,4 +149,14 @@ for n, want in (("user-rt", 0), ("fs", 0), ("driver", 0), ("ipc-abi", 0)):
     say(f"suite {n}", bool(m) and int(m[1]) > 0 and m[1] == m[2], m[0][:140] if m else "")
 gl = read("guards.txt")
 say("guards", gl.count("\nGUARD ") + gl.startswith("GUARD ") == gl.count(" rc=0") and gl.count(" rc=0") == 11)
+# PREDECLARATION-3.md: failures that a smoke prints but does not exit on. sys.argv[3] holds regrade/ and replay/.
+R = sys.argv[3]
+for a in ("x86_64", "aarch64", "riscv64"):
+    r = open(f"{R}/regrade/{a}/result.txt").read()
+    say(f"{a} settlement boot, every rule again", re.search(r"head=551b337d\w+ rc=0 core_rc=0 failed_lines=0 same_log=yes killed_for_memory=0 :: .*result=ok$", r.strip()) is not None, r.strip()[:200])
+    img = lambda p: {l.split()[1]: l.split()[0] for l in open(p) if re.search(r"/yarm-\w+\.(elf|bin)$|\.cpio$", l)}
+    x, y = img(f"{R}/regrade/{a}/images.sha256"), img(f"{sys.argv[1]}/{a}/settle/sha256.txt")
+    say(f"{a} the two candidates build the same images", len(x) > 0 and x == y, f"{len(x)} files, differing {[k for k in x if x[k] != y.get(k)]}")
+rows = [l.split("\t") for l in open(f"{R}/replay/TABLE.tsv")][1:]
+say("RISC-V census of every boot that has one", len(rows) == 3 and all(r[4:7] == ["0", "0", "-"] for r in rows), " ".join(f"{r[3]}={r[4]}" for r in rows))
 print(f"VERDICT candidate={CAND} failures={bad} result={'fail' if bad else 'ok'}"); sys.exit(bool(bad))

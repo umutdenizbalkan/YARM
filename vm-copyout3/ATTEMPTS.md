@@ -41,3 +41,14 @@ printed before is in `dev/excerpts.txt`, with its times, and is all there is for
 
 The machine was restarted between about 17:05 and 19:32 UTC. Builds and scratch output in memory were lost; branches, tools and evidence were on disk. A
 second base run of `tools/rt-x86.sh` and a RISC-V `settle` of the candidate were cut off by it; neither is counted. No qualification had begun.
+
+## Qualification
+
+| Run | Outcome | Cause |
+|---|---|---|
+| 1, `b623e0fb`, 19:40 to 20:47 UTC | **failed**, 127 checks hold, 4 do not (`results/first-verdict/`) | settlement boot: x86_64 out of memory while grading; RISC-V, my time limit. `PREDECLARATION-2.md` |
+| a replay of the x86_64 smoke | false failures | out of memory again; not counted |
+| 2, those two boots, 20:51 to 21:38 | both pass; `result=ok`, **withdrawn** (`results/second-verdict/`) | my change moved a line, and the RISC-V census failed 659 times without an exit code. My verdict tool looked only at exit codes. `PREDECLARATION-3.md` |
+| 3, `551b337d`: the smoke on the three archived boots, census replay, CI | **passes**, 138 checks (`results/verdict.txt`) | – |
+
+A commit of the record failed once because the disk was full, and by the same command `core-qemu-smoke` was started a second time on `551b337d` (run 52621821582). It is not evidence for the delivery.
