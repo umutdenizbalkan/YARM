@@ -8906,6 +8906,7 @@ impl SharedKernel {
                     access: fault.access,
                     mapping_present: false,
                     mapping_writable: false,
+                    mapping_readable: false,
                     cow_marked: false,
                     demand_region: false,
                 }),
@@ -8945,6 +8946,7 @@ impl SharedKernel {
             access: fault.access,
             mapping_present: mapping.is_some(),
             mapping_writable: mapping.is_some_and(|m| m.flags.user && m.flags.write),
+            mapping_readable: mapping.is_some_and(|m| m.flags.user && m.flags.read),
             cow_marked: fs::evaluate_cow_marked(cow_in_set),
             demand_region: fs::evaluate_demand_backed_region(brk_bounds, user_stack_top, page.0),
         };
@@ -9659,12 +9661,9 @@ impl SharedKernel {
         let page = facts.page;
         let write = matches!(facts.access, FaultAccess::Write);
 
-        // (1) The demand-region rule, through the ONE owner both classification forms call. A write
-        // does not need it: (3) admits a write only to a page that is present and writable, and
-        // that is a stale translation in any region (VM-COPYOUT1).
-        if !write && !self.fault_addr_in_demand_backed_region_split_read(facts.tid, page.0) {
-            return S::Raced;
-        }
+        // (1) No demand-region rule here. (3) admits an access only to a page that is present and
+        // allows it, and that is a stale translation in any region: for a write since VM-COPYOUT1,
+        // for a read since VM-COPYOUT3.
         // (2) rank 1/2 — the exact incarnation, still current on the CPU that classified it.
         if self.current_tid_split_read(facts.cpu) != Some(facts.tid) {
             return S::Raced;
@@ -9690,6 +9689,9 @@ impl SharedKernel {
                 return false;
             }
             if write && !mapping.flags.write {
+                return false;
+            }
+            if !write && !mapping.flags.read {
                 return false;
             }
             if write {

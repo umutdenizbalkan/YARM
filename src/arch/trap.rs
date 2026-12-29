@@ -118,6 +118,9 @@ pub enum TrapEvent {
     /// page-fault classification owners. `addr` is the faulting instruction's address and
     /// `access` is `Execute`, because the instruction at that address could not be executed.
     ///
+    /// AArch64 decodes it from a data abort of EL0 that no translation raised: an alignment fault
+    /// or an external abort (VM-COPYOUT3). There `addr` is the address of the access.
+    ///
     /// A `#GP` taken in ring 0 is never this event: it stays [`TrapEvent::Unknown`] and keeps
     /// the kernel-fatal policy.
     UserInstructionFault(FaultInfo),

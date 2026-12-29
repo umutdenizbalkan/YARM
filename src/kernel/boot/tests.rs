@@ -153231,6 +153231,7 @@ mod u9ft2_one_evaluator {
             access,
             mapping_present: present,
             mapping_writable: writable,
+            mapping_readable: present,
             cow_marked: cow,
             demand_region: demand,
         }
@@ -153308,10 +153309,12 @@ mod u9ft2_one_evaluator {
                             ));
                             // The broad arm's order, restated independently.
                             // VM-COPYOUT1: a write the mapping now permits is a stale
-                            // translation wherever the page is.
+                            // translation wherever the page is. VM-COPYOUT3: so is a read.
                             let want = if matches!(access, Write) && cow {
                                 PageFaultClass::CowCandidate
-                            } else if matches!(access, Write) && present && writable {
+                            } else if matches!(access, Write) && present && writable
+                                || matches!(access, Read) && present
+                            {
                                 PageFaultClass::DemandCandidate
                             } else if !matches!(access, Execute) && demand {
                                 let write_satisfied = !matches!(access, Write) || writable;
@@ -190991,6 +190994,8 @@ mod u9pf1_outcome_coverage {
             "a mapping that lost its write permission is a protection fault, not a stale \
              translation — repairing it would loop on an unchanged read-only entry"
         );
+        // VM-COPYOUT3: the same for a read, which needs no demand region any more.
+        assert!(txn.contains("if !write && !mapping.flags.read {"));
     }
 
     // ── §1e — report admission and terminal policy are independent ──────────────────────────
@@ -202735,6 +202740,7 @@ mod vm_invalidation1 {
             access: crate::kernel::trap::FaultAccess::Write,
             mapping_present: true,
             mapping_writable: false,
+            mapping_readable: true,
             cow_marked: true,
             demand_region: false,
         }

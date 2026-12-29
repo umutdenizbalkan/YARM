@@ -1158,6 +1158,7 @@ fn a_sibling_write_survives_a_failed_fork_on_its_private_frame() {
                     access: crate::kernel::trap::FaultAccess::Write,
                     mapping_present: true,
                     mapping_writable: false,
+                    mapping_readable: true,
                     cow_marked: true,
                     demand_region: false,
                 });

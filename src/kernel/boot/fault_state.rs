@@ -206,6 +206,8 @@ pub(crate) struct PageFaultFacts {
     pub access: FaultAccess,
     pub mapping_present: bool,
     pub mapping_writable: bool,
+    /// The user may read the page as it is mapped now.
+    pub mapping_readable: bool,
     pub cow_marked: bool,
     pub demand_region: bool,
 }
@@ -788,7 +790,16 @@ pub(crate) fn evaluate_page_fault_class(facts: PageFaultFacts) -> PageFaultClass
     // sibling's fault, or a syscall that wrote to the page, finished its private copy between this
     // access and this reading. The stale-translation owner re-reads the mapping under its lock,
     // drops the translation and returns to the instruction. Demand-backed pages already had this.
-    if matches!(facts.access, FaultAccess::Write) && facts.mapping_present && facts.mapping_writable
+    //
+    // VM-COPYOUT3 — nor is a READ of a page that may be read now. Replacing a page by its private
+    // copy breaks the entry before it makes the new one (`AddressSpace::replace_page_in_run`), and
+    // a sibling that only reads the page can fall into the gap.
+    if facts.mapping_present
+        && match facts.access {
+            FaultAccess::Write => facts.mapping_writable,
+            FaultAccess::Read => facts.mapping_readable,
+            FaultAccess::Execute => false,
+        }
     {
         return PageFaultClass::DemandCandidate;
     }
@@ -1487,6 +1498,7 @@ impl KernelState {
                     access: fault.access,
                     mapping_present: false,
                     mapping_writable: false,
+                    mapping_readable: false,
                     cow_marked: false,
                     demand_region: false,
                 }),
@@ -1503,6 +1515,7 @@ impl KernelState {
             access: fault.access,
             mapping_present: mapping.is_some(),
             mapping_writable: mapping.is_some_and(|m| m.flags.user && m.flags.write),
+            mapping_readable: mapping.is_some_and(|m| m.flags.user && m.flags.read),
             cow_marked,
             demand_region,
         };
@@ -1532,10 +1545,17 @@ impl KernelState {
             .ok_or(KernelError::Vm(crate::kernel::vm::VmError::InvalidAsid))?
             .resolve(page);
         // VM-COPYOUT1: a write to a page that is writable now is a stale translation in any
-        // region. Everything else here needs the demand-region rule.
-        let stale_write = matches!(fault.access, FaultAccess::Write)
-            && existing.is_some_and(|mapping| mapping.flags.user && mapping.flags.write);
-        if !stale_write && !self.fault_addr_in_demand_backed_region(tid, page.0) {
+        // region. VM-COPYOUT3: so is a read of one that is readable now. Everything else here
+        // needs the demand-region rule.
+        let stale = existing.is_some_and(|mapping| {
+            mapping.flags.user
+                && match fault.access {
+                    FaultAccess::Write => mapping.flags.write,
+                    FaultAccess::Read => mapping.flags.read,
+                    FaultAccess::Execute => false,
+                }
+        });
+        if !stale && !self.fault_addr_in_demand_backed_region(tid, page.0) {
             return Ok(false);
         }
         if let Some(mapping) = existing {

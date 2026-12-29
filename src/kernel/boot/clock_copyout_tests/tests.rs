@@ -860,6 +860,7 @@ pub(super) fn fault_facts(k: &K) -> super::PageFaultFacts {
         access: crate::kernel::trap::FaultAccess::Write,
         mapping_present: true,
         mapping_writable: false,
+        mapping_readable: true,
         cow_marked: true,
         demand_region: false,
     }
@@ -985,6 +986,51 @@ fn a_store_that_faulted_before_the_copy_is_run_again() {
         assert_eq!(evaluate_page_fault_class(facts), C::TerminallyUnhandled);
         facts.mapping_present = false;
         assert_eq!(evaluate_page_fault_class(facts), C::TerminallyUnhandled);
+    });
+}
+
+/// A sibling only read the page while its private copy took the place of the shared one, and found
+/// no entry. The page may be read, so the read runs again. A page that may not, or a hole, is
+/// still the end of the thread; so is an instruction fetch.
+#[test]
+fn a_read_that_fell_into_the_replacement_is_run_again() {
+    use super::{PageFaultClass as C, evaluate_page_fault_class};
+    use crate::kernel::trap::FaultAccess;
+    run(|| {
+        let k = world();
+        let _child = fork(&k);
+        for private in [false, true] {
+            if private {
+                assert_eq!(nr18(&k, SPLIT, PARENT, MONOTONIC, P), Ok(()));
+            }
+            let now = page(&k, PARENT, P).expect("mapped");
+            assert_eq!((now.flags.read, now.flags.write), (true, private));
+            let mut facts = fault_facts(&k);
+            facts.access = FaultAccess::Read;
+            facts.mapping_writable = private;
+            facts.cow_marked = !private;
+            assert_eq!(evaluate_page_fault_class(facts), C::DemandCandidate);
+            facts.access = FaultAccess::Execute;
+            assert_eq!(evaluate_page_fault_class(facts), C::TerminallyUnhandled);
+            facts.access = FaultAccess::Read;
+            facts.mapping_readable = false;
+            assert_eq!(evaluate_page_fault_class(facts), C::TerminallyUnhandled);
+            facts.mapping_readable = true;
+            facts.mapping_present = false;
+            assert_eq!(evaluate_page_fault_class(facts), C::TerminallyUnhandled);
+            // The broad handler's settlement: handled, with nothing moved.
+            let before = owned(&k);
+            for (va, handled) in [(P, true), (0x100_0000, false)] {
+                let r = k.with(|s| {
+                    s.try_handle_demand_page_fault(crate::kernel::trap::FaultInfo::user(
+                        VirtAddr(va as u64),
+                        FaultAccess::Read,
+                    ))
+                });
+                assert_eq!(r, Ok(handled), "{va:#x}");
+            }
+            assert_eq!((page(&k, PARENT, P), owned(&k)), (Some(now), before));
+        }
     });
 }
 

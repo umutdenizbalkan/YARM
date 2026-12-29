@@ -83,6 +83,7 @@ pub(super) fn facts(asid: Asid, tid: u64, va: usize) -> PageFaultFacts {
         access: crate::kernel::trap::FaultAccess::Write,
         mapping_present: true,
         mapping_writable: false,
+        mapping_readable: true,
         cow_marked: true,
         demand_region: false,
     }

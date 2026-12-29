@@ -989,6 +989,14 @@ pub(crate) fn split_finalize_handled_syscall(
     }
 }
 
+/// VM-COPYOUT3 — was this data abort raised by the translation of the address? Address size,
+/// translation, access flag and permission faults were (fault status 0x00 to 0x0f). An external
+/// abort (0x10 up) or an alignment fault (0x21) was not: no mapping is wrong, and the page-fault
+/// owners, which run an access again once the page allows it, would run this one for ever.
+const fn is_paging_fault(esr_el1: u32) -> bool {
+    esr_el1 & 0x3f < 0x10
+}
+
 pub fn decode_trap_context(context: Aarch64TrapContext) -> TrapEvent {
     if context.is_timer_irq {
         return TrapEvent::TimerInterrupt;
@@ -1027,6 +1035,8 @@ pub fn decode_trap_context(context: Aarch64TrapContext) -> TrapEvent {
             let addr = VirtAddr(context.far_el1);
             if ((context.esr_el1 >> 26) & ESR_EC_MASK) == ESR_EC_DABT_CUR {
                 TrapEvent::PageFault(FaultInfo::supervisor(addr, access))
+            } else if !is_paging_fault(context.esr_el1) {
+                TrapEvent::UserInstructionFault(FaultInfo::user(addr, access))
             } else {
                 TrapEvent::PageFault(FaultInfo::user(addr, access))
             }
@@ -1571,6 +1581,37 @@ mod tests {
             ev.fault(),
             Some(FaultInfo::user(VirtAddr(0xABCD_4000), FaultAccess::Write))
         );
+    }
+
+    /// The page may be fine for an access that is misaligned or that the bus refused: it is the
+    /// task's fault, and no owner of mappings gets it.
+    #[test]
+    fn a_data_abort_that_is_no_translation_is_the_tasks_fault() {
+        for (status, paging) in [
+            (0x04, true),
+            (0x07, true),
+            (0x0b, true),
+            (0x0f, true),
+            (0x10, false),
+            (0x17, false),
+            (0x21, false),
+        ] {
+            for write in [0, 1 << 6] {
+                let ev = decode_trap_context(Aarch64TrapContext {
+                    esr_el1: (ESR_EC_DABT_LOW << 26) | write | status,
+                    far_el1: 0x5000,
+                    irq_line: None,
+                    is_timer_irq: false,
+                });
+                let want = if paging {
+                    Trap::PageFault
+                } else {
+                    Trap::UserInstructionFault
+                };
+                assert_eq!(ev.trap(), want, "{status:#x}");
+                assert_eq!(ev.fault().expect("named").addr, VirtAddr(0x5000));
+            }
+        }
     }
 
     #[test]
