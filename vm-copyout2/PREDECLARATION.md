@@ -84,10 +84,18 @@ refuses 148 edits of each fixture, 33 of them of `RECV`, and 19 more with three 
 - dev moves only by fast-forward, if every expectation holds, dev still equals the base, and the base and the
   candidate are ancestors of the delivery.
 
-## Addendum, 05:36 UTC, while the run above was going and before any boot of this kind
+## Addendum, 05:33 UTC, while the run above was going and before any boot of this kind
 
 No boot above, in development or in the plan, contains a sender that waits for room and is woken by a receive of this path: the marker
 `IPC_RECV_V2_SENDER_WAKE_ORDER_OK … phase=after_commit` is missing from all of them. The repository's witness for a full endpoint has
 such senders. It runs once on each port with one CPU, after the run above, from a clean tree at the same candidate:
 `scripts/qemu-ipc-residual2-park-witness-smoke.sh ARCH`. Expected: `IPC_RESIDUAL2_PARK_SEAL … result=ok`, no failed call, at least one
 such marker, and none with `phase=before_writeback`. If it fails, the candidate is not qualified.
+
+## Second addendum, 05:36 UTC, before any result but the three default builds
+
+`a_waiting_sender_goes_on` leaves out a CALL that waits for room, with the comment "NR 6 never waits for room". That is wrong: NR 6
+parks in production. Hosted builds have no such route (`try_split_ipccall_into_frame` is a stub there), so the test cannot make that case.
+The addendum above covers it: in that witness every waiting sender is a CALL, and each request must arrive with its one-shot reply
+capability. The delivery corrects the comment. So it may differ from the candidate in `doc/` **and in that one comment**; no
+instruction of the kernel or of a test changes, and the whole suite runs on it in CI.
