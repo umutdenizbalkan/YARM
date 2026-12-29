@@ -4,9 +4,9 @@
 //! VM-SHARED2 — the kernel half of the live fork-exclusion witness (`vm-shared2-witness`, default
 //! off, never shipped).
 //!
-//! It decides nothing about a mapping, a capability or a transfer. It does seven things. Four are for init's
+//! It decides nothing about a mapping, a capability or a transfer. It does eight things. Four are for init's
 //! cell (`init/vm_shared2_witness.rs`), each asked for by a `CapRelinquish` of a capability value
-//! that names nothing ([`MAGIC`]) and is refused like any other, and two of its own accord:
+//! that names nothing ([`MAGIC`]) and is refused like any other, and four of its own accord:
 //!
 //! * **print** the objects, frames, CNodes and tasks (`ledger`), and one process's view of
 //!   excluded memory: every page of its address space and every slot of its CNode, compared with
@@ -29,7 +29,10 @@
 //!   clock call makes, and each clock call that is refused, is reported wherever it happens;
 //! * **report** every store fault on two pages init names (VM-COW-ORDER1): the invalidation before
 //!   its copy, its outcome and the hold it ran in. For one named thread it also keeps the finished
-//!   copy in hand, with no lock held, until another CPU says it has stored to the page.
+//!   copy in hand, with no lock held, until another CPU says it has stored to the page;
+//! * **report** every NR 2 and NR 5 whose payload pointer lies in the two pages init names
+//!   (VM-COPYOUT2): its arguments, what the immediate lane answered, both pages before and after it,
+//!   and the hold it ran in. Each private copy a receive makes is reported wherever it happens.
 
 use crate::kernel::boot::KernelError;
 use crate::kernel::capabilities::CapObject;
@@ -59,6 +62,8 @@ pub(crate) enum Phase {
 const ENDS_WITH_CLOCK: u32 = 0x10;
 /// In a hold command: the hold ends when a thread on another CPU says so (command 12).
 const ENDS_WITH_COMMAND: u32 = 0x20;
+/// As [`ENDS_WITH_COMMAND`], and reported as the hold of a receive case.
+const ENDS_WITH_RECEIVE: u32 = 0x40;
 /// How long a copy may be kept in hand before the missing store is reported.
 const LINGER_BOUND_NS: u64 = 5_000_000_000;
 
@@ -184,9 +189,11 @@ pub(crate) fn fork_begins(shared: &SharedKernel, cpu: CpuId, parent: u64) {
 /// Hold this fork here if init asked for it. No lock is held.
 pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase) {
     let asked = HOLD_AT.load(SeqCst);
-    let (clock, order) = (asked & ENDS_WITH_CLOCK != 0, asked & ENDS_WITH_COMMAND != 0);
+    let clock = asked & ENDS_WITH_CLOCK != 0;
+    let receive = asked & ENDS_WITH_RECEIVE != 0;
+    let order = receive || asked & ENDS_WITH_COMMAND != 0;
     if parent != INIT_TID
-        || asked & !(ENDS_WITH_CLOCK | ENDS_WITH_COMMAND) != phase as u32
+        || asked & !(ENDS_WITH_CLOCK | ENDS_WITH_COMMAND | ENDS_WITH_RECEIVE) != phase as u32
         || HOLD_AT
             .compare_exchange(asked, NONE, SeqCst, SeqCst)
             .is_err()
@@ -222,6 +229,8 @@ pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase
             "{} id={} phase={:?} cpu={} parent={} open_ns={} close_ns={} end={} sibling_cpu={}",
             if clock {
                 "VS2_CLOCK_HOLD"
+            } else if receive {
+                "VS2_RECV_HOLD"
             } else {
                 "VS2_ORDER_HOLD"
             },
@@ -387,8 +396,119 @@ pub(crate) fn clock_ended(
     }
 }
 
+/// One reported receive.
+pub(crate) struct ReceiveCall {
+    tid: u64,
+    asid: Option<crate::kernel::vm::Asid>,
+    nr: usize,
+    args: [usize; 6],
+    began: u64,
+    hold: u32,
+    pages: [PageState; 2],
+}
+
+/// An NR 2 or NR 5 has entered and done nothing yet.
+pub(crate) fn receive_begins(
+    shared: &SharedKernel,
+    cpu: CpuId,
+    frame: &crate::kernel::trapframe::TrapFrame,
+) -> Option<ReceiveCall> {
+    let base = WATCHED.load(SeqCst);
+    let args: [usize; 6] = core::array::from_fn(|i| frame.arg(i));
+    let ptr = args[1];
+    if base == 0 || !(base..base + 2 * PAGE_SIZE as u64).contains(&(ptr as u64)) {
+        return None;
+    }
+    let tid = shared.current_tid_authoritative(cpu)?;
+    let asid = shared.task_asid_option_split_read(tid);
+    Some(ReceiveCall {
+        tid,
+        asid,
+        nr: frame.syscall_num(),
+        args,
+        began: now(),
+        hold: OPEN.load(SeqCst),
+        pages: watched_pages(shared, asid),
+    })
+}
+
+/// The immediate lane is done with it.
+pub(crate) fn receive_ended(
+    shared: &SharedKernel,
+    cpu: CpuId,
+    call: Option<ReceiveCall>,
+    frame: &crate::kernel::trapframe::TrapFrame,
+    outcome: &crate::kernel::syscall::RecvImmediateOutcome,
+) {
+    use crate::kernel::syscall::RecvImmediateOutcome as I;
+    let Some(call) = call else {
+        return;
+    };
+    let ended = now();
+    let ([a, b], [c, d]) = (call.pages, watched_pages(shared, call.asid));
+    let show = |p: PageState| (u8::from(p.0), u8::from(p.1), p.2);
+    let (a, b, c, d) = (show(a), show(b), show(c), show(d));
+    let result = match outcome {
+        I::Answered(Ok(())) if frame.error_code().is_none() => "ok",
+        I::Answered(_) => "refused",
+        I::EmptyAwaitingPark => "empty",
+        I::NoTakeAttempted(_) => "none",
+    };
+    // Two lines: one alone would not fit the log's.
+    crate::yarm_log!(
+        "VS2_RECV tid={} cpu={} asid={} nr={} ptr=0x{:x} len={} a3=0x{:x} a4=0x{:x} a5=0x{:x} hold={} result={} err={}",
+        call.tid,
+        cpu.0,
+        call.asid.map_or(0, |asid| asid.0),
+        call.nr,
+        call.args[1],
+        call.args[2],
+        call.args[3],
+        call.args[4],
+        call.args[5],
+        call.hold,
+        result,
+        frame.error_code().unwrap_or(0)
+    );
+    crate::yarm_log!(
+        "VS2_RECV_PAGES tid={} begin_ns={} end_ns={} before={}/{}/{:x},{}/{}/{:x} after={}/{}/{:x},{}/{}/{:x}",
+        call.tid,
+        call.began,
+        ended,
+        a.0,
+        a.1,
+        a.2,
+        b.0,
+        b.1,
+        b.2,
+        c.0,
+        c.1,
+        c.2,
+        d.0,
+        d.1,
+        d.2
+    );
+}
+
 /// A clock call has asked for a private copy of `page`.
 pub(crate) fn clock_copied(
+    page: crate::kernel::boot::CowPage,
+    outcome: crate::kernel::boot::CowRecovery,
+) {
+    copied("VS2_CLOCK_COPY", page, outcome);
+}
+
+/// A receive has asked for a private copy of `page`.
+#[allow(dead_code)]
+pub(crate) fn receive_copied(
+    page: crate::kernel::boot::CowPage,
+    outcome: crate::kernel::boot::CowRecovery,
+) {
+    copied("VS2_RECV_COPY", page, outcome);
+}
+
+fn copied(
+    who: &str,
     page: crate::kernel::boot::CowPage,
     outcome: crate::kernel::boot::CowRecovery,
 ) {
@@ -399,7 +519,8 @@ pub(crate) fn clock_copied(
         _ => (0, 0),
     };
     crate::yarm_log!(
-        "VS2_CLOCK_COPY tid={} cpu={} asid={} va=0x{:x} outcome={} old_pa=0x{:x} new_pa=0x{:x}",
+        "{} tid={} cpu={} asid={} va=0x{:x} outcome={} old_pa=0x{:x} new_pa=0x{:x}",
+        who,
         page.tid,
         page.cpu.0,
         page.asid.0,

@@ -9,6 +9,8 @@
 # is held on CPU 0, each asked once. After that, VM-COW-ORDER1: a store by a sibling, and two whole
 # forks by it, inside a fork that is held on CPU 0; the two then fail. With smp=3 (x86_64) a third
 # thread also stores through a translation from before the fork while the sibling's copy is in hand.
+# Then VM-COPYOUT2: sixteen NR 2 and NR 5 into copy-on-write pages, two of them on CPU 1 while a fork is
+# held on CPU 0, each made once and each owed its own message.
 #
 # Usage: scripts/qemu-vm-shared2-witness-smoke.sh [x86_64|aarch64|riscv64] [smp]
 #

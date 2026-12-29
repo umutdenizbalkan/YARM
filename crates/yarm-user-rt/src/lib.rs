@@ -589,6 +589,26 @@ pub mod syscall {
         }
     }
 
+    /// A receive exactly as `nr` and `args` say, once, and what the registers hold after it. The
+    /// buffers are looked at by nobody but the kernel: a witness that must not touch them before
+    /// the call reads them itself afterwards.
+    ///
+    /// # Safety
+    ///
+    /// The caller names raw user addresses the kernel may WRITE TO: the payload at `args[1]` and
+    /// the metadata where `nr` has its pointer (NR 2: `args[3]`; NR 5: `args[4]`).
+    #[inline]
+    pub unsafe fn ipc_recv_raw(nr: usize, args: [usize; 6]) -> RawRecvRet {
+        // SAFETY: Uses architecture syscall ABI to enter kernel, exactly as `ipc_recv` does.
+        let ret = unsafe { crate::arch::raw_syscall(nr, args) };
+        RawRecvRet {
+            ret0: ret.ret0 as u64,
+            ret1: ret.ret1 as u64,
+            ret2: ret.ret2 as u64,
+            err: ret.error as u64,
+        }
+    }
+
     /// Stage 163 proof-only: timed/blocking `IpcSend`. Identical to `ipc_send`
     /// except it sets the send-timeout field (`SYSCALL_ARG_INLINE_PAYLOAD1`, arg
     /// slot 4) to `timeout_ticks`, which the kernel routes through

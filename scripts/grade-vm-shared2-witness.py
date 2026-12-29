@@ -48,6 +48,12 @@ all fail the rule that needs it.
            page a child copies is the one its parent had at the fork. On three CPUs also the store
            of a third thread, with a translation from before the fork, while the sibling's copy of
            that page is in hand: the store faults, and both stores are in the page.
+  RECV     VM-COPYOUT2. Sixteen NR 2 and NR 5, plain and with metadata, immediate and timed, into two
+           pages a fork shares: by init, by the sibling on CPU 1 while a fork is held before the
+           clone and after it, and by every child. Each was made once and answered on its first
+           call with its own message, whole, and the second message waited for the child. A fork
+           sees both outputs or neither. The kernel's own line gives the arguments, the route's
+           answer, the pages before and after, and one private copy of each shared page.
   L7       three forks failed at three steps while a READ was accepted: unwound completely, no task,
            CNode, envelope or excluded object more or less, every request exact, and the READ
            completed after them.
@@ -78,9 +84,13 @@ import sys
 from pathlib import Path
 
 RING, X1, X2 = 0x3A000000, 0x3A101000, 0x3A103000
-CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "CLOCK", "ORDER", "L7", "L8", "L9"]
+CASES = ["L1", "L2", "L3", "L4", "L5", "L6", "CLOCK", "ORDER", "RECV", "L7", "L8", "L9"]
 CHILD_FORKS = ["L1", "L2", "L5_region_drained", "L5_capability_drained", "L5_ordinary_pending",
                "L5_send_only_pending", "CLOCK_alone", "CLOCK_first", "CLOCK_during", "ORDER_store", "L7_after", "L8_child", "L9"]
+RECV_ROWS = [("plain", 2, 0, 0, 0), ("v2", 2, 0, 1, 1), ("poll", 5, 0, 0, 0), ("poll_v2", 5, 0, 1, 0),
+             ("timed", 5, 200, 0, 0), ("timed_v2", 5, 200, 1, 1), ("first", 2, 0, 1, 0),
+             ("during", 5, 200, 1, 1)]  # label, number, ticks, with metadata, with a capability
+CHILD_FORKS += ["RECV_" + row[0] for row in RECV_ROWS]
 REFUSED_FORKS = ["L5_region", "L5_capability", "shootdown", "reservation", "enqueue"]
 OVERLAPPED = ["ORDER_early", "ORDER_late"]
 BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "VS2_BACKEND_BAD",
@@ -88,7 +98,7 @@ BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "V
        "VS2_PROVISION_FAIL", "VS2_CLOCK_FAIL")
 # Two logs can share a line under SMP: a marker is a record only at the start of one, or after the
 # user runtime's prefix.
-RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE|SPAWN_RESERV)\w*)(?: |$)(.*)$")
+RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|FORK|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|FUTEX_WAIT_SPLIT_DONE|SPAWN_RESERV|IPC_RECV_USER_COMMIT_REFUSED)\w*)(?: |$)(.*)$")
 
 
 class Rec(dict):
@@ -332,6 +342,9 @@ def grade(text, core_rc, arch, smp=2):
         holds("ORDER", one("ORDER", "VS2_PLACE", tid=third), parent=1, want=2, home=2)
     overlapped = order_case(need, holds, one, get, num, setup.s, third, child, arch)
 
+    # RECV
+    recv_case(need, holds, one, get, num, setup.s, child, arch)
+
     # L7: what the overlapping forks left is before it.
     before = ledger("L7", 70)
     whole = recs
@@ -423,7 +436,7 @@ def grade(text, core_rc, arch, smp=2):
     end = ledger("LEDGER", 10)
     holds("LEDGER", end, excluded=0, envelopes=0, transfers=zero.transfers,
           tasks=num(zero, "tasks") - 1, cnodes=num(zero, "cnodes") - 1)
-    copies = {r.new_pa for r in get("VM_COW_SPLIT_COMMITTED") + get("VS2_CLOCK_COPY", outcome="committed")
+    copies = {r.new_pa for r in private_copies(get)
               if r._n > zero._n}
     left = objects(10)
     for r in left:
@@ -436,6 +449,12 @@ def grade(text, core_rc, arch, smp=2):
 CLK, PAGE = 0x3A680000, 4096
 ONE, CHILD, EDGE = CLK + 64, CLK + 128, CLK + PAGE - 8
 SHARED, PRIVATE = ("0", "1"), ("1", "0")  # writable, copy-on-write
+
+
+def private_copies(get):
+    """Every private page made: by a store, by a clock call, by a receive."""
+    return (get("VM_COW_SPLIT_COMMITTED") + get("VS2_CLOCK_COPY", outcome="committed")
+            + get("VS2_RECV_COPY", outcome="committed"))
 
 
 def clock_case(need, holds, one, get, num, s, child):
@@ -528,7 +547,7 @@ def order_case(need, holds, one, get, num, s, t, child, arch):
     if not need(rule, [h.phase for h in held] == phases, f"holds {[h.phase for h in held]}"):
         return []
     # A hold has a number and an interval of its own, whichever case it is for.
-    every = sorted(get("VS2_HOLD") + get("VS2_CLOCK_HOLD") + held, key=lambda h: h._n)
+    every = sorted(get("VS2_HOLD") + get("VS2_CLOCK_HOLD") + held + get("VS2_RECV_HOLD"), key=lambda h: h._n)
     ids = [num(h, "id") for h in every]
     need(rule, ids == list(range(ids[0], ids[0] + len(ids))), f"hold numbers {ids}")
     for a, b in zip(every, every[1:]):
@@ -691,6 +710,92 @@ def order_case(need, holds, one, get, num, s, t, child, arch):
     return gone
 
 
+META, PAY, PAY_LEN, RCV_OP, NO_CAP = CLK + 256, CLK + PAGE - 16, 66, 0x5630, 2**64 - 1
+
+
+def recv_case(need, holds, one, get, num, s, child, arch):
+    """VM-COPYOUT2: sixteen receives, NR 2 and NR 5, into two pages a fork shares or has just been
+    about to share. Each is made once and takes its own message, whole. The kernel half says what
+    was asked, which route answered and what became of the pages; the caller, the bytes."""
+    rule = "RECV"
+    kids = [child.get("RECV_" + row[0], "?") for row in RECV_ROWS]
+    # row, who, tid, the message it is owed
+    owed = [(row, who, tid, which) for row, kid in zip(RECV_ROWS, kids)
+            for who, tid, which in ((("sibling", s, 1) if row[0] in ("first", "during") else ("init", "1", 1)),
+                                    ("child", kid, 2))]
+    calls, metas = get("VS2_RECV_CALL"), get("VS2_RECV_META")
+    traces, pages = get("VS2_RECV"), get("VS2_RECV_PAGES")
+    shape = [(row[0], who, tid) for row, who, tid, _ in owed]
+    for name, got in (("VS2_RECV_CALL", calls), ("VS2_RECV_META", metas)):
+        need(rule, [(r.label, r.who, r._tid) for r in got] == shape, f"{name}: not one of each and in order: "
+             f"{[(r.label, r.who, r._tid) for r in got]}")
+    for name, got in (("VS2_RECV", traces), ("VS2_RECV_PAGES", pages)):
+        need(rule, [r.tid for r in got] == [o[2] for o in owed],
+             f"{name}: not one attempt each and in order: {[r.tid for r in got]}")
+    held = get("VS2_RECV_HOLD")
+    need(rule, [h.phase for h in held] == ["BeforeClone", "Protected"], f"holds {[h.phase for h in held]}")
+    for h in held:
+        holds(rule, h, cpu=0, parent=1, end="observed", sibling_cpu=1)
+    need(rule, not get("IPC_RECV_USER_COMMIT_REFUSED"), "a receive was refused with its message in the queue")
+    if not all(len(x) == len(owed) for x in (calls, metas, traces, pages)) or len(held) != 2:
+        return
+    given, last = None, one(rule, "VS2_ORDER_END")._n
+    for (row, who, tid, which), call, m, t, p in zip(owed, calls, metas, traces, pages):
+        label, nr, ticks, v2, grant = row
+        what = f"{label} by {who}"
+        need(rule, last < t._n < p._n < call._n < m._n, f"{what}: out of order")
+        meta = (META, 40) if v2 else (0, 0)
+        a = (*meta, 0) if nr == 2 else (ticks, *meta)
+        holds(rule, t, nr=nr, ptr=hex(PAY), len=PAY_LEN, a3=hex(a[0]), a4=hex(a[1]), a5=hex(a[2]), result="ok", err=0)
+        holds(rule, call, err=0, payload=which, meta="written" if v2 else "before", around=-1)
+        holds(rule, m, exact=1)
+        words = [int(w, 16) for w in m.words.split("/")] if re.fullmatch(r"[0-9a-f]+(/[0-9a-f]+){4}", m.words) else [-1] * 5
+        carries = bool(grant and which == 1)
+        if v2:
+            # A message with a capability says so in its flags. Without one, the opcode stays before the bytes.
+            owes = [1, 64 << 32 | 1 << 16 | RCV_OP, words[2], 2, 1] if carries else [1, PAY_LEN << 32, NO_CAP, 0, 1]
+            need(rule, words == owes and (words[2] != NO_CAP) == carries, f"{what}: the metadata is {m.words}")
+        lanes = f"0/{64 if carries else PAY_LEN}/{words[2]}" if v2 else f"1/{PAY_LEN}/{NO_CAP}"
+        holds(rule, call, ret=lanes)
+        try:
+            was, now = ([tuple(x.split("/")) for x in p[k].split(",")] for k in ("before", "after"))
+            assert len(was) == len(now) == 2 and all(len(x) == 3 for x in was + now)
+        except (KeyError, AssertionError):
+            need(rule, False, f"{what}: malformed: {p._line[:200]}")
+            continue
+        before = PRIVATE if label == "first" and who == "sibling" else SHARED
+        need(rule, [x[:2] for x in was] == [before] * 2, f"{what}: the pages were {was}")
+        made = [c for c in get("VS2_RECV_COPY", tid=tid) if last < c._n < t._n]
+        if before == SHARED:
+            need(rule, [(c.va, c.outcome, c.old_pa, c.new_pa) for c in made]
+                 == [(hex(CLK + n * PAGE), "committed", "0x" + was[n][2], "0x" + now[n][2]) for n in (0, 1)],
+                 f"{what}: {len(made)} copies: {[c._line[:120] for c in made]}")
+            need(rule, all(now[n][:2] == PRIVATE and now[n][2] != was[n][2] for n in (0, 1)),
+                 f"{what}: not private after it: {was} -> {now}")
+        else:
+            need(rule, now == was and not made, f"{what}: the pages changed: {was} -> {now}")
+        # A child still has the frames its parent had at the fork.
+        if who == "child":
+            need(rule, given == [x[2] for x in was], f"{what}: {given} at the fork, {was} at its call")
+        else:
+            given = [x[2] for x in was]
+        if who == "sibling":
+            h = held[label == "during"]
+            holds(rule, t, hold=h.id, cpu=1)
+            need(rule, num(h, "open_ns") <= num(p, "begin_ns") <= num(p, "end_ns") <= num(h, "close_ns"),
+                 f"{what}: outside {h._line[:160]}")
+        else:
+            holds(rule, t, hold=0)
+        last = m._n
+    cases = get("VS2_RECV_CASE")
+    need(rule, [(r.label, r.child) for r in cases] == list(zip([row[0] for row in RECV_ROWS], kids)),
+         f"cases {[(r.label, r.child) for r in cases]}")
+    for r in cases:
+        holds(rule, r, ready=1, mine=1, granted=1, view="message" if r.label == "first" else "before",
+              child_around=-1, child_ok=1, still=1, empty=1, reaped=1, ok=1)
+    holds(rule, one(rule, "VS2_RECV_END"), good=len(RECV_ROWS), released=1)
+
+
 CUTOFF = 32  # the distinct objects a teardown used to give back
 V_ORDINARY, V_EXCLUDED = 24, 12
 DEBT = re.compile(r"(\d+):(\d+):(\d+):([01]):(\d+):(\d+)/(\d+)/(\d+):(?:(\d+)/(\d+)/(\d+)|gone),")
@@ -761,7 +866,7 @@ def teardowns(need, holds, one, get, ledger, excluded, num, tasks, q, init_side)
         need(rule, set(excluded(t + 3)) == others, "and went with init's release")
         # Capacity: what is left over is init's side's own copy-on-write pages, to the frame.
         first, last = ledger(rule, t), ledger(rule, t + 3)
-        copies = [c for c in get("VM_COW_SPLIT_COMMITTED") + get("VS2_CLOCK_COPY", outcome="committed")
+        copies = [c for c in private_copies(get)
                   if first._n < c._n < last._n and c.tid in init_side]
         for key, sign in (("objects", 1), ("slots", 1), ("free_frames", -1)):
             need(rule, sign * (num(last, key) - num(first, key)) == len(copies),
@@ -795,6 +900,8 @@ def excerpt(text):
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "vm-shared2"
+# Another CPU's lines can come between the two about one unwind.
+GAP = r"(?:(?!SPAWN_RESERVATION_|FORK_TXN_UNWOUND).*\n)*"
 # rule: (what it stands for, regex, replacement), each applied to the first match of a passing log.
 MUTATIONS = [
     ("SETUP", "the backend is not placed", r"(VS2_PLACE .*home=)1", r"\g<1>0"),
@@ -875,14 +982,47 @@ MUTATIONS = [
     ("ORDER", "two holds with one number", r"@(VS2_ORDER_HOLD id=)\d+( phase=AfterClone )", r"\g<1>1\2"),
     ("ORDER", "two holds at once", r"@(VS2_ORDER_HOLD .*phase=AfterClone .*open_ns=)\d+", r"\g<1>1"),
     ("ORDER", "the reservation not given back", r"@(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*reservation_restored=)1", r"\g<1>0"),
-    ("ORDER", "the reservation not cancelled", r"@SPAWN_RESERVATION_CANCELLED .*\n(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\1"),
-    ("ORDER", "another reservation cancelled", r"@(SPAWN_RESERVATION_CANCELLED tid=\d+ generation=)\d+( .*\nFORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\g<1>7\2"),
-    ("ORDER", "unwound before it is cancelled", r"@(SPAWN_RESERVATION_CANCELLED .*\n)(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*\n)", r"\2\1"),
+    ("ORDER", "the reservation not cancelled", r"@SPAWN_RESERVATION_CANCELLED .*\n(" + GAP + r"FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\1"),
+    ("ORDER", "another reservation cancelled", r"@(SPAWN_RESERVATION_CANCELLED tid=\d+ generation=)\d+( .*\n" + GAP + r"FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\g<1>7\2"),
+    ("ORDER", "unwound before it is cancelled", r"@(SPAWN_RESERVATION_CANCELLED .*\n)(" + GAP + r"FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*\n)", r"\2\1"),
     ("ORDER", "the child not removed", r"@(FORK_TXN_UNWOUND_PUBLISHED .*task_removed=)1", r"\g<1>0"),
     ("ORDER", "the child's space not removed", r"@(FORK_TXN_UNWOUND_PUBLISHED .*cnode_reaped=)1", r"\g<1>0"),
-    ("ORDER", "its teardown lost", r"@VS2_TEARDOWN cnode=\d+ .*\n(SPAWN_RESERVATION_CANCELLED .*\nFORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\1"),
+    ("ORDER", "its teardown lost", r"@VS2_TEARDOWN cnode=\d+ .*\n(SPAWN_RESERVATION_CANCELLED .*\n" + GAP + r"FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown )", r"\1"),
     ("ORDER", "a partial undo that writes", r"@(FORK_TXN_UNWOUND child_tid=\d+ phase=shootdown .*wp_runs: )0", r"\g<1>3"),
     ("ORDER", "the child is someone else's", r"@(FORK_TXN_COMMITTED parent_tid=)(?!1 )\d+", r"\g<1>1"),
+    ("RECV", "refused, as before the repair", r"(VS2_RECV tid=1 .*result=)ok err=0", r"\1refused err=8"),
+    ("RECV", "a message lost and the next one taken", r"(VS2_RECV_CALL label=plain who=init .*payload=)1", r"\g<1>2"),
+    ("RECV", "the child got the first message again", r"(VS2_RECV_CALL label=v2 who=child .*payload=)2", r"\g<1>1"),
+    ("RECV", "a part of the payload", r"(VS2_RECV_CALL label=timed who=init .*payload=)1", r"\g<1>-1"),
+    ("RECV", "a byte beside the output", r"(VS2_RECV_CALL label=poll who=child .*around=)-1", r"\g<1>256"),
+    ("RECV", "the metadata is missing", r"(VS2_RECV_CALL label=poll_v2 who=init .*meta=)written", r"\1before"),
+    ("RECV", "metadata of another length", r"(VS2_RECV_META label=poll_v2 who=init words=1/)4200000000", r"\g<1>4000000000"),
+    ("RECV", "the capability was lost", r"(VS2_RECV_META label=v2 who=init words=1/4000015630/)[0-9a-f]+", r"\g<1>ffffffffffffffff"),
+    ("RECV", "the register names another capability", r"(VS2_RECV_CALL label=v2 who=init .*ret=0/64/)\d+", r"\g<1>7"),
+    ("RECV", "an error lane", r"(VS2_RECV_CALL label=during who=sibling .*err=)0", r"\g<1>8"),
+    ("RECV", "an attempt lost", r"VS2_RECV tid=.*\n", ""),
+    ("RECV", "an attempt twice", r"(VS2_RECV tid=.*\n)", r"\1\1"),
+    ("RECV", "a call twice", r"(USER_LOG tid=1 msg=VS2_RECV_CALL label=poll .*\n)", r"\1\1"),
+    ("RECV", "a refusal hidden by a retry", r"(VS2_RECV tid=1 .*\n)", r"IPC_RECV_USER_COMMIT_REFUSED tid=1 err=WouldBlock taken=0\n\1"),
+    ("RECV", "another number", r"(VS2_RECV tid=1 .* nr=)2", r"\g<1>5"),
+    ("RECV", "metadata not asked for", r"(VS2_RECV tid=1 .*a3=)0x3a680100", r"\g<1>0x0"),
+    ("RECV", "by another task", r"(VS2_RECV tid=)1 ", r"\g<1>3 "),
+    ("RECV", "the page was writable already", r"(VS2_RECV_PAGES tid=1 .*before=)0/1", r"\g<1>1/0"),
+    ("RECV", "written in the shared frame", r"(VS2_RECV_PAGES tid=1 .*before=0/1/)([0-9a-f]+)(,.* after=)1/0/[0-9a-f]+", r"\1\2\g<3>1/0/\2"),
+    ("RECV", "no real copy", r"VS2_RECV_COPY .*\n", ""),
+    ("RECV", "a copy that failed", r"(VS2_RECV_COPY .*outcome=)committed", r"\1refused_allocation"),
+    ("RECV", "another frame than the copy's", r"(VS2_RECV_COPY .*new_pa=)0x[0-9a-f]+", r"\g<1>0x1000"),
+    ("RECV", "the child saw a part", r"(VS2_RECV_CASE label=during .*view=)before", r"\1torn"),
+    ("RECV", "the child saw the later output", r"(VS2_RECV_CASE label=during .*view=)before", r"\1message"),
+    ("RECV", "the child missed the earlier output", r"(VS2_RECV_CASE label=first .*view=)message", r"\1before"),
+    ("RECV", "the child's output here", r"(VS2_RECV_CASE label=timed_v2 .*still=)1", r"\g<1>0"),
+    ("RECV", "a message left over", r"(VS2_RECV_CASE label=v2 .*empty=)1", r"\g<1>0"),
+    ("RECV", "a case lost", r"USER_LOG tid=1 msg=VS2_RECV_CASE label=timed .*\n", ""),
+    ("RECV", "a hold ended by its bound", r"(VS2_RECV_HOLD .*end=)observed", r"\1bound"),
+    ("RECV", "the receive was not in the hold", r"(VS2_RECV_HOLD .*phase=Protected .*open_ns=)\d+", r"\g<1>99999999999999"),
+    ("RECV", "both on one CPU", r"(VS2_RECV_HOLD .*sibling_cpu=)1", r"\g<1>0"),
+    ("RECV", "an overlap missing", r"VS2_RECV_HOLD .*phase=Protected.*\n", ""),
+    ("RECV", "pages cut short", r"(VS2_RECV_PAGES tid=1 .*after=.*),.*\n", "\\1\n"),
     ("ORDER", "pages cut short", r"(VS2_PAGES tag=4 .*),.*\n", "\\1\n"),
     ("L7", "a partial child", r"(VS2_LEDGER tag=73 .*cnodes=)\d+", r"\g<1>99"),
     ("L7", "an unwind missing", r"(VS2_LEDGER tag=70 .*\n(?:.*\n)*?)FORK_TXN_UNWOUND_PUBLISHED .*\n", r"\1"),

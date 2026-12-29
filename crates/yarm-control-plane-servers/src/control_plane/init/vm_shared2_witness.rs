@@ -2,8 +2,8 @@
 // Copyright 2026 Umut Deniz Balkan
 
 //! VM-SHARED2 — init's live fork-exclusion witness (`vm-shared2-witness`, default off), cases
-//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, VM-REAP1's process teardown, VM-COPYOUT1's clock and
-//! VM-COW-ORDER1's stores and overlapping forks.
+//! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, VM-REAP1's process teardown, VM-COPYOUT1's clock,
+//! VM-COW-ORDER1's stores and overlapping forks, and VM-COPYOUT2's receives.
 //!
 //! The processes and threads, all real, over real syscalls only:
 //!
@@ -424,11 +424,194 @@ fn filled_at(at: usize, seed: u32) -> [u64; 2] {
 
 /// The first byte of the CLK pages that is not `seed`'s, answers at `answers` left out.
 fn clk_differs(seed: u32, answers: &[usize]) -> i64 {
+    differs_outside(seed, |at| {
+        answers.iter().any(|a| (*a..*a + 16).contains(&at))
+    })
+}
+
+fn differs_outside(seed: u32, left_out: impl Fn(usize) -> bool) -> i64 {
     (0..TWO)
-        .filter(|i| !answers.iter().any(|a| (*a..*a + 16).contains(&(CLK + i))))
+        .filter(|i| !left_out(CLK + i))
         // SAFETY: both pages are mapped.
         .find(|i| unsafe { core::ptr::read_volatile((CLK + i) as *const u8) } != byte(seed, *i))
         .map_or(-1, |i| i as i64)
+}
+
+// ── NR 2 and NR 5 into memory a fork shares ─────────────────────────────────────────────────
+
+/// The metadata in the first page, and the payload across the boundary to the second.
+const RCV_META: usize = CLK + 256;
+const RCV_PAY: usize = CLK + PAGE - 16;
+const META_LEN: usize = 40;
+/// A message of the case: its opcode, which an ordinary receive puts before the bytes, and them.
+const BODY: usize = 64;
+const PAY_LEN: usize = 2 + BODY;
+const RCV_OP: u16 = 0x5630;
+
+/// How a receive is made: number, ticks (NR 5), with metadata.
+type Shape = (usize, usize, bool);
+struct RecvRow {
+    label: &'static str,
+    why: &'static str,
+    shape: Shape,
+    /// The fork is held here while S receives. 0: init receives, after it.
+    phase: u64,
+    /// The first message carries a capability.
+    grant: bool,
+}
+const RECV_ROWS: [RecvRow; 8] = {
+    const fn row(
+        label: &'static str,
+        why: &'static str,
+        shape: Shape,
+        phase: u64,
+        grant: bool,
+    ) -> RecvRow {
+        RecvRow {
+            label,
+            why,
+            shape,
+            phase,
+            grant,
+        }
+    }
+    [
+        row("plain", "RECV_plain", (2, 0, false), 0, false),
+        row("v2", "RECV_v2", (2, 0, true), 0, true),
+        row("poll", "RECV_poll", (5, 0, false), 0, false),
+        row("poll_v2", "RECV_poll_v2", (5, 0, true), 0, false),
+        row("timed", "RECV_timed", (5, 200, false), 0, false),
+        row("timed_v2", "RECV_timed_v2", (5, 200, true), 0, true),
+        row("first", "RECV_first", (2, 0, true), 1, false),
+        row("during", "RECV_during", (5, 200, true), 4, true),
+    ]
+};
+
+fn body_byte(seed: u32, which: u32, i: usize) -> u8 {
+    byte(seed ^ which << 12, i)
+}
+
+/// Byte `i` of the payload once message `which` (1 or 2) of the round `seed` is in it. NR 1 puts
+/// the opcode before the bytes of an ordinary message, and there it stays. A message with a
+/// capability is its bytes alone, and leaves the last two bytes of the buffer as they were.
+fn payload_byte(seed: u32, which: u32, carries: bool, i: usize) -> u8 {
+    match i {
+        _ if carries && i < BODY => body_byte(seed, which, i),
+        _ if carries => byte(seed, RCV_PAY - CLK + i),
+        0 | 1 => RCV_OP.to_le_bytes()[i],
+        _ => body_byte(seed, which, i - 2),
+    }
+}
+
+fn send_numbered(to: u64, seed: u32, which: u32, cap: Option<u64>) -> bool {
+    let body: [u8; BODY] = core::array::from_fn(|i| body_byte(seed, which, i));
+    let flags = if cap.is_some() {
+        Message::FLAG_CAP_TRANSFER
+    } else {
+        0
+    };
+    Message::with_header(0, RCV_OP, flags, cap, &body)
+        // SAFETY: this process's own endpoint and capability.
+        .is_ok_and(|m| unsafe { sys::ipc_send(to, &m) }.is_ok())
+}
+
+/// Which message the payload holds: 0, what `fill` left there; -1, neither, or a part of one.
+fn payload_is(seed: u32, row: &RecvRow) -> i64 {
+    // SAFETY: both pages are mapped.
+    let at = |i: usize| unsafe { core::ptr::read_volatile((RCV_PAY + i) as *const u8) };
+    let all = |want: &dyn Fn(usize) -> u8| (0..PAY_LEN).all(|i| at(i) == want(i));
+    if all(&|i| byte(seed, RCV_PAY - CLK + i)) {
+        return 0;
+    }
+    [1, 2]
+        .into_iter()
+        .find(|w| all(&|i| payload_byte(seed, *w, row.grant && *w == 1, i)))
+        .map_or(-1, i64::from)
+}
+
+/// The five metadata words, or nothing if they are what `fill` left there.
+fn metadata(seed: u32) -> Option<[u64; 5]> {
+    // SAFETY: mapped, and 8-byte aligned.
+    let words = core::array::from_fn(|i| unsafe {
+        core::ptr::read_volatile((RCV_META + 8 * i) as *const u64)
+    });
+    let was: [u64; 5] = core::array::from_fn(|i| {
+        u64::from_le_bytes(core::array::from_fn(|b| {
+            byte(seed, RCV_META - CLK + 8 * i + b)
+        }))
+    });
+    (words != was).then_some(words)
+}
+
+/// The first byte outside the two outputs that is not the fill's.
+fn around_differs(seed: u32) -> i64 {
+    differs_outside(seed, |at| {
+        (RCV_META..RCV_META + META_LEN).contains(&at) || (RCV_PAY..RCV_PAY + PAY_LEN).contains(&at)
+    })
+}
+
+/// One receive into the CLK pages, which nothing in this process has touched since the last fork,
+/// and what is there afterwards. `true`: this message, all of it, and nothing else.
+fn receive_call(who: &str, own: u64, row: &RecvRow, seed: u32, which: i64) -> bool {
+    let (nr, ticks, v2) = row.shape;
+    let (meta, meta_len) = if v2 { (RCV_META, META_LEN) } else { (0, 0) };
+    let own = own as usize;
+    let args = if nr == 2 {
+        [own, RCV_PAY, PAY_LEN, meta, meta_len, 0]
+    } else {
+        [own, RCV_PAY, PAY_LEN, ticks, meta, meta_len]
+    };
+    let t0 = now();
+    // SAFETY: both ranges are in the CLK pages.
+    let r = unsafe { sys::ipc_recv_raw(nr, args) };
+    let t1 = now();
+    let (payload, around) = (payload_is(seed, row), around_differs(seed));
+    let m = metadata(seed);
+    let w = m.unwrap_or([0; 5]);
+    // Status, opcode and flags, length, sender. A capability is there exactly if the message had
+    // one, and only then is the opcode here: it is in the payload otherwise.
+    let carries = row.grant && which == 1;
+    let exact = if v2 {
+        w[0] == 1
+            && w[1] as u32
+                == if carries {
+                    u32::from(RCV_OP) | u32::from(Message::FLAG_CAP_TRANSFER) << 16
+                } else {
+                    0
+                }
+            && (w[1] >> 32) as usize == if carries { BODY } else { PAY_LEN }
+            && w[3] == if carries { 2 } else { 0 }
+            && w[4] == 1
+            && (w[2] != sys::SYSCALL_NO_TRANSFER_CAP) == carries
+    } else {
+        m.is_none()
+    };
+    yarm_user_rt::user_log!(
+        "VS2_RECV_CALL label={} who={} t0={} t1={} ret={}/{}/{} err={} payload={} meta={} around={}",
+        row.label,
+        who,
+        t0,
+        t1,
+        r.ret0,
+        r.ret1,
+        r.ret2,
+        r.err,
+        payload,
+        if m.is_none() { "before" } else { "written" },
+        around
+    );
+    yarm_user_rt::user_log!(
+        "VS2_RECV_META label={} who={} words={:x}/{:x}/{:x}/{:x}/{:x} exact={}",
+        row.label,
+        who,
+        w[0],
+        w[1],
+        w[2],
+        w[3],
+        w[4],
+        exact as u8
+    );
+    payload == which && exact && around == -1
 }
 
 // ── the backend ─────────────────────────────────────────────────────────────────────────────
@@ -717,6 +900,7 @@ const TOUCH: i64 = 4;
 const EXIT: i64 = 5;
 const CLOCK: i64 = 6;
 const PAGES: i64 = 7;
+const RECEIVE: i64 = 8;
 
 /// Everything a child needs, computed by its parent before the fork.
 #[derive(Clone, Copy)]
@@ -782,6 +966,15 @@ fn child(f: &Family, names: [u64; 2]) -> ! {
                 a[1] = (store_word(BY_C, 0xC1) & store_word(BY_C + PAGE, 0xC2)) as i64;
                 a[2] = clk_differs(seed, &[BY_C, BY_C + PAGE]);
                 command(13, 2, 0);
+            }
+            RECEIVE => {
+                // What it was given; then the next message, into pages it has only read.
+                let (seed, row) = (order[1] as u32, &RECV_ROWS[order[2] as usize & 7]);
+                a[0] = payload_is(seed, row);
+                a[1] = metadata(seed).is_some() as i64;
+                a[2] = metadata(seed).map_or(-1, |w| w[2] as i64);
+                a[3] = around_differs(seed);
+                a[4] = receive_call("child", own, row, seed, 2) as i64;
             }
             NAMES => a = try_names(own, f.g0, names, [order[1] as u32, order[2] as u32]),
             TOUCH => {
@@ -897,6 +1090,10 @@ const JOB_NONE: u32 = 0;
 const JOB_STORE: u32 = 1;
 const JOB_FORK: u32 = 2;
 const JOB_RACE: u32 = 3;
+const JOB_RECEIVE: u32 = 4;
+/// What a receive of S's needs: the endpoint, the seed and the row; and S has its translations.
+static S_RECEIVE: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
+static S_WARM: AtomicU32 = AtomicU32::new(0);
 const S: usize = 0;
 const T: usize = 1;
 /// T has its writable translation.
@@ -1003,8 +1200,23 @@ fn store_word(at: usize, value: u64) -> bool {
 /// S's part of a store case, all of it while P's fork is held on CPU 0.
 fn sibling_job() {
     let job = JOB[S].load(SeqCst);
+    if job == JOB_RECEIVE {
+        // CPU 1 has writable translations of both pages before the fork.
+        for at in [CLK, CLK + PAGE] {
+            // SAFETY: P's pages; the byte is the one that is there.
+            unsafe {
+                let p = at as *mut u8;
+                core::ptr::write_volatile(p, core::ptr::read_volatile(p));
+            }
+        }
+        S_WARM.store(1, SeqCst);
+    }
     let mut ok = until(fork_is_held);
     match job {
+        JOB_RECEIVE => {
+            let [own, seed, row] = [0, 1, 2].map(|i| S_RECEIVE[i].load(SeqCst));
+            ok &= receive_call("sibling", own, &RECV_ROWS[row as usize & 7], seed as u32, 1);
+        }
         JOB_STORE => {
             ok &= store_word(BY_S + PAGE, 0x5A5A);
             command(13, 1, 0);
@@ -1876,6 +2088,96 @@ fn order(w: &mut W, third: bool) {
     w.case("ORDER", good == cases.len() && released);
 }
 
+/// VM-COPYOUT2: NR 2 and NR 5 deliver on their first call into pages a fork has made copy-on-write,
+/// here with the metadata in one page and the payload across both. Two messages wait. The first is
+/// for init, which receives it after the fork, or for S, which receives it on CPU 1 while the fork
+/// is held on CPU 0: before the clone, which then takes all of the output along, or after it but
+/// before any CPU was told, when the child has none. The child receives the second, into pages it
+/// has only read. Then none is left.
+fn receive(w: &mut W) {
+    let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
+    watch_clock(CLK);
+    let mut good = 0;
+    for (n, row) in RECV_ROWS.iter().enumerate() {
+        let seed = 0xE0 + n as u32;
+        fill(CLK, TWO, seed);
+        let grant = row.grant.then(|| O1_CAP.load(SeqCst));
+        let mut ready = send_numbered(w.own, seed, 1, grant) & send_numbered(w.own, seed, 2, None);
+        if row.phase != 0 {
+            for (slot, v) in S_RECEIVE.iter().zip([w.own, u64::from(seed), n as u64]) {
+                slot.store(v, SeqCst);
+            }
+            S_WARM.store(0, SeqCst);
+            JOB_OK[S].store(0, SeqCst);
+            JOB[S].store(JOB_RECEIVE, SeqCst);
+            S_RUN.store(1, SeqCst);
+            let _ = sys::futex_wake(S_RUN.as_ptr(), 1, FutexScope::Private);
+            ready &= until(|| S_WARM.load(SeqCst) == 1);
+            command(4, 0, 0x40 | row.phase);
+        }
+        let Some(tid) = w.born(row.why) else {
+            continue;
+        };
+        let mine = if row.phase == 0 {
+            receive_call("init", w.own, row, seed, 1)
+        } else {
+            until(|| JOB[S].load(SeqCst) == JOB_NONE)
+                && until(|| S_IDLE.load(SeqCst) == 1)
+                && JOB_OK[S].load(SeqCst) == 1
+        };
+        // The capability that came is this process's, and names the object.
+        let cap = metadata(seed).map_or(0, |m| m[2]);
+        let granted = !row.grant || cap != 0 && sys::cap_relinquish(cap).is_ok();
+        let a = w
+            .order_with(RECEIVE, [seed, n as u32])
+            .unwrap_or([-9; WORDS]);
+        let view = match (a[0], a[1], a[2] as u64) {
+            (0, 0, _) => "before",
+            (1, 1, c) if c == cap => "message",
+            _ => "torn",
+        };
+        // The child has received by now, and none of that is here.
+        let still = payload_is(seed, row) == 1
+            && metadata(seed).is_some() == row.shape.2
+            && metadata(seed).map_or(0, |m| m[2]) == cap
+            && around_differs(seed) == -1;
+        // SAFETY: P's own endpoint.
+        let left = unsafe { sys::ipc_recv_v2_timeout_quiet(w.own, 0) };
+        let empty = matches!(left, Ok(None));
+        w.dismiss();
+        let gone = w.reaped(tid);
+        let ok = ready
+            && mine
+            && granted
+            && view == if row.phase == 1 { "message" } else { "before" }
+            && a[3] == -1
+            && a[4] == 1
+            && still
+            && empty
+            && gone;
+        good += ok as usize;
+        yarm_user_rt::user_log!(
+            "VS2_RECV_CASE label={} child={} ready={} mine={} granted={} view={} child_around={} child_ok={} still={} empty={} reaped={} ok={}",
+            row.label,
+            tid,
+            ready as u8,
+            mine as u8,
+            granted as u8,
+            view,
+            a[3],
+            a[4],
+            still as u8,
+            empty as u8,
+            gone as u8,
+            ok as u8
+        );
+    }
+    watch_clock(0);
+    let released = release(objects[0], CLK, 1) & release(objects[1], CLK + PAGE, 1);
+    yarm_user_rt::user_log!("VS2_RECV_END good={} released={}", good, released as u8);
+    w.case("RECV", good == RECV_ROWS.len() && released);
+}
+
 /// L7: three forks that fail at three steps, with a READ accepted before the first and carried out
 /// after the last.
 fn l7(w: &mut W) {
@@ -2388,6 +2690,7 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
     ledger(6);
     clock(&mut w);
     order(&mut w, third);
+    receive(&mut w);
     l7(&mut w);
     for round in 0..2 {
         teardown(&mut w, round);

@@ -3695,7 +3695,12 @@ fn try_split_recv_recognized(
     // race already continues into this same immediate owner.
     // U9-RECV-BLOCK2b §1 — the take's answer IS the continuation. There is no second observation
     // of the queue anywhere past this point, on either lane.
-    match try_split_recv_immediate_lane(shared, cpu, frame) {
+    #[cfg(feature = "vm-shared2-witness")]
+    let call = crate::kernel::vm_shared2_witness::receive_begins(shared, cpu, frame);
+    let outcome = try_split_recv_immediate_lane(shared, cpu, frame);
+    #[cfg(feature = "vm-shared2-witness")]
+    crate::kernel::vm_shared2_witness::receive_ended(shared, cpu, call, frame, &outcome);
+    match outcome {
         RecvImmediateOutcome::Answered(result) => return D::Complete(result),
         // The planner refused the SHAPE, or the lane could not read a current task. No take ran,
         // so the endpoint state is unknown and parking is not licensed. Established-impossible
