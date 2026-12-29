@@ -16,6 +16,11 @@
 //! * **Nothing observed in one round decides another**, except the process that a thread belongs
 //!   to, which never changes. Another receiver, an endpoint that is replaced, an unmap and a fork
 //!   each come before the hold that commits, or after it.
+//! * **A capability that cannot be made costs the message**, as it always did, and the next sender
+//!   goes on. There is one exception (VM-COPYOUT2A): the receiver's table has no slot, and a private
+//!   page that *this call* installed has one of them. Then a copy-on-write page is the reason, and the
+//!   message stays. A full table of delegation links, or a page that someone else made private, is
+//!   no such reason. The next call starts afresh: it can lose the message to the same full table.
 //!
 //! No other CPU is waited for inside a hold, and nothing is logged there.
 //! The sender whose message moved up is woken after the hold, on every outcome that took.
@@ -27,8 +32,8 @@ use super::notification_lifetime::{
 };
 use super::vm_image_locked::{first_page_to_copy_locked, write_judged_range_locked};
 use super::{
-    CowPage, EndpointTakeOutcome, KernelError, ReceiverWaiterIdentity, ReplyRecordSetOutcome,
-    TransferEnvelope, kernel_mut, kernel_ref,
+    CowPage, CowRecovery, EndpointTakeOutcome, KernelError, ReceiverWaiterIdentity,
+    ReplyRecordSetOutcome, TransferEnvelope, kernel_mut, kernel_ref,
 };
 use crate::kernel::capabilities::{CNodeId, CapId, CapObject, CapRights, Capability};
 use crate::kernel::ipc::{Message, SenderWakeTarget, ThreadId};
@@ -81,6 +86,9 @@ pub(crate) enum MintRefusal {
     Envelope(SyscallError),
     /// A Reply object sent as an ordinary transfer.
     ReplyAsGrant,
+    /// The receiver's table is full.
+    NoSlot,
+    /// Anything else that the capability needs is not to be had.
     Mint(KernelError),
     /// The call was withdrawn. The slot was used for a moment and given back.
     CallWithdrawn {
@@ -157,7 +165,7 @@ impl SharedKernel {
         let max_endpoints = self.runtime_capacity_config_split_read().max_endpoints;
         let receiver = self.process_of_split(to.tid);
         let mut source = None;
-        let mut prepared = false;
+        let mut used_slots = false;
         for _ in 0..RECEIVE_ATTEMPTS {
             #[cfg(test)]
             super::cow_hook::at(super::cow_hook::Step::BeforeWrite);
@@ -181,7 +189,7 @@ impl SharedKernel {
                     transfer,
                     receiver,
                     source,
-                    prepared,
+                    used_slots,
                 };
                 if transfer.is_none() {
                     return self.with_vm_then_memory_split_mut(|vm, memory| {
@@ -207,7 +215,8 @@ impl SharedKernel {
                     #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
                     crate::kernel::vm_shared2_witness::receive_copied(page, outcome);
                     outcome.for_syscall()?;
-                    prepared = true;
+                    // Only a page that this call has put there took a slot from it.
+                    used_slots |= matches!(outcome, CowRecovery::Committed { .. });
                 }
             }
         }
@@ -283,7 +292,8 @@ struct Next {
     transfer: Option<RecvCapTransferPlan>,
     receiver: Option<u64>,
     source: Option<(ThreadId, Option<u64>)>,
-    prepared: bool,
+    /// This call has made pages private, each of which took a slot of the receiver's table.
+    used_slots: bool,
 }
 
 impl Next {
@@ -332,8 +342,9 @@ impl Next {
         if let (Some(plan), Some(capability)) = (plan, capability.as_deref_mut()) {
             match self.make(ipc, capability, memory, plan) {
                 Ok(m) => made = Some(m),
-                // Someone took the slot that was free before this call made pages private.
-                Err(MintRefusal::Mint(KernelError::CapabilityFull)) if self.prepared => {
+                // Without this call's private pages there would be one. That is so whichever
+                // message the pages were prepared for.
+                Err(MintRefusal::NoSlot) if self.used_slots => {
                     return Round::Refused(KernelError::CapabilityFull);
                 }
                 Err(refusal) => return self.take(ipc, None, Output::NoCapability(refusal)),
@@ -520,7 +531,11 @@ impl Next {
             Err(e) => {
                 super::cap_memory_mint_split::drop_memory_ref_locked(memory, object);
                 give_back(ipc);
-                return Err(Mint(e));
+                // A mint into a table that is there fails for one reason.
+                return Err(match e {
+                    KernelError::CapabilityFull => MintRefusal::NoSlot,
+                    e => Mint(e),
+                });
             }
         };
         let to = self.to.tid;

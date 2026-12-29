@@ -10791,11 +10791,14 @@ impl SharedKernel {
             let error = match refusal {
                 MintRefusal::Envelope(e) => e,
                 MintRefusal::ReplyAsGrant => Self::queued_reply_cap_refusal(raw, to.tid),
-                MintRefusal::Mint(e) => {
+                MintRefusal::NoSlot | MintRefusal::Mint(_) => {
                     if !is_reply_cap {
                         rolled("ordinary_cap_materialize");
                     }
-                    e.into()
+                    match refusal {
+                        MintRefusal::Mint(e) => e.into(),
+                        _ => KernelError::CapabilityFull.into(),
+                    }
                 }
                 MintRefusal::CallWithdrawn {
                     index,
