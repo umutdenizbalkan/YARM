@@ -42486,7 +42486,15 @@ a fork at every step and at every byte of the output; unmap, remap, another owne
 no frame, object or slot; no acknowledgement; 16 lost rounds. They compare queue, waiters, envelopes, slots, links, pins,
 counts and wakes before and after. The receives of the live witness are its case and grader rule `RECV`.
 
+**Qualified at** `6613870d40b517d7424002b8f05fd03a95a7a2ed` (2026-12-29, one attempt, 22 min 32 s): strict two-CPU witness on
+each port and three CPUs on x86_64, with all sixteen receives right on their only attempt; the witnesses of the queued capability and of a full endpoint
+on each port, of the lease on x86_64 and of the D2 settlement on RISC-V; 7521 of 7521 `yarm` tests in each of two CI
+profiles; 14 of 14 hosted controls. The same witness on the base loses 15 of 16 messages on every port. Evidence:
+`wip/vm-copyout2-evidence`.
+
 **Limits.**
+- A CALL that waits for room and is received into shared pages is not in the hosted tests, which have no route that parks an NR 6. The live
+  witness of the full endpoint has waiting CALLs, with buffers that are stored to first.
 - A receive that *parks* and is completed by its sender or a reply still writes into the sleeper's memory with the old copy.
   If a sibling forks while it sleeps, it can lose the message as R1 did. The
   shared-region route and NR 30 use that copy too; this pass did not look at what a refusal costs there.

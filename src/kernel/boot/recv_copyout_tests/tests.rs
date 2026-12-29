@@ -817,7 +817,7 @@ fn a_waiting_sender_goes_on() {
             for v2 in [false, true] {
                 for waits in [Plain, Grant, Call] {
                     for drained in [false, true] {
-                        // NR 6 never waits for room.
+                        // The route that parks an NR 6 is not in hosted builds.
                         if waits != Call {
                             cases.push((nr, v2, waits, drained));
                         }
