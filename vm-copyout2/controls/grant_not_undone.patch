@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..64768a2 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -340,6 +340,7 @@ impl Next {
+             }
+             if let Some(made) = made
+                 && matches!(output, Output::BadMeta | Output::Short)
++                && made.cap.0 == u64::MAX
+             {
+                 undo(ipc, capability, memory, self.to.tid, plan.from, made);
+             }

@@ -1,0 +1,12 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 52e45ad..c035421 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -12111,7 +12111,6 @@ impl SharedKernel {
+                 }
+             }
+             crate::kernel::syscall::RecvQueuedSplitPhaseA::Completed(r) => {
+-                consume_preread_deadline(cpu);
+                 crate::yarm_log!(
+                     "IPC_RECV_PROBE_SPLIT_DONE cpu={} tid={} timeout={} result=completed",
+                     cpu.0,

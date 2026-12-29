@@ -1,0 +1,3 @@
+34c5cd982490c23787b913a26aa771d03a34749d39fbba2c09e56ce96ca5402d  /home/user/build/co2/lb-aarch64/boot.log
+b754a517541cac4cccdf43de231dc172bbb3def564d7a5b7020f3d2ad8ee9ea2  build-aarch64/yarm-aarch64.bin
+8e07381c429eb6741990a34a8e3dbb32240ebcdc430381fb528526002b901a55  build-aarch64/initramfs-core.cpio

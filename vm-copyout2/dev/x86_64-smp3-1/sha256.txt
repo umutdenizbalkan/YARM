@@ -1,0 +1,3 @@
+99b72e5a49f7b34963c2f68daa966ff224b63daaea0314acd3408d842ba4eb79  /home/user/build/co2/l3-x86-smp3/boot.log
+d9955e240eb42c80175a2f91d8b6b747a51e50f50c96ae7dacd4c42895ffd61f  build-x86_64/kernel_boot.elf
+c15e3467e4d7115be04696a9ed0404752a73405e1a65ad8ffad7035d6f61740c  build-x86_64/initramfs-core.cpio

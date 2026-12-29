@@ -1,0 +1,2488 @@
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs b/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
+index ba88961..14101c2 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/vm_shared2_witness.rs
+@@ -424,13 +424,196 @@ fn filled_at(at: usize, seed: u32) -> [u64; 2] {
+ 
+ /// The first byte of the CLK pages that is not `seed`'s, answers at `answers` left out.
+ fn clk_differs(seed: u32, answers: &[usize]) -> i64 {
++    differs_outside(seed, |at| {
++        answers.iter().any(|a| (*a..*a + 16).contains(&at))
++    })
++}
++
++fn differs_outside(seed: u32, left_out: impl Fn(usize) -> bool) -> i64 {
+     (0..TWO)
+-        .filter(|i| !answers.iter().any(|a| (*a..*a + 16).contains(&(CLK + i))))
++        .filter(|i| !left_out(CLK + i))
+         // SAFETY: both pages are mapped.
+         .find(|i| unsafe { core::ptr::read_volatile((CLK + i) as *const u8) } != byte(seed, *i))
+         .map_or(-1, |i| i as i64)
+ }
+ 
++// ── NR 2 and NR 5 into memory a fork shares ─────────────────────────────────────────────────
++
++/// The metadata in the first page, and the payload across the boundary to the second.
++const RCV_META: usize = CLK + 256;
++const RCV_PAY: usize = CLK + PAGE - 16;
++const META_LEN: usize = 40;
++/// A message of the case: its opcode, which an ordinary receive puts before the bytes, and them.
++const BODY: usize = 64;
++const PAY_LEN: usize = 2 + BODY;
++const RCV_OP: u16 = 0x5630;
++
++/// How a receive is made: number, ticks (NR 5), with metadata.
++type Shape = (usize, usize, bool);
++struct RecvRow {
++    label: &'static str,
++    why: &'static str,
++    shape: Shape,
++    /// The fork is held here while S receives. 0: init receives, after it.
++    phase: u64,
++    /// The first message carries a capability.
++    grant: bool,
++}
++const RECV_ROWS: [RecvRow; 8] = {
++    const fn row(
++        label: &'static str,
++        why: &'static str,
++        shape: Shape,
++        phase: u64,
++        grant: bool,
++    ) -> RecvRow {
++        RecvRow {
++            label,
++            why,
++            shape,
++            phase,
++            grant,
++        }
++    }
++    [
++        row("plain", "RECV_plain", (2, 0, false), 0, false),
++        row("v2", "RECV_v2", (2, 0, true), 0, true),
++        row("poll", "RECV_poll", (5, 0, false), 0, false),
++        row("poll_v2", "RECV_poll_v2", (5, 0, true), 0, false),
++        row("timed", "RECV_timed", (5, 200, false), 0, false),
++        row("timed_v2", "RECV_timed_v2", (5, 200, true), 0, true),
++        row("first", "RECV_first", (2, 0, true), 1, false),
++        row("during", "RECV_during", (5, 200, true), 4, true),
++    ]
++};
++
++fn body_byte(seed: u32, which: u32, i: usize) -> u8 {
++    byte(seed ^ which << 12, i)
++}
++
++/// Byte `i` of the payload once message `which` (1 or 2) of the round `seed` is in it. NR 1 puts
++/// the opcode before the bytes of an ordinary message, and there it stays. A message with a
++/// capability is its bytes alone, and leaves the last two bytes of the buffer as they were.
++fn payload_byte(seed: u32, which: u32, carries: bool, i: usize) -> u8 {
++    match i {
++        _ if carries && i < BODY => body_byte(seed, which, i),
++        _ if carries => byte(seed, RCV_PAY - CLK + i),
++        0 | 1 => RCV_OP.to_le_bytes()[i],
++        _ => body_byte(seed, which, i - 2),
++    }
++}
++
++fn send_numbered(to: u64, seed: u32, which: u32, cap: Option<u64>) -> bool {
++    let body: [u8; BODY] = core::array::from_fn(|i| body_byte(seed, which, i));
++    let flags = if cap.is_some() {
++        Message::FLAG_CAP_TRANSFER
++    } else {
++        0
++    };
++    Message::with_header(0, RCV_OP, flags, cap, &body)
++        // SAFETY: this process's own endpoint and capability.
++        .is_ok_and(|m| unsafe { sys::ipc_send(to, &m) }.is_ok())
++}
++
++/// Which message the payload holds: 0, what `fill` left there; -1, neither, or a part of one.
++fn payload_is(seed: u32, row: &RecvRow) -> i64 {
++    // SAFETY: both pages are mapped.
++    let at = |i: usize| unsafe { core::ptr::read_volatile((RCV_PAY + i) as *const u8) };
++    let all = |want: &dyn Fn(usize) -> u8| (0..PAY_LEN).all(|i| at(i) == want(i));
++    if all(&|i| byte(seed, RCV_PAY - CLK + i)) {
++        return 0;
++    }
++    [1, 2]
++        .into_iter()
++        .find(|w| all(&|i| payload_byte(seed, *w, row.grant && *w == 1, i)))
++        .map_or(-1, i64::from)
++}
++
++/// The five metadata words, or nothing if they are what `fill` left there.
++fn metadata(seed: u32) -> Option<[u64; 5]> {
++    // SAFETY: mapped, and 8-byte aligned.
++    let words = core::array::from_fn(|i| unsafe {
++        core::ptr::read_volatile((RCV_META + 8 * i) as *const u64)
++    });
++    let was: [u64; 5] = core::array::from_fn(|i| {
++        u64::from_le_bytes(core::array::from_fn(|b| {
++            byte(seed, RCV_META - CLK + 8 * i + b)
++        }))
++    });
++    (words != was).then_some(words)
++}
++
++/// The first byte outside the two outputs that is not the fill's.
++fn around_differs(seed: u32) -> i64 {
++    differs_outside(seed, |at| {
++        (RCV_META..RCV_META + META_LEN).contains(&at) || (RCV_PAY..RCV_PAY + PAY_LEN).contains(&at)
++    })
++}
++
++/// One receive into the CLK pages, which nothing in this process has touched since the last fork,
++/// and what is there afterwards. `true`: this message, all of it, and nothing else.
++fn receive_call(who: &str, own: u64, row: &RecvRow, seed: u32, which: i64) -> bool {
++    let (nr, ticks, v2) = row.shape;
++    let (meta, meta_len) = if v2 { (RCV_META, META_LEN) } else { (0, 0) };
++    let own = own as usize;
++    let args = if nr == 2 {
++        [own, RCV_PAY, PAY_LEN, meta, meta_len, 0]
++    } else {
++        [own, RCV_PAY, PAY_LEN, ticks, meta, meta_len]
++    };
++    let t0 = now();
++    // SAFETY: both ranges are in the CLK pages.
++    let r = unsafe { sys::ipc_recv_raw(nr, args) };
++    let t1 = now();
++    let (payload, around) = (payload_is(seed, row), around_differs(seed));
++    let m = metadata(seed);
++    let w = m.unwrap_or([0; 5]);
++    // Status, opcode and flags, length, sender. A capability is there exactly if the message had
++    // one, and only then is the opcode here: it is in the payload otherwise.
++    let carries = row.grant && which == 1;
++    let exact = if v2 {
++        w[0] == 1
++            && w[1] as u32
++                == if carries {
++                    u32::from(RCV_OP) | u32::from(Message::FLAG_CAP_TRANSFER) << 16
++                } else {
++                    0
++                }
++            && (w[1] >> 32) as usize == if carries { BODY } else { PAY_LEN }
++            && w[3] == if carries { 2 } else { 0 }
++            && w[4] == 1
++            && (w[2] != sys::SYSCALL_NO_TRANSFER_CAP) == carries
++    } else {
++        m.is_none()
++    };
++    yarm_user_rt::user_log!(
++        "VS2_RECV_CALL label={} who={} t0={} t1={} ret={}/{}/{} err={} payload={} meta={} around={}",
++        row.label,
++        who,
++        t0,
++        t1,
++        r.ret0,
++        r.ret1,
++        r.ret2,
++        r.err,
++        payload,
++        if m.is_none() { "before" } else { "written" },
++        around
++    );
++    yarm_user_rt::user_log!(
++        "VS2_RECV_META label={} who={} words={:x}/{:x}/{:x}/{:x}/{:x} exact={}",
++        row.label,
++        who,
++        w[0],
++        w[1],
++        w[2],
++        w[3],
++        w[4],
++        exact as u8
++    );
++    payload == which && exact && around == -1
++}
++
+ // ── the backend ─────────────────────────────────────────────────────────────────────────────
+ 
+ #[derive(Clone, Copy, Default)]
+@@ -717,6 +900,7 @@ const TOUCH: i64 = 4;
+ const EXIT: i64 = 5;
+ const CLOCK: i64 = 6;
+ const PAGES: i64 = 7;
++const RECEIVE: i64 = 8;
+ 
+ /// Everything a child needs, computed by its parent before the fork.
+ #[derive(Clone, Copy)]
+@@ -783,6 +967,15 @@ fn child(f: &Family, names: [u64; 2]) -> ! {
+                 a[2] = clk_differs(seed, &[BY_C, BY_C + PAGE]);
+                 command(13, 2, 0);
+             }
++            RECEIVE => {
++                // What it was given; then the next message, into pages it has only read.
++                let (seed, row) = (order[1] as u32, &RECV_ROWS[order[2] as usize & 7]);
++                a[0] = payload_is(seed, row);
++                a[1] = metadata(seed).is_some() as i64;
++                a[2] = metadata(seed).map_or(-1, |w| w[2] as i64);
++                a[3] = around_differs(seed);
++                a[4] = receive_call("child", own, row, seed, 2) as i64;
++            }
+             NAMES => a = try_names(own, f.g0, names, [order[1] as u32, order[2] as u32]),
+             TOUCH => {
+                 yarm_user_rt::user_log!("VS2_TOUCH va={:#x}", X1);
+@@ -897,6 +1090,10 @@ const JOB_NONE: u32 = 0;
+ const JOB_STORE: u32 = 1;
+ const JOB_FORK: u32 = 2;
+ const JOB_RACE: u32 = 3;
++const JOB_RECEIVE: u32 = 4;
++/// What a receive of S's needs: the endpoint, the seed and the row; and S has its translations.
++static S_RECEIVE: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
++static S_WARM: AtomicU32 = AtomicU32::new(0);
+ const S: usize = 0;
+ const T: usize = 1;
+ /// T has its writable translation.
+@@ -1003,8 +1200,23 @@ fn store_word(at: usize, value: u64) -> bool {
+ /// S's part of a store case, all of it while P's fork is held on CPU 0.
+ fn sibling_job() {
+     let job = JOB[S].load(SeqCst);
++    if job == JOB_RECEIVE {
++        // CPU 1 has writable translations of both pages before the fork.
++        for at in [CLK, CLK + PAGE] {
++            // SAFETY: P's pages; the byte is the one that is there.
++            unsafe {
++                let p = at as *mut u8;
++                core::ptr::write_volatile(p, core::ptr::read_volatile(p));
++            }
++        }
++        S_WARM.store(1, SeqCst);
++    }
+     let mut ok = until(fork_is_held);
+     match job {
++        JOB_RECEIVE => {
++            let [own, seed, row] = [0, 1, 2].map(|i| S_RECEIVE[i].load(SeqCst));
++            ok &= receive_call("sibling", own, &RECV_ROWS[row as usize & 7], seed as u32, 1);
++        }
+         JOB_STORE => {
+             ok &= store_word(BY_S + PAGE, 0x5A5A);
+             command(13, 1, 0);
+@@ -1876,6 +2088,96 @@ fn order(w: &mut W, third: bool) {
+     w.case("ORDER", good == cases.len() && released);
+ }
+ 
++/// VM-COPYOUT2: NR 2 and NR 5 deliver on their first call into pages a fork has made copy-on-write,
++/// here with the metadata in one page and the payload across both. Two messages wait. The first is
++/// for init, which receives it after the fork, or for S, which receives it on CPU 1 while the fork
++/// is held on CPU 0: before the clone, which then takes all of the output along, or after it but
++/// before any CPU was told, when the child has none. The child receives the second, into pages it
++/// has only read. Then none is left.
++fn receive(w: &mut W) {
++    let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
++    watch_clock(CLK);
++    let mut good = 0;
++    for (n, row) in RECV_ROWS.iter().enumerate() {
++        let seed = 0xE0 + n as u32;
++        fill(CLK, TWO, seed);
++        let grant = row.grant.then(|| O1_CAP.load(SeqCst));
++        let mut ready = send_numbered(w.own, seed, 1, grant) & send_numbered(w.own, seed, 2, None);
++        if row.phase != 0 {
++            for (slot, v) in S_RECEIVE.iter().zip([w.own, u64::from(seed), n as u64]) {
++                slot.store(v, SeqCst);
++            }
++            S_WARM.store(0, SeqCst);
++            JOB_OK[S].store(0, SeqCst);
++            JOB[S].store(JOB_RECEIVE, SeqCst);
++            S_RUN.store(1, SeqCst);
++            let _ = sys::futex_wake(S_RUN.as_ptr(), 1, FutexScope::Private);
++            ready &= until(|| S_WARM.load(SeqCst) == 1);
++            command(4, 0, 0x40 | row.phase);
++        }
++        let Some(tid) = w.born(row.why) else {
++            continue;
++        };
++        let mine = if row.phase == 0 {
++            receive_call("init", w.own, row, seed, 1)
++        } else {
++            until(|| JOB[S].load(SeqCst) == JOB_NONE)
++                && until(|| S_IDLE.load(SeqCst) == 1)
++                && JOB_OK[S].load(SeqCst) == 1
++        };
++        // The capability that came is this process's, and names the object.
++        let cap = metadata(seed).map_or(0, |m| m[2]);
++        let granted = !row.grant || cap != 0 && sys::cap_relinquish(cap).is_ok();
++        let a = w
++            .order_with(RECEIVE, [seed, n as u32])
++            .unwrap_or([-9; WORDS]);
++        let view = match (a[0], a[1], a[2] as u64) {
++            (0, 0, _) => "before",
++            (1, 1, c) if c == cap => "message",
++            _ => "torn",
++        };
++        // The child has received by now, and none of that is here.
++        let still = payload_is(seed, row) == 1
++            && metadata(seed).is_some() == row.shape.2
++            && metadata(seed).map_or(0, |m| m[2]) == cap
++            && around_differs(seed) == -1;
++        // SAFETY: P's own endpoint.
++        let left = unsafe { sys::ipc_recv_v2_timeout_quiet(w.own, 0) };
++        let empty = matches!(left, Ok(None));
++        w.dismiss();
++        let gone = w.reaped(tid);
++        let ok = ready
++            && mine
++            && granted
++            && view == if row.phase == 1 { "message" } else { "before" }
++            && a[3] == -1
++            && a[4] == 1
++            && still
++            && empty
++            && gone;
++        good += ok as usize;
++        yarm_user_rt::user_log!(
++            "VS2_RECV_CASE label={} child={} ready={} mine={} granted={} view={} child_around={} child_ok={} still={} empty={} reaped={} ok={}",
++            row.label,
++            tid,
++            ready as u8,
++            mine as u8,
++            granted as u8,
++            view,
++            a[3],
++            a[4],
++            still as u8,
++            empty as u8,
++            gone as u8,
++            ok as u8
++        );
++    }
++    watch_clock(0);
++    let released = release(objects[0], CLK, 1) & release(objects[1], CLK + PAGE, 1);
++    yarm_user_rt::user_log!("VS2_RECV_END good={} released={}", good, released as u8);
++    w.case("RECV", good == RECV_ROWS.len() && released);
++}
++
+ /// L7: three forks that fail at three steps, with a READ accepted before the first and carried out
+ /// after the last.
+ fn l7(w: &mut W) {
+@@ -2388,6 +2690,7 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
+     ledger(6);
+     clock(&mut w);
+     order(&mut w, third);
++    receive(&mut w);
+     l7(&mut w);
+     for round in 0..2 {
+         teardown(&mut w, round);
+diff --git a/crates/yarm-user-rt/src/lib.rs b/crates/yarm-user-rt/src/lib.rs
+index 6e11a2b..803e16e 100644
+--- a/crates/yarm-user-rt/src/lib.rs
++++ b/crates/yarm-user-rt/src/lib.rs
+@@ -589,6 +589,26 @@ pub mod syscall {
+         }
+     }
+ 
++    /// A receive exactly as `nr` and `args` say, once, and what the registers hold after it. The
++    /// buffers are looked at by nobody but the kernel: a witness that must not touch them before
++    /// the call reads them itself afterwards.
++    ///
++    /// # Safety
++    ///
++    /// The caller names raw user addresses the kernel may WRITE TO: the payload at `args[1]` and
++    /// the metadata where `nr` has its pointer (NR 2: `args[3]`; NR 5: `args[4]`).
++    #[inline]
++    pub unsafe fn ipc_recv_raw(nr: usize, args: [usize; 6]) -> RawRecvRet {
++        // SAFETY: Uses architecture syscall ABI to enter kernel, exactly as `ipc_recv` does.
++        let ret = unsafe { crate::arch::raw_syscall(nr, args) };
++        RawRecvRet {
++            ret0: ret.ret0 as u64,
++            ret1: ret.ret1 as u64,
++            ret2: ret.ret2 as u64,
++            err: ret.error as u64,
++        }
++    }
++
+     /// Stage 163 proof-only: timed/blocking `IpcSend`. Identical to `ipc_send`
+     /// except it sets the send-timeout field (`SYSCALL_ARG_INLINE_PAYLOAD1`, arg
+     /// slot 4) to `timeout_ticks`, which the kernel routes through
+diff --git a/src/kernel/boot/clock_copyout_tests/tests.rs b/src/kernel/boot/clock_copyout_tests/tests.rs
+index 0425598..a002528 100644
+--- a/src/kernel/boot/clock_copyout_tests/tests.rs
++++ b/src/kernel/boot/clock_copyout_tests/tests.rs
+@@ -248,6 +248,13 @@ pub(super) fn owned(k: &K) -> Owned {
+ }
+ 
+ impl Owned {
++    /// `n` capabilities more, to objects that exist.
++    pub(super) fn caps(self, n: usize) -> Self {
++        Self {
++            slots: self.slots + n,
++            ..self
++        }
++    }
+     /// `n` private pages more: one object, one capability and one frame each.
+     pub(super) fn plus(self, n: usize) -> Self {
+         Self {
+diff --git a/src/kernel/boot/cow_clone.rs b/src/kernel/boot/cow_clone.rs
+index 7cfde6a..b4aabe1 100644
+--- a/src/kernel/boot/cow_clone.rs
++++ b/src/kernel/boot/cow_clone.rs
+@@ -658,6 +658,22 @@ pub(crate) mod cow_hook {
+         let answer = ANSWER.with(|a| a.borrow().clone());
+         answer.is_some_and(|answer| answer(targets, asid, va))
+     }
++    type Bytes = alloc::boxed::Box<dyn FnMut(u64)>;
++    std::thread_local! {
++        static BYTES: core::cell::RefCell<Option<Bytes>> = const { core::cell::RefCell::new(None) };
++    }
++    /// VM-COPYOUT2 — watch this thread's syscall output: the hook runs before every byte that is
++    /// written to user memory, with its user address. It may run with locks held.
++    pub(crate) fn watch_bytes(hook: Option<Bytes>) {
++        BYTES.with(|h| *h.borrow_mut() = hook);
++    }
++    pub(crate) fn byte(at: u64) {
++        let Some(mut hook) = BYTES.with(|h| h.borrow_mut().take()) else {
++            return;
++        };
++        hook(at);
++        BYTES.with(|h| *h.borrow_mut() = Some(hook));
++    }
+     pub(crate) fn at(step: Step) {
+         let Some(mut hook) = HOOK.with(|h| h.borrow_mut().take()) else {
+             return;
+diff --git a/src/kernel/boot/cow_lifetime_tests/tests.rs b/src/kernel/boot/cow_lifetime_tests/tests.rs
+index 82c51bc..5bb3388 100644
+--- a/src/kernel/boot/cow_lifetime_tests/tests.rs
++++ b/src/kernel/boot/cow_lifetime_tests/tests.rs
+@@ -47,7 +47,7 @@ fn cpu_of(tid: u64) -> CpuId {
+     })
+ }
+ 
+-fn every_cpu_answers() {
++pub(super) fn every_cpu_answers() {
+     cow_hook::answer_with(Some(Rc::new(|_, _, _| true)));
+ }
+ 
+@@ -74,7 +74,7 @@ fn threads() -> K {
+     k
+ }
+ 
+-fn facts(asid: Asid, tid: u64, va: usize) -> PageFaultFacts {
++pub(super) fn facts(asid: Asid, tid: u64, va: usize) -> PageFaultFacts {
+     PageFaultFacts {
+         cpu: cpu_of(tid),
+         tid,
+@@ -125,7 +125,7 @@ fn object_id(object: CapObject) -> Option<u64> {
+ }
+ 
+ /// The memory objects that a process can name, with the slots that name them.
+-fn named_by(k: &SharedKernel, tid: u64) -> BTreeMap<CapId, u64> {
++pub(super) fn named_by(k: &SharedKernel, tid: u64) -> BTreeMap<CapId, u64> {
+     let cnode = k.task_cnode_split(tid).expect("cnode");
+     k.with_capability_state_split_mut(|c| {
+         let space = c
+@@ -143,7 +143,7 @@ fn named_by(k: &SharedKernel, tid: u64) -> BTreeMap<CapId, u64> {
+ 
+ /// Everything that names memory, checked in both directions, and every frame accounted for. `raw`:
+ /// frames in use that no object describes. `held`: pages held for an invalidation.
+-fn assert_owned(k: &K, raw: usize, held: &[(PhysAddr, u32)], why: &str) {
++pub(super) fn assert_owned(k: &K, raw: usize, held: &[(PhysAddr, u32)], why: &str) {
+     let live = objects(k);
+     assert_reconciled(k, held);
+     // From the slots and links, not from the objects that are left: a slot or a link whose other
+@@ -268,7 +268,7 @@ fn copy_stopped<R>(
+ }
+ 
+ /// Take a child that never ran off its queue, let it end and reap it.
+-fn end_child(k: &K, child: u64) {
++pub(super) fn end_child(k: &K, child: u64) {
+     k.with(|s| {
+         {
+             let mut guard = s.scheduler_state();
+@@ -315,7 +315,7 @@ fn cap_of(k: &K, va: usize) -> CapId {
+ }
+ 
+ /// Every case on its own, so that one that fails does not hide the next. Fails with the list.
+-fn each<C: core::marker::Copy + core::fmt::Debug>(cases: Vec<C>, case: impl Fn(C)) {
++pub(super) fn each<C: core::marker::Copy + core::fmt::Debug>(cases: Vec<C>, case: impl Fn(C)) {
+     let all = cases.len();
+     let failed: Vec<C> = cases
+         .into_iter()
+diff --git a/src/kernel/boot/mod.rs b/src/kernel/boot/mod.rs
+index 830dc0b..799843c 100644
+--- a/src/kernel/boot/mod.rs
++++ b/src/kernel/boot/mod.rs
+@@ -10762,6 +10762,9 @@ mod fork_exclusion_tests;
+ #[path = "overtaken_tests/tests.rs"]
+ mod overtaken_tests;
+ #[cfg(test)]
++#[path = "recv_copyout_tests/tests.rs"]
++mod recv_copyout_tests;
++#[cfg(test)]
+ #[path = "storage_transport_tests/tests.rs"]
+ mod storage_transport_tests;
+ #[cfg(test)]
+diff --git a/src/kernel/boot/recv_copyout_tests/tests.rs b/src/kernel/boot/recv_copyout_tests/tests.rs
+new file mode 100644
+index 0000000..8b1aefb
+--- /dev/null
++++ b/src/kernel/boot/recv_copyout_tests/tests.rs
+@@ -0,0 +1,1743 @@
++// SPDX-License-Identifier: Apache-2.0
++// Copyright 2026 Umut Deniz Balkan
++
++//! VM-COPYOUT2 — NR 2 and NR 5 deliver a waiting message into copy-on-write memory, whole, on the
++//! first call.
++//!
++//! The receiver is task 0 on CPU 0, or its fork child. Two senders with address spaces of their
++//! own run on CPUs 1 and 2 and send through the production NR 1 and NR 6; every receive goes
++//! through the production split dispatcher. The buffers are filled before the fork and nothing
++//! touches them until the kernel writes. Another CPU acts where the receive holds no lock
++//! ([`cow_hook`]), or from a thread of its own while the receive holds its locks.
++//!
++//! The hosted build keeps user bytes per (address space, frame), so every check of bytes is bound
++//! to the frames and marks as well.
++
++use super::clock_copyout_tests::{
++    K, asid_of, assert_private, assert_reconciled, assert_shared, clone_of, cow, fork, map,
++    map_read_only, old, owned, page, run, store, unmap, world,
++};
++use super::cow_hook::{self, Step};
++use super::cow_lifetime_tests::{assert_owned, each, end_child, every_cpu_answers, facts};
++use super::{CowRecovery, KernelError, kernel_mut, kernel_ref};
++use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
++use crate::kernel::scheduler::CpuId;
++use crate::kernel::syscall::ipc_recv_core::encode_recv_v2_meta;
++use crate::kernel::syscall::{Syscall, SyscallError};
++use crate::kernel::task::{TaskClass, TaskStatus, ThreadGroupId, WaitReason};
++use crate::kernel::trapframe::TrapFrame;
++use crate::kernel::vm::{Asid, Mapping, PAGE_SIZE, PageFlags, PhysAddr, VirtAddr};
++use crate::runtime::SharedKernel;
++extern crate std;
++use core::cell::{Cell, RefCell};
++use std::boxed::Box;
++use std::rc::Rc;
++use std::string::String;
++use std::sync::mpsc;
++use std::time::Duration;
++use std::vec::Vec;
++
++const PG: usize = PAGE_SIZE;
++/// Pages `P - PG` to `P + 3 * PG` are the receiver's, filled with [`old`] bytes.
++const P: usize = 0x60_0000;
++/// A page of the receiver's other thread.
++const OTHER_BUF: usize = 0x70_0000;
++const RECEIVER: u64 = 0;
++/// Another thread of the receiver, on CPU 3.
++const OTHER: u64 = 6;
++const S1: u64 = 21;
++const S2: u64 = 22;
++const CPU0: CpuId = CpuId(0);
++const CPU3: CpuId = CpuId(3);
++/// Where a sender keeps what it sends.
++const SEND_BUF: usize = 0x2000;
++const NO_CAP: u64 = crate::kernel::ipc::Message::NO_TRANSFER_CAP;
++
++fn cpu_of(tid: u64) -> CpuId {
++    CpuId(match tid {
++        S1 => 1,
++        S2 => 2,
++        OTHER => 3,
++        _ => 0,
++    })
++}
++
++// ── The world ────────────────────────────────────────────────────────────────────────────────
++
++struct Ipc {
++    k: K,
++    ep: usize,
++    recv: CapId,
++    /// Per sender: its right to send, what it grants, its reply endpoint.
++    send: [CapId; 2],
++    grant: [CapId; 2],
++    granted: [CapObject; 2],
++    reply_recv: [CapId; 2],
++}
++
++fn who(tid: u64) -> usize {
++    usize::from(tid == S2)
++}
++
++fn ipc_world(depth: usize) -> Ipc {
++    let k = world();
++    let asid = asid_of(&k, RECEIVER);
++    map(&k, OTHER_BUF, 1);
++    let w = k.with(|s| {
++        let (ep, send, recv) = s.create_endpoint(depth).expect("endpoint");
++        let (_, memory) = s.alloc_anonymous_memory_object().expect("object");
++        let (_, _, notification) = s.create_notification(4).expect("notification");
++        let mut w = Ipc {
++            k: k.clone(),
++            ep,
++            recv,
++            send: [CapId(0); 2],
++            grant: [CapId(0); 2],
++            granted: [CapObject::Kernel; 2],
++            reply_recv: [CapId(0); 2],
++        };
++        for (i, tid) in [S1, S2].into_iter().enumerate() {
++            s.register_task_with_class(tid, TaskClass::App)
++                .expect("sender");
++            let (own, map_cap) = s.create_user_address_space().expect("asid");
++            s.bind_task_asid(tid, own).expect("bind");
++            s.map_user_page(
++                map_cap,
++                VirtAddr(SEND_BUF as u64),
++                Mapping {
++                    phys: PhysAddr(0x6000 + (i * PG) as u64),
++                    flags: PageFlags::USER_RW,
++                },
++            )
++            .expect("map");
++            let (_, _, reply) = s.create_endpoint(2).expect("reply endpoint");
++            let grant = [memory, notification][i];
++            w.send[i] = s.grant_capability_task_to_task(0, send, tid).expect("send");
++            w.grant[i] = s
++                .grant_capability_task_to_task(0, grant, tid)
++                .expect("grant");
++            w.granted[i] = s
++                .resolve_capability_for_task(tid, w.grant[i])
++                .expect("held")
++                .object;
++            w.reply_recv[i] = s
++                .grant_capability_task_to_task(0, reply, tid)
++                .expect("reply");
++        }
++        s.register_task_with_class_in_process(OTHER, TaskClass::App, RECEIVER)
++            .expect("thread");
++        s.bind_task_asid(OTHER, asid).expect("bind");
++        s.with_tcbs_mut(|tcbs| {
++            for tcb in tcbs.iter_mut().flatten().filter(|t| t.tid.0 == OTHER) {
++                tcb.thread_group_id = ThreadGroupId(RECEIVER);
++            }
++        });
++        for tid in [S1, S2, OTHER] {
++            s.bring_up_cpu(cpu_of(tid)).expect("online");
++            s.enqueue_on_cpu(cpu_of(tid), tid).expect("enqueue");
++            assert_eq!(s.dispatch_next_on_cpu(cpu_of(tid)), Some(tid));
++        }
++        w
++    });
++    every_cpu_answers();
++    w
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Kind {
++    Plain,
++    Grant,
++    Call,
++}
++use Kind::{Call, Grant, Plain};
++
++/// A message as its receiver must see it.
++#[derive(Debug, Clone, PartialEq, Eq)]
++struct Sent {
++    from: u64,
++    kind: Kind,
++    data: Vec<u8>,
++}
++
++fn data(seed: u8, len: usize) -> Vec<u8> {
++    // Never a byte that `old` can produce.
++    (0..len).map(|i| (seed ^ i as u8) & 0x7F).collect()
++}
++
++const OPCODE: u16 = 0x1234;
++
++/// NR 1 or NR 6 by `from`. Whether the sender is blocked afterwards is the caller's to check.
++fn send(w: &Ipc, from: u64, kind: Kind, data: &[u8]) -> Sent {
++    let mut raw = Vec::new();
++    if kind != Plain {
++        raw.extend_from_slice(&OPCODE.to_le_bytes());
++    }
++    raw.extend_from_slice(data);
++    let i = who(from);
++    let (nr, last) = match kind {
++        Plain => (Syscall::IpcSend, NO_CAP as usize),
++        Grant => (Syscall::IpcSend, w.grant[i].0 as usize),
++        Call => (Syscall::IpcCall, w.reply_recv[i].0 as usize),
++    };
++    let own = asid_of(&w.k, from);
++    let mut f = TrapFrame::new(
++        nr as usize,
++        [w.send[i].0 as usize, SEND_BUF, raw.len(), 0, 0, last],
++    );
++    w.k.with_cpu(cpu_of(from), |s| {
++        s.write_user_memory_for_asid(own, SEND_BUF, &raw)
++            .expect("the sender's page");
++        s.handle_trap(super::Trap::Syscall, Some(&mut f))
++            .expect("send");
++    })
++    .expect("online");
++    assert!(
++        f.error_code().is_none() || status(&w.k, from) != Some(TaskStatus::Running),
++        "{kind:?} by {from}: {:?}",
++        f.error_code()
++    );
++    Sent {
++        from,
++        kind,
++        data: data.to_vec(),
++    }
++}
++
++fn status(k: &SharedKernel, tid: u64) -> Option<TaskStatus> {
++    k.with(|s| s.task_status(tid))
++}
++
++fn parked(w: &Ipc, tid: u64) -> bool {
++    matches!(
++        status(&w.k, tid),
++        Some(TaskStatus::Blocked(WaitReason::EndpointSend(_)))
++    )
++}
++
++fn depth(w: &Ipc) -> usize {
++    w.k.with(|s| {
++        s.with_ipc_state(|ipc| {
++            ipc.endpoints[w.ep]
++                .as_ref()
++                .map_or(0, |e| kernel_ref(e).queued())
++        })
++    })
++}
++
++// ── A receive ────────────────────────────────────────────────────────────────────────────────
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Nr {
++    Two,
++    /// NR 5, ticks 0.
++    Probe,
++    /// NR 5, ticks 50.
++    Timed,
++}
++const NRS: [Nr; 3] = [Nr::Two, Nr::Probe, Nr::Timed];
++
++/// `meta: None` is the plain form.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++struct Buf {
++    ptr: usize,
++    len: usize,
++    meta: Option<usize>,
++}
++
++/// What the caller finds in its registers: three values, or an error.
++type Got = Result<(usize, usize, usize), usize>;
++
++fn frame(nr: Nr, cap: CapId, b: Buf) -> TrapFrame {
++    let (mptr, mlen) = b.meta.map_or((0, 0), |m| (m, 40));
++    let cap = cap.0 as usize;
++    match nr {
++        Nr::Two => TrapFrame::new(
++            Syscall::IpcRecv as usize,
++            [cap, b.ptr, b.len, mptr, mlen, 0],
++        ),
++        Nr::Probe | Nr::Timed => TrapFrame::new(
++            Syscall::IpcRecvTimeout as usize,
++            [
++                cap,
++                b.ptr,
++                b.len,
++                if nr == Nr::Probe { 0 } else { 50 },
++                mptr,
++                mlen,
++            ],
++        ),
++    }
++}
++
++fn recv_on(k: &SharedKernel, cpu: CpuId, nr: Nr, cap: CapId, b: Buf) -> Got {
++    let mut f = frame(nr, cap, b);
++    let r = crate::kernel::syscall_split::try_split_dispatch_into_frame(k, cpu, &mut f)
++        .legacy()
++        .expect("the split route serves every receive");
++    match r {
++        Err(super::TrapHandleError::Syscall(e)) => Err(e.code()),
++        Err(other) => panic!("{other:?}"),
++        Ok(()) => match f.error_code() {
++            Some(code) => Err(code),
++            None => Ok((f.ret0(), f.ret1(), f.ret2())),
++        },
++    }
++}
++
++fn recv(w: &Ipc, nr: Nr, b: Buf) -> Got {
++    recv_on(&w.k, CPU0, nr, w.recv, b)
++}
++
++/// One receive by the parent with `act` run at each step. Returns the steps passed.
++fn recv_with(w: &Ipc, nr: Nr, b: Buf, act: impl FnMut(&K, Step) + 'static) -> (Got, Vec<Step>) {
++    let seen = Rc::new(RefCell::new(Vec::new()));
++    let (inner, steps, mut act) = (w.k.clone(), seen.clone(), act);
++    cow_hook::arm(Box::new(move |step| {
++        steps.borrow_mut().push(step);
++        act(&inner, step);
++    }));
++    let r = recv(w, nr, b);
++    cow_hook::disarm();
++    let steps = seen.borrow().clone();
++    (r, steps)
++}
++
++/// Run `act` at the first `at` only.
++fn once(at: Step, mut act: impl FnMut(&K) + 'static) -> impl FnMut(&K, Step) + 'static {
++    let done = Cell::new(false);
++    move |k, step| {
++        if step == at && !done.replace(true) {
++            act(k);
++        }
++    }
++}
++
++fn code(e: KernelError) -> Got {
++    Err(SyscallError::from(e).code())
++}
++
++// ── What is there ────────────────────────────────────────────────────────────────────────────
++
++fn window_of(k: &SharedKernel, asid: Asid) -> Vec<u8> {
++    k.with_vm_then_memory_split_mut(|vm, memory| {
++        let space = vm.get(asid).expect("space");
++        let mut bytes = Vec::with_capacity(4 * PG);
++        for va in (P - PG..P + 3 * PG).step_by(PG) {
++            let frame = space.resolve(VirtAddr(va as u64)).expect("mapped").phys.0;
++            bytes.extend((0..PG as u64).map(|at| {
++                memory
++                    .user_memory
++                    .get(&(asid.0, frame + at))
++                    .copied()
++                    .unwrap_or(0)
++            }));
++        }
++        bytes
++    })
++}
++
++fn untouched() -> Vec<u8> {
++    (P - PG..P + 3 * PG).map(old).collect()
++}
++
++fn put(window: &mut [u8], va: usize, bytes: &[u8]) {
++    window[va - (P - PG)..][..bytes.len()].copy_from_slice(bytes);
++}
++
++fn same_bytes(got: &[u8], want: &[u8], why: &str) {
++    if let Some(i) = (0..got.len()).find(|&i| got[i] != want[i]) {
++        panic!(
++            "{why}: byte {:#x} is {:#x}, not {:#x}",
++            P - PG + i,
++            got[i],
++            want[i]
++        );
++    }
++}
++
++fn held(k: &SharedKernel, tid: u64, cap: u64) -> Option<Capability> {
++    k.resolve_capability_for_task_split(tid, CapId(cap)).ok()
++}
++
++fn meta_of(sent: &Sent, cap: u64) -> [u8; 40] {
++    use crate::kernel::ipc::Message as M;
++    use crate::kernel::syscall::{SYSCALL_RECV_META_REPLY_CAP, SYSCALL_RECV_META_TRANSFERRED_CAP};
++    let (opcode, flags, recv_flags) = match sent.kind {
++        Plain => (0, 0, 0),
++        Grant => (
++            OPCODE,
++            M::FLAG_CAP_TRANSFER,
++            SYSCALL_RECV_META_TRANSFERRED_CAP as u64,
++        ),
++        Call => (
++            OPCODE,
++            M::FLAG_REPLY_CAP,
++            SYSCALL_RECV_META_REPLY_CAP as u64,
++        ),
++    };
++    encode_recv_v2_meta(
++        sent.from,
++        opcode,
++        flags,
++        sent.data.len() as u32,
++        cap,
++        recv_flags,
++        sent.from,
++    )
++}
++
++/// `got` is the delivery of `sent` to `tid`, and the receiver's memory is what it was with the
++/// outputs over it. Returns the capability.
++fn delivered(w: &Ipc, tid: u64, b: Buf, got: Got, sent: &Sent) -> u64 {
++    delivered_over(w, tid, b, got, sent, untouched())
++}
++
++fn delivered_over(w: &Ipc, tid: u64, b: Buf, got: Got, sent: &Sent, mut want: Vec<u8>) -> u64 {
++    let (r0, r1, r2) = got.unwrap_or_else(|e| panic!("the first call answered error {e}"));
++    assert_eq!(
++        r0,
++        if b.meta.is_some() {
++            0
++        } else {
++            sent.from as usize
++        }
++    );
++    assert_eq!(r1, sent.data.len());
++    let cap = r2 as u64;
++    if sent.kind == Plain {
++        assert_eq!(cap, NO_CAP);
++    } else {
++        let object = held(&w.k, tid, cap).expect("the receiver holds it").object;
++        match sent.kind {
++            Grant => assert_eq!(object, w.granted[who(sent.from)]),
++            _ => assert!(matches!(object, CapObject::Reply { .. }), "{object:?}"),
++        }
++    }
++    if let Some(m) = b.meta {
++        put(&mut want, m, &meta_of(sent, cap));
++    }
++    put(&mut want, b.ptr, &sent.data);
++    same_bytes(&window_of(&w.k, asid_of(&w.k, tid)), &want, "the receiver");
++    cap
++}
++
++/// The queue, the waiting senders, everything a message can carry, and who can run.
++fn ipc_state(w: &Ipc) -> String {
++    let mut out = w.k.with(|s| {
++        s.with_ipc_state(|ipc| {
++            let some = |v: Vec<Option<String>>| {
++                v.into_iter()
++                    .enumerate()
++                    .filter_map(|(i, x)| x.map(|x| std::format!("{i}:{x}")))
++                    .collect::<Vec<_>>()
++                    .join("\n")
++            };
++            [
++                std::format!("{:?}", ipc.endpoints[w.ep].as_ref().map(|e| kernel_ref(e))),
++                std::format!("{:?}", ipc.endpoint_sender_waiters[w.ep]),
++                std::format!("{:?}", ipc.endpoint_waiters[w.ep]),
++                std::format!("{:?}", ipc.endpoint_generations[w.ep]),
++                some(
++                    ipc.transfer_envelopes
++                        .iter()
++                        .map(|e| e.map(|e| std::format!("{e:?}")))
++                        .collect(),
++                ),
++                some(
++                    ipc.reply_caps
++                        .iter()
++                        .map(|e| e.map(|e| std::format!("{e:?}")))
++                        .collect(),
++                ),
++                std::format!("{:?}", ipc.notification_refs),
++            ]
++            .join("\n--\n")
++        })
++    });
++    w.k.with_capability_state_split_mut(|c| {
++        for link in kernel_ref(&c.delegated_capability_links).iter().flatten() {
++            out.push_str(&std::format!("\nlink {link:?}"));
++        }
++    });
++    for tid in [S1, S2, OTHER, RECEIVER] {
++        out.push_str(&std::format!("\n{tid} {:?}", status(&w.k, tid)));
++    }
++    let queued =
++        w.k.with(|s| [0, 1, 2, 3].map(|c| s.runnable_count_on_cpu(CpuId(c))));
++    out.push_str(&std::format!("\nqueued {queued:?}"));
++    out
++}
++
++/// The grant object's counts, or the notification's.
++fn grant_refs(w: &Ipc) -> Vec<(u64, u32, u32, u32)> {
++    w.k.with_memory_split_mut(|m| {
++        m.memory_objects
++            .iter()
++            .flatten()
++            .filter(|o| CapObject::MemoryObject { id: o.id } == w.granted[0])
++            .map(|o| (o.id, o.cap_refcount, o.map_refcount, o.pin_refcount))
++            .collect()
++    })
++}
++
++/// A store fault by the receiver: its page is its own afterwards.
++fn make_private(k: &K, va: usize) {
++    let f = facts(asid_of(k, RECEIVER), RECEIVER, va);
++    let r = k.cow_recover_private_copy_split(f);
++    assert!(matches!(r, CowRecovery::Committed { .. }), "{r:?}");
++}
++
++const ALL: [usize; 4] = [P - PG, P, P + PG, P + 2 * PG];
++
++/// Fork, then make every page private again that is not in `shared`.
++fn fork_sharing(w: &Ipc, shared: &[usize]) -> u64 {
++    let child = fork(&w.k);
++    for va in ALL.into_iter().filter(|va| !shared.contains(va)) {
++        make_private(&w.k, va);
++    }
++    child
++}
++
++fn pages(va: usize, len: usize) -> Vec<usize> {
++    if len == 0 {
++        return Vec::new();
++    }
++    (va / PG..=(va + len - 1) / PG).map(|p| p * PG).collect()
++}
++
++/// Where the outputs are.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Layout {
++    TwoPages,
++    OnePage,
++    PayloadCrosses,
++    MetaCrosses,
++    BothCross,
++}
++const LAYOUTS: [Layout; 5] = [
++    Layout::TwoPages,
++    Layout::OnePage,
++    Layout::PayloadCrosses,
++    Layout::MetaCrosses,
++    Layout::BothCross,
++];
++
++fn buffers(layout: Layout, v2: bool, len: usize) -> Buf {
++    let (m, ptr) = match layout {
++        Layout::TwoPages => (P + 64, P + PG + 64),
++        Layout::OnePage => (P + 64, P + 512),
++        Layout::PayloadCrosses => (P + 64, P + 2 * PG - len / 2),
++        Layout::MetaCrosses => (P + PG - 17, P + 2 * PG + 64),
++        Layout::BothCross => (P + PG - 17, P + 2 * PG - len / 2),
++    };
++    Buf {
++        ptr,
++        len,
++        meta: v2.then_some(m),
++    }
++}
++
++// ── 1. The first call ────────────────────────────────────────────────────────────────────────
++
++type Case = (Nr, bool, Layout, bool, bool);
++
++fn first_call_cases() -> Vec<Case> {
++    let mut cases = Vec::new();
++    for nr in NRS {
++        for v2 in [false, true] {
++            for layout in LAYOUTS {
++                if !v2 && layout != Layout::TwoPages && layout != Layout::PayloadCrosses {
++                    continue;
++                }
++                for meta_shared in [false, true] {
++                    for payload_shared in [false, true] {
++                        if (!v2 && meta_shared)
++                            || (layout == Layout::OnePage && meta_shared != payload_shared)
++                        {
++                            continue;
++                        }
++                        cases.push((nr, v2, layout, meta_shared, payload_shared));
++                    }
++                }
++            }
++        }
++    }
++    cases
++}
++
++/// The regression, for one kind of message, over every combination: the call number, the form,
++/// where the outputs are and which of them a fork left shared. Writable buffers are the control.
++fn first_calls(kind: Kind) {
++    run(move || {
++        each(
++            first_call_cases(),
++            |(nr, v2, layout, meta_shared, payload_shared)| {
++                let w = ipc_world(4);
++                let (first, second) = (data(1, 100), data(2, 9));
++                let b = buffers(layout, v2, first.len());
++                let sent = send(&w, S1, kind, &first);
++                let next = send(&w, S2, Plain, &second);
++                let mut shared: Vec<usize> = Vec::new();
++                if meta_shared {
++                    shared.extend(pages(b.meta.expect("v2"), 40));
++                }
++                if payload_shared {
++                    shared.extend(pages(b.ptr, first.len()));
++                }
++                shared.sort();
++                shared.dedup();
++                let child = fork_sharing(&w, &shared);
++                let frames: Vec<_> = shared
++                    .iter()
++                    .map(|va| assert_shared(&w.k, RECEIVER, *va))
++                    .collect();
++                let (before, mapped) = (owned(&w.k), ALL.map(|va| page(&w.k, RECEIVER, va)));
++                let got = recv(&w, nr, b);
++                let cap = delivered(&w, RECEIVER, b, got, &sent);
++                for (va, frame) in shared.iter().zip(&frames) {
++                    assert_private(&w.k, RECEIVER, *va, *frame);
++                    assert_eq!(assert_shared(&w.k, child, *va), *frame);
++                }
++                for (va, was) in ALL.iter().zip(mapped) {
++                    if !shared.contains(va) {
++                        assert_eq!(page(&w.k, RECEIVER, *va), was, "{va:#x} was not touched");
++                    }
++                }
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, child)),
++                    &untouched(),
++                    "the child",
++                );
++                assert_eq!(
++                    owned(&w.k),
++                    before.plus(shared.len()).caps(usize::from(kind != Plain))
++                );
++                assert_eq!(held(&w.k, child, cap), None);
++                assert_eq!(depth(&w), 1, "one message was taken");
++                assert_owned(&w.k, 0, &[], "after the call");
++                let rest = Buf {
++                    ptr: b.ptr,
++                    len: 64,
++                    meta: None,
++                };
++                let got = recv(&w, nr, rest).expect("the second message");
++                assert_eq!((got.0, got.1), (next.from as usize, next.data.len()));
++                assert_eq!(depth(&w), 0);
++            },
++        );
++    });
++}
++
++#[test]
++fn the_first_call_delivers_a_plain_message() {
++    first_calls(Plain);
++}
++
++#[test]
++fn the_first_call_delivers_a_grant() {
++    first_calls(Grant);
++}
++
++#[test]
++fn the_first_call_delivers_a_call() {
++    first_calls(Call);
++}
++
++/// The child receives; the parent keeps what it has.
++#[test]
++fn the_child_receives_into_its_own_copy() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Plain, Grant, Call] {
++                    cases.push((nr, v2, kind));
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind)| {
++            let w = ipc_world(4);
++            let endpoint = held(&w.k, RECEIVER, w.recv.0).expect("held");
++            let child = fork(&w.k);
++            // The fork gave the child a capability of its own to the endpoint.
++            let theirs = w.k.with(|s| {
++                s.snapshot_live_capabilities_for_task(child)
++                    .expect("caps")
++                    .into_iter()
++                    .find(|(_, c)| *c == endpoint)
++                    .expect("inherited")
++                    .0
++            });
++            let sent = send(&w, S1, kind, &data(3, 77));
++            w.k.with(|s| {
++                assert_eq!(s.block_current_on_cpu(CPU0), Some(RECEIVER));
++                assert_eq!(s.dispatch_next_on_cpu(CPU0), Some(child));
++            });
++            let b = buffers(Layout::BothCross, v2, 77);
++            let frames = ALL.map(|va| assert_shared(&w.k, child, va));
++            let caps_of = |tid| {
++                w.k.with(|s| s.snapshot_live_capabilities_for_task(tid))
++                    .expect("caps")
++                    .into_iter()
++                    .collect::<Vec<_>>()
++            };
++            let theirs_before = caps_of(RECEIVER);
++            let got = recv_on(&w.k, CPU0, nr, CapId(theirs.0), b);
++            delivered(&w, child, b, got, &sent);
++            assert_eq!(caps_of(RECEIVER), theirs_before, "the parent got none");
++            for (va, frame) in ALL.into_iter().zip(frames) {
++                assert_eq!(assert_shared(&w.k, RECEIVER, va), frame);
++            }
++            same_bytes(
++                &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                &untouched(),
++                "the parent",
++            );
++            assert_owned(&w.k, 0, &[], "after the call");
++        });
++    });
++}
++
++/// Nothing is made private for a payload that is empty, and an exact fit fits.
++#[test]
++fn only_real_outputs_are_prepared() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for kind in [Plain, Grant, Call] {
++                for v2 in [false, true] {
++                    for len in [0, 1, 126] {
++                        cases.push((nr, kind, v2, len));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, kind, v2, len)| {
++            let w = ipc_world(4);
++            let sent = send(&w, S1, kind, &data(4, len));
++            fork_sharing(&w, &ALL);
++            let before = owned(&w.k);
++            let b = Buf {
++                len,
++                ..buffers(Layout::TwoPages, v2, 0)
++            };
++            delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++            assert_eq!(cow(&w.k, RECEIVER, P + PG), len == 0, "the payload's page");
++            assert_eq!(cow(&w.k, RECEIVER, P), !v2, "the metadata's page");
++            assert!(cow(&w.k, RECEIVER, P - PG) && cow(&w.k, RECEIVER, P + 2 * PG));
++            assert_eq!(
++                owned(&w.k),
++                before
++                    .plus(usize::from(v2) + usize::from(len != 0))
++                    .caps(usize::from(kind != Plain))
++            );
++        });
++    });
++}
++
++/// A receive that finds nothing changes nothing, shared pages or not.
++#[test]
++fn an_empty_endpoint_costs_nothing() {
++    run(|| {
++        for nr in NRS {
++            for v2 in [false, true] {
++                let w = ipc_world(4);
++                fork_sharing(&w, &ALL);
++                let state = (
++                    ipc_state(&w),
++                    owned(&w.k),
++                    ALL.map(|va| page(&w.k, RECEIVER, va)),
++                );
++                let b = buffers(Layout::BothCross, v2, 64);
++                // The hosted build has no parking owner: every empty receive answers here.
++                assert_eq!(recv(&w, nr, b), Err(SyscallError::WouldBlock.code()));
++                assert_eq!(
++                    state,
++                    (
++                        ipc_state(&w),
++                        owned(&w.k),
++                        ALL.map(|va| page(&w.k, RECEIVER, va))
++                    )
++                );
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                    &untouched(),
++                    "the receiver",
++                );
++            }
++        }
++    });
++}
++
++/// Metadata and payload that overlap: the payload is written last, as it always was.
++#[test]
++fn the_payload_wins_where_the_outputs_overlap() {
++    run(|| {
++        for shared in [false, true] {
++            for nr in NRS {
++                let w = ipc_world(4);
++                let sent = send(&w, S1, Plain, &data(5, 30));
++                fork_sharing(&w, if shared { &ALL } else { &[] });
++                let b = Buf {
++                    ptr: P + PG - 10,
++                    len: 30,
++                    meta: Some(P + PG - 20),
++                };
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++            }
++        }
++    });
++}
++
++// ── 2. Senders ───────────────────────────────────────────────────────────────────────────────
++
++/// A full queue with a sender waiting, and an emptied queue with a sender still waiting: the
++/// message, the refill and exactly one wake.
++#[test]
++fn a_waiting_sender_goes_on() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for waits in [Plain, Grant, Call] {
++                    for drained in [false, true] {
++                        // NR 6 never waits for room.
++                        if waits != Call {
++                            cases.push((nr, v2, waits, drained));
++                        }
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, waits, drained)| {
++            let w = ipc_world(1);
++            let first = send(&w, S1, Plain, &data(6, 50));
++            let second = send(&w, S2, waits, &data(7, 60));
++            assert!(parked(&w, S2), "{:?}", status(&w.k, S2));
++            if drained {
++                // The receiver was here between the sender's look at the queue and its wait.
++                w.k.with(|s| {
++                    s.with_ipc_state_mut(|ipc| {
++                        kernel_mut(ipc.endpoints[w.ep].as_mut().expect("endpoint"))
++                            .recv()
++                            .expect("the first");
++                    })
++                });
++            }
++            fork_sharing(&w, &ALL);
++            let runnable = || {
++                w.k.with(|s| s.runnable_count_on_cpu(CPU0) + s.runnable_count_on_cpu(CpuId(2)))
++            };
++            let ready = runnable();
++            let b = buffers(Layout::BothCross, v2, 60);
++            let got = recv(&w, nr, b);
++            delivered(&w, RECEIVER, b, got, if drained { &second } else { &first });
++            assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable));
++            assert_eq!(runnable(), ready + 1, "woken once");
++            assert_eq!(depth(&w), usize::from(!drained));
++            if !drained {
++                let over = window_of(&w.k, asid_of(&w.k, RECEIVER));
++                let got = recv(&w, nr, b);
++                delivered_over(&w, RECEIVER, b, got, &second, over);
++                assert_eq!(runnable(), ready + 1, "and not again");
++            }
++            assert_eq!(depth(&w), 0);
++            assert_eq!(
++                recv(&w, Nr::Probe, b),
++                Err(SyscallError::WouldBlock.code()),
++                "nothing twice"
++            );
++            assert_owned(&w.k, 0, &[], "after both");
++        });
++    });
++}
++
++/// Two senders say the same thing. Only the owner tells the messages apart.
++#[test]
++fn equal_messages_keep_their_owners() {
++    run(|| {
++        for nr in NRS {
++            for order in [[S1, S2], [S2, S1]] {
++                let w = ipc_world(4);
++                let sent = order.map(|from| send(&w, from, Plain, &data(8, 24)));
++                fork_sharing(&w, &ALL);
++                let b = buffers(Layout::TwoPages, true, 24);
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent[0]);
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent[1]);
++            }
++        }
++    });
++}
++
++/// NR 7 with what a call carried.
++fn reply(w: &Ipc, cap: u64, bytes: &[u8]) -> Option<usize> {
++    let asid = asid_of(&w.k, RECEIVER);
++    let mut f = TrapFrame::new(
++        Syscall::IpcReply as usize,
++        [cap as usize, OTHER_BUF, bytes.len(), 0, 0, NO_CAP as usize],
++    );
++    w.k.with_cpu(CPU0, |s| {
++        s.write_user_memory_for_asid(asid, OTHER_BUF, bytes)
++            .expect("writable");
++        s.handle_trap(super::Trap::Syscall, Some(&mut f))
++            .expect("NR 7");
++    })
++    .expect("online");
++    f.error_code()
++}
++
++/// The capability that arrives with a call answers it, once, and everything ends clean.
++#[test]
++fn a_call_received_into_shared_memory_is_answered_once() {
++    run(|| {
++        for nr in NRS {
++            for v2 in [false, true] {
++                let w = ipc_world(4);
++                let child = fork_sharing(&w, &ALL);
++                make_private(&w.k, OTHER_BUF);
++                let sent = send(&w, S1, Call, &data(9, 33));
++                let b = buffers(Layout::BothCross, v2, 33);
++                let cap = delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++                assert_eq!(reply(&w, cap, b"yes"), None, "the reply");
++                assert!(reply(&w, cap, b"no").is_some(), "a second reply");
++                let own = asid_of(&w.k, S1);
++                let got = recv_on(
++                    &w.k,
++                    cpu_of(S1),
++                    Nr::Probe,
++                    w.reply_recv[0],
++                    Buf {
++                        ptr: SEND_BUF,
++                        len: 8,
++                        meta: None,
++                    },
++                )
++                .expect("the answer");
++                assert_eq!((got.0, got.1), (RECEIVER as usize, 3));
++                let answer = w.k.with(|s| {
++                    s.read_user_memory_for_asid(own, SEND_BUF, 3).expect("read")[..3].to_vec()
++                });
++                assert_eq!(answer, b"yes");
++                end_child(&w.k, child);
++                assert_owned(&w.k, 0, &[], "after the child");
++            }
++        }
++    });
++}
++
++// ── 3. A fork beside the receive ─────────────────────────────────────────────────────────────
++
++/// A sibling forks just before the kernel writes output byte `cut`, from its own CPU. Its child
++/// gets none of the output or all of it.
++#[test]
++fn a_fork_during_the_output_gets_all_or_nothing() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for (v2, cuts) in [
++                (true, &[0, 1, 17, 39, 40, 41, 75, 109][..]),
++                (false, &[0, 1, 35, 69][..]),
++            ] {
++                for layout in [Layout::TwoPages, Layout::BothCross] {
++                    for kind in [Plain, Grant] {
++                        for cut in cuts {
++                            cases.push((nr, v2, layout, kind, *cut));
++                        }
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, layout, kind, cut)| {
++            let w = ipc_world(4);
++            let sent = send(&w, S1, kind, &data(10, 70));
++            let b = buffers(layout, v2, 70);
++            let k: &SharedKernel = &w.k;
++            let parent = asid_of(&w.k, RECEIVER);
++            let (go, started) = mpsc::channel::<()>();
++            let (done, cloned) = mpsc::channel::<Asid>();
++            let during = Rc::new(Cell::new(None));
++            let (got, child) = std::thread::scope(|scope| {
++                scope.spawn(move || {
++                    if started.recv().is_ok() {
++                        let token = k.clone_address_space_cow_split(parent, 7).expect("clone");
++                        let _ = done.send(token.child_asid);
++                    }
++                });
++                let (seen, count) = (during.clone(), Cell::new(0));
++                let slot = Rc::new(RefCell::new(Some((go, cloned))));
++                let ends = slot.clone();
++                cow_hook::watch_bytes(Some(Box::new(move |_| {
++                    if count.replace(count.get() + 1) == cut {
++                        let ends = ends.borrow();
++                        let (go, cloned) = ends.as_ref().expect("open");
++                        go.send(()).expect("the sibling waits");
++                        seen.set(cloned.recv_timeout(Duration::from_millis(40)).ok());
++                    }
++                })));
++                let got = recv(&w, nr, b);
++                cow_hook::watch_bytes(None);
++                let child = during.get().or_else(|| {
++                    let (go, cloned) = slot.borrow_mut().take().expect("open");
++                    drop(go);
++                    cloned.recv().ok()
++                });
++                (got, child)
++            });
++            let child = child.expect("the fork ran");
++            let bytes = window_of(k, child);
++            if bytes != untouched() {
++                let cap = got.map_or(NO_CAP, |r| r.2 as u64);
++                let mut all = untouched();
++                if let Some(m) = b.meta {
++                    put(&mut all, m, &meta_of(&sent, cap));
++                }
++                put(&mut all, b.ptr, &sent.data);
++                same_bytes(&bytes, &all, "the child has a part of the output");
++            }
++            delivered(&w, RECEIVER, b, got, &sent);
++            assert_eq!(during.get(), None, "the clone waited for the output");
++            assert_ne!(bytes, untouched(), "it began after the first byte");
++        });
++    });
++}
++
++/// A complete fork at each point of the receive where no lock is held. The page is shared before,
++/// or becomes shared only then.
++#[test]
++fn a_fork_between_the_steps_costs_a_round_and_nothing_else() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for kind in [Plain, Grant, Call] {
++                for at in [
++                    Step::BeforeWrite,
++                    Step::Observed,
++                    Step::BeforeCopy,
++                    Step::BeforeInstall,
++                    Step::Installed,
++                ] {
++                    for nth in [1, 2] {
++                        cases.push((nr, kind, at, nth));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, kind, at, nth)| {
++            let w = ipc_world(4);
++            let sent = send(&w, S1, kind, &data(11, 90));
++            let first = fork_sharing(&w, &ALL);
++            let second = Rc::new(Cell::new(None));
++            let (slot, passed) = (second.clone(), Cell::new(0));
++            let b = buffers(Layout::BothCross, true, 90);
++            let (got, _) = recv_with(&w, nr, b, move |k, step| {
++                if step == at {
++                    passed.set(passed.get() + 1);
++                    if passed.get() == nth {
++                        slot.set(Some(fork(k)));
++                    }
++                }
++            });
++            delivered(&w, RECEIVER, b, got, &sent);
++            for child in [first, second.get().expect("the fork ran")] {
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, child)),
++                    &untouched(),
++                    "a child from before the commit",
++                );
++            }
++            assert_eq!(depth(&w), 0);
++            assert_owned(&w.k, 0, &[], "after the call");
++        });
++    });
++}
++
++// ── 4. Nothing is lost ───────────────────────────────────────────────────────────────────────
++
++/// Take what a private page needs, all but `leave` of it. Dropping the result gives it back.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Out {
++    Frames,
++    Slots,
++}
++
++struct Taken {
++    k: K,
++    frames: Vec<u64>,
++    caps: Vec<CapId>,
++}
++
++fn take(k: &K, out: Out, leave: usize) -> Taken {
++    let mut t = Taken {
++        k: k.clone(),
++        frames: Vec::new(),
++        caps: Vec::new(),
++    };
++    k.with(|s| match out {
++        Out::Frames => {
++            while let Ok(pa) = s.alloc_user_data_frame() {
++                t.frames.push(pa);
++            }
++        }
++        Out::Slots => {
++            let cnode = s.task_cnode(RECEIVER).expect("cnode");
++            let filler = Capability::new(CapObject::Kernel, CapRights::READ);
++            while let Ok(cap) = s.mint_capability_in_cnode(cnode, filler) {
++                t.caps.push(cap);
++            }
++        }
++    });
++    t.give(leave);
++    t
++}
++
++impl Taken {
++    fn give(&mut self, n: usize) {
++        let cnode = self.k.task_cnode_split(RECEIVER).expect("cnode");
++        for _ in 0..n {
++            if let Some(pa) = self.frames.pop() {
++                self.k
++                    .with_memory_split_mut(|m| kernel_mut(&mut m.frame_allocator).free_frame(pa))
++                    .expect("taken");
++            }
++            if let Some(cap) = self.caps.pop() {
++                self.k
++                    .rollback_minted_cap_split(cnode, cap, CapObject::Kernel);
++            }
++        }
++    }
++}
++
++impl Drop for Taken {
++    fn drop(&mut self) {
++        self.give(self.frames.len().max(self.caps.len()));
++    }
++}
++
++/// The pages cannot be made private: out of frames or slots, at the first page or later; a CPU
++/// that does not answer; a fork in every round. The message, its order, what it carries and the
++/// waiting sender are as they were, no byte changed, and the same call then gets the message.
++#[test]
++fn a_page_that_cannot_be_prepared_costs_no_message() {
++    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
++    enum Why {
++        Lacks(Out, usize),
++        NoAnswer,
++        Forks,
++    }
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Plain, Grant, Call] {
++                    for why in [
++                        Why::Lacks(Out::Frames, 0),
++                        Why::Lacks(Out::Frames, 1),
++                        Why::Lacks(Out::Slots, 0),
++                        Why::Lacks(Out::Slots, 1),
++                        Why::NoAnswer,
++                        Why::Forks,
++                    ] {
++                        cases.push((nr, v2, kind, why));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind, why)| {
++            let w = ipc_world(1);
++            let sent = send(&w, S1, kind, &data(12, 80));
++            let next = send(&w, S2, Grant, &data(12, 80));
++            assert!(parked(&w, S2));
++            // A fork protects the pages again only if it finds one that can be written.
++            fork_sharing(&w, if why == Why::Forks { &ALL[1..] } else { &ALL });
++            let b = buffers(Layout::BothCross, v2, 80);
++            let (state, refs, mapped) = (
++                ipc_state(&w),
++                grant_refs(&w),
++                ALL.map(|va| page(&w.k, RECEIVER, va)),
++            );
++            let mut taken = match why {
++                Why::Lacks(out, leave) => Some(take(&w.k, out, leave)),
++                _ => None,
++            };
++            if why == Why::NoAnswer {
++                cow_hook::answer_with(Some(Rc::new(|_, _, _| false)));
++            }
++            let (got, steps) = recv_with(&w, nr, b, move |k, step| {
++                if why == Why::Forks && step == Step::BeforeInstall {
++                    // A fork that fails: the pages stay shared, but the copy in hand is stale.
++                    k.rollback_cow_clone_split(&clone_of(k));
++                }
++            });
++            every_cpu_answers();
++            assert_eq!(
++                got,
++                match why {
++                    // The last slot is kept for the capability, so no page takes it.
++                    Why::Lacks(Out::Slots, _) if kind != Plain => code(KernelError::CapabilityFull),
++                    Why::Lacks(..) => code(KernelError::MemoryObjectFull),
++                    Why::NoAnswer | Why::Forks => code(KernelError::WouldBlock),
++                }
++            );
++            assert_eq!(ipc_state(&w), state, "messages, senders and records");
++            assert_eq!(grant_refs(&w), refs, "what is granted");
++            same_bytes(
++                &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                &untouched(),
++                "the receiver",
++            );
++            let private = ALL
++                .iter()
++                .zip(mapped)
++                .filter(|(va, was)| page(&w.k, RECEIVER, **va) != *was)
++                .count();
++            match why {
++                Why::Lacks(Out::Slots, _) if kind != Plain => assert_eq!(private, 0),
++                Why::Lacks(_, leave) => assert_eq!(private, leave, "one page a unit"),
++                Why::NoAnswer => assert_eq!(private, 0),
++                Why::Forks => assert_eq!(
++                    steps.iter().filter(|s| **s == Step::BeforeWrite).count(),
++                    16,
++                    "bounded"
++                ),
++            }
++            if let Some(taken) = &mut taken {
++                taken.give(8);
++            }
++            delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++            assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable));
++            let over = window_of(&w.k, asid_of(&w.k, RECEIVER));
++            delivered_over(&w, RECEIVER, b, recv(&w, nr, b), &next, over);
++            assert_eq!(depth(&w), 0);
++            drop(taken);
++            assert_owned(&w.k, 0, &[], "after both");
++        });
++    });
++}
++
++/// One slot is left, and both a private page and the message's capability want it: the message
++/// stays, however often the caller asks. The same when another thread takes the last slots while
++/// the page is being prepared.
++#[test]
++fn a_private_page_does_not_take_the_capabilitys_slot() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Grant, Call] {
++                    for late in [false, true] {
++                        cases.push((nr, v2, kind, late));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind, late)| {
++            let w = ipc_world(1);
++            let sent = send(&w, S1, kind, &data(13, 40));
++            send(&w, S2, Plain, &data(14, 40));
++            let b = buffers(Layout::OnePage, v2, 40);
++            fork_sharing(&w, &ALL);
++            let state = ipc_state(&w);
++            let taken = Rc::new(RefCell::new(None));
++            if late {
++                let slot = taken.clone();
++                let (got, _) = recv_with(
++                    &w,
++                    nr,
++                    b,
++                    once(Step::Installed, move |k| {
++                        *slot.borrow_mut() = Some(take(k, Out::Slots, 0));
++                    }),
++                );
++                assert_eq!(got, code(KernelError::CapabilityFull));
++                assert_eq!(ipc_state(&w), state);
++            } else {
++                *taken.borrow_mut() = Some(take(&w.k, Out::Slots, 1));
++                for _ in 0..3 {
++                    assert_eq!(recv(&w, nr, b), code(KernelError::CapabilityFull));
++                    assert_eq!(ipc_state(&w), state);
++                    assert!(cow(&w.k, RECEIVER, P), "not made private in vain");
++                }
++            }
++            same_bytes(
++                &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                &untouched(),
++                "the receiver",
++            );
++            taken.borrow_mut().as_mut().expect("taken").give(1);
++            delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++            assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable));
++            drop(taken.borrow_mut().take());
++            assert_owned(&w.k, 0, &[], "after");
++        });
++    });
++}
++
++/// Another thread takes the message while the first prepares its pages. The first gets the next
++/// one, or nothing; no message is lost or seen twice.
++#[test]
++fn a_competing_receiver_takes_its_own_message() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for at in [
++                Step::BeforeWrite,
++                Step::Observed,
++                Step::BeforeCopy,
++                Step::BeforeInstall,
++                Step::Installed,
++            ] {
++                for kinds in [[Plain, Grant], [Grant, Plain], [Call, Call]] {
++                    for messages in [1, 2] {
++                        cases.push((nr, at, kinds, messages));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, at, kinds, messages)| {
++            let w = ipc_world(4);
++            let sent: Vec<Sent> = [S1, S2]
++                .into_iter()
++                .zip(kinds)
++                .take(messages)
++                .map(|(from, kind)| send(&w, from, kind, &data(15, 20)))
++                .collect();
++            let recv_cap = w.recv;
++            let taken = Rc::new(Cell::new(None));
++            let slot = taken.clone();
++            let b = buffers(Layout::BothCross, true, 20);
++            fork_sharing(&w, &ALL);
++            make_private(&w.k, OTHER_BUF);
++            let (got, _) = recv_with(
++                &w,
++                nr,
++                b,
++                once(at, move |k| {
++                    let theirs = Buf {
++                        ptr: OTHER_BUF,
++                        len: 64,
++                        meta: None,
++                    };
++                    slot.set(Some(recv_on(k, CPU3, Nr::Probe, recv_cap, theirs)));
++                }),
++            );
++            let theirs = taken.get().expect("it ran").expect("the first message");
++            assert_eq!((theirs.0, theirs.1), (S1 as usize, 20));
++            if messages == 2 {
++                delivered(&w, RECEIVER, b, got, &sent[1]);
++            } else {
++                assert_eq!(got, Err(SyscallError::WouldBlock.code()));
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                    &untouched(),
++                    "the receiver",
++                );
++            }
++            assert_eq!(depth(&w), 0);
++            assert_owned(&w.k, 0, &[], "after both");
++        });
++    });
++}
++
++/// The endpoint is destroyed, and another one takes its slot, while the pages are prepared. The
++/// capability names the old one, so nothing of the new one is read.
++#[test]
++fn a_replaced_endpoint_is_not_read() {
++    run(|| {
++        for nr in NRS {
++            for at in [
++                Step::BeforeWrite,
++                Step::BeforeCopy,
++                Step::BeforeInstall,
++                Step::Installed,
++            ] {
++                let w = ipc_world(4);
++                send(&w, S1, Plain, &data(16, 20));
++                fork_sharing(&w, &ALL);
++                let ep = w.ep;
++                let b = buffers(Layout::TwoPages, true, 20);
++                let (got, _) = recv_with(
++                    &w,
++                    nr,
++                    b,
++                    once(at, move |k| {
++                        k.with(|s| {
++                            s.destroy_endpoint(ep).expect("destroy");
++                            let (new, send, _) = s.create_endpoint(4).expect("endpoint");
++                            assert_eq!(new, ep, "the slot is used again");
++                            s.ipc_send(
++                                send,
++                                crate::kernel::ipc::Message::new(9, b"not yours").expect("m"),
++                            )
++                            .expect("send");
++                        });
++                    }),
++                );
++                assert_eq!(got, code(KernelError::StaleCapability), "{nr:?} {at:?}");
++                assert_eq!(depth(&w), 1, "the other endpoint's message is there");
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                    &untouched(),
++                    "the receiver",
++                );
++            }
++        }
++    });
++}
++
++/// The destination is unmapped, replaced, or written by a sibling while it is prepared.
++#[test]
++fn another_owner_of_the_page_wins() {
++    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
++    enum Act {
++        Store,
++        Remap,
++        Unmap,
++    }
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for act in [Act::Store, Act::Remap, Act::Unmap] {
++                for at in [
++                    Step::BeforeWrite,
++                    Step::Observed,
++                    Step::BeforeCopy,
++                    Step::BeforeInstall,
++                    Step::Installed,
++                ] {
++                    cases.push((nr, act, at));
++                }
++            }
++        }
++        each(cases, |(nr, act, at)| {
++            let w = ipc_world(4);
++            let sent = send(&w, S1, Plain, &data(17, 20));
++            fork_sharing(&w, &[P]);
++            let b = buffers(Layout::OnePage, true, 20);
++            let (got, _) = recv_with(
++                &w,
++                nr,
++                b,
++                once(at, move |k| match act {
++                    Act::Store => {
++                        if !page(k, RECEIVER, P).expect("mapped").flags.write {
++                            make_private(k, P);
++                        }
++                        store(k, asid_of(k, RECEIVER), P + 2000, &[0x5A; 8]);
++                    }
++                    Act::Remap => {
++                        unmap(k, P);
++                        map(k, P, 1);
++                    }
++                    Act::Unmap => unmap(k, P),
++                }),
++            );
++            if act == Act::Unmap {
++                // An invalid metadata pointer, as if it had never been mapped.
++                assert_eq!(got, Err(SyscallError::PageFault.code()));
++                assert_eq!(depth(&w), 0);
++            } else {
++                let mut want = untouched();
++                if act == Act::Store {
++                    put(&mut want, P + 2000, &[0x5A; 8]);
++                }
++                delivered_over(&w, RECEIVER, b, got, &sent, want);
++            }
++            assert_reconciled(&w.k, &[]);
++        });
++    });
++}
++
++// ── 5. What was refused stays refused ────────────────────────────────────────────────────────
++
++const NOWHERE: usize = 0x50_0000;
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Bad {
++    Meta(usize),
++    Payload(usize),
++    PayloadSecondPage,
++    Short,
++}
++
++/// Genuinely bad arguments: the message is taken, the sender goes on, and the answer, the
++/// capability and the fault record are what they always were. The good buffer may be shared.
++#[test]
++fn bad_arguments_keep_their_answers() {
++    run(|| {
++        let mut cases = Vec::new();
++        // The two forms of NR 5 differ in nothing here.
++        for nr in [Nr::Two, Nr::Timed] {
++            for v2 in [false, true] {
++                for kind in [Plain, Grant, Call] {
++                    for bad in [
++                        Bad::Meta(NOWHERE),
++                        Bad::Meta(OTHER_BUF + PG - 20),
++                        Bad::Meta(usize::MAX - 19),
++                        Bad::Payload(NOWHERE),
++                        Bad::Payload(usize::MAX - 19),
++                        Bad::Payload(0),
++                        Bad::PayloadSecondPage,
++                        Bad::Short,
++                    ] {
++                        for shared in [false, true] {
++                            if v2 || !matches!(bad, Bad::Meta(_)) {
++                                cases.push((nr, v2, kind, bad, shared));
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind, bad, shared)| {
++            let w = ipc_world(1);
++            let sent = send(&w, S1, kind, &data(18, 40));
++            let next = send(&w, S2, Plain, &data(19, 11));
++            assert!(parked(&w, S2));
++            fork_sharing(&w, if shared { &ALL } else { &[] });
++            let mut b = buffers(Layout::TwoPages, v2, 40);
++            match bad {
++                Bad::Meta(at) => b.meta = Some(at),
++                Bad::Payload(at) => b.ptr = at,
++                Bad::PayloadSecondPage => b.ptr = P + 3 * PG - 20,
++                Bad::Short => b.len = 39,
++            }
++            let slots = owned(&w.k);
++            let got = recv(&w, nr, b);
++            let refused = if bad == Bad::Short {
++                SyscallError::InvalidArgs
++            } else {
++                SyscallError::PageFault
++            };
++            assert_eq!(got, Err(refused.code()));
++            assert_eq!(depth(&w), 1, "taken, and the next one moved up");
++            assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable), "woken");
++            let payload_bad = !matches!(bad, Bad::Short | Bad::Meta(_));
++            let kept = usize::from(kind != Plain && payload_bad);
++            let private = usize::from(shared && v2 && !matches!(bad, Bad::Meta(_)));
++            assert_eq!(
++                owned(&w.k),
++                slots.plus(private).caps(kept),
++                "the capability stays only with a payload fault"
++            );
++            let fault = w.k.with(|s| s.last_fault());
++            assert_eq!(
++                fault.map(|f| f.addr.0),
++                payload_bad.then_some(b.ptr as u64),
++                "{fault:?}"
++            );
++            // The metadata is written first, whatever the payload does.
++            let bytes = window_of(&w.k, asid_of(&w.k, RECEIVER));
++            let mut want = untouched();
++            if v2 && !matches!(bad, Bad::Meta(_)) {
++                let at = b.meta.expect("v2") - (P - PG);
++                let cap = u64::from_le_bytes(bytes[at + 16..at + 24].try_into().expect("8"));
++                put(&mut want, b.meta.expect("v2"), &meta_of(&sent, cap));
++                assert_eq!(
++                    held(&w.k, RECEIVER, cap).is_some(),
++                    kept == 1,
++                    "the metadata names what the receiver holds"
++                );
++            }
++            let end = if bad == Bad::PayloadSecondPage {
++                b.ptr - (P - PG)
++            } else {
++                bytes.len()
++            };
++            same_bytes(&bytes[..end], &want, "the receiver");
++            assert_owned(&w.k, 0, &[], "after the refusal");
++            let ok = buffers(Layout::TwoPages, false, 40);
++            let got = recv(&w, nr, ok).expect("the next one");
++            assert_eq!((got.0, got.1), (next.from as usize, 11));
++        });
++    });
++}
++
++/// The two differences of a refused call, both in memory it does not vouch for: a payload that
++/// does not fit its mapping leaves no first part, and a short buffer's metadata names no
++/// capability.
++#[test]
++fn a_refused_call_leaves_no_loose_ends() {
++    run(|| {
++        for nr in NRS {
++            for v2 in [false, true] {
++                let w = ipc_world(4);
++                send(&w, S1, Plain, &data(20, 40));
++                let b = Buf {
++                    ptr: P + 3 * PG - 20,
++                    ..buffers(Layout::TwoPages, v2, 40)
++                };
++                assert_eq!(recv(&w, nr, b), Err(SyscallError::PageFault.code()));
++                let bytes = window_of(&w.k, asid_of(&w.k, RECEIVER));
++                same_bytes(
++                    &bytes[4 * PG - 20..],
++                    &untouched()[4 * PG - 20..],
++                    "payload",
++                );
++            }
++            for kind in [Grant, Call] {
++                let w = ipc_world(4);
++                let sent = send(&w, S1, kind, &data(20, 40));
++                let b = Buf {
++                    len: 39,
++                    ..buffers(Layout::TwoPages, true, 40)
++                };
++                assert_eq!(recv(&w, nr, b), Err(SyscallError::InvalidArgs.code()));
++                let mut want = untouched();
++                put(&mut want, b.meta.expect("v2"), &meta_of(&sent, NO_CAP));
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                    &want,
++                    "no dead capability",
++                );
++            }
++        }
++    });
++}
++
++/// A page nobody may write is not copied for a receive.
++#[test]
++fn a_read_only_page_is_not_a_destination() {
++    run(|| {
++        for nr in NRS {
++            let w = ipc_world(4);
++            send(&w, S1, Plain, &data(21, 8));
++            unmap(&w.k, P + PG);
++            let frame = map_read_only(&w.k, P + PG);
++            let before = owned(&w.k);
++            let b = buffers(Layout::TwoPages, false, 8);
++            assert_eq!(recv(&w, nr, b), Err(SyscallError::PageFault.code()));
++            assert_eq!(page(&w.k, RECEIVER, P + PG).expect("mapped").phys, frame);
++            assert_eq!(owned(&w.k), before);
++        }
++    });
++}
++
++/// The capability cannot be made: no slot, or its source is gone. The message is consumed, as
++/// ever, and the sender whose message moved up is woken, which it was not.
++#[test]
++fn a_failed_grant_does_not_strand_the_next_sender() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Grant, Call] {
++                    for no_slot in [true, false] {
++                        cases.push((nr, v2, kind, no_slot));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind, no_slot)| {
++            let w = ipc_world(1);
++            send(&w, S1, kind, &data(22, 16));
++            send(&w, S2, Plain, &data(23, 16));
++            assert!(parked(&w, S2));
++            let b = buffers(Layout::TwoPages, v2, 16);
++            let taken = no_slot.then(|| take(&w.k, Out::Slots, 0));
++            if !no_slot {
++                w.k.with(|s| {
++                    s.with_ipc_state_mut(|ipc| {
++                        // The envelope went with its owner.
++                        for (i, e) in ipc.transfer_envelopes.iter_mut().enumerate() {
++                            if e.take().is_some() {
++                                ipc.transfer_envelope_generations[i] += 1;
++                            }
++                        }
++                    })
++                });
++            }
++            let got = recv(&w, nr, b);
++            assert_eq!(
++                got,
++                if no_slot {
++                    code(KernelError::CapabilityFull)
++                } else {
++                    Err(SyscallError::InvalidCapability.code())
++                }
++            );
++            same_bytes(
++                &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                &untouched(),
++                "the receiver",
++            );
++            assert_eq!(depth(&w), 1, "consumed, and the next one moved up");
++            assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable), "woken");
++            drop(taken);
++            assert_reconciled(&w.k, &[]);
++        });
++    });
++}
++
++// ── 6. Arguments and deadline ────────────────────────────────────────────────────────────────
++
++/// Each number reads its own slots: 3 and 4 are NR 2's metadata; NR 5 has its ticks in 3 and the
++/// metadata in 4 and 5. A pointer without room for 40 bytes is no metadata buffer.
++#[test]
++fn each_number_reads_its_own_metadata_slots() {
++    run(|| {
++        let ptr = P + PG + 64;
++        let m = P + 64;
++        let cases: [(Syscall, [usize; 3], bool); 8] = [
++            (Syscall::IpcRecv, [m, 40, 0], true),
++            (Syscall::IpcRecv, [m, 39, 40], false),
++            (Syscall::IpcRecv, [0, m, 40], false),
++            (Syscall::IpcRecvTimeout, [0, m, 40], true),
++            (Syscall::IpcRecvTimeout, [m, m, 40], true),
++            (Syscall::IpcRecvTimeout, [m, 40, 0], false),
++            (Syscall::IpcRecvTimeout, [0, m, 39], false),
++            (Syscall::IpcRecvTimeout, [0, 0, 0], false),
++        ];
++        for (nr, [a3, a4, a5], v2) in cases {
++            let w = ipc_world(4);
++            let sent = send(&w, S1, Plain, &data(24, 12));
++            let mut f = TrapFrame::new(nr as usize, [w.recv.0 as usize, ptr, 12, a3, a4, a5]);
++            let r = crate::kernel::syscall_split::try_split_dispatch_into_frame(&w.k, CPU0, &mut f)
++                .legacy()
++                .expect("served");
++            assert!(
++                r.is_ok() && f.error_code().is_none(),
++                "{nr:?} {a3:#x} {a4:#x} {a5}"
++            );
++            let b = Buf {
++                ptr,
++                len: 12,
++                meta: v2.then_some(m),
++            };
++            let got = Ok((f.ret0(), f.ret1(), f.ret2()));
++            delivered(&w, RECEIVER, b, got, &sent);
++        }
++    });
++}
++
++/// NR 5's deadline, read before the lock, is used up by an answer and kept for a wait.
++#[test]
++fn an_answer_uses_up_the_deadline() {
++    use core::sync::atomic::Ordering::SeqCst;
++    run(|| {
++        let cell = &crate::kernel::scheduler::SPLIT_RECV_TIMEOUT_DEADLINE[0];
++        for (messages, frames, left) in [(1, true, 0), (1, false, 0), (0, true, 777)] {
++            let w = ipc_world(4);
++            for _ in 0..messages {
++                send(&w, S1, Plain, &data(25, 12));
++            }
++            fork_sharing(&w, &ALL);
++            let taken = (!frames).then(|| take(&w.k, Out::Frames, 0));
++            cell.store(777, SeqCst);
++            let mut f = frame(Nr::Timed, w.recv, buffers(Layout::TwoPages, true, 12));
++            let r =
++                w.k.try_split_ipc_recv_timeout_immediate_into_frame(CPU0, &mut f)
++                    .into_legacy_option();
++            assert_eq!(
++                r.is_some(),
++                messages == 1,
++                "an empty timed receive goes on to wait"
++            );
++            if messages == 1 {
++                assert_eq!(r.expect("answered").is_ok(), frames);
++            }
++            assert_eq!(cell.swap(0, SeqCst), left);
++            assert_eq!(depth(&w), usize::from(messages == 1 && !frames));
++            drop(taken);
++        }
++    });
++}
+diff --git a/src/kernel/boot/user_memory_state.rs b/src/kernel/boot/user_memory_state.rs
+index 7f4c345..c91f020 100644
+--- a/src/kernel/boot/user_memory_state.rs
++++ b/src/kernel/boot/user_memory_state.rs
+@@ -792,6 +792,8 @@ impl crate::runtime::SharedKernel {
+     ) -> Result<(), KernelError> {
+         for (i, &byte) in bytes.iter().enumerate() {
+             let addr = va.0 as usize + i;
++            #[cfg(test)]
++            super::cow_hook::byte(addr as u64);
+             let phys = self.validate_user_access_for_asid_split(asid, addr, true)?;
+             self.write_user_byte_split(asid, VirtAddr(phys), byte)?;
+         }
+diff --git a/src/kernel/boot/vm_image_locked.rs b/src/kernel/boot/vm_image_locked.rs
+index 71fea7f..c472f96 100644
+--- a/src/kernel/boot/vm_image_locked.rs
++++ b/src/kernel/boot/vm_image_locked.rs
+@@ -669,6 +669,8 @@ pub(crate) fn write_user_all_or_nothing_locked(
+             .take(PAGE_SIZE - offset)
+             .enumerate()
+         {
++            #[cfg(test)]
++            super::cow_hook::byte((addr + i) as u64);
+             let at = VirtAddr(phys.0 + (offset + i) as u64);
+             #[cfg(feature = "hosted-dev")]
+             write_user_byte_locked(memory, asid, at, byte);
+diff --git a/src/kernel/syscall_split.rs b/src/kernel/syscall_split.rs
+index fc594bc..e0977a2 100644
+--- a/src/kernel/syscall_split.rs
++++ b/src/kernel/syscall_split.rs
+@@ -3695,7 +3695,12 @@ fn try_split_recv_recognized(
+     // race already continues into this same immediate owner.
+     // U9-RECV-BLOCK2b §1 — the take's answer IS the continuation. There is no second observation
+     // of the queue anywhere past this point, on either lane.
+-    match try_split_recv_immediate_lane(shared, cpu, frame) {
++    #[cfg(feature = "vm-shared2-witness")]
++    let call = crate::kernel::vm_shared2_witness::receive_begins(shared, cpu, frame);
++    let outcome = try_split_recv_immediate_lane(shared, cpu, frame);
++    #[cfg(feature = "vm-shared2-witness")]
++    crate::kernel::vm_shared2_witness::receive_ended(shared, cpu, call, frame, &outcome);
++    match outcome {
+         RecvImmediateOutcome::Answered(result) => return D::Complete(result),
+         // The planner refused the SHAPE, or the lane could not read a current task. No take ran,
+         // so the endpoint state is unknown and parking is not licensed. Established-impossible
+diff --git a/src/kernel/vm_shared2_witness.rs b/src/kernel/vm_shared2_witness.rs
+index ec8ac8e..69bfa5c 100644
+--- a/src/kernel/vm_shared2_witness.rs
++++ b/src/kernel/vm_shared2_witness.rs
+@@ -59,6 +59,8 @@ pub(crate) enum Phase {
+ const ENDS_WITH_CLOCK: u32 = 0x10;
+ /// In a hold command: the hold ends when a thread on another CPU says so (command 12).
+ const ENDS_WITH_COMMAND: u32 = 0x20;
++/// As [`ENDS_WITH_COMMAND`], and reported as the hold of a receive case.
++const ENDS_WITH_RECEIVE: u32 = 0x40;
+ /// How long a copy may be kept in hand before the missing store is reported.
+ const LINGER_BOUND_NS: u64 = 5_000_000_000;
+ 
+@@ -184,9 +186,11 @@ pub(crate) fn fork_begins(shared: &SharedKernel, cpu: CpuId, parent: u64) {
+ /// Hold this fork here if init asked for it. No lock is held.
+ pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase) {
+     let asked = HOLD_AT.load(SeqCst);
+-    let (clock, order) = (asked & ENDS_WITH_CLOCK != 0, asked & ENDS_WITH_COMMAND != 0);
++    let clock = asked & ENDS_WITH_CLOCK != 0;
++    let receive = asked & ENDS_WITH_RECEIVE != 0;
++    let order = receive || asked & ENDS_WITH_COMMAND != 0;
+     if parent != INIT_TID
+-        || asked & !(ENDS_WITH_CLOCK | ENDS_WITH_COMMAND) != phase as u32
++        || asked & !(ENDS_WITH_CLOCK | ENDS_WITH_COMMAND | ENDS_WITH_RECEIVE) != phase as u32
+         || HOLD_AT
+             .compare_exchange(asked, NONE, SeqCst, SeqCst)
+             .is_err()
+@@ -222,6 +226,8 @@ pub(crate) fn hold(_shared: &SharedKernel, cpu: CpuId, parent: u64, phase: Phase
+             "{} id={} phase={:?} cpu={} parent={} open_ns={} close_ns={} end={} sibling_cpu={}",
+             if clock {
+                 "VS2_CLOCK_HOLD"
++            } else if receive {
++                "VS2_RECV_HOLD"
+             } else {
+                 "VS2_ORDER_HOLD"
+             },
+@@ -387,10 +393,121 @@ pub(crate) fn clock_ended(
+     }
+ }
+ 
++/// One reported receive.
++pub(crate) struct ReceiveCall {
++    tid: u64,
++    asid: Option<crate::kernel::vm::Asid>,
++    nr: usize,
++    args: [usize; 6],
++    began: u64,
++    hold: u32,
++    pages: [PageState; 2],
++}
++
++/// An NR 2 or NR 5 has entered and done nothing yet.
++pub(crate) fn receive_begins(
++    shared: &SharedKernel,
++    cpu: CpuId,
++    frame: &crate::kernel::trapframe::TrapFrame,
++) -> Option<ReceiveCall> {
++    let base = WATCHED.load(SeqCst);
++    let args: [usize; 6] = core::array::from_fn(|i| frame.arg(i));
++    let ptr = args[1];
++    if base == 0 || !(base..base + 2 * PAGE_SIZE as u64).contains(&(ptr as u64)) {
++        return None;
++    }
++    let tid = shared.current_tid_authoritative(cpu)?;
++    let asid = shared.task_asid_option_split_read(tid);
++    Some(ReceiveCall {
++        tid,
++        asid,
++        nr: frame.syscall_num(),
++        args,
++        began: now(),
++        hold: OPEN.load(SeqCst),
++        pages: watched_pages(shared, asid),
++    })
++}
++
++/// The immediate lane is done with it.
++pub(crate) fn receive_ended(
++    shared: &SharedKernel,
++    cpu: CpuId,
++    call: Option<ReceiveCall>,
++    frame: &crate::kernel::trapframe::TrapFrame,
++    outcome: &crate::kernel::syscall::RecvImmediateOutcome,
++) {
++    use crate::kernel::syscall::RecvImmediateOutcome as I;
++    let Some(call) = call else {
++        return;
++    };
++    let ended = now();
++    let ([a, b], [c, d]) = (call.pages, watched_pages(shared, call.asid));
++    let show = |p: PageState| (u8::from(p.0), u8::from(p.1), p.2);
++    let (a, b, c, d) = (show(a), show(b), show(c), show(d));
++    let result = match outcome {
++        I::Answered(Ok(())) if frame.error_code().is_none() => "ok",
++        I::Answered(_) => "refused",
++        I::EmptyAwaitingPark => "empty",
++        I::NoTakeAttempted(_) => "none",
++    };
++    // Two lines: one alone would not fit the log's.
++    crate::yarm_log!(
++        "VS2_RECV tid={} cpu={} asid={} nr={} ptr=0x{:x} len={} a3=0x{:x} a4=0x{:x} a5=0x{:x} hold={} result={} err={}",
++        call.tid,
++        cpu.0,
++        call.asid.map_or(0, |asid| asid.0),
++        call.nr,
++        call.args[1],
++        call.args[2],
++        call.args[3],
++        call.args[4],
++        call.args[5],
++        call.hold,
++        result,
++        frame.error_code().unwrap_or(0)
++    );
++    crate::yarm_log!(
++        "VS2_RECV_PAGES tid={} begin_ns={} end_ns={} before={}/{}/{:x},{}/{}/{:x} after={}/{}/{:x},{}/{}/{:x}",
++        call.tid,
++        call.began,
++        ended,
++        a.0,
++        a.1,
++        a.2,
++        b.0,
++        b.1,
++        b.2,
++        c.0,
++        c.1,
++        c.2,
++        d.0,
++        d.1,
++        d.2
++    );
++}
++
+ /// A clock call has asked for a private copy of `page`.
+ pub(crate) fn clock_copied(
+     page: crate::kernel::boot::CowPage,
+     outcome: crate::kernel::boot::CowRecovery,
++) {
++    copied("VS2_CLOCK_COPY", page, outcome);
++}
++
++/// A receive has asked for a private copy of `page`.
++#[allow(dead_code)]
++pub(crate) fn receive_copied(
++    page: crate::kernel::boot::CowPage,
++    outcome: crate::kernel::boot::CowRecovery,
++) {
++    copied("VS2_RECV_COPY", page, outcome);
++}
++
++fn copied(
++    who: &str,
++    page: crate::kernel::boot::CowPage,
++    outcome: crate::kernel::boot::CowRecovery,
+ ) {
+     let (old, new) = match outcome {
+         crate::kernel::boot::CowRecovery::Committed { old_phys, new_phys } => {
+@@ -399,7 +516,8 @@ pub(crate) fn clock_copied(
+         _ => (0, 0),
+     };
+     crate::yarm_log!(
+-        "VS2_CLOCK_COPY tid={} cpu={} asid={} va=0x{:x} outcome={} old_pa=0x{:x} new_pa=0x{:x}",
++        "{} tid={} cpu={} asid={} va=0x{:x} outcome={} old_pa=0x{:x} new_pa=0x{:x}",
++        who,
+         page.tid,
+         page.cpu.0,
+         page.asid.0,
+diff --git a/src/runtime.rs b/src/runtime.rs
+index a2f6ac3..b303f6c 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -10330,6 +10330,8 @@ impl SharedKernel {
+         // broad result owner runs, and the Reply-as-ordinary shape is refused by the same
+         // materializer the broad router sends it to, with the same error and the same envelope
+         // reclaim. The take itself is the authoritative policy, shared with the broad owner.
++        #[cfg(test)]
++        crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeWrite);
+         let result = self.with_ipc_split_mut(|ipc| {
+             crate::kernel::boot::ipc_try_recv_queued_admitted_locked(ipc, endpoint_idx)
+         });

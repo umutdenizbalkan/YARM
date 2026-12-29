@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..136b445 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -158,7 +158,7 @@ impl SharedKernel {
+         let receiver = self.process_of_split(to.tid);
+         let mut source = None;
+         let mut prepared = false;
+-        for _ in 0..RECEIVE_ATTEMPTS {
++        for _ in 0..RECEIVE_ATTEMPTS.min(2) {
+             #[cfg(test)]
+             super::cow_hook::at(super::cow_hook::Step::BeforeWrite);
+             let round = self.with_ipc_split_mut(|ipc| {

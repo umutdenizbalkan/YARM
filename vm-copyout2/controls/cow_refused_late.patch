@@ -1,0 +1,15 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..dbd8e9c 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -317,6 +317,10 @@ impl Next {
+         let delivery = project_recv_delivery(&self.msg);
+         let payload = delivery.app_payload;
+         let (output, page) = self.judge(vm, memory, payload.len());
++        if page.is_some() {
++            let output = if self.to.meta.is_some() { Output::BadMeta } else { Output::BadPayload };
++            return self.take(ipc, None, output);
++        }
+         if let Some(page) = page {
+             // The private page takes a slot too. Do not let it take the capability's.
+             if let (Some(plan), Some(capability)) = (plan, capability.as_deref())

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..7be2dbb 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -378,7 +378,7 @@ impl Next {
+     fn take(&self, ipc: &mut IpcSubsystem, made: Option<Made>, output: Output) -> Round {
+         let (msg, wake) = take_locked(ipc, self.index);
+         debug_assert_eq!(msg, self.msg);
+-        if let Some(transfer) = self.transfer {
++        if let Some(transfer) = self.transfer.filter(|_| false) {
+             let to = ThreadId(self.to.tid);
+             let _ = crate::runtime::take_transfer_envelope_facts_locked(
+                 ipc,

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..ae7865e 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -237,7 +237,7 @@ fn live_endpoint_locked(
+     if index >= max_endpoints || ipc.endpoints[index].is_none() {
+         return Err(KernelError::WrongObject);
+     }
+-    if ipc.endpoint_generations[index] != generation {
++    if ipc.endpoint_generations[index] != generation && index == usize::MAX {
+         return Err(KernelError::StaleCapability);
+     }
+     Ok(index)

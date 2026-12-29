@@ -1,0 +1,46 @@
+diff --git a/home/user/build/co2/wit/base-tests.rs.orig b/src/kernel/boot/recv_copyout_tests/tests.rs
+index 8b1aefb..648492b 100644
+--- a/home/user/build/co2/wit/base-tests.rs.orig
++++ b/src/kernel/boot/recv_copyout_tests/tests.rs
+@@ -1741,3 +1741,41 @@ fn an_answer_uses_up_the_deadline() {
+         }
+     });
+ }
++
++#[test]
++fn d2_replaced_between_lookup_and_take() {
++    run(|| {
++        for nr in NRS {
++            for at in [Step::BeforeWrite] {
++                let w = ipc_world(4);
++                send(&w, S1, Plain, &data(16, 20));
++                let ep = w.ep;
++                let b = buffers(Layout::TwoPages, true, 20);
++                let (got, _) = recv_with(
++                    &w,
++                    nr,
++                    b,
++                    once(at, move |k| {
++                        k.with(|s| {
++                            s.destroy_endpoint(ep).expect("destroy");
++                            let (new, send, _) = s.create_endpoint(4).expect("endpoint");
++                            assert_eq!(new, ep, "the slot is used again");
++                            s.ipc_send(
++                                send,
++                                crate::kernel::ipc::Message::new(9, b"not yours").expect("m"),
++                            )
++                            .expect("send");
++                        });
++                    }),
++                );
++                assert_eq!(got, code(KernelError::StaleCapability), "{nr:?} {at:?}");
++                assert_eq!(depth(&w), 1, "the other endpoint's message is there");
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                    &untouched(),
++                    "the receiver",
++                );
++            }
++        }
++    });
++}

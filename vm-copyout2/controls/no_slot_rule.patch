@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..e8866b5 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -628,6 +628,6 @@ fn two_slots_free_locked(capability: &CapabilitySubsystem, cnode: CNodeId) -> bo
+         .find(|space| space.id == cnode)
+         .is_some_and(|space| {
+             let space = kernel_ref(&space.cspace);
+-            space.occupied_slots().saturating_add(2) <= space.capacity()
++            space.occupied_slots() <= space.capacity()
+         })
+ }

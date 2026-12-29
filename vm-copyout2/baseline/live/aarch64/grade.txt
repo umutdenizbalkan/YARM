@@ -1,0 +1,147 @@
+[fail] CORE: core smoke rc=1
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=RECV ok=0
+[fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+[fail] RECV: result=refused, not ok: VS2_RECV tid=1 cpu=0 asid=1 nr=2 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: err=8, not 0: VS2_RECV tid=1 cpu=0 asid=1 nr=2 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: payload=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CALL label=plain who=init t0=52222810000 t1=52228141520 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: ret=8/0/0, not 1/66/18446744073709551615: USER_LOG tid=1 msg=VS2_RECV_CALL label=plain who=init t0=52222810000 t1=52228141520 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: plain by init: 0 copies: []
+[fail] RECV: plain by init: not private after it: [('0', '1', '46ed4000'), ('0', '1', '46ed5000')] -> [('0', '1', '46ed4000'), ('0', '1', '46ed5000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10035 cpu=0 asid=36 nr=2 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: err=8, not 0: VS2_RECV tid=10035 cpu=0 asid=36 nr=2 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: payload=0, not 2: USER_LOG tid=10035 msg=VS2_RECV_CALL label=plain who=child t0=52251244976 t1=52254050880 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: ret=8/0/0, not 1/66/18446744073709551615: USER_LOG tid=10035 msg=VS2_RECV_CALL label=plain who=child t0=52251244976 t1=52254050880 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: plain by child: 0 copies: []
+[fail] RECV: plain by child: not private after it: [('0', '1', '46ed4000'), ('0', '1', '46ed5000')] -> [('0', '1', '46ed4000'), ('0', '1', '46ed5000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=1 cpu=0 asid=1 nr=2 ptr=0x3a680ff0 len=66 a3=0x3a680100 a4=0x28 a5=0x0 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CALL label=v2 who=init t0=53734193184 t1=53738532528 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=1 msg=VS2_RECV_CALL label=v2 who=init t0=53734193184 t1=53738532528 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=1 msg=VS2_RECV_META label=v2 who=init words=0/0/0/0/0 exact=0
+[fail] RECV: v2 by init: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/64/0: USER_LOG tid=1 msg=VS2_RECV_CALL label=v2 who=init t0=53734193184 t1=53738532528 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: v2 by init: 0 copies: []
+[fail] RECV: v2 by init: not private after it: [('0', '1', '46f06000'), ('0', '1', '46f07000')] -> [('0', '1', '46f06000'), ('0', '1', '46f07000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10036 cpu=0 asid=37 nr=2 ptr=0x3a680ff0 len=66 a3=0x3a680100 a4=0x28 a5=0x0 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 2: USER_LOG tid=10036 msg=VS2_RECV_CALL label=v2 who=child t0=53749912560 t1=53752457936 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=10036 msg=VS2_RECV_CALL label=v2 who=child t0=53749912560 t1=53752457936 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=10036 msg=VS2_RECV_META label=v2 who=child words=0/0/0/0/0 exact=0
+[fail] RECV: v2 by child: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/66/0: USER_LOG tid=10036 msg=VS2_RECV_CALL label=v2 who=child t0=53749912560 t1=53752457936 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: v2 by child: 0 copies: []
+[fail] RECV: v2 by child: not private after it: [('0', '1', '46f06000'), ('0', '1', '46f07000')] -> [('0', '1', '46f06000'), ('0', '1', '46f07000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=1 cpu=0 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: err=8, not 0: VS2_RECV tid=1 cpu=0 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: payload=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CALL label=poll who=init t0=55045589376 t1=55047426432 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: ret=8/0/0, not 1/66/18446744073709551615: USER_LOG tid=1 msg=VS2_RECV_CALL label=poll who=init t0=55045589376 t1=55047426432 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: poll by init: 0 copies: []
+[fail] RECV: poll by init: not private after it: [('0', '1', '46f0c000'), ('0', '1', '46f11000')] -> [('0', '1', '46f0c000'), ('0', '1', '46f11000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10037 cpu=0 asid=38 nr=5 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: err=8, not 0: VS2_RECV tid=10037 cpu=0 asid=38 nr=5 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: payload=0, not 2: USER_LOG tid=10037 msg=VS2_RECV_CALL label=poll who=child t0=55056743712 t1=55060016672 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: ret=8/0/0, not 1/66/18446744073709551615: USER_LOG tid=10037 msg=VS2_RECV_CALL label=poll who=child t0=55056743712 t1=55060016672 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: poll by child: 0 copies: []
+[fail] RECV: poll by child: not private after it: [('0', '1', '46f0c000'), ('0', '1', '46f11000')] -> [('0', '1', '46f0c000'), ('0', '1', '46f11000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=1 cpu=0 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x3a680100 a5=0x28 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CALL label=poll_v2 who=init t0=56241715664 t1=56243695040 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=1 msg=VS2_RECV_CALL label=poll_v2 who=init t0=56241715664 t1=56243695040 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=1 msg=VS2_RECV_META label=poll_v2 who=init words=0/0/0/0/0 exact=0
+[fail] RECV: poll_v2 by init: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/66/0: USER_LOG tid=1 msg=VS2_RECV_CALL label=poll_v2 who=init t0=56241715664 t1=56243695040 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: poll_v2 by init: 0 copies: []
+[fail] RECV: poll_v2 by init: not private after it: [('0', '1', '46f19000'), ('0', '1', '46f1a000')] -> [('0', '1', '46f19000'), ('0', '1', '46f1a000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10038 cpu=0 asid=39 nr=5 ptr=0x3a680ff0 len=66 a3=0x0 a4=0x3a680100 a5=0x28 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 2: USER_LOG tid=10038 msg=VS2_RECV_CALL label=poll_v2 who=child t0=56252775856 t1=56254783648 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=10038 msg=VS2_RECV_CALL label=poll_v2 who=child t0=56252775856 t1=56254783648 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=10038 msg=VS2_RECV_META label=poll_v2 who=child words=0/0/0/0/0 exact=0
+[fail] RECV: poll_v2 by child: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/66/0: USER_LOG tid=10038 msg=VS2_RECV_CALL label=poll_v2 who=child t0=56252775856 t1=56254783648 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: poll_v2 by child: 0 copies: []
+[fail] RECV: poll_v2 by child: not private after it: [('0', '1', '46f19000'), ('0', '1', '46f1a000')] -> [('0', '1', '46f19000'), ('0', '1', '46f1a000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=1 cpu=0 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: err=8, not 0: VS2_RECV tid=1 cpu=0 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: payload=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CALL label=timed who=init t0=57427597728 t1=57429617008 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: ret=8/0/0, not 1/66/18446744073709551615: USER_LOG tid=1 msg=VS2_RECV_CALL label=timed who=init t0=57427597728 t1=57429617008 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: timed by init: 0 copies: []
+[fail] RECV: timed by init: not private after it: [('0', '1', '46f1f000'), ('0', '1', '46f20000')] -> [('0', '1', '46f1f000'), ('0', '1', '46f20000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10039 cpu=0 asid=40 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: err=8, not 0: VS2_RECV tid=10039 cpu=0 asid=40 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x0 a5=0x0 hold=0 result=refused err=8
+[fail] RECV: payload=0, not 2: USER_LOG tid=10039 msg=VS2_RECV_CALL label=timed who=child t0=57438662864 t1=57440636832 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: ret=8/0/0, not 1/66/18446744073709551615: USER_LOG tid=10039 msg=VS2_RECV_CALL label=timed who=child t0=57438662864 t1=57440636832 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: timed by child: 0 copies: []
+[fail] RECV: timed by child: not private after it: [('0', '1', '46f1f000'), ('0', '1', '46f20000')] -> [('0', '1', '46f1f000'), ('0', '1', '46f20000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=1 cpu=0 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x3a680100 a5=0x28 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CALL label=timed_v2 who=init t0=58636371664 t1=58639212992 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=1 msg=VS2_RECV_CALL label=timed_v2 who=init t0=58636371664 t1=58639212992 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=1 msg=VS2_RECV_META label=timed_v2 who=init words=0/0/0/0/0 exact=0
+[fail] RECV: timed_v2 by init: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/64/0: USER_LOG tid=1 msg=VS2_RECV_CALL label=timed_v2 who=init t0=58636371664 t1=58639212992 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: timed_v2 by init: 0 copies: []
+[fail] RECV: timed_v2 by init: not private after it: [('0', '1', '46f25000'), ('0', '1', '46f26000')] -> [('0', '1', '46f25000'), ('0', '1', '46f26000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10040 cpu=0 asid=41 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x3a680100 a5=0x28 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 2: USER_LOG tid=10040 msg=VS2_RECV_CALL label=timed_v2 who=child t0=58648458128 t1=58650519360 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=10040 msg=VS2_RECV_CALL label=timed_v2 who=child t0=58648458128 t1=58650519360 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=10040 msg=VS2_RECV_META label=timed_v2 who=child words=0/0/0/0/0 exact=0
+[fail] RECV: timed_v2 by child: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/66/0: USER_LOG tid=10040 msg=VS2_RECV_CALL label=timed_v2 who=child t0=58648458128 t1=58650519360 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: timed_v2 by child: 0 copies: []
+[fail] RECV: timed_v2 by child: not private after it: [('0', '1', '46f25000'), ('0', '1', '46f26000')] -> [('0', '1', '46f25000'), ('0', '1', '46f26000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10041 cpu=0 asid=42 nr=2 ptr=0x3a680ff0 len=66 a3=0x3a680100 a4=0x28 a5=0x0 hold=0 result=refused err=0
+[fail] RECV: payload=1, not 2: USER_LOG tid=10041 msg=VS2_RECV_CALL label=first who=child t0=59855959888 t1=59858517008 ret=8/0/0 err=0 payload=1 meta=written around=-1
+[fail] RECV: ret=8/0/0, not 0/66/18446744073709551615: USER_LOG tid=10041 msg=VS2_RECV_CALL label=first who=child t0=59855959888 t1=59858517008 ret=8/0/0 err=0 payload=1 meta=written around=-1
+[fail] RECV: first by child: 0 copies: []
+[fail] RECV: first by child: not private after it: [('0', '1', '46f2a000'), ('0', '1', '46f2b000')] -> [('0', '1', '46f2a000'), ('0', '1', '46f2b000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10011 cpu=1 asid=1 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x3a680100 a5=0x28 hold=13 result=refused err=0
+[fail] RECV: payload=0, not 1: USER_LOG tid=10011 msg=VS2_RECV_CALL label=during who=sibling t0=60992344368 t1=61004337904 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=10011 msg=VS2_RECV_CALL label=during who=sibling t0=60992344368 t1=61004337904 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=10011 msg=VS2_RECV_META label=during who=sibling words=0/0/0/0/0 exact=0
+[fail] RECV: during by sibling: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/64/0: USER_LOG tid=10011 msg=VS2_RECV_CALL label=during who=sibling t0=60992344368 t1=61004337904 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: during by sibling: 0 copies: []
+[fail] RECV: during by sibling: not private after it: [('0', '1', '46f34000'), ('0', '1', '46f35000')] -> [('0', '1', '46f34000'), ('0', '1', '46f35000')]
+[fail] RECV: result=refused, not ok: VS2_RECV tid=10042 cpu=0 asid=43 nr=5 ptr=0x3a680ff0 len=66 a3=0xc8 a4=0x3a680100 a5=0x28 hold=0 result=refused err=0
+[fail] RECV: payload=0, not 2: USER_LOG tid=10042 msg=VS2_RECV_CALL label=during who=child t0=61054521312 t1=61056367088 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: meta=before, not written: USER_LOG tid=10042 msg=VS2_RECV_CALL label=during who=child t0=61054521312 t1=61056367088 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: exact=0, not 1: USER_LOG tid=10042 msg=VS2_RECV_META label=during who=child words=0/0/0/0/0 exact=0
+[fail] RECV: during by child: the metadata is 0/0/0/0/0
+[fail] RECV: ret=8/0/0, not 0/66/0: USER_LOG tid=10042 msg=VS2_RECV_CALL label=during who=child t0=61054521312 t1=61056367088 ret=8/0/0 err=0 payload=0 meta=before around=-1
+[fail] RECV: during by child: 0 copies: []
+[fail] RECV: during by child: not private after it: [('0', '1', '46f34000'), ('0', '1', '46f35000')] -> [('0', '1', '46f34000'), ('0', '1', '46f35000')]
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=plain child=10035 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=plain child=10035 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=plain child=10035 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=plain child=10035 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=v2 child=10036 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: granted=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=v2 child=10036 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=v2 child=10036 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=v2 child=10036 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=v2 child=10036 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll child=10037 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll child=10037 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll child=10037 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll child=10037 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll_v2 child=10038 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll_v2 child=10038 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll_v2 child=10038 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=poll_v2 child=10038 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed child=10039 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed child=10039 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed child=10039 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed child=10039 ready=1 mine=0 granted=1 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed_v2 child=10040 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: granted=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed_v2 child=10040 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed_v2 child=10040 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed_v2 child=10040 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=timed_v2 child=10040 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=first child=10041 ready=1 mine=1 granted=1 view=message child_around=-1 child_ok=0 still=1 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=first child=10041 ready=1 mine=1 granted=1 view=message child_around=-1 child_ok=0 still=1 empty=1 reaped=1 ok=0
+[fail] RECV: mine=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=during child=10042 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: granted=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=during child=10042 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: child_ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=during child=10042 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: still=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=during child=10042 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: ok=0, not 1: USER_LOG tid=1 msg=VS2_RECV_CASE label=during child=10042 ready=1 mine=0 granted=0 view=before child_around=-1 child_ok=0 still=0 empty=1 reaped=1 ok=0
+[fail] RECV: good=0, not 8: USER_LOG tid=1 msg=VS2_RECV_END good=0 released=1
+TEARDOWN_PROOF cnode=10047 references=232 distinct=230 past_cutoff=198 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:365,slot:234,before:1/0/0,after:gone returned=232
+TEARDOWN_PROOF cnode=10048 references=235 distinct=233 past_cutoff=201 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:406,slot:237,before:1/0/0,after:gone returned=235
+TEARDOWN_PROOF cnode=10049 references=205 distinct=205 past_cutoff=173 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:428,slot:217,before:2/1/0,after:1/1/0 returned=205
+VM_SHARED2_GRADE arch=aarch64 smp=2 result=fail rules_failed=CORE,DONE,RECV

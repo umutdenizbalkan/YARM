@@ -1,0 +1,3 @@
+8145dd9ecac7e5c0e5a1e8073ed62880e505b6cd3c1f469c9bd7cd5342240ce6  /home/user/build/co2/lb-x86_64/boot.log
+15f451f92697da32f084e63f31e37ab6084b9ec661b5a90c6e9d8b7f5aad35e6  build-x86_64/kernel_boot.elf
+c15e3467e4d7115be04696a9ed0404752a73405e1a65ad8ffad7035d6f61740c  build-x86_64/initramfs-core.cpio

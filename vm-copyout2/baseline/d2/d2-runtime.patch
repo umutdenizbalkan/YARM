@@ -1,0 +1,13 @@
+diff --git a/home/user/build/co2/wit/base-runtime.rs.orig b/src/runtime.rs
+index b303f6c..469bf4f 100644
+--- a/home/user/build/co2/wit/base-runtime.rs.orig
++++ b/src/runtime.rs
+@@ -10332,6 +10332,8 @@ impl SharedKernel {
+         // reclaim. The take itself is the authoritative policy, shared with the broad owner.
+         #[cfg(test)]
+         crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeWrite);
++        #[cfg(test)]
++        crate::kernel::boot::cow_hook::at(crate::kernel::boot::cow_hook::Step::BeforeWrite);
+         let result = self.with_ipc_split_mut(|ipc| {
+             crate::kernel::boot::ipc_try_recv_queued_admitted_locked(ipc, endpoint_idx)
+         });

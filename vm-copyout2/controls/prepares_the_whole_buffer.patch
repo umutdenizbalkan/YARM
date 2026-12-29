@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..785e868 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -418,7 +418,7 @@ impl Next {
+         if self.to.room < len {
+             return (Output::Short, meta);
+         }
+-        match first_page_to_copy_locked(vm, memory, asid, self.to.payload, len) {
++        match first_page_to_copy_locked(vm, memory, asid, self.to.payload, self.to.room) {
+             Ok(page) => (Output::Written, meta.or(page)),
+             Err(_) => (Output::BadPayload, meta),
+         }

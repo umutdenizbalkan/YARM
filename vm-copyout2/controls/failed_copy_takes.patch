@@ -1,0 +1,20 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..3bc86df 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -206,7 +206,14 @@ impl SharedKernel {
+                     let outcome = self.cow_private_copy_split(page, true);
+                     #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+                     crate::kernel::vm_shared2_witness::receive_copied(page, outcome);
+-                    outcome.for_syscall()?;
++                    if let Err(e) = outcome.for_syscall() {
++                        self.with_ipc_split_mut(|ipc| {
++                            if let Ok(i) = live_endpoint_locked(ipc, to.endpoint, max_endpoints) {
++                                let _ = take_locked(ipc, i);
++                            }
++                        });
++                        return Err(e);
++                    }
+                     prepared = true;
+                 }
+             }

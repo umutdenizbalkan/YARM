@@ -154,3 +154,20 @@ as before. A recoverable failure is an answer. The caller is not parked and keep
 Cost to account for: a page made private before a failure, or before the message was taken by
 someone else, stays private with the same bytes, one frame, one object and one capability slot. That
 is the VM-COPYOUT1 clock rule.
+
+## 6. Changes made while it was built (2026-12-29, 05:20 UTC, before qualification)
+
+The text above is as it was written before any code. Three things differ now.
+
+* **The slot rule is stricter.** A private page takes a capability slot, and so does the message's
+  capability. If exactly one slot is free, the page would take it, and the *next* call would find a
+  writable page and a full table and lose the message. So a page is not prepared for a message with a
+  capability unless two slots are free. The answer is then `CapabilityFull` inside the kernel and
+  `Internal` (255) for the caller. The message stays. A full table with pages that are already
+  writable consumes the message, as on the base.
+* **Lock cost not named above.** Rank 3 is now held while ranks 5 and 6 are taken. A fork's clone
+  holds those two for its whole body, so while one runs, a receive with output waits for it with rank 3
+  held, and every other IPC operation waits behind it. On the base only the receiver waited.
+* **D2** (an endpoint destroyed and replaced between look-up and take) is shown on the base with a test hook in
+  that gap: the receiver got the other endpoint's nine bytes (`baseline/d2/`). The shared test
+  `a_replaced_endpoint_is_not_read` fails on the base too, but for R1: its pages are shared.

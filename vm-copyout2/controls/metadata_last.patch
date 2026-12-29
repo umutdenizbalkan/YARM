@@ -1,0 +1,32 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 732e237..b27dad5 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -347,6 +347,13 @@ impl Next {
+ 
+         // Write. The metadata comes first, so the payload wins where the two overlap.
+         let mut output = output;
++        if output == Output::Written
++            && write_judged_range_locked(vm, memory, self.to.asid, self.to.payload, payload)
++                .is_err()
++        {
++            debug_assert!(false, "judged in this hold");
++            output = Output::BadPayload;
++        }
+         if let Some(meta) = self.to.meta
+             && output != Output::BadMeta
+         {
+@@ -365,13 +372,6 @@ impl Next {
+             let written = write_judged_range_locked(vm, memory, self.to.asid, meta, &bytes);
+             debug_assert_eq!(written, Ok(()));
+         }
+-        if output == Output::Written
+-            && write_judged_range_locked(vm, memory, self.to.asid, self.to.payload, payload)
+-                .is_err()
+-        {
+-            debug_assert!(false, "judged in this hold");
+-            output = Output::BadPayload;
+-        }
+         self.take(ipc, made, output)
+     }
+ 

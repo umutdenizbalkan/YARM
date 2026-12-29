@@ -1,0 +1,4 @@
+thread '<unnamed>' (12105) panicked at src/kernel/boot/recv_copyout_tests/tests.rs:1771:17:
+assertion `left == right` failed: Two BeforeWrite
+  left: Ok((0, 9, 18446744073709551615))
+ right: Err(5)
