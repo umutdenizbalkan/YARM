@@ -83,3 +83,11 @@ refuses 148 edits of each fixture, 33 of them of `RECV`, and 19 more with three 
 - An environmental failure is recorded as invalid, with its proof.
 - dev moves only by fast-forward, if every expectation holds, dev still equals the base, and the base and the
   candidate are ancestors of the delivery.
+
+## Addendum, 05:36 UTC, while the run above was going and before any boot of this kind
+
+No boot above, in development or in the plan, contains a sender that waits for room and is woken by a receive of this path: the marker
+`IPC_RECV_V2_SENDER_WAKE_ORDER_OK … phase=after_commit` is missing from all of them. The repository's witness for a full endpoint has
+such senders. It runs once on each port with one CPU, after the run above, from a clean tree at the same candidate:
+`scripts/qemu-ipc-residual2-park-witness-smoke.sh ARCH`. Expected: `IPC_RESIDUAL2_PARK_SEAL … result=ok`, no failed call, at least one
+such marker, and none with `phase=before_writeback`. If it fails, the candidate is not qualified.
