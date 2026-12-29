@@ -63,11 +63,45 @@ pub(crate) fn note_address_space_activated(cpu: CpuId, asid: Asid) {
 /// (activation, the kernel-root transition), so a record that names `asid` while the hardware
 /// holds `asid`'s CR3 has named it continuously since that CR3's last load — and that load
 /// flushed the PCID. `cpu` must be the executing CPU.
+///
+/// VM-COPYOUT3: unless an invalidation of `asid` that named `cpu` was not acknowledged since. Then
+/// the root's last load is no fence, and the caller loads it again.
 #[cfg(all(not(feature = "hosted-dev"), target_arch = "x86_64"))]
 pub(crate) fn x86_user_root_resident(cpu: CpuId, asid: Asid) -> bool {
     active_address_space(cpu) == Some(asid)
+        && !take_unacknowledged(cpu)
         && crate::arch::x86_64::page_table::cr3_for_asid(asid)
             .is_some_and(|cr3| cr3 == crate::arch::x86_64::page_table::read_hw_cr3())
+}
+
+/// VM-COPYOUT3 — the CPUs that an invalidation named and that did not acknowledge it, each until it
+/// next loads a user root for that reason.
+///
+/// A request may never have reached such a CPU (x86_64: its mailbox stayed busy) or may have been
+/// written over by the next one after the wait for it ran out. An activation is its other fence,
+/// and on x86_64 the resident-root rule would skip exactly that. Nothing here waits, and no
+/// request is repeated.
+static UNACKNOWLEDGED: [core::sync::atomic::AtomicBool; crate::kernel::scheduler::MAX_CPUS] =
+    [const { core::sync::atomic::AtomicBool::new(false) }; crate::kernel::scheduler::MAX_CPUS];
+
+/// An invalidation that named `targets` ended without every acknowledgement. The new mapping is in
+/// the page table already, so a root loaded after this store cannot bring the old one back.
+pub(crate) fn note_unacknowledged(targets: u64) {
+    for (cpu, slot) in UNACKNOWLEDGED.iter().enumerate() {
+        if targets & (1u64 << cpu) != 0 {
+            slot.store(true, core::sync::atomic::Ordering::Release);
+        }
+    }
+}
+
+/// Whether `cpu` still owes that fence. The caller gives it: it loads a user root before it returns
+/// to user mode.
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+pub(crate) fn take_unacknowledged(cpu: CpuId) -> bool {
+    UNACKNOWLEDGED.get(cpu.0 as usize).is_some_and(|slot| {
+        slot.load(core::sync::atomic::Ordering::Acquire)
+            && slot.swap(false, core::sync::atomic::Ordering::AcqRel)
+    })
 }
 
 /// The address space currently activated on `cpu`, or `None` if none has been.

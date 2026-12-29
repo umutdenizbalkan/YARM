@@ -206402,6 +206402,8 @@ mod ap_sched4_b {
             .expect("its body");
         assert!(helper.contains("active_address_space(cpu) == Some(asid)\n        &&"));
         assert!(helper.contains("cr3 == crate::arch::x86_64::page_table::read_hw_cr3()"));
+        // VM-COPYOUT3: not with an invalidation of this CPU outstanding.
+        assert!(helper.contains("&& !take_unacknowledged(cpu)\n        &&"));
         assert!(!helper.contains("||"));
         // The queue-advance commit's activation keeps the same rule.
         let ex = include_str!("exec_state.rs");

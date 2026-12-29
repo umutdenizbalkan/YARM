@@ -17450,43 +17450,53 @@ impl SharedKernel {
             return true;
         }
         let want = targets.count_ones() as usize;
-        #[cfg(all(target_arch = "x86_64", not(test), not(feature = "hosted-dev")))]
-        {
-            crate::arch::x86_64::smp::smp_tlb_shootdown_cpus(targets, virt.0) == want
-        }
-        #[cfg(all(target_arch = "aarch64", not(test), not(feature = "hosted-dev")))]
-        {
-            // The inner-shareable broadcast issued by `invalidate_page` inside the unmap already
-            // invalidated this address on every PE in the domain, and its `dsb ish` waited for
-            // completion. There is nothing left for a remote request to do, and no acknowledgement
-            // to collect: the architecture is the coordinator.
-            let _ = want;
-            true
-        }
-        #[cfg(all(target_arch = "riscv64", not(test), not(feature = "hosted-dev")))]
-        {
-            // The firmware is the coordinator: one request naming every target hart, completed
-            // before it returns. Its error is never read as completion.
-            let _ = want;
-            crate::arch::riscv64::ipi::remote_invalidate_page(requester, targets, asid.0, virt.0)
+        let acked = {
+            #[cfg(all(target_arch = "x86_64", not(test), not(feature = "hosted-dev")))]
+            {
+                crate::arch::x86_64::smp::smp_tlb_shootdown_cpus(targets, virt.0) == want
+            }
+            #[cfg(all(target_arch = "aarch64", not(test), not(feature = "hosted-dev")))]
+            {
+                // The inner-shareable broadcast issued by `invalidate_page` inside the unmap already
+                // invalidated this address on every PE in the domain, and its `dsb ish` waited for
+                // completion. There is nothing left for a remote request to do, and no acknowledgement
+                // to collect: the architecture is the coordinator.
+                let _ = want;
+                true
+            }
+            #[cfg(all(target_arch = "riscv64", not(test), not(feature = "hosted-dev")))]
+            {
+                // The firmware is the coordinator: one request naming every target hart, completed
+                // before it returns. Its error is never read as completion.
+                let _ = want;
+                crate::arch::riscv64::ipi::remote_invalidate_page(
+                    requester, targets, asid.0, virt.0,
+                )
                 .is_ok()
+            }
+            #[cfg(not(any(
+                all(target_arch = "x86_64", not(test), not(feature = "hosted-dev")),
+                all(target_arch = "aarch64", not(test), not(feature = "hosted-dev")),
+                all(target_arch = "riscv64", not(test), not(feature = "hosted-dev"))
+            )))]
+            {
+                // The hosted build: no cross-CPU coordinator, so a non-empty remote target set cannot
+                // be acknowledged and must NOT be reported as completed. A test can play those CPUs.
+                let _ = want;
+                #[cfg(test)]
+                let answered =
+                    crate::kernel::boot::cow_clone::cow_hook::answered(targets, asid, virt.0);
+                #[cfg(not(test))]
+                let answered = false;
+                answered
+            }
+        };
+        if !acked {
+            // VM-COPYOUT3: one of them may keep the old translation past every request. It loads
+            // its root again before it next dispatches a thread of this space.
+            crate::arch::hal::note_unacknowledged(targets);
         }
-        #[cfg(not(any(
-            all(target_arch = "x86_64", not(test), not(feature = "hosted-dev")),
-            all(target_arch = "aarch64", not(test), not(feature = "hosted-dev")),
-            all(target_arch = "riscv64", not(test), not(feature = "hosted-dev"))
-        )))]
-        {
-            // The hosted build: no cross-CPU coordinator, so a non-empty remote target set cannot
-            // be acknowledged and must NOT be reported as completed. A test can play those CPUs.
-            let _ = want;
-            #[cfg(test)]
-            let answered =
-                crate::kernel::boot::cow_clone::cow_hook::answered(targets, asid, virt.0);
-            #[cfg(not(test))]
-            let answered = false;
-            answered
-        }
+        acked
     }
 
     /// rank 5 → TLB (no lock) → rank 6: two-phase unmap of the EXACT mapped prefix. Zero-length is a
