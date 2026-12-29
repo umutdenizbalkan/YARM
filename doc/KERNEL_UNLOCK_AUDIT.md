@@ -4094,6 +4094,12 @@ classification table's):
 | `scheduler_state.rs` | `apply_cross_cpu_wake_task` | 1 |
 | `fault_state.rs` | `fault_current_task_with_fault` | 1 |
 
+**VM-COPYOUT3 — `parked_delivery.rs` `complete_claimed_receive_split`** (1 site, after this table was
+counted). The end of a delivery into a sleeping receiver, for the plain, ordinary-capability and
+reply-capability messages. It took over this transition from `wake_tid_to_runnable_split`, which goes
+by TID. It acts on one receive only: thread, address space and wait generation, still
+`Blocked(EndpointReceive)` and still claimed, after its waiter record was removed under rank 3.
+
 **U9-RX3 — `recv_block_unwind_exact_split`** (U9-RECV-BLOCK1 §3 renamed it from
 `recv_block_unwind_race_split` when it was made exact; see the note below this paragraph).
 The split form of the reversal

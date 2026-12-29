@@ -736,8 +736,46 @@ The wake comes *after* the output and before the call returns. It used to come b
 gap in which a fork could share the pages again. The rule behind it stands and is now kept on every row: a sender whose message was
 accepted is woken whatever becomes of the message before it. Before, a capability that could not be made left that sender asleep.
 
-Not on this path: a receive that parked and is completed by its sender (another task's memory), a shared-region message,
-NR 30, and a receiver without user memory. They keep their order, wake first.
+Not on this path: a receive that parked and is completed by its sender (the next section), a shared-region message,
+NR 30, and a receiver without user memory. The last three keep their order, wake first.
+
+#### A delivery into a receiver that sleeps is one step (VM-COPYOUT3)
+
+NR 1, NR 6, NR 7 and the kernel's own fault report can all find a receiver asleep in NR 2 or NR 5. Then the *deliverer* writes to the
+receiver's memory, usually in another process (`src/kernel/boot/parked_delivery.rs`).
+
+**Who owns the sleeping receive.** Two records, with different jobs:
+
+| Record | Says | Written | Ends |
+|---|---|---|---|
+| the claim, `claimed_recv_generation` in the receiver's TCB | one delivery is working on this wait | rank 2, with rank 3 inside, together with taking the saved state | the receive is completed, or given back as it was |
+| the endpoint's waiter record `{tid, asid, wait generation}` | the wait has not ended | when the receive parks | removed once, at rank 3, by whichever ends the wait: this delivery, an exit, a reply deadline, a server's death, the end of the endpoint |
+
+The claim keeps others off: a second delivery, a wake for queued work, and the receive's own deadline, which stays armed and is looked
+at again if the claim is given back. It is written down. Before, it was inferred from a missing saved state, and an NR 2 without
+metadata, which saves none, always looked claimed. The waiter record decides who won. It is found, the output is written and it is
+removed in one hold of ranks 3 to 6. An old delivery cannot reach a later wait, because its generation differs.
+
+**What the parties are told.**
+
+| The delivery finds | Message | Sender | Receiver |
+|---|---|---|---|
+| everything ready | delivered: capability, payload, metadata together | success | its one call returns with it |
+| a page or a slot that cannot be had now | queued, once | success | `WouldBlock`; receives it from the queue |
+| no saved state (NR 2 without metadata) | queued, once | success | the same |
+| the receive ended meanwhile, or another delivery has it | queued, or offered to the next receiver | success, or as the queue answers | – |
+| memory that is none, a buffer too short, a capability that is no longer good | not accepted | the error | sleeps on, in the same wait with the same deadline |
+| no place in the receiver's run queue | not accepted | `WouldBlock` | sleeps on |
+
+*Earliest step that cannot be undone:* the hold that writes. Everything before it is given back: the place in the run queue, the claim,
+the reply record and the acknowledgement of a direct route. Everything after it cannot fail, and the message is never given
+back. The receiver becomes runnable last, once a reply's record and terminal are settled.
+
+A message that arrives while the receive is claimed is queued and leaves the wake to the claimant. A claimant that gives the
+receive back therefore looks at the queue and wakes the receiver itself.
+
+NR 7 with a capability used to be left for the end of the replier's trap, and on x86_64 and AArch64 nothing ran it there. It is now delivered
+in the call, like the rest. Only shared regions still use that deferred step.
 
 ### 8.6.2 The direct-transaction disposition contract
 

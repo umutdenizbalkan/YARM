@@ -221,6 +221,9 @@ pub(crate) struct CowPage {
     pub tid: u64,
     pub asid: crate::kernel::vm::Asid,
     pub page: crate::kernel::vm::VirtAddr,
+    /// VM-COPYOUT3 — `tid` is not running on `cpu`: it is asleep in this receive, which the
+    /// operation on `cpu` has claimed. `None`: `tid` runs the operation itself.
+    pub parked: Option<super::parked_delivery::ParkedReceive>,
 }
 
 impl PageFaultFacts {
@@ -230,6 +233,7 @@ impl PageFaultFacts {
             tid: self.tid,
             asid: self.asid,
             page: self.page,
+            parked: None,
         }
     }
 }

@@ -175,12 +175,10 @@ impl DirectDisposition {
 /// | `MintFailed` | Declined | reservation cancelled, provisional mint revoked | `materialize_received_message_cap` raises `CapabilityFull` |
 /// | `PayloadCopyFault` | Failed(`InvalidArgs`) | a user copy was attempted | `complete_blocked_recv_for_waiter` returns `InvalidArgs` |
 /// | `MetaCopyFault` | Failed(`InvalidArgs`) | a user copy was attempted | same, after rolling the materialized cap back |
-/// | `WaiterLost` | Failed(`WrongObject`) | request payload **and** metadata are already in the server's address space | the acknowledged waiter is not the endpoint's waiter — a stale-authority error |
+/// | `ReceiverNotReady` | Declined | nothing written (VM-COPYOUT3); reservation cancelled | legacy queues the message |
+/// | `WaiterLost` | Declined | nothing written: the claim and the writes are one step | legacy queues the message |
 /// | `ServerGone` | Failed(`ServerDied`) | the endpoint waiter was claimed and deliberately not restored | the request will never be answered by that incarnation — exactly `ServerDied`'s contract |
 /// | `RecordCommitFailed` | Failed(`Internal`) | the server is committed `Runnable` | defensive; unreachable for an exact live reservation |
-///
-/// Note `WaiterLost` sits *after* step (8) in the transaction, so the server's payload and
-/// metadata destinations have already been written; it can never be a fallback.
 #[allow(dead_code)] // freestanding-live; hosted `lib` compiles no route to the split helpers
 pub(crate) fn classify_direct_request_outcome(
     outcome: &Result<IpcCallDirectSuccess, IpcCallDirectError>,
@@ -200,7 +198,9 @@ pub(crate) fn classify_direct_request_outcome(
         | IpcCallDirectError::ReverseLinkUnavailable
         | IpcCallDirectError::RecordFull
         | IpcCallDirectError::ServerCnodeMissing
-        | IpcCallDirectError::MintFailed => DirectDisposition::DeclinedBeforeMutation,
+        | IpcCallDirectError::MintFailed
+        | IpcCallDirectError::ReceiverNotReady
+        | IpcCallDirectError::WaiterLost => DirectDisposition::DeclinedBeforeMutation,
 
         // ── A user copy was attempted: legacy raises InvalidArgs, never falls through ──
         IpcCallDirectError::PayloadCopyFault | IpcCallDirectError::MetaCopyFault => {
@@ -208,7 +208,6 @@ pub(crate) fn classify_direct_request_outcome(
         }
 
         // ── Past the publication line: falling through would deliver twice ───────────
-        IpcCallDirectError::WaiterLost => DirectDisposition::Failed(SyscallError::WrongObject),
         IpcCallDirectError::ServerGone => DirectDisposition::Failed(SyscallError::ServerDied),
         // Stage 199D: the publication is rolled back COMPLETELY (record cancelled, cap
         // revoked, link unregistered, server returned to Blocked with its waiter reinstalled),
@@ -238,17 +237,12 @@ pub(crate) fn classify_direct_request_outcome(
 /// | `LeaseNotClaimed` | Declined | pristine (duplicate drain) | legacy re-runs the reply |
 /// | `ReplyCapResolve(_)` | Declined | pristine | legacy resolves the reply cap and raises the canonical error |
 /// | `ReservePreconditionFailed` | Declined | pristine (the reservation refused) | legacy `ipc_reply` raises the one-shot/stale-record error |
-/// | `WaiterLost` | Declined | pristine — this is the **pre-reserve, pre-copy** check | legacy re-resolves the caller waiter |
+/// | `WaiterLost` | Declined | nothing written; reservation settled | legacy re-resolves the caller waiter |
+/// | `ReceiverNotReady` | Declined | nothing written (VM-COPYOUT3); reservation settled | the reply is queued |
 /// | `PayloadCopyFault` | Failed(`InvalidArgs`) | a user copy was attempted; reservation settled | legacy reply copy fault returns `InvalidArgs` |
 /// | `MetaCopyFault` | Failed(`InvalidArgs`) | a user copy was attempted; reservation settled | same |
-/// | `WaiterLostAfterCopy` | Failed(`WrongObject`) | the reply payload **and** metadata are already in the caller's address space | stale reply authority |
 /// | `CallerGone` | Failed(`WrongObject`) | the caller waiter was claimed and deliberately not restored; record discarded | the reply cap names a caller that no longer exists |
 /// | `RecordConsumeFailed` | Failed(`Internal`) | the caller is committed `Runnable` | defensive; unreachable for an owned reservation |
-///
-/// The two `WaiterLost` positions in the transaction have **different** post-states, so they
-/// are different variants: step (2) runs before any reservation or copy and is fallback-safe;
-/// step (5) runs after both copies have already landed in the caller's address space and can
-/// never be.
 #[allow(dead_code)] // freestanding-live; hosted `lib` compiles no route to the split helpers
 pub(crate) fn classify_direct_reply_outcome(
     outcome: &Result<IpcReplyDirectSuccess, IpcReplyDirectError>,
@@ -263,7 +257,8 @@ pub(crate) fn classify_direct_reply_outcome(
         | IpcReplyDirectError::LeaseNotClaimed
         | IpcReplyDirectError::ReplyCapResolve(_)
         | IpcReplyDirectError::ReservePreconditionFailed
-        | IpcReplyDirectError::WaiterLost => DirectDisposition::DeclinedBeforeMutation,
+        | IpcReplyDirectError::WaiterLost
+        | IpcReplyDirectError::ReceiverNotReady => DirectDisposition::DeclinedBeforeMutation,
 
         // ── A user copy was attempted ───────────────────────────────────────────────
         IpcReplyDirectError::PayloadCopyFault | IpcReplyDirectError::MetaCopyFault => {
@@ -271,9 +266,7 @@ pub(crate) fn classify_direct_reply_outcome(
         }
 
         // ── Past the publication line ──────────────────────────────────────────────
-        IpcReplyDirectError::WaiterLostAfterCopy | IpcReplyDirectError::CallerGone => {
-            DirectDisposition::Failed(SyscallError::WrongObject)
-        }
+        IpcReplyDirectError::CallerGone => DirectDisposition::Failed(SyscallError::WrongObject),
         // Stage 199D: the record stays `Consumed` (one-shot spent, never re-armed) and the
         // caller is returned to Blocked with its waiter reinstalled, so nothing leaks and no
         // second reply is possible. Past the copy line, so never a fallback.
@@ -315,7 +308,7 @@ mod tests {
 
     /// EVERY request variant, with its pinned disposition. A new variant will not compile
     /// until it is added to the mapping AND listed here.
-    fn request_variant_table() -> [(IpcCallDirectError, DirectDisposition); 15] {
+    fn request_variant_table() -> [(IpcCallDirectError, DirectDisposition); 16] {
         use DirectDisposition::*;
         use IpcCallDirectError as E;
         [
@@ -337,7 +330,8 @@ mod tests {
             (E::MintFailed, DeclinedBeforeMutation),
             (E::PayloadCopyFault, Failed(SyscallError::InvalidArgs)),
             (E::MetaCopyFault, Failed(SyscallError::InvalidArgs)),
-            (E::WaiterLost, Failed(SyscallError::WrongObject)),
+            (E::WaiterLost, DeclinedBeforeMutation),
+            (E::ReceiverNotReady, DeclinedBeforeMutation),
             (E::ServerGone, Failed(SyscallError::ServerDied)),
             (E::RecordCommitFailed, Failed(SyscallError::Internal)),
         ]
@@ -358,7 +352,7 @@ mod tests {
             (E::WaiterLost, DeclinedBeforeMutation),
             (E::PayloadCopyFault, Failed(SyscallError::InvalidArgs)),
             (E::MetaCopyFault, Failed(SyscallError::InvalidArgs)),
-            (E::WaiterLostAfterCopy, Failed(SyscallError::WrongObject)),
+            (E::ReceiverNotReady, DeclinedBeforeMutation),
             (E::CallerGone, Failed(SyscallError::WrongObject)),
             (E::RecordConsumeFailed, Failed(SyscallError::Internal)),
         ]
@@ -415,7 +409,7 @@ mod tests {
     #[test]
     fn variant_tables_are_exhaustive_and_duplicate_free() {
         let req = request_variant_table();
-        assert_eq!(req.len(), 15, "request enum variant count");
+        assert_eq!(req.len(), 16, "request enum variant count");
         for (i, (a, _)) in req.iter().enumerate() {
             for (b, _) in req.iter().skip(i + 1) {
                 assert_ne!(
@@ -470,7 +464,6 @@ mod tests {
         for variant in [
             Q::PayloadCopyFault,
             Q::MetaCopyFault,
-            Q::WaiterLost,
             Q::ServerGone,
             Q::RecordCommitFailed,
         ] {
@@ -482,7 +475,6 @@ mod tests {
         for variant in [
             R::PayloadCopyFault,
             R::MetaCopyFault,
-            R::WaiterLostAfterCopy,
             R::CallerGone,
             R::RecordConsumeFailed,
         ] {

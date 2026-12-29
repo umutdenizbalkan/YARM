@@ -767,6 +767,7 @@ impl crate::runtime::SharedKernel {
                 tid,
                 asid,
                 page,
+                parked: None,
             };
             let outcome = self.cow_private_copy_split(page, true);
             #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]

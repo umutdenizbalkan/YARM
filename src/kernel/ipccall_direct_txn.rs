@@ -7,22 +7,21 @@
 //! exact committed-blocked recv-v2 server ENTIRELY off the broad `&mut KernelState`
 //! lock, composing the accepted split seams: the owned reply-record reservation
 //! (`reserve/bind/commit/cancel_direct_reply_record_split`), the rank-4 provisional
-//! reply-cap mint (`sr_mint_split` / `sr_revoke_split`), the off-lock user copy
-//! (`copy_slice_to_user_asid_split_write`), and the Stage 198E exact
-//! claim → commit → enqueue protocol (`sr_claim_endpoint_waiter_split` /
-//! `sr_commit_blocked_receiver_split` / `sr_enqueue_committed_receiver_split`, with
-//! `sr_restore_endpoint_waiter_split` for rollback). `ReplyCapRecord` remains the
+//! reply-cap mint (`sr_mint_split` / `sr_revoke_split`), and the commit that delivers into the
+//! sleeping receiver (VM-COPYOUT3, `boot::parked_delivery`: `store_direct_request_split` /
+//! `store_direct_reply_split`), followed by `sr_commit_blocked_receiver_split` and
+//! `sr_enqueue_committed_receiver_split`. `ReplyCapRecord` remains the
 //! sole reply authority; the owned [`AckLease`](super::ipccall_direct::AckLease)
 //! governs single delivery.
 //!
-//! Ordering (Part 3/4): reserve → mint → bind → copy(payload+meta) → claim exact
-//! waiter → commit server (Runnable, wake plan) → record `Reserved→Available` →
+//! Ordering (Part 3/4): reserve → mint → bind → one hold that takes the exact waiter and writes
+//! payload and metadata → commit server (Runnable, wake plan) → record `Reserved→Available` →
 //! scheduler enqueue LAST. The record becomes `Available` before the rank-1 enqueue,
 //! and a server cannot dispatch until enqueued — so a server never runs with a
 //! `Reserved` record. No fallible op runs after the enqueue.
 
 use crate::kernel::boot::KernelError;
-use crate::kernel::capabilities::{CapId, CapObject, CapRights, Capability};
+use crate::kernel::capabilities::{CapId, CapObject};
 use crate::kernel::ipccall_direct::{AckLease, BlockedServerAck, IpcCallDirectSnapshot};
 use crate::runtime::{ReceiverCommit, ReceiverEnqueue, SharedKernel};
 
@@ -120,7 +119,11 @@ pub(crate) enum IpcCallDirectError {
     PayloadCopyFault,
     /// The recv-v2 metadata copy to the server faulted. Server stays blocked/retryable.
     MetaCopyFault,
-    /// The exact endpoint waiter was changed/missing at claim time (slot untouched).
+    /// VM-COPYOUT3: a page of the server's output could not be made private now. Nothing was
+    /// written; the request is queued and the server receives it itself.
+    ReceiverNotReady,
+    /// The exact endpoint waiter was changed/missing at claim time (slot untouched). The claim
+    /// and the writes are one step: nothing was written.
     WaiterLost,
     /// The server exited/was replaced after the claim — terminal, lease discarded.
     ServerGone,
@@ -195,6 +198,10 @@ pub(crate) struct DirectRequestDrain {
     pub(crate) outcome: Result<IpcCallDirectSuccess, IpcCallDirectError>,
     pub(crate) rearm: LeaseRearm,
 }
+
+use crate::kernel::boot::parked_delivery::{
+    DirectWaiter, ParkedOutput, ParkedReceive, ParkedRefusal,
+};
 
 impl SharedKernel {
     /// Drain one owned direct-request post-work item post-lock: run the accepted
@@ -763,30 +770,13 @@ impl SharedKernel {
             generation: rgen,
         };
 
-        // (6) mint exactly one provisional server-local Reply cap.
-        let server_cnode = match self.process_cnode_for_identity_split_read(ack.server) {
-            Some(c) => c,
-            None => {
-                let _ = self.cancel_direct_reply_record_split(idx, rgen);
-                self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
-                return Err(IpcCallDirectError::ServerCnodeMissing);
-            }
-        };
-        let server_cap = match self
-            .sr_mint_split(server_cnode, Capability::new(reply_object, CapRights::SEND))
-        {
-            Ok(c) => c,
-            Err(_) => {
-                let _ = self.cancel_direct_reply_record_split(idx, rgen);
-                self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
-                return Err(IpcCallDirectError::MintFailed);
-            }
-        };
-
-        // (7) bind the provisional cap to the reserved record (infallible for ours).
-        self.bind_direct_reply_record_server_cap_split(idx, rgen, server_cap);
-
-        // (8) copy request payload + recv-v2 metadata to the server, OUTSIDE all locks.
+        // (6)–(9) VM-COPYOUT3 — ONE hold of ranks 3 → 4 → 5 → 6: mint the server's Reply cap,
+        // claim its exact endpoint waiter, bind the cap to the record, write payload and recv-v2
+        // metadata. These were six acquisitions, and two walks for each write. A fork in between
+        // left a page of the output copy-on-write: the request failed after its first bytes had
+        // landed, though the server had asked for them to be written there. Now the output is found
+        // writable, and is written, while no fork can run, and a server that is no longer waiting
+        // is not written to. A page that a fork has shared is made private first, off every lock.
         //
         // Stage 199D HARD-STOP A: what the server observes is the CANONICAL receiver-visible
         // projection, not the raw snapshot. `handle_ipc_call` frames the kernel message as
@@ -800,60 +790,73 @@ impl SharedKernel {
         //
         // IPC-LEASE1: `delivery` was projected and bounded at (4d); `dest` is the claimed
         // receive's own destination set.
-        let server_asid_raw = ack.server.asid.0 as u64;
-        if self
-            .copy_slice_to_user_asid_split_write(
-                server_asid_raw,
-                dest.payload_ptr,
-                delivery.app_payload,
-            )
-            .is_err()
-        {
-            self.sr_revoke_split(server_cnode, server_cap, reply_object);
-            let _ = self.cancel_direct_reply_record_split(idx, rgen);
-            self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
-            return Err(IpcCallDirectError::PayloadCopyFault);
-        }
-        // Blocked-waiter meta: `status` and `msg_flags` are 0, `cap_id` is the freshly
-        // minted SERVER-LOCAL reply cap, `recv_meta_flags` carries the reply-cap bit —
-        // exactly the words `runtime.rs`'s blocked-waiter reply-cap executor writes.
-        let meta =
-            delivery.encode_blocked_waiter_meta(server_cap.0, delivery.reply_cap_recv_meta_flags());
-        if self
-            .copy_slice_to_user_asid_split_write(server_asid_raw, dest.meta_ptr, &meta)
-            .is_err()
-        {
-            self.sr_revoke_split(server_cnode, server_cap, reply_object);
-            let _ = self.cancel_direct_reply_record_split(idx, rgen);
-            self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
-            return Err(IpcCallDirectError::MetaCopyFault);
-        }
-
-        // (9) atomically claim the EXACT endpoint waiter (remove once). A changed /
-        // missing waiter leaves the slot untouched.
-        // Stage 199D-WA3C2: claimed as `DirectRequest`, and the claim now OUTLIVES this rank-3
-        // section — that is what stops a second receiver publishing into this endpoint while
+        //
+        // Stage 199D-WA3C2: the waiter is claimed as `DirectRequest`, and the claim OUTLIVES this
+        // hold — that is what stops a second receiver publishing into this endpoint while
         // steps (10)–(13) are still going to wake this exact server incarnation. It is the
         // exclusivity the x86_64 direct production default rests on.
         // IPC-LEASE1: the claim carries the acknowledgement this transaction consumed, so its
         // own waiter removal defers the retirement to the claim's settlement (see
         // `sr_claim_endpoint_waiter_split`).
-        let claim = match self.sr_claim_endpoint_waiter_split(
-            ack.endpoint_index,
-            ack.endpoint_generation,
-            ack.server,
-            crate::kernel::boot::waiter_ownership::WaiterOwner::DirectRequest,
-            Some(crate::kernel::boot::HeldDirectAckLease {
+        let decline = |lease: &mut AckLease, err| {
+            let _ = self.cancel_direct_reply_record_split(idx, rgen);
+            self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
+            Err(err)
+        };
+        let Some(server_cnode) = self.process_cnode_for_identity_split_read(ack.server) else {
+            return decline(lease, IpcCallDirectError::ServerCnodeMissing);
+        };
+        let out = ParkedOutput {
+            cpu: self.executing_cpu_split(),
+            to: ParkedReceive {
+                endpoint_idx: ack.endpoint_index,
+                receiver: ack.server,
+                wait_generation: ack.receive_generation,
+            },
+            ranges: [
+                (dest.payload_ptr, delivery.app_payload.len()),
+                (
+                    dest.meta_ptr,
+                    crate::kernel::syscall::IPC_RECV_META_V2_ENCODED_LEN,
+                ),
+            ],
+            slot_in: Some(server_cnode),
+        };
+        let waiter = DirectWaiter {
+            endpoint_generation: ack.endpoint_generation,
+            owner: crate::kernel::boot::waiter_ownership::WaiterOwner::DirectRequest,
+            lease: crate::kernel::boot::HeldDirectAckLease {
                 store: crate::kernel::boot::DirectAckStoreKind::Request,
                 seq: lease_commit_seq,
-            }),
-        ) {
-            Some(c) => c,
-            None => {
-                self.sr_revoke_split(server_cnode, server_cap, reply_object);
-                let _ = self.cancel_direct_reply_record_split(idx, rgen);
-                self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
-                return Err(IpcCallDirectError::WaiterLost);
+            },
+        };
+        // Blocked-waiter meta: `status` and `msg_flags` are 0, `cap_id` is the freshly
+        // minted SERVER-LOCAL reply cap, `recv_meta_flags` carries the reply-cap bit —
+        // exactly the words the blocked-waiter reply-cap delivery writes.
+        let stored = self.store_direct_request_split(
+            out,
+            waiter,
+            (idx, rgen),
+            delivery.app_payload,
+            |cap| delivery.encode_blocked_waiter_meta(cap.0, delivery.reply_cap_recv_meta_flags()),
+        );
+        let (server_cap, claim) = match stored {
+            Ok(done) => done,
+            Err(why) => {
+                return decline(
+                    lease,
+                    match why {
+                        ParkedRefusal::NotReady(KernelError::CapabilityFull) => {
+                            IpcCallDirectError::MintFailed
+                        }
+                        ParkedRefusal::NotReady(_) => IpcCallDirectError::ReceiverNotReady,
+                        ParkedRefusal::BadOutput(0, _) => IpcCallDirectError::PayloadCopyFault,
+                        ParkedRefusal::BadOutput(..) => IpcCallDirectError::MetaCopyFault,
+                        ParkedRefusal::Gone | ParkedRefusal::BadMessage(_) => {
+                            IpcCallDirectError::WaiterLost
+                        }
+                    },
+                );
             }
         };
 
@@ -1125,16 +1128,13 @@ pub(crate) enum IpcReplyDirectError {
     /// The reservation precondition failed (generation mismatch, wrong bound replier,
     /// a non-`Available` / aliased record, or a reservation-precondition violation).
     ReservePreconditionFailed,
-    /// The exact caller reply-endpoint waiter was changed/missing at the PRE-reserve
-    /// check — before any reservation and before any user copy, so nothing was delivered
-    /// and the legacy path may still run.
+    /// The exact caller reply-endpoint waiter was changed/missing, at the PRE-reserve check or
+    /// at the claim. The claim and the writes are one step (VM-COPYOUT3), so nothing was
+    /// delivered and the reservation was given back.
     WaiterLost,
-    /// The exact caller reply-endpoint waiter was changed/missing at the CLAIM, which runs
-    /// strictly after the reply payload AND metadata have already been copied into the
-    /// caller's address space. Distinct from [`Self::WaiterLost`] precisely because the
-    /// post-states differ: this one can never be a legacy fallback (see
-    /// `crate::kernel::direct_disposition`).
-    WaiterLostAfterCopy,
+    /// VM-COPYOUT3: a page of the caller's output could not be made private now. Nothing was
+    /// written; the reply is queued and the caller receives it itself.
+    ReceiverNotReady,
     /// The caller exited / was replaced (before or after the claim).
     CallerGone,
     /// The reply payload copy to the caller faulted.
@@ -1365,19 +1365,15 @@ impl SharedKernel {
             return Err(IpcReplyDirectError::WaiterLost);
         };
 
-        // (4) copy the owned reply payload + recv-v2 metadata to the caller OFF-LOCK.
-        let caller_asid_raw = ack.caller.asid.0 as u64;
-        if self
-            .copy_slice_to_user_asid_split_write(
-                caller_asid_raw,
-                dest.payload_ptr,
-                snapshot.payload(),
-            )
-            .is_err()
-        {
-            self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
-            return Err(IpcReplyDirectError::PayloadCopyFault);
-        }
+        // (4)/(5) VM-COPYOUT3 — ONE hold of ranks 3 → 5 → 6: claim the EXACT caller waiter
+        // (removed once), write the owned reply payload and the recv-v2 metadata (see the NR 6
+        // twin). A caller that is no longer waiting is not written to.
+        //
+        // Stage 199D-WA3C2: claimed as `DirectReply`, held across the rank-3 release for the
+        // same reason the request path holds its own — steps (6)–(8) are still going to wake
+        // this exact caller incarnation, so no second receiver may publish into its reply
+        // endpoint in the meantime.
+        // IPC-LEASE1: see the NR 6 twin.
         let meta = crate::kernel::syscall::ipc_recv_core::encode_recv_v2_meta(
             0,
             crate::kernel::syscall::OPCODE_INLINE,
@@ -1387,13 +1383,41 @@ impl SharedKernel {
             0,
             snapshot.replier.tid.0,
         );
-        if self
-            .copy_slice_to_user_asid_split_write(caller_asid_raw, dest.meta_ptr, &meta)
-            .is_err()
-        {
-            self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
-            return Err(IpcReplyDirectError::MetaCopyFault);
-        }
+        let out = ParkedOutput {
+            cpu: self.executing_cpu_split(),
+            to: ParkedReceive {
+                endpoint_idx: ack.endpoint_index,
+                receiver: ack.caller,
+                wait_generation: ack.receive_generation,
+            },
+            ranges: [
+                (dest.payload_ptr, snapshot.payload().len()),
+                (dest.meta_ptr, meta.len()),
+            ],
+            slot_in: None,
+        };
+        let waiter = DirectWaiter {
+            endpoint_generation: ack.endpoint_generation,
+            owner: crate::kernel::boot::waiter_ownership::WaiterOwner::DirectReply,
+            lease: crate::kernel::boot::HeldDirectAckLease {
+                store: crate::kernel::boot::DirectAckStoreKind::Reply,
+                seq: lease_commit_seq,
+            },
+        };
+        let claim = match self.store_direct_reply_split(out, waiter, snapshot.payload(), &meta) {
+            Ok(claim) => claim,
+            Err(why) => {
+                self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
+                return Err(match why {
+                    ParkedRefusal::NotReady(_) => IpcReplyDirectError::ReceiverNotReady,
+                    ParkedRefusal::BadOutput(0, _) => IpcReplyDirectError::PayloadCopyFault,
+                    ParkedRefusal::BadOutput(..) => IpcReplyDirectError::MetaCopyFault,
+                    ParkedRefusal::Gone | ParkedRefusal::BadMessage(_) => {
+                        IpcReplyDirectError::WaiterLost
+                    }
+                });
+            }
+        };
         // DIRECT3-CAP §2 — the blocked caller's recv-v2 metadata is now in its address space.
         // This is the FOURTH producer of that event (the legacy in-lock completion and the three
         // deferred post-work executors are the others) and it attests it with the same marker,
@@ -1403,31 +1427,6 @@ impl SharedKernel {
             "IPC_RECV_V2_META_BLOCKED_WAITER_OK tid={} len=40",
             ack.caller.tid.0
         );
-
-        // (5) atomically claim the EXACT caller waiter (remove once).
-        // Stage 199D-WA3C2: claimed as `DirectReply`, held across the rank-3 release for the
-        // same reason the request path holds its own — steps (6)–(8) are still going to wake
-        // this exact caller incarnation, so no second receiver may publish into its reply
-        // endpoint in the meantime.
-        // IPC-LEASE1: see the NR 6 twin.
-        let claim = match self.sr_claim_endpoint_waiter_split(
-            ack.endpoint_index,
-            ack.endpoint_generation,
-            ack.caller,
-            crate::kernel::boot::waiter_ownership::WaiterOwner::DirectReply,
-            Some(crate::kernel::boot::HeldDirectAckLease {
-                store: crate::kernel::boot::DirectAckStoreKind::Reply,
-                seq: lease_commit_seq,
-            }),
-        ) {
-            Some(c) => c,
-            None => {
-                self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
-                // POST-copy: the reply payload and metadata are already in the caller's
-                // address space, so this can never fall back to the legacy reply path.
-                return Err(IpcReplyDirectError::WaiterLostAfterCopy);
-            }
-        };
 
         // (5b) Stage 199D: capture the caller's wait reason BEFORE the commit clears it, so a
         // refused enqueue at (8) can restore the exact `Blocked(EndpointReceive(cap))` it had.

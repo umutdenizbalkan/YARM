@@ -4701,20 +4701,18 @@ impl crate::runtime::SharedKernel {
         })
     }
 
-    /// AP-SCHED4 §B — x86_64's RECEIVE-park capture. Like
+    /// AP-SCHED4 §B — a RECEIVE's park capture. Like
     /// [`Self::capture_outgoing_user_context_split`], except that it never erases a delivery's
     /// result. A blocked receiver is visible to other CPUs from its waiter publication, before
-    /// this capture, and a delivery from another CPU first TAKES the receive's blocked state and
-    /// then publishes the result lanes (`publish_blocked_recv_delivery_result_locked`: `arg0`,
-    /// RAX, RCX = error, RDX, R8). So when the blocked state is already gone, the result lanes
-    /// belong to that delivery (published, or about to be), and the capture keeps the saved ones
-    /// instead of the live frame's — which hold the syscall's own arguments (RCX's slot holds
-    /// `r10`). The same holds for a recv-v2 receive that is no longer blocked in its receive: the
-    /// reply-direct delivery commit publishes the lanes and makes the receiver runnable in one
-    /// acquisition without taking the state. Every other register is captured as usual. While
-    /// a receive is unresolved nothing is kept, and a published non-delivery completion is
-    /// restored by [`Self::reapply_parked_recv_completion_split`].
-    #[cfg(target_arch = "x86_64")]
+    /// this capture. Whoever completes the receive publishes the result into the saved context's
+    /// result lanes before, or in the same acquisition as, the receiver leaves
+    /// `Blocked(EndpointReceive)`. So when the receiver no longer sleeps in its receive, or a
+    /// delivery has claimed it, those lanes are kept and not taken from the live frame, which
+    /// holds the syscall's own arguments there. Every other register is captured as usual.
+    ///
+    /// VM-COPYOUT3: on every port (AArch64 and RISC-V lost a delivery that landed in between),
+    /// and by the claim itself. A receive that saved no state looked completed here, and slept on
+    /// with lanes of an earlier call.
     pub(crate) fn capture_outgoing_recv_user_context_split(
         &self,
         outgoing_tid: u64,
@@ -4725,34 +4723,26 @@ impl crate::runtime::SharedKernel {
             let Some(tcb) = tcbs.iter_mut().flatten().find(|t| t.tid.0 == outgoing_tid) else {
                 return false;
             };
-            // A completer has resolved this receive, and the saved result lanes are its:
-            // * the blocked state is gone — a delivery took it before publishing; or
-            // * a recv-v2 receive is no longer blocked in its receive — the delivery commit
-            //   (`sr_commit_blocked_receiver_split`, which leaves the state in place), a
-            //   timeout, a server death and an undelivered wake all publish the lanes before, or
-            //   in the same acquisition as, the receiver leaves `Blocked(EndpointReceive)`.
-            // A LEGACY receive still blocked-state-present is never inferred resolved from its
-            // status: a legacy waiter can be woken to re-run its receive with nothing published.
-            let recv_v2 = tcb
-                .blocked_recv_state
-                .as_ref()
-                .is_some_and(|st| st.recv_abi == crate::kernel::task::RecvAbiVariant::RecvV2);
             let still_receiving = matches!(
                 tcb.status,
                 crate::kernel::task::TaskStatus::Blocked(
                     crate::kernel::task::WaitReason::EndpointReceive(_)
                 )
             );
-            if tcb.blocked_recv_state.is_none() || (recv_v2 && !still_receiving) {
-                let held = &tcb.user_context;
-                captured.arg0 = held.arg0;
-                for lane in [0usize, 2, 3, 7] {
-                    captured.user_gprs[lane] = held.user_gprs[lane];
-                }
+            if !still_receiving || tcb.claimed_recv_generation == Some(tcb.blocked_recv_generation)
+            {
+                super::keep_saved_recv_result(&mut captured, &tcb.user_context);
+                #[cfg(target_arch = "x86_64")]
                 crate::yarm_log!(
                     "X86_RECV_PARK_CAPTURE_KEPT_DELIVERY tid={} rcx={} result=ok",
                     outgoing_tid,
                     captured.user_gprs[2]
+                );
+                #[cfg(not(target_arch = "x86_64"))]
+                crate::yarm_log!(
+                    "RECV_PARK_CAPTURE_KEPT_DELIVERY tid={} ret0={} result=ok",
+                    outgoing_tid,
+                    captured.arg0
                 );
             }
             tcb.user_context = captured;

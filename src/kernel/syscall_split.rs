@@ -2459,6 +2459,10 @@ pub(crate) fn try_split_dispatch_into_frame(
     // the authority this CPU's open trap window already holds, and `none` when no window is open —
     // which is never live and therefore authorizes nothing.
     let authority = crate::runtime::DispatchAuthority::for_open_window(cpu);
+    #[cfg(test)]
+    if let Some(answer) = parked_routes::route(shared, cpu, frame, authority) {
+        return answer;
+    }
     match try_split_futex_wait_into_frame(shared, cpu, frame, authority) {
         SplitDispatchDisposition::NotHandled => {}
         handled => return handled,
@@ -2601,7 +2605,7 @@ fn try_split_ipc_send_into_frame(
 /// The `Neither` arm is not a leftover: reply-cap, shared-region and Reply-object transfers are
 /// deliberately unretired by either boundary, and a class marker on them would claim a
 /// retirement that was never made.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SplitEnqueueClass {
     /// No cap-transfer flag, no reply-cap flag, no transferred cap — the Stage 193E slice.
@@ -2613,7 +2617,7 @@ enum SplitEnqueueClass {
     Neither,
 }
 
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn split_enqueue_retirement_class(
     shared: &SharedKernel,
     msg: &crate::kernel::ipc::Message,
@@ -2666,7 +2670,7 @@ fn split_enqueue_retirement_class(
 ///
 /// Neither is a fallback with a proof attached; both are settlements, so nothing about them
 /// needs one.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn try_split_ipc_send_recognized(
     shared: &SharedKernel,
     cpu: CpuId,
@@ -2989,12 +2993,18 @@ fn try_split_ipc_send_recognized(
     };
 
     // ── (9) COMMIT: the authoritative send sequence ─────────────────────────────────────────
-    // Exactly the order `ipc_send_routed` follows for a buffered endpoint: a recv-v2 blocked
-    // waiter takes a direct delivery, everything else enqueues, and a full endpoint parks the
-    // sender.
+    // Exactly the order `ipc_send_routed` follows for a buffered endpoint: a blocked waiter that
+    // named its buffers takes a direct delivery, everything else enqueues, and a full endpoint
+    // parks the sender.
+    //
+    // VM-COPYOUT3: a timed receive that returns in registers (NR 5 without metadata) named its
+    // buffer too. It was woken beside the queued message with whatever its registers held. (Only
+    // recv-v2 has the metadata a shared region is described in.)
     let waiter = shared.endpoint_waiter_tid_split_read(endpoint_idx);
     if let Some(waiter_tid) = waiter
-        && shared.is_task_recv_v2_blocked_split_read(waiter_tid.0)
+        && (shared.is_task_recv_v2_blocked_split_read(waiter_tid.0)
+            || !matches!(shape, IpcSendPayloadShape::SharedRegion)
+                && shared.task_takes_delivery_split_read(waiter_tid.0))
     {
         crate::yarm_log!(
             "IPC_RECV_DELIVER_TO_WAITER tid={} endpoint={} len={} reply_cap={}",
@@ -3007,31 +3017,35 @@ fn try_split_ipc_send_recognized(
         // shared-region class the broad router tries last. Each declines having consumed
         // nothing, so trying them in order costs nothing.
         //
-        // Each success TAGS THE STASH ORIGIN, exactly as the broad boundary wrappers do. The
-        // tag is what makes the drain emit this class's `IPC_SEND_BOUNDARY_*` markers instead
-        // of the generic delivery ones — the same existing marker family, from the same drain,
-        // reached by a different route. Without it a delivery that really happened would report
-        // itself as some other class's, and every live IpcSend witness reads those markers.
+        // VM-COPYOUT3: each success has delivered: the receiver has the message and its wake when
+        // the producer returns. `from_send` selects this boundary's own markers
+        // (`IPC_SEND_BOUNDARY_*`), the ones every live IpcSend witness reads. (The shared-region
+        // class still leaves its work to the drain.)
         crate::yarm_log!(
             "IPC_SEND_BOUNDARY_SPLIT_BEGIN waiter_tid={} endpoint={}",
             waiter_tid.0,
             endpoint_idx
         );
         // F3: each producer's take is THE receive claim. A producer that finds the receive
-        // already claimed (another delivery owns it, or it ended) has consumed nothing; the
-        // chain stops there and this send follows normal endpoint admission below.
-        use crate::runtime::{BlockedWaiterDelivery as Bwd, ReplyCapDeliveryProduced as Rcd};
+        // already claimed (another delivery owns it, or it ended), or the receiver unable to take
+        // the message now (VM-COPYOUT3), has consumed nothing; the chain stops there and this
+        // send follows normal endpoint admission below, whose wake sends the receiver to the queue.
+        use crate::runtime::BlockedWaiterDelivery as Bwd;
         let claim_lost = core::cell::Cell::new(false);
         let note = |outcome: Bwd| -> bool {
-            claim_lost.set(outcome == Bwd::ClaimLost);
+            claim_lost.set(matches!(outcome, Bwd::ClaimLost | Bwd::NotReady));
             outcome == Bwd::Produced
         };
         let produced = shared
-            .produce_blocked_waiter_plain_delivery_outcome_split(waiter_tid.0, endpoint_idx, &msg)
+            .produce_blocked_waiter_plain_delivery_outcome_split(
+                waiter_tid.0,
+                endpoint_idx,
+                &msg,
+                true,
+            )
             .map(note)
             .map(|done| {
                 if done {
-                    crate::kernel::boot::ipc_send_boundary_origin_set(cpu_idx);
                     crate::yarm_log!(
                         "IPC_SEND_BOUNDARY_PLAIN_SNAPSHOT_OK waiter_tid={}",
                         waiter_tid.0
@@ -3053,17 +3067,11 @@ fn try_split_ipc_send_recognized(
                         waiter_tid.0,
                         endpoint_idx,
                         &msg,
+                        true,
                     )
-                    .map(|outcome| {
-                        note(match outcome {
-                            Rcd::Produced => Bwd::Produced,
-                            Rcd::Declined => Bwd::Declined,
-                            Rcd::ClaimLost => Bwd::ClaimLost,
-                        })
-                    })
+                    .map(note)
                     .map(|done| {
                         if done {
-                            crate::kernel::boot::ipc_send_reply_cap_boundary_origin_set(cpu_idx);
                             crate::yarm_log!(
                                 "IPC_SEND_REPLY_CAP_BOUNDARY_SNAPSHOT_OK waiter_tid={}",
                                 waiter_tid.0
@@ -3088,11 +3096,11 @@ fn try_split_ipc_send_recognized(
                         &msg,
                         // IpcSend origin: no reply record, no terminal, nothing owed.
                         None,
+                        true,
                     )
                     .map(note)
                     .map(|done| {
                         if done {
-                            crate::kernel::boot::ipc_send_cap_boundary_origin_set(cpu_idx);
                             crate::yarm_log!(
                                 "IPC_SEND_CAP_BOUNDARY_SNAPSHOT_OK waiter_tid={}",
                                 waiter_tid.0
@@ -3118,8 +3126,8 @@ fn try_split_ipc_send_recognized(
             });
         match produced {
             Ok(true) => {
-                // The drain completes the copy/materialize, clears the waiter slot and wakes it
-                // exactly once. The SENDER's syscall is finished, so its result goes in now.
+                // The receiver has the message (a shared region: once the drain has run). The
+                // SENDER's syscall is finished, so its result goes in now.
                 complete_ok(frame);
                 crate::yarm_log!(
                     "IPC_SEND_SPLIT_DONE cpu={} tid={} endpoint={} result=direct_delivery",
@@ -3144,6 +3152,22 @@ fn try_split_ipc_send_recognized(
                     endpoint_idx,
                     waiter_tid.0
                 );
+                // A Reply is never stored in an endpoint queue (step 5): the sender keeps it.
+                if !REPLY_CAP_QUEUEING_SUPPORTED
+                    && matches!(
+                        transfer_object.map(|c| c.object),
+                        Some(CapObject::Reply { .. })
+                    )
+                {
+                    settle_ipc_send_envelope(
+                        shared,
+                        transfer_handle,
+                        endpoint_idx,
+                        stash_bound_receiver,
+                        tid,
+                    );
+                    return D::Complete(Err(TrapHandleError::Syscall(SyscallError::WouldBlock)));
+                }
             }
             Ok(false) => {
                 // No producer claimed a recv-v2 blocked waiter. In production this is
@@ -3243,7 +3267,7 @@ fn try_split_ipc_send_recognized(
             );
         }
     }
-    match shared.ipc_endpoint_enqueue_authoritative_split(endpoint_idx, msg) {
+    match shared.ipc_endpoint_enqueue_authoritative_split(endpoint_idx, endpoint_generation, msg) {
         Err(_) => {
             settle_ipc_send_envelope(
                 shared,
@@ -3477,7 +3501,7 @@ pub(crate) fn nr1_classify_inline_source(
 /// recorded. It is refused instead, with the error that predicate's own failure maps to
 /// (`InvalidCpu`/`CpuOffline` → `KernelError::WrongObject` → `SyscallError::WrongObject`), which
 /// is what the broad phase's `with_cpu` would have produced for the same CPU.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn nr1_source_read_fault(
     shared: &SharedKernel,
     cpu: CpuId,
@@ -3516,7 +3540,7 @@ fn nr1_source_read_fault(
 /// One helper rather than five copies of the same three arguments, and it goes through the
 /// EXISTING settle owner, which for a shared-region envelope also releases the transient pin
 /// exactly once through the sequential rank-3 → rank-6 no-reclaim transaction.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn settle_ipc_send_envelope(
     shared: &SharedKernel,
     handle: Option<u64>,
@@ -3548,7 +3572,7 @@ fn try_split_ipc_send_into_frame(
 /// now", and "not a receive at all" — and the family entry could not tell them apart, so it
 /// translated all three into the same terminal broad hand-off. Naming them is what makes each one
 /// settleable.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 enum BlockingLaneOutcome {
     /// The lane answered the trap.
     Settled(SplitBlockingDisposition),
@@ -3558,7 +3582,7 @@ enum BlockingLaneOutcome {
     CannotPark(CannotParkReason),
 }
 
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 impl BlockingLaneOutcome {
     /// The lane answered the trap with a completed syscall. A constructor rather than a wrapped
     /// literal so the lane's own `return` sites read as they did before the type was introduced.
@@ -3572,7 +3596,7 @@ impl BlockingLaneOutcome {
 /// Every one of these is proven unreachable from an authority-bearing receive inside a live trap
 /// window; the proofs live on [`settle_cannot_park`]. They are kept as distinct variants rather
 /// than collapsed so that a marker names WHICH invariant broke if one ever does.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 #[derive(Clone, Copy, Debug)]
 enum CannotParkReason {
     /// This CPU's receive deferral was already taken when the lane checked it.
@@ -3958,7 +3982,7 @@ fn recv_encode_empty_answer(
 /// result, and the task resumes past its syscall reading whatever the previous one left behind.
 /// `recv_encode_empty_answer` is the receive family's own encoder: the error lane plus the
 /// no-transfer sentinel, exactly the two writes `handle_ipc_recv_result_with_empty_error` performs.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn recv_settle_after_unwind(
     cpu: CpuId,
     frame: &mut TrapFrame,
@@ -4026,7 +4050,7 @@ fn recv_settle_after_unwind(
 ///    inverse and falls back; the broad path then services the message that arrived.
 /// 9. **`QueueAdvanceCommitted`** — the existing D2-recv drain consumes the one deferral,
 ///    re-verifies `Blocked(EndpointReceive)`, selects and resumes.
-#[cfg(not(feature = "hosted-dev"))]
+#[cfg(any(test, not(feature = "hosted-dev")))]
 fn try_split_blocking_ipc_recv_into_frame(
     shared: &SharedKernel,
     cpu: CpuId,
@@ -4956,7 +4980,7 @@ fn try_split_blocking_ipc_recv_into_frame(
     BlockingLaneOutcome::Settled(D::QueueAdvanceCommitted)
 }
 
-#[cfg(feature = "hosted-dev")]
+#[cfg(all(feature = "hosted-dev", not(test)))]
 fn try_split_blocking_ipc_recv_into_frame(
     _shared: &SharedKernel,
     _cpu: CpuId,
@@ -8074,7 +8098,7 @@ fn try_split_ipccall_direct_into_frame(
 ///
 /// | live state | broad behaviour | owner here |
 /// |---|---|---|
-/// | a recv-v2 blocked receiver | direct delivery | `produce_blocked_waiter_reply_cap_delivery_split` |
+/// | a blocked receiver that named its buffers | direct delivery | `produce_blocked_waiter_reply_cap_delivery_outcome_split` |
 /// | no waiter, room in the queue | enqueue | `enqueue_request_if_no_waiter_split` |
 /// | no waiter, queue full | **park the sender** | `BlockingSendCommitSnapshot` + the U6 drain |
 ///
@@ -8168,8 +8192,8 @@ fn try_split_ipccall_queued_into_frame(
         return refuse(frame, SyscallError::Internal, "caller_cnode_missing");
     };
 
-    // (A) rank 3 read — which of the three arms this request belongs to. A parked recv-v2
-    // receiver is the DELIVERY arm, not a decline: `ipc_send_routed` hands the message straight
+    // (A) rank 3 read — which of the three arms this request belongs to. A parked receiver that
+    // named its buffers (VM-COPYOUT3: recv-v2 or not) is the DELIVERY arm, not a decline: `ipc_send_routed` hands the message straight
     // to it (U9-IPC-RESIDUAL1 declined here, sending an ordinary NR 6 to the broad path). VR1-F2:
     // a delivery that loses its claim on the receive to another delivery (nothing consumed,
     // every resource returned) continues below, on the queued path. The witness's claimed-
@@ -8178,7 +8202,7 @@ fn try_split_ipccall_queued_into_frame(
     super::nr6_settle_witness::before_admission(shared, send_eidx, tid, cpu);
     if let EndpointSendAdmission::ReceiverWaiter(waiter) =
         shared.endpoint_send_admission_split_read(send_eidx)
-        && shared.is_task_recv_v2_blocked_split_read(waiter.tid.0)
+        && shared.task_takes_delivery_split_read(waiter.tid.0)
     {
         #[cfg(feature = "nr6-settle-witness")]
         crate::kernel::nr6_settle_witness::note_receiver(send_eidx, waiter.tid.0, waiter.asid.0);
@@ -8203,7 +8227,7 @@ fn try_split_ipccall_queued_into_frame(
     #[cfg(feature = "nr6-settle-witness")]
     match shared.endpoint_send_admission_split_read(send_eidx) {
         EndpointSendAdmission::ReceiverWaiter(waiter)
-            if !shared.is_task_recv_v2_blocked_split_read(waiter.tid.0) =>
+            if !shared.task_takes_delivery_split_read(waiter.tid.0) =>
         {
             crate::kernel::nr6_settle_witness::note_receiver(
                 send_eidx,
@@ -8670,6 +8694,7 @@ fn nr6_deliver_to_blocked_waiter(
         waiter_tid.0,
         send_eidx,
         &msg,
+        false,
     ) {
         Ok(crate::runtime::ReplyCapDeliveryProduced::Produced) => {
             crate::yarm_log!(
@@ -8686,8 +8711,8 @@ fn nr6_deliver_to_blocked_waiter(
                 &REQUEST_COUNTERS,
                 crate::kernel::direct_disposition::DirectDisposition::Completed,
             );
-            // The CALLER's syscall is finished — `IpcCall` is request-send only. The drain does
-            // the receiver's copy, materialization, slot clear and single wake.
+            // The CALLER's syscall is finished — `IpcCall` is request-send only — and the receiver
+            // has the request (VM-COPYOUT3).
             frame.set_ok(0, 0, 0);
             frame.set_ret2(
                 usize::try_from(crate::kernel::syscall::SYSCALL_NO_TRANSFER_CAP).unwrap_or(0),
@@ -8707,8 +8732,14 @@ fn nr6_deliver_to_blocked_waiter(
         // claim, and NOTHING was consumed. The request was never accepted; it is not refused
         // either. All three resources are returned (they were bound to this receiver), and the
         // caller publishes the request on the queued path instead, where the receiver finds it.
+        //
+        // VM-COPYOUT3 — so does a receiver that could not take the request now. It is on the
+        // queued path that it is told to receive again.
         #[cfg(not(feature = "nc-nr6-waiter-refuse"))]
-        Ok(crate::runtime::ReplyCapDeliveryProduced::ClaimLost) => {
+        Ok(
+            crate::runtime::ReplyCapDeliveryProduced::ClaimLost
+            | crate::runtime::ReplyCapDeliveryProduced::NotReady,
+        ) => {
             unwind_all(shared);
             crate::yarm_log!(
                 "IPCCALL_DELIVER_SPLIT_CLAIM_LOST tid={} endpoint={} waiter_tid={} result=requeue",
@@ -8720,7 +8751,10 @@ fn nr6_deliver_to_blocked_waiter(
         }
         // NEGATIVE CONTROL: the pre-repair answer, `InvalidArgs` from the producer.
         #[cfg(feature = "nc-nr6-waiter-refuse")]
-        Ok(crate::runtime::ReplyCapDeliveryProduced::ClaimLost) => {
+        Ok(
+            crate::runtime::ReplyCapDeliveryProduced::ClaimLost
+            | crate::runtime::ReplyCapDeliveryProduced::NotReady,
+        ) => {
             unwind_all(shared);
             Ok(refuse(frame, SyscallError::InvalidArgs, "delivery_error"))
         }
@@ -9094,12 +9128,18 @@ fn try_split_ipcreply_direct_into_frame(
     #[cfg(not(feature = "hosted-dev"))]
     if crate::kernel::boot::x86_ipccall_direct_smp_reply_enabled() {
         use crate::kernel::syscall::SyscallError;
-        if crate::kernel::boot::ipcreply_direct_ack::snapshot(reply_eidx, reply_egen).is_none() {
+        if crate::kernel::boot::ipcreply_direct_ack::snapshot(reply_eidx, reply_egen).is_none()
+            && !reply_object.as_ref().is_ok_and(|&(idx, generation)| {
+                shared.caller_sleeps_without_ack_split_read(idx, generation, reply_eidx)
+            })
+        {
             crate::kernel::boot::ipcreply_direct_smp_reply_note_early_wouldblock();
             frame.set_err(SyscallError::WouldBlock.code());
             return Ok(());
         }
-        if !crate::kernel::boot::ipcreply_direct_ack::is_claimable(reply_eidx, reply_egen) {
+        if crate::kernel::boot::ipcreply_direct_ack::snapshot(reply_eidx, reply_egen).is_some()
+            && !crate::kernel::boot::ipcreply_direct_ack::is_claimable(reply_eidx, reply_egen)
+        {
             crate::kernel::boot::ipcreply_direct_smp_note_duplicate_refused();
             crate::yarm_log!(
                 "IPCREPLY_DIRECT_SMP_DUPLICATE_REFUSED arch=x86_64 reason=consumed_barrier reply_copies=1 caller_wakes=1 ipis=1 result=ok"
@@ -9205,7 +9245,15 @@ fn try_split_ipcreply_direct_into_frame(
     } else if matches!(
         facts.terminal,
         crate::kernel::direct_eligibility::DirectReplyTerminal::Unarmed
-    ) {
+    ) || (matches!(
+        facts.terminal,
+        crate::kernel::direct_eligibility::DirectReplyTerminal::AvailableExact
+    ) && shared.caller_sleeps_without_ack_split_read(rec_idx, rec_gen, reply_eidx))
+    {
+        // VM-COPYOUT3 — or the caller does sleep on its reply endpoint, in a receive that never
+        // publishes an acknowledgement: only recv-v2 does. `WouldBlock` told the replier to wait
+        // for one, for ever. The queued lane wakes the caller to receive its reply.
+        //
         // U9-IPC-RESIDUAL1 §2 — the cap-bearing queued shape is served, not declined.
         //
         // The note this replaces said a cap-bearing reply to an UNBLOCKED caller would be
@@ -9439,14 +9487,16 @@ fn try_split_ipcreply_direct_into_frame(
             replier,
             caller,
         };
-        let produced_outcome = shared.produce_blocked_waiter_ordinary_cap_delivery_split(
+        use crate::runtime::BlockedWaiterDelivery as Bwd;
+        let produced_outcome = shared.produce_blocked_waiter_ordinary_cap_delivery_outcome_split(
             caller.tid.0,
             reply_eidx,
             &msg,
             Some(continuation),
+            false,
         );
         match produced_outcome {
-            Ok(true) => {
+            Ok(Bwd::Produced) => {
                 crate::yarm_log!(
                     "IPC_REPLY_DIRECT_CAP_PRODUCED record_index={} record_generation={} replier_tid={} caller_tid={} endpoint={} result=ok",
                     rec_idx,
@@ -9455,9 +9505,9 @@ fn try_split_ipcreply_direct_into_frame(
                     caller.tid.0,
                     reply_eidx
                 );
-                // The acknowledgement published for this exact endpoint incarnation is spent
-                // by this delivery; consume it so no second reply can claim the same caller.
-                let _ = crate::kernel::boot::ipcreply_direct_ack::claim(reply_eidx, reply_egen);
+                // The caller's acknowledgement went with its waiter record, in the step that
+                // delivered. It must not be consumed here: the caller runs already, and the one
+                // published now can be its next receive's.
                 crate::kernel::direct_ipc_counters::note_disposition(
                     &REPLY_COUNTERS,
                     crate::kernel::direct_disposition::DirectDisposition::Completed,
@@ -9478,7 +9528,7 @@ fn try_split_ipcreply_direct_into_frame(
             // Declined or failed having consumed nothing irreversible: hand the reply back
             // re-sendable. The envelope is dropped with it, and the replier still holds the
             // source capability it only ever resolved.
-            Ok(false) | Err(_) => {
+            _ => {
                 // Declined or failed having consumed nothing irreversible. Everything is given
                 // back through its exact owner and the reply is answered here: re-running it
                 // under the broad lock would stash a SECOND envelope for one syscall.
@@ -9489,6 +9539,23 @@ fn try_split_ipcreply_direct_into_frame(
                 );
                 let _ = shared.release_direct_reply_terminal_split(rec_idx, &terminal_owner);
                 let _ = shared.release_reply_record_split(rec_idx, rec_gen);
+                // VM-COPYOUT3: the caller cannot take it now, or its receive ended. The reply is
+                // still owed: it is queued, and a caller that sleeps is woken to receive it.
+                if matches!(produced_outcome, Ok(Bwd::NotReady | Bwd::ClaimLost)) {
+                    return nr7_queued_reply_lane(
+                        shared,
+                        cpu,
+                        frame,
+                        tid,
+                        rec_idx,
+                        rec_gen,
+                        replier,
+                        reply_eidx,
+                        reply_egen,
+                        facts.transfer_cap_present,
+                        &payload[..len],
+                    );
+                }
                 let err = match &produced_outcome {
                     Err(e) => *e,
                     Ok(_) => crate::kernel::syscall::SyscallError::WouldBlock,
@@ -9607,14 +9674,14 @@ fn try_split_ipcreply_direct_into_frame(
                 | E::ReplyCapResolve(_)
                 | E::ReservePreconditionFailed
                 | E::WaiterLost
+                | E::ReceiverNotReady
                 | E::LeaseNotClaimed
                 | E::PayloadCopyFault
                 | E::MetaCopyFault
                 | E::EnqueueRejected(_),
             ) => false,
             Err(
-                E::WaiterLostAfterCopy
-                | E::CallerGone
+                E::CallerGone
                 | E::RecordConsumeFailed
                 | E::EnqueueRejectedUnreconciled(_)
                 | E::ReceiverMembershipViolation,
@@ -9988,7 +10055,9 @@ fn nr7_settle_declined_transaction(
             "reply_cap_unresolved",
         );
     }
-    if caller_blocked {
+    // VM-COPYOUT3: a caller whose output could not be written now stays blocked. Its reply is
+    // queued and it is woken to receive it: a retry would find the same memory.
+    if caller_blocked && !matches!(outcome, Err(E::ReceiverNotReady)) {
         return nr7_refuse(
             frame,
             tid,
@@ -13431,3 +13500,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "parked_routes.rs"]
+pub(crate) mod parked_routes;

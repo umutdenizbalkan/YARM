@@ -412,6 +412,11 @@ pub struct ThreadControlBlock {
     pub ipc_timeout_fired: bool,
     /// Saved userspace recv buffers for blocked recv-v2 completion.
     pub blocked_recv_state: Option<BlockedRecvState>,
+    /// VM-COPYOUT3 — the wait generation of the receive a delivery has claimed. The claim is of
+    /// this block only: a later block has another generation, so a claim nobody took back cannot
+    /// be mistaken for one of that block. A receive without `blocked_recv_state` is not a claimed
+    /// one for that: a register-only NR 2 never has any.
+    pub claimed_recv_generation: Option<u64>,
     /// Stage 200C1 — the EXACT Stage 200B deadline-token handle for a reply-receive
     /// timeout. This REFERENCES the token in the single deadline-registration store
     /// from the existing per-TCB timeout "queue" (it is NOT a second queue, and NOT a
@@ -1059,6 +1064,7 @@ pub(crate) fn take_blocked_syscall_completion_for(
     // retired by the completion transaction; this drops the consumed flag).
     tcb.ipc_timeout_fired = false;
     tcb.blocked_recv_state = None;
+    tcb.claimed_recv_generation = None;
     Some(pending)
 }
 
@@ -1260,6 +1266,7 @@ impl ThreadControlBlock {
             ipc_timeout_deadline: None,
             ipc_timeout_fired: false,
             blocked_recv_state: None,
+            claimed_recv_generation: None,
             reply_timeout_token: None,
             reply_timeout_clock: crate::kernel::deadline_token::ReplyDeadlineClock::ProductionTick,
             server_reply_link: None,

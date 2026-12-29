@@ -465,9 +465,9 @@ impl KernelState {
     ///   (`set_ok(sender, payload_len, …)` + `encode_transfer_cap_ret`), so a receiver cannot
     ///   tell which route delivered its message.
     ///
-    /// Non-x86 ports mirror `arg0` and clear `user_gprs[0]`; their resume boundaries reconstruct
-    /// the outgoing frame from the argument lanes, which is why `arg0` is written on every port
-    /// and the extra x86 lanes only there.
+    /// VM-COPYOUT3 — every port publishes all three lanes, where its resume reads them
+    /// ([`super::set_saved_recv_result`]). AArch64 and RISC-V used to get `ret0` only, so a
+    /// register-only NR 5 completed by a delivery returned its own buffer pointer as the length.
     pub(crate) fn publish_blocked_recv_delivery_result_locked(
         tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
         waiter_tid: u64,
@@ -486,15 +486,7 @@ impl KernelState {
             )
         };
         if let Some(tcb) = tcbs.iter_mut().flatten().find(|t| t.tid.0 == waiter_tid) {
-            tcb.user_context.arg0 = ret0;
-            tcb.user_context.user_gprs[0] = ret0; // RAX / x0 = ret0
-            #[cfg(target_arch = "x86_64")]
-            {
-                tcb.user_context.user_gprs[2] = 0; // RCX = error = 0 (success)
-                tcb.user_context.user_gprs[3] = ret2; // RDX = ret2
-                tcb.user_context.user_gprs[7] = ret1; // R8  = ret1
-            }
-            let _ = (ret1, ret2);
+            super::set_saved_recv_result(&mut tcb.user_context, [ret0, ret1, ret2]);
         }
     }
 

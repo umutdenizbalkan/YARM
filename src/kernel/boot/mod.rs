@@ -96,6 +96,7 @@ pub(crate) mod storage_ledger;
 pub(crate) use orchestrator_state::x86_smp_unlock_audit_claimed;
 /// FUTEX-FOUND1: futex keys, the keyed waiter table and its rank-local owners.
 pub(crate) mod futex;
+pub(crate) mod parked_delivery;
 pub(crate) mod process_cnode_txn;
 pub(crate) mod provisional_cap;
 pub(crate) mod reap_claim;
@@ -289,6 +290,10 @@ pub(crate) enum QueuedRequestOutcome {
 /// `Blocked(EndpointReceive)`, at the record's own wait generation. Whoever takes it is the one
 /// delivery; everyone else finds nothing to take and follows normal endpoint admission.
 ///
+/// VM-COPYOUT3: the taker also writes the generation it claimed into the TCB
+/// (`claimed_recv_generation`). That, and not the missing state, says "claimed": a receive that
+/// asked for registers only has no state to begin with, and nobody has claimed it.
+///
 /// Before F3 NR 6's direct route owned the receiver through its acknowledgement lease instead,
 /// so a direct request and a plain send could both deliver into one receive (VFS-RING1
 /// recovery dev boot dev10: one message lost, its caller never answered).
@@ -303,6 +308,48 @@ pub(crate) struct ClaimedReceive {
     pub(crate) recv_cap: crate::kernel::capabilities::CapId,
     /// The taken receive state: the buffers this delivery now owns.
     pub(crate) state: crate::kernel::task::BlockedRecvState,
+}
+
+/// VM-COPYOUT3 — the saved-context lanes a completed receive returns in: RAX, R8, RDX and the
+/// error in RCX on x86_64; `x0..x2` and `a0..a2` with their argument mirrors elsewhere, where the
+/// error of a success is no lane of its own.
+#[cfg(target_arch = "x86_64")]
+const RECV_RESULT_GPRS: [usize; 4] = [0, 2, 3, 7];
+#[cfg(target_arch = "aarch64")]
+const RECV_RESULT_GPRS: [usize; 3] = [0, 1, 2];
+#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+const RECV_RESULT_GPRS: [usize; 3] = [10, 11, 12];
+
+pub(crate) fn set_saved_recv_result(
+    context: &mut crate::kernel::task::UserRegisterContext,
+    [ret0, ret1, ret2]: [usize; 3],
+) {
+    context.arg0 = ret0;
+    #[cfg(target_arch = "x86_64")]
+    let lanes = [ret0, 0, ret2, ret1];
+    #[cfg(not(target_arch = "x86_64"))]
+    let lanes = {
+        (context.arg1, context.arg2) = (ret1, ret2);
+        [ret0, ret1, ret2]
+    };
+    for (gpr, lane) in RECV_RESULT_GPRS.into_iter().zip(lanes) {
+        context.user_gprs[gpr] = lane;
+    }
+}
+
+/// Copy those lanes of `saved` into `captured`.
+pub(crate) fn keep_saved_recv_result(
+    captured: &mut crate::kernel::task::UserRegisterContext,
+    saved: &crate::kernel::task::UserRegisterContext,
+) {
+    captured.arg0 = saved.arg0;
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        (captured.arg1, captured.arg2) = (saved.arg1, saved.arg2);
+    }
+    for gpr in RECV_RESULT_GPRS {
+        captured.user_gprs[gpr] = saved.user_gprs[gpr];
+    }
 }
 
 /// VR1-F2 — what NR 6's queued lane found when it re-asked admission after its publication

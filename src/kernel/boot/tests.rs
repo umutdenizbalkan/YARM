@@ -85665,9 +85665,7 @@ mod stage199a2b3_wiring {
         let reserve_at = txn
             .find("reserve_existing_reply_record_split")
             .expect("reserve");
-        let copy_out_at = txn
-            .find("copy_slice_to_user_asid_split_write")
-            .expect("caller copy");
+        let copy_out_at = txn.find("store_direct_reply_split(").expect("caller copy");
         assert!(
             reserve_at < copy_out_at,
             "the record is reserved before the caller copy"
@@ -88657,17 +88655,14 @@ mod stage199d_delivery_projection_differential {
             "the raw snapshot payload must appear only as the projection input"
         );
         let copy_at = req
-            .find("dest.payload_ptr,")
+            .find("self.store_direct_request_split(")
             .expect("the receiver payload copy is present");
-        let copy_arg = req[copy_at..]
-            .lines()
-            .nth(1)
-            .expect("the copied slice argument")
-            .trim();
-        assert_eq!(
-            copy_arg, "delivery.app_payload,",
+        let copy_args = &req[copy_at..][..req[copy_at..].find("|cap|").expect("the metadata")];
+        assert!(
+            copy_args.contains("delivery.app_payload,"),
             "the direct NR6 transaction must copy the PROJECTED payload, not the raw frame"
         );
+        assert!(req.contains("(dest.payload_ptr, delivery.app_payload.len())"));
         assert!(
             !req.contains("snapshot.payload_len as u32"),
             "the raw unstripped length must not be reported"
@@ -88884,15 +88879,13 @@ mod stage199d_delivery_projection_differential {
         }
 
         /// WaiterLost: the endpoint waiter slot is cleared while the server task stays
-        /// `Blocked`, so step (4) passes, both copies land in the server's address space,
-        /// and the step-(9) claim fails. The request bytes are already delivered, so falling
-        /// back to legacy would deliver a SECOND copy — the disposition must be `Failed`.
+        /// `Blocked`, so step (4) passes and the claim fails.
         ///
-        /// Legacy has no equivalent error here: with no endpoint waiter it would QUEUE the
-        /// message and return success. That is exactly why this cannot fall through, and why
-        /// the mapping reports the stale-authority error instead of inventing parity.
+        /// VM-COPYOUT3: the claim used to follow both copies, so the request was half-delivered
+        /// and could only fail. The claim and the writes are one step now: nothing has been
+        /// written, and the request is queued, which is what legacy does with no waiter.
         #[test]
-        fn injected_waiter_lost_is_failed_and_never_falls_back() {
+        fn injected_waiter_lost_writes_nothing_and_declines() {
             let fx = fixture(true);
             // CLAIM FIRST, then remove the waiter. Since Stage 199D made the acknowledgement
             // lease owned by the waiter lifecycle, removing the waiter first would RELEASE the
@@ -88940,14 +88933,7 @@ mod stage199d_delivery_projection_differential {
                 "the removal observed the direct edge had won"
             );
             assert_eq!(outcome, Err(IpcCallDirectError::WaiterLost));
-            assert_eq!(
-                disposition,
-                DirectDisposition::Failed(crate::kernel::syscall::SyscallError::WrongObject)
-            );
-            assert!(
-                !disposition.permits_legacy_fallback(),
-                "the request payload is already in the server's address space"
-            );
+            assert_eq!(disposition, DirectDisposition::DeclinedBeforeMutation);
             assert_no_request_leak(&fx, "waiter-lost");
             teardown();
         }
@@ -89244,8 +89230,6 @@ mod stage199d_delivery_projection_differential {
         ///   commit steps evaluate the SAME predicate (`asid` match + `Blocked(EndpointReceive)`)
         ///   with no yield between them, so a single thread cannot make the first pass and the
         ///   second fail;
-        /// * reply `WaiterLostAfterCopy` — the step-(2) check and the step-(5) claim read the
-        ///   same endpoint waiter slot with no yield between them;
         /// * `RecordCommitFailed` / `RecordConsumeFailed` — defensive branches that are
         ///   unreachable for an exact live reservation.
         ///
@@ -89269,10 +89253,6 @@ mod stage199d_delivery_projection_differential {
                 assert!(!d.permits_legacy_fallback(), "{variant:?}");
             }
             for (variant, expected) in [
-                (
-                    IpcReplyDirectError::WaiterLostAfterCopy,
-                    crate::kernel::syscall::SyscallError::WrongObject,
-                ),
                 (
                     IpcReplyDirectError::CallerGone,
                     crate::kernel::syscall::SyscallError::WrongObject,
@@ -93166,11 +93146,11 @@ mod stage199a2d2c2b2_guards {
     }
 
     // (4) Server CNode capacity is independent of endpoint depth: the reply cap is minted into the
-    // server CNode by the accepted txn's `sr_mint_split`, not carved from endpoint depth.
+    // server CNode by the accepted txn's store (VM-COPYOUT3), not carved from endpoint depth.
     #[test]
     fn server_cnode_capacity_independent_of_endpoint_depth() {
         assert!(EXEC.contains("self.create_endpoint(1)?"));
-        assert!(TXN.contains("sr_mint_split(server_cnode"));
+        assert!(TXN.contains("slot_in: Some(server_cnode)"));
     }
 
     // (5) The reply cap is minted into the EXACT server incarnation (identity-resolved cnode).
@@ -113765,7 +113745,7 @@ mod stage199d_terminal_arbitration_safety {
             "E::PayloadCopyFault",
             "E::MetaCopyFault",
             "E::EnqueueRejected(_)",
-            "E::WaiterLostAfterCopy",
+            "E::ReceiverNotReady",
             "E::CallerGone",
             "E::RecordConsumeFailed",
             "E::EnqueueRejectedUnreconciled(_)",
@@ -122109,9 +122089,7 @@ mod stage199d_shared_region_enqueue_rejection {
         ] {
             let body = TXN.split(txn_fn).nth(1).expect("the transaction");
             let check = body.find(marker).expect("the early membership check");
-            let copy = body
-                .find("copy_slice_to_user_asid_split_write")
-                .expect("the user copy");
+            let copy = body.find("self.store_direct_re").expect("the user copy");
             assert!(
                 check < copy,
                 "{txn_fn}: the membership check precedes the user copy"
@@ -122313,7 +122291,8 @@ mod stage199d_waiter_ownership_exclusivity_audit {
         const TXN: &str = include_str!("../ipccall_direct_txn.rs");
         // Exactly one claim per transaction — the reorder must not leave two.
         assert_eq!(
-            TXN.matches("sr_claim_endpoint_waiter_split(").count(),
+            TXN.matches("self.store_direct_request_split(").count()
+                + TXN.matches("self.store_direct_reply_split(").count(),
             2,
             "one claim in NR6, one in NR7"
         );
@@ -122999,7 +122978,9 @@ mod stage199d_wa2a_ownership_boundary {
                 .unwrap_or_else(|| panic!("{rel}: {header} not found"));
             let body = &src[at..][..src[at..].find("\n    }\n").expect("fn end")];
             assert_eq!(
-                body.matches("sr_claim_endpoint_waiter_split(").count(),
+                // VM-COPYOUT3: the direct routes claim in the hold that writes.
+                body.matches("sr_claim_endpoint_waiter_split(").count()
+                    + body.matches("self.store_direct_re").count(),
                 *claims,
                 "{header} must claim exactly {claims} time(s)"
             );
@@ -123522,7 +123503,13 @@ mod stage199d_wa2a_ownership_boundary {
             for (at, _) in src.match_indices("waiter_ownership_claim(") {
                 assert!(
                     src[..at].contains("with_ipc_split_mut")
-                        || src[..at].contains("with_ipc_state_mut"),
+                        || src[..at].contains("with_ipc_state_mut")
+                        // VM-COPYOUT3: the claim's rank-3 body is a function over
+                        // `&mut IpcSubsystem`, which only that acquisition hands out.
+                        || src[..at]
+                            .rsplit("fn sr_claim_endpoint_waiter_locked(")
+                            .next()
+                            .is_some_and(|f| f.contains("IpcSubsystem,") && !f.contains("\n}\n")),
                     "{rel} claims ownership without a preceding rank-3 acquisition"
                 );
             }
@@ -123736,6 +123723,11 @@ mod stage199d_wa2a_ownership_boundary {
             //   reused the numeric TID.
             //
             // Net census effect: +1 site (2 added here, 1 removed from restart_state.rs).
+            // VM-COPYOUT3: `complete_claimed_receive_split` writes `Blocked(EndpointReceive) ->
+            // Runnable` for the exact claimed receive, after its output is stored and its waiter
+            // record removed. It takes over `complete_blocked_waiter_delivery_split`'s wake for
+            // the plain, ordinary-cap and reply-cap deliveries, which went by TID.
+            ("src/kernel/boot/parked_delivery.rs", 1),
             ("src/kernel/boot/reap_claim.rs", 2),
             // U9-REAP1 §2: 4 -> 3. `reap_faulted_task_noalloc_cleanup`'s direct
             // `tcb.status = Dead` moved into the claim above, which is the reap's linearization
@@ -123876,7 +123868,8 @@ mod stage199d_wa2a_ownership_boundary {
             // SR-PLACE1: 41 -> 43 — `sr_wake_receiver_split`'s exact inverse and the broad
             // twin's placement-safe wake (`sr_place_receiver_locked`), which replaced two calls
             // into `wake_tid_to_runnable`.
-            43,
+            // VM-COPYOUT3: 43 -> 44 — `complete_claimed_receive_split`.
+            44,
             "40 raw writes — FUTEX-TIME1 added the timeout claim `claim_futex_timeout_locked`, \
              39 -> 40, a new terminal owner of a futex wait cycle — \
              39 before it — U9-FUTEX-WAIT-FINAL §3 added the exact UNDO of the futex \
@@ -124127,10 +124120,31 @@ mod stage199d_wa2a_ownership_boundary {
     #[test]
     fn the_direct_transactions_keep_their_single_late_waiter_claim() {
         assert_eq!(
-            TXN.matches("sr_claim_endpoint_waiter_split(").count(),
-            2,
+            (
+                TXN.matches("self.store_direct_request_split(").count(),
+                TXN.matches("self.store_direct_reply_split(").count(),
+                TXN.matches("sr_claim_endpoint_waiter").count()
+                    - TXN.matches("`sr_claim_endpoint_waiter_split`").count(),
+            ),
+            (1, 1, 0),
             "one claim in NR6, one in NR7 — no second claim, no removal"
         );
+        // VM-COPYOUT3: the claim is made in the hold that writes, before the first byte: a server
+        // or caller that no longer waits is not written to.
+        let parked = include_str!("parked_delivery.rs");
+        for owner in [
+            "fn store_direct_request_split(",
+            "fn store_direct_reply_split(",
+        ] {
+            let at = parked.find(owner).expect(owner);
+            let body = &parked[at..][..parked[at..].find("\n    }\n").expect("end")];
+            assert_eq!(body.matches(".claim_locked(ipc, &out.to)").count(), 1);
+            assert_eq!(body.matches("with_parked_output_split(").count(), 1);
+            assert!(
+                body.find(".claim_locked(") < body.find("store_both_locked("),
+                "{owner}"
+            );
+        }
         for (txn_fn, first_mutation) in [
             (
                 "fn ipc_call_direct_request_txn(",
@@ -124142,15 +124156,10 @@ mod stage199d_wa2a_ownership_boundary {
             ),
         ] {
             let body = TXN.split(txn_fn).nth(1).expect("the transaction");
-            let claim = body
-                .find("sr_claim_endpoint_waiter_split(")
-                .expect("the claim");
-            let copy = body
-                .find("copy_slice_to_user_asid_split_write")
-                .expect("the user copy");
+            let claim = body.find("self.store_direct_re").expect("the claim");
             let record = body.find(first_mutation).expect("the record mutation");
             assert!(
-                claim > copy && claim > record,
+                claim > record,
                 "{txn_fn}: the claim is still LATE — WA2A-R1 does not reorder it"
             );
         }
@@ -124399,6 +124408,16 @@ mod stage199d_wa2b_wake_owner_census {
         (
             "src/kernel/boot/exit_claim.rs",
             "wake_joiners_for_locked",
+            1,
+            Verdict::Can,
+        ),
+        // ── parked_delivery.rs (1) — VM-COPYOUT3 ────────────────────────────────────────────
+        //
+        // `Can`, by its purpose: it ends the receive that its own delivery has claimed, named by
+        // thread, address space and wait generation, once that receive's waiter record is gone.
+        (
+            "src/kernel/boot/parked_delivery.rs",
+            "complete_claimed_receive_split",
             1,
             Verdict::Can,
         ),
@@ -125024,6 +125043,15 @@ mod stage199d_wa2b_wake_owner_census {
             ".ok_or(KernelError::TaskMissing)?;",
             "tcb.ipc_timeout_deadline = deadline;",
         ),
+        // VM-COPYOUT3: after the result is published for the exact claimed receive.
+        (
+            "src/kernel/boot/parked_delivery.rs",
+            "complete_claimed_receive_split",
+            "tcb.status",
+            "TaskStatus::Runnable",
+            ".find(|t| t.tid == to.receiver.tid)?;",
+            "tcb.claimed_recv_generation = None;",
+        ),
         (
             "src/kernel/boot/reap_claim.rs",
             "claim_faulted_task_for_reap_locked",
@@ -125105,7 +125133,7 @@ mod stage199d_wa2b_wake_owner_census {
             "src/kernel/task.rs",
             "new",
             "status:",
-            "TaskStatus::Runnable, asid, tls_ptr: None, user_entry: None, user_stack_top: None, user_context: UserRegisterContext::default(), user_fpu: crate::kernel::user_fpu::UserFpuState::initial(), detach_state: ThreadDetachState::Joinable, fault_policy_override: None, restart: RestartState::default(), kernel_context: KernelExecutionContext::default(), cpu_affinity: None, ipc_timeout_deadline: None, ipc_timeout_fired: false, blocked_recv_state: None, reply_timeout_token: None, reply_timeout_clock: crate::kernel::deadline_token::ReplyDeadlineClock::ProductionTick, server_reply_link: None, blocked_recv_generation: 0, first_resume_consumed: false, blocked_send_generation: 0, futex_wait_generation: 0, pending_syscall_completion: None, async_preempted: None, async_preempt_generation: 0, spawn_reservation: None, } } /// Stage 199D-WA3B: a NON-LIVE spawn reservation. /// /// Deliberately a separate constructor from [`Self::new`]: ordinary registration must not /// silently acquire spawn-reservation semantics, and a reservation must not silently be an /// ordinary live task. The only difference is the status and the reservation record — every /// other field is the same default, so the pre-spawn provisioning bootstrap needs /// (CNode/process association, class, kernel stack and kernel context) works unchanged. pub fn reserved(tid: ThreadId, reservation: SpawnReservation) -> Self { let mut tcb = Self::new(tid, None)",
+            "TaskStatus::Runnable, asid, tls_ptr: None, user_entry: None, user_stack_top: None, user_context: UserRegisterContext::default(), user_fpu: crate::kernel::user_fpu::UserFpuState::initial(), detach_state: ThreadDetachState::Joinable, fault_policy_override: None, restart: RestartState::default(), kernel_context: KernelExecutionContext::default(), cpu_affinity: None, ipc_timeout_deadline: None, ipc_timeout_fired: false, blocked_recv_state: None, claimed_recv_generation: None, reply_timeout_token: None, reply_timeout_clock: crate::kernel::deadline_token::ReplyDeadlineClock::ProductionTick, server_reply_link: None, blocked_recv_generation: 0, first_resume_consumed: false, blocked_send_generation: 0, futex_wait_generation: 0, pending_syscall_completion: None, async_preempted: None, async_preempt_generation: 0, spawn_reservation: None, } } /// Stage 199D-WA3B: a NON-LIVE spawn reservation. /// /// Deliberately a separate constructor from [`Self::new`]: ordinary registration must not /// silently acquire spawn-reservation semantics, and a reservation must not silently be an /// ordinary live task. The only difference is the status and the reservation record — every /// other field is the same default, so the pre-spawn provisioning bootstrap needs /// (CNode/process association, class, kernel stack and kernel context) works unchanged. pub fn reserved(tid: ThreadId, reservation: SpawnReservation) -> Self { let mut tcb = Self::new(tid, None)",
             "thread_group_id: ThreadGroupId(tid.0),",
             "asid,",
         ),
@@ -125187,9 +125215,9 @@ mod stage199d_wa2b_wake_owner_census {
             "tcb.status",
             "TaskStatus::Runnable",
             ".expect(\"prevalidated present\");",
-            // BL5a-2: the commit now takes the wait's reply-deadline registration in the same
-            // acquisition, so its following line is that take.
-            "let reply_deadline = tcb.reply_timeout_token.take();",
+            // BL5a-2: the commit takes the wait's reply-deadline registration in the same
+            // acquisition. VM-COPYOUT3: and before that it ends the claim that delivered.
+            "tcb.claimed_recv_generation = None;",
         ),
         (
             "src/runtime.rs",
@@ -125304,7 +125332,8 @@ mod stage199d_wa2b_wake_owner_census {
             sites.len(),
             // SCHED-TIME-FOUNDATION1 C: 36 -> 37 — the sleep witness exit fixture.
             // SR-PLACE1: 37 -> 38 — `sr_wake_receiver_split`'s exact invariant-break inverse.
-            38,
+            // VM-COPYOUT3: 38 -> 39 — `complete_claimed_receive_split`.
+            39,
             "FUTEX-TIME1: 35 -> 36 — the timeout claim `claim_futex_timeout_locked` is a genuinely \
              new writer: a new terminal owner of a futex wait cycle. \
              FUTEX-FOUND1: 37 -> 35 — the five futex writes (two broad, three split) became the \
@@ -125397,7 +125426,8 @@ mod stage199d_wa2b_wake_owner_census {
             CENSUS.iter().map(|(_, _, c, _)| c).sum::<usize>(),
             // SCHED-TIME-FOUNDATION1 C: 46 -> 47 — a new CANNOT writer, the witness exit fixture.
             // SR-PLACE1: 47 -> 48 — `sr_wake_receiver_split` 1 -> 2 (its exact inverse, CAN).
-            48,
+            // VM-COPYOUT3: 48 -> 49 — `complete_claimed_receive_split`, CAN.
+            49,
             "FUTEX-TIME1: 45 -> 46, the timeout claim is a new CANNOT writer. \
              FUTEX-FOUND1: 47 -> 45, the five futex writes became three keyed owners. \
              U9-FUTEX-WAIT-FINAL §3 added the exact UNDO of the futex registration, 46 -> 47, \
@@ -125428,7 +125458,8 @@ mod stage199d_wa2b_wake_owner_census {
                     .sum::<usize>(),
             // SCHED-TIME-FOUNDATION1 C: 46 -> 47 — the sleep witness exit fixture.
             // SR-PLACE1: 47 -> 48 — `sr_wake_receiver_split`'s exact inverse.
-            48,
+            // VM-COPYOUT3: 48 -> 49 — `complete_claimed_receive_split`.
+            49,
             "FUTEX-TIME1: 45 -> 46, the timeout claim is a new writer. \
              FUTEX-FOUND1: 47 -> 45, the five futex writes became three keyed owners. \
              U9-FUTEX-WAIT-FINAL §3 added the futex registration's exact undo, 46 -> 47 — the \
@@ -125789,7 +125820,8 @@ mod stage199d_wa2b_wake_owner_census {
             can + cannot + into_blocked + fresh + non_production + unproven,
             // SCHED-TIME-FOUNDATION1 C: 46 -> 47 — CANNOT +1 (the sleep witness exit fixture).
             // SR-PLACE1: 47 -> 48 — CAN +1 (`sr_wake_receiver_split`'s exact inverse).
-            48,
+            // VM-COPYOUT3: 48 -> 49 — CAN +1 (`complete_claimed_receive_split`).
+            49,
             "the classes must partition the enumerated sites"
         );
         // Stage 199D-WA3A moved eight Group-3 sites CAN → CANNOT by production enforcement.
@@ -125863,7 +125895,8 @@ mod stage199d_wa2b_wake_owner_census {
             // SR-PLACE1: CAN 15 -> 16. `sr_wake_receiver_split`'s second write restores the
             // status it captured in the same function (only `Blocked(_)` or `Runnable`), so it
             // CAN write `Blocked(EndpointReceive)` — classified with its forward write.
-            (16, 20, 9, 2, 1)
+            // VM-COPYOUT3: CAN 16 -> 17.
+            (17, 20, 9, 2, 1)
         );
 
         // The verdict is derived, not written down.
@@ -154560,17 +154593,13 @@ mod u9rx_blocked_recv {
     /// Its premise was that reproducing the direct hand-off would be receive-family work with
     /// its own writeback and wake obligations. That much was true. What it missed is that the
     /// receive family ALREADY EXPOSES that work off-lock:
-    /// `produce_blocked_waiter_plain_delivery_split` plans the delivery through the shared
-    /// planner, validates the waiter's writable ranges and stashes the post-work whose existing
-    /// drain performs the user copy, the register projection, the receiver-slot clear and
-    /// exactly one wake. So "a different mechanism would be needed" was never a fact about the
+    /// `produce_blocked_waiter_plain_delivery_outcome_split` performs the user copy, the register
+    /// projection, the receiver-slot clear and exactly one wake. So "a different mechanism would be needed" was never a fact about the
     /// codebase; the fault route uses that owner, and does not reimplement it.
     #[test]
     fn arm_a_fault_waiter_delivery_reuses_the_receive_producer() {
         assert!(
-            RUNTIME_SRC.contains(
-                "produce_blocked_waiter_plain_delivery_split(waiter_tid, endpoint_idx, &msg)"
-            ),
+            RUNTIME_SRC.contains("match self.produce_blocked_waiter_plain_delivery_outcome_split("),
             "the fault waiter path must USE the receive family's own producer"
         );
         assert!(
@@ -155244,22 +155273,17 @@ mod u9pagefault2_settlement {
         assert_eq!(queued(&k, ep), 0, "and nothing reaches the live endpoint");
     }
 
-    /// **A BLOCKED WAITER is found, and a failed delivery does NOT fall back to the buffer.**
-    ///
-    /// Two properties, and the second is the one that matters for "no duplicate report".
+    /// **A BLOCKED WAITER with nothing to deliver into is woken for a buffered report.**
     ///
     /// The waiter is built through the production receive path — task 1 issues a real `IpcRecv`
     /// trap against an empty fault endpoint and blocks — so the state the delivery owner reads is
-    /// one production creates, not a record poked into the IPC table.
+    /// one production creates, not a record poked into the IPC table. It is a register-only NR 2,
+    /// which saves no receive state by design.
     ///
-    /// The hosted build stubs the hand-off itself (it stashes post-work for a trap drain hosted
-    /// has no architecture entry for), so the delivery reports failure here. That is exactly the
-    /// interleaving worth pinning: the emitter's `BLOCKED_COMPLETE_FAIL` arm does NOT try the
-    /// buffer afterwards, and neither does this. A report that failed to reach the waiter must
-    /// not also appear in the queue — that is the duplicate the waiter-first ordering exists to
-    /// prevent, and falling back would produce it on every failed hand-off.
+    /// VM-COPYOUT3: the buffer refused the report because a waiter was there, twice, and the
+    /// report was lost. No delivery was tried, so there is no duplicate to prevent.
     #[test]
-    fn a_blocked_waiter_is_found_and_a_failed_delivery_does_not_reach_the_buffer() {
+    fn a_blocked_waiter_without_saved_state_is_woken_for_the_buffered_report() {
         use crate::kernel::task::TaskStatus;
 
         let (k, _asid0) = kernel_with_current();
@@ -155315,17 +155339,13 @@ mod u9pagefault2_settlement {
         assert_eq!(queued_before, 0, "fixture: nothing is buffered yet");
         assert_eq!(
             k.deliver_fault_report_split(CPU, 5, fault(), &snapshot),
-            O::Failed(F::WaiterDelivery),
-            "the waiter branch is taken, and its failure is named rather than swallowed"
+            O::Buffered { endpoint_idx: ep },
+            "a waiter that saved nothing to deliver into does not cost the report"
         );
-        assert_eq!(
-            queued(&k, ep),
-            queued_before,
-            "a failed waiter delivery must NOT fall back to the buffer"
-        );
+        assert_eq!(queued(&k, ep), 1, "it is there once");
         assert!(
-            matches!(k.with(|s| s.task_status(1)), Some(TaskStatus::Blocked(_))),
-            "and the waiter is left blocked, never half-woken"
+            matches!(k.with(|s| s.task_status(1)), Some(TaskStatus::Runnable)),
+            "and the waiter is woken to receive it"
         );
     }
 
@@ -158537,6 +158557,14 @@ mod stage199gc4_plain_delivery_policy {
         );
     }
 
+    fn split_producer(class: &str) -> &'static str {
+        super::split_producer_source(class)
+    }
+
+    fn parked_fn(name: &str) -> &'static str {
+        super::parked_delivery_source(name)
+    }
+
     #[test]
     fn both_producers_call_the_one_plan_owner_and_neither_re_decides() {
         assert_eq!(
@@ -158577,34 +158605,34 @@ mod stage199gc4_plain_delivery_policy {
             );
         }
 
-        // The off-lock producer is the same shape.
-        let split_start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(")
-            .expect("split producer");
-        let split_end = RUNTIME_SRC[split_start..]
-            .find("\n    }\n")
-            .expect("split producer ends")
-            + split_start;
-        let split = &RUNTIME_SRC[split_start..split_end];
+        // VM-COPYOUT3: the off-lock producer asks the class and hands the message to the one owner
+        // of a delivery into a sleeping receiver, which projects once and checks the metadata
+        // contract with the shared check.
+        let split = split_producer("plain");
         assert!(split.contains("blocked_waiter_plain_delivery_class_matches(msg)"));
-        assert!(split.contains("plan_blocked_waiter_plain_delivery("));
-        for redecided in [
-            "encode_recv_v2_meta(",
-            "project_recv_delivery(",
-            "writes_recv_v2_meta()",
-            "BlockedWaiterPlainDeliverySnapshot {",
+        assert_eq!(
+            split
+                .matches("self.deliver_to_parked_receiver_split(")
+                .count(),
+            1
+        );
+        let store = parked_fn("fn store_parked_message_split(");
+        assert_eq!(store.matches("project_recv_delivery(").count(), 1);
+        assert_eq!(
+            store.matches("check_blocked_recv_meta_contract(").count(),
+            1
+        );
+        for body in [
+            split,
+            store,
+            parked_fn("fn deliver_to_parked_receiver_split("),
         ] {
-            assert!(
-                !split.contains(redecided),
-                "the off-lock gatherer must not re-decide `{redecided}`"
-            );
-        }
-        // And it never forms a broad borrow.
-        for forbidden in ["self.with(", "&mut KernelState"] {
-            assert!(
-                !split.contains(forbidden),
-                "the off-lock producer must not reach for the broad lock (saw `{forbidden}`)"
-            );
+            for forbidden in ["self.with(", "&mut KernelState"] {
+                assert!(
+                    !body.contains(forbidden),
+                    "the off-lock producer must not reach for the broad lock (saw `{forbidden}`)"
+                );
+            }
         }
     }
 
@@ -158630,70 +158658,109 @@ mod stage199gc4_plain_delivery_policy {
             );
         }
 
-        // The split producer validates exactly the two ranges the plan named — no more, no
-        // fewer, and never a range it computed itself.
-        let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(")
-            .expect("split producer");
-        let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
-        let split = &RUNTIME_SRC[start..end];
-        assert_eq!(
-            split
-                .matches("validate_user_range_writable_for_asid_split(")
-                .count(),
-            2,
-            "exactly the payload range and the meta range"
-        );
-        assert!(split.contains("plan.writable.payload_ptr"));
-        assert!(split.contains("plan.writable.payload_len"));
-        assert!(split.contains("plan.writable.meta_ptr"));
-        assert!(split.contains("plan.writable.meta_len"));
+        // VM-COPYOUT3: the off-lock delivery judges exactly the two ranges it will write, in the
+        // hold in which it writes them, and never one it computed anew in between.
+        let store = parked_fn("fn store_parked_message_split(");
+        for range in [
+            "(state.payload_user_ptr, payload.len())",
+            "(state.meta_user_ptr, meta_len)",
+        ] {
+            assert_eq!(store.matches(range).count(), 1, "{range}");
+        }
+        assert_eq!(store.matches("out.ranges[").count(), 2);
+        let hold = parked_fn("fn with_parked_output_split<R>(");
+        let judge = hold
+            .find("first_page_to_copy_locked(vm, memory, asid, at, len)")
+            .expect("the judgement");
+        let commit = hold
+            .find("commit(ipc, capability, vm, memory, source)")
+            .expect("the commit");
+        assert!(judge < commit);
     }
 
     #[test]
     fn the_split_producer_takes_its_locks_in_rank_order_and_holds_none_across_another() {
-        let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(")
-            .expect("split producer");
-        let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
-        let split = &RUNTIME_SRC[start..end];
-
-        // Rank 1 (current CPU) → rank 2 (blocked state + ASID; F3: THE receive claim, with
-        // rank 3 nested inside its owner) → rank 5 (validation).
-        let cpu = split.find("current_cpu_split_read()").expect("rank 1");
-        let task = split.find("claim_endpoint_receive_split(").expect("rank 2");
-        let vm = split
-            .find("validate_user_range_writable_for_asid_split(")
-            .expect("rank 5");
-        assert!(cpu < task && task < vm, "acquisitions must ascend in rank");
-
-        // Exactly one rank-2 acquisition: the take and the ASID read are one step, so no
-        // holder can observe a waiter whose state is taken but whose ASID is unread.
-        assert_eq!(split.matches("claim_endpoint_receive_split(").count(), 1);
-        assert_eq!(split.matches("with_task_tcbs_split_mut(").count(), 0);
-
-        // No rank-3 or rank-4 acquisition belongs to this producer at all.
-        for forbidden in [
-            "with_ipc_split_mut",
-            "with_capability_state_split_mut",
-            "resolve_capability_for_task_split",
+        // VM-COPYOUT3: rank 1 (the receiver's place) → ranks 2 and 3 (F3: THE receive claim) →
+        // one hold of 3 → (4) → 5 → 6 that delivers → rank 2 (the result) → rank 1 (the wake).
+        let deliver = parked_fn("fn deliver_to_parked_receiver_split(");
+        let mut last = 0;
+        for step in [
+            "self.reserve_ipc_wake_split(",
+            "self.claim_endpoint_receive_split(",
+            "self.store_parked_message_split(",
+            "self.complete_claimed_receive_split(",
+            "self.commit_ipc_wake_split(",
         ] {
-            assert!(
-                !split.contains(forbidden),
-                "a plain delivery touches no IPC or capability state (saw `{forbidden}`)"
-            );
+            assert_eq!(deliver.matches(step).count(), 1, "{step}");
+            let at = deliver.find(step).expect("counted");
+            assert!(at > last, "{step} is out of order");
+            last = at;
         }
+        // The claim has two ends, and every return after it goes through one of them.
+        assert!(deliver.contains("self.give_back_receive_split("));
+
+        // The hold nests in rank order.
+        let hold = parked_fn("fn with_parked_output_split<R>(");
+        let ipc = hold.find("self.with_ipc_split_mut(").expect("rank 3");
+        for inner in [
+            "self.with_capability_then_vm_memory_split_mut(",
+            "self.with_vm_then_memory_split_mut(",
+        ] {
+            assert!(ipc < hold.find(inner).expect(inner));
+        }
+        // Another CPU is waited for only outside it.
+        let copy = hold.find("self.cow_private_copy_split(").expect("the copy");
+        assert!(copy > hold.find("match round {").expect("after the hold"));
 
         // The class question is asked before any acquisition, so a foreign class is refused
         // having touched nothing.
+        let split = split_producer("plain");
         let class = split
             .find("blocked_waiter_plain_delivery_class_matches(msg)")
             .expect("class predicate");
         assert!(
-            class < cpu,
+            class < split.find("self.").expect("the first acquisition"),
             "the class question must precede every acquisition"
         );
     }
+}
+
+/// The source of one off-lock producer (`plain`, `ordinary_cap`, `reply_cap`).
+#[cfg(test)]
+fn split_producer_source(class: &str) -> &'static str {
+    let runtime: &'static str = include_str!("../../runtime.rs");
+    let name = alloc::format!("fn produce_blocked_waiter_{class}_delivery_outcome_split(");
+    let at = runtime.find(&name).expect("the producer");
+    &runtime[at..][..runtime[at..].find("\n    }\n").expect("its end")]
+}
+
+/// The source of one function of `parked_delivery.rs`.
+#[cfg(test)]
+fn parked_delivery_source(name: &str) -> &'static str {
+    let parked: &'static str = include_str!("parked_delivery.rs");
+    let at = parked.find(name).expect("the function");
+    &parked[at..][..parked[at..].find("\n    }\n").expect("its end")]
+}
+
+/// VM-COPYOUT3: in the hold that delivers, what can be refused comes before what cannot be undone.
+#[cfg(test)]
+fn assert_parked_store_order() {
+    let store = parked_delivery_source("fn store_parked_message_split(");
+    let mut last = 0;
+    for step in [
+        "self.with_parked_output_split(",
+        "next.plan_or_source(",
+        "next.make(",
+        "write_judged_range_locked(",
+        "take_transfer_envelope_facts_locked(",
+        "ipc.remove_endpoint_waiter_exact(",
+        "Commit::Done(made)",
+    ] {
+        let at = store.find(step).expect(step);
+        assert!(at > last, "{step} is out of order");
+        last = at;
+    }
+    assert!(!store[store.find("write_judged").expect("found")..last].contains("Commit::Refused"));
 }
 
 /// 199G-C4 §3 — THE ordinary cap-transfer blocked-waiter delivery policy, and its two gatherers.
@@ -158826,26 +158893,15 @@ mod stage199gc4_ordinary_cap_delivery_policy {
 
     #[test]
     fn both_ordinary_cap_producers_share_the_plan_and_keep_the_validation_order() {
-        for (src, name, needle) in [
-            (
-                SYSCALL_SRC,
-                "broad",
-                "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery(",
-            ),
-            (
-                RUNTIME_SRC,
-                "split",
-                "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(",
-            ),
-        ] {
+        for (src, name, needle) in [(
+            SYSCALL_SRC,
+            "broad",
+            "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery(",
+        )] {
             let start = src
                 .find(needle)
                 .unwrap_or_else(|| panic!("{name} producer"));
-            let terminator = if name == "broad" {
-                "\n}\n"
-            } else {
-                "\n    }\n"
-            };
+            let terminator = "\n}\n";
             let end = src[start..]
                 .find(terminator)
                 .unwrap_or_else(|| panic!("{name} producer ends"))
@@ -158875,13 +158931,9 @@ mod stage199gc4_ordinary_cap_delivery_policy {
             let meta = body
                 .find("meta_writable.0")
                 .unwrap_or_else(|| panic!("{name}: meta validation"));
-            let consume = if name == "broad" {
-                body.find("phase_a_snapshot_ordinary_transfer(")
-                    .expect("broad consume")
-            } else {
-                body.find("take_transfer_envelope_facts_split(")
-                    .expect("split consume")
-            };
+            let consume = body
+                .find("phase_a_snapshot_ordinary_transfer(")
+                .expect("broad consume");
             assert!(
                 payload < consume,
                 "{name}: a payload fault must leave the envelope unconsumed"
@@ -158891,62 +158943,46 @@ mod stage199gc4_ordinary_cap_delivery_policy {
                 "{name}: the meta range is validated after the single consume"
             );
         }
+        // VM-COPYOUT3: the off-lock one consumes the envelope last. A refusal of any kind leaves
+        // it where it was.
+        let split = super::split_producer_source("ordinary_cap");
+        assert!(split.contains("blocked_waiter_ordinary_cap_delivery_class_matches(msg)"));
+        assert!(split.contains("self.deliver_to_parked_receiver_split("));
+        super::assert_parked_store_order();
     }
 
     #[test]
     fn the_split_ordinary_cap_producer_mints_nothing_and_ascends_in_rank() {
-        let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(")
-            .expect("split producer");
-        let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
-        let body = &RUNTIME_SRC[start..end];
-
-        // The receiver-local capability is the executor's to mint, never a producer's.
+        let body = super::split_producer_source("ordinary_cap");
+        // VM-COPYOUT3: the capability is made in the hold that delivers, by the one maker, and by
+        // nobody before it.
         for minting in [
             "sr_mint_split(",
             "materialize_queued_transfer_cap_split(",
             "mint(",
+            ".make(",
         ] {
             assert!(
                 !body.contains(minting),
                 "a producer must not mint the receiver's capability (saw `{minting}`)"
             );
         }
-
-        // Rank 1 → 2 → (2+4) → 5 → 3 → 5, each acquisition released before the next; assert the
-        // first four steps' order and that the envelope consume precedes the meta validation.
-        let cpu = body.find("current_cpu_split_read()").expect("rank 1");
-        // F3: rank 2 is THE receive claim (rank 3 nested inside its owner).
-        let task = body.find("claim_endpoint_receive_split(").expect("rank 2");
-        let cap = body
-            .find("resolve_capability_for_task_split(waiter_tid")
-            .expect("rank 2+4");
-        let payload_vm = body
-            .find("validate_user_range_writable_for_asid_split(")
-            .expect("rank 5");
-        assert!(cpu < task && task < cap && cap < payload_vm);
-
-        // Exactly one rank-2 blocked-state acquisition (F3: THE receive claim) and exactly one
-        // envelope consume.
-        assert_eq!(body.matches("claim_endpoint_receive_split(").count(), 1);
-        assert_eq!(body.matches("with_task_tcbs_split_mut(").count(), 0);
-        assert_eq!(
-            body.matches("take_transfer_envelope_facts_split(").count(),
-            1,
-            "the envelope is consumed exactly once"
-        );
-
-        // A shared-region envelope carries a pin this class does not own: refuse, never guess.
-        assert!(
-            body.contains("facts.pinned_object.is_some()"),
-            "a pinned envelope belongs to the shared-region class and must be refused"
-        );
-
         // The class question precedes every acquisition.
         let class = body
             .find("blocked_waiter_ordinary_cap_delivery_class_matches(msg)")
             .expect("class predicate");
-        assert!(class < cpu);
+        assert!(class < body.find("self.").expect("the first acquisition"));
+        // The receiver's own capability must still name the endpoint before anything is made.
+        let store = super::parked_delivery_source("fn store_parked_message_split(");
+        assert!(
+            store.find("self.resolve_capability_for_task_split(d.waiter_tid, state.recv_cap)")
+                < store.find("self.with_parked_output_split(")
+        );
+        // A shared-region envelope carries a pin this class does not own: refuse, never guess.
+        assert!(
+            include_str!("recv_commit.rs").contains("envelope.shared_region.is_some()"),
+            "a pinned envelope belongs to the shared-region class and must be refused"
+        );
     }
 }
 
@@ -159028,27 +159064,15 @@ mod stage199gc4_reply_cap_delivery_policy {
 
     #[test]
     fn both_reply_cap_producers_share_the_owners_and_keep_the_validation_order() {
-        for (src, name, needle) in [
-            (
-                SYSCALL_SRC,
-                "broad",
-                "pub(crate) fn produce_blocked_waiter_reply_cap_delivery(",
-            ),
-            (
-                RUNTIME_SRC,
-                "split",
-                // VR1-F2: the body is the outcome form; the old method is its wrapper.
-                "pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(",
-            ),
-        ] {
+        for (src, name, needle) in [(
+            SYSCALL_SRC,
+            "broad",
+            "pub(crate) fn produce_blocked_waiter_reply_cap_delivery(",
+        )] {
             let start = src
                 .find(needle)
                 .unwrap_or_else(|| panic!("{name} producer"));
-            let terminator = if name == "broad" {
-                "\n}\n"
-            } else {
-                "\n    }\n"
-            };
+            let terminator = "\n}\n";
             let end = src[start..]
                 .find(terminator)
                 .unwrap_or_else(|| panic!("{name} producer ends"))
@@ -159076,13 +159100,9 @@ mod stage199gc4_reply_cap_delivery_policy {
             let meta = body
                 .find("meta_writable.0")
                 .unwrap_or_else(|| panic!("{name}: meta validation"));
-            let consume = if name == "broad" {
-                body.find("phase_a_take_reply_envelope(")
-                    .expect("broad consume")
-            } else {
-                body.find("take_transfer_envelope_facts_split(")
-                    .expect("split consume")
-            };
+            let consume = body
+                .find("phase_a_take_reply_envelope(")
+                .expect("broad consume");
             assert!(
                 payload < consume,
                 "{name}: a payload fault must leave the envelope unconsumed"
@@ -159093,18 +159113,20 @@ mod stage199gc4_reply_cap_delivery_policy {
             );
 
             // The cspace is provisioned before the snapshot is published, in both.
-            let provision = if name == "broad" {
-                body.find("ensure_cnode_space(")
-                    .expect("broad provisioning")
-            } else {
-                body.find("ensure_cnode_space_split(")
-                    .expect("split provisioning")
-            };
+            let provision = body
+                .find("ensure_cnode_space(")
+                .expect("broad provisioning");
             assert!(
                 provision < body.find("DISPATCH_POST_WORK_STASH").unwrap_or(body.len()),
                 "{name}: provisioning must precede publication"
             );
         }
+        // VM-COPYOUT3: the off-lock one consumes the envelope last. A refusal of any kind leaves
+        // it where it was.
+        let split = super::split_producer_source("reply_cap");
+        assert!(split.contains("blocked_waiter_reply_cap_delivery_class_matches(msg)"));
+        assert!(split.contains("self.deliver_to_parked_receiver_split("));
+        super::assert_parked_store_order();
     }
 
     #[test]
@@ -159154,13 +159176,7 @@ mod stage199gc4_reply_cap_delivery_policy {
 
     #[test]
     fn the_split_reply_cap_producer_mints_nothing_and_requires_a_live_reply_object() {
-        // VR1-F2: the body is the outcome form; the old method is its wrapper.
-        let start = RUNTIME_SRC
-            .find("pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(")
-            .expect("split producer");
-        let end = RUNTIME_SRC[start..].find("\n    }\n").expect("ends") + start;
-        let body = &RUNTIME_SRC[start..end];
-
+        let body = super::split_producer_source("reply_cap");
         // A producer never mints, and never touches the reply record.
         for minting in [
             "sr_mint_split(",
@@ -159173,28 +159189,21 @@ mod stage199gc4_reply_cap_delivery_policy {
                 "a producer must not mint or bind the reply record (saw `{minting}`)"
             );
         }
-
-        // The transferred object must be a Reply whose generation is still live.
-        assert!(body.contains("CapObject::Reply { index, generation }"));
-        assert!(body.contains("reply_object_live_split(reply_index, reply_generation)"));
-        // A pinned envelope belongs to the shared-region class.
-        assert!(body.contains("facts.pinned_object.is_some()"));
-        // Exactly one blocked-state acquisition (VR1-F2: through the named claim, which a lost
-        // claim reports apart) and one envelope consume.
-        assert_eq!(body.matches("with_task_tcbs_split_mut(").count(), 0);
-        assert_eq!(
-            body.matches("self.claim_blocked_recv_state_split(").count(),
-            1
-        );
-        assert_eq!(
-            body.matches("take_transfer_envelope_facts_split(").count(),
-            1
-        );
         // The class question precedes every acquisition.
         let class = body
             .find("blocked_waiter_reply_cap_delivery_class_matches(msg)")
             .expect("class predicate");
-        assert!(class < body.find("current_cpu_split_read()").expect("rank 1"));
+        assert!(class < body.find("self.").expect("the first acquisition"));
+        // VM-COPYOUT3: the transferred object must be a Reply whose generation is still live, and
+        // no pinned region, in the hold that makes the capability (the plan of VM-COPYOUT2).
+        let plan = include_str!("recv_commit.rs");
+        for check in [
+            "let CapObject::Reply { index, generation } = envelope.source_object else {",
+            "ipc.reply_cap_generations.get(index) != Some(&generation)",
+            "envelope.shared_region.is_some()",
+        ] {
+            assert!(plan.contains(check), "{check}");
+        }
     }
 }
 
@@ -159980,17 +159989,22 @@ mod stage199gc4_nr1_terminal_edges {
                 "`{marker}` must be an EXISTING family, also emitted by the broad owner"
             );
         }
-        // And it tags the per-CPU stash origin per class, which is what makes the drain emit
-        // this class's markers rather than the generic delivery ones.
-        for tag in [
-            "ipc_send_boundary_origin_set(cpu_idx)",
-            "ipc_send_reply_cap_boundary_origin_set(cpu_idx)",
-            "ipc_send_cap_boundary_origin_set(cpu_idx)",
+        // VM-COPYOUT3: it says which boundary delivers, once per class, and the delivery emits that
+        // class's markers. There is no per-CPU tag left behind for a drain to read.
+        for class in ["plain", "reply_cap", "ordinary_cap"] {
+            let call = alloc::format!(".produce_blocked_waiter_{class}_delivery_outcome_split(");
+            let at = body.find(&call).expect("the producer");
+            let args = &body[at..][..body[at..].find(".map(note)").expect("its end")];
+            assert!(args.contains("true,\n"), "{class}: NR 1 delivers");
+        }
+        assert!(!body.contains("_origin_set("));
+        let owner = include_str!("parked_delivery.rs");
+        for marker in [
+            "IPC_SEND_BOUNDARY_WAKE_OK",
+            "IPC_SEND_CAP_BOUNDARY_WAKE_OK",
+            "IPC_SEND_REPLY_CAP_BOUNDARY_WAKE_OK",
         ] {
-            assert!(
-                body.contains(tag),
-                "the route tags the stash origin: `{tag}`"
-            );
+            assert!(owner.contains(marker), "`{marker}`");
         }
     }
 }
@@ -160572,8 +160586,8 @@ mod stage199a2drr_visibility_order {
         let barrier = at(b, "self.consume_reply_record_split(idx, rgen)");
         for step in [
             "self.reserve_existing_reply_record_split(idx, rgen, snapshot.replier)",
-            "copy_slice_to_user_asid_split_write(",
-            "self.sr_claim_endpoint_waiter_split(",
+            // VM-COPYOUT3: the waiter claim and the caller's copies, in one hold.
+            "self.store_direct_reply_split(",
             "self.sr_commit_blocked_receiver_split(",
         ] {
             assert!(
@@ -161468,8 +161482,9 @@ mod direct3_cap_final_reply_lane {
         );
     }
 
-    /// The syscall half claims and settles NOTHING: no commit, no revoke, no release before
-    /// the drain. That is the correction this lane exists to honour.
+    /// The lane claims and settles NOTHING itself: no commit, no revoke, no release before the
+    /// caller has the reply. (VM-COPYOUT3: the producer settles the continuation it is given, once
+    /// the reply is written and before the caller runs.)
     #[test]
     fn the_syscall_half_never_settles_the_reply() {
         let lane = SPLIT
@@ -161497,7 +161512,7 @@ mod direct3_cap_final_reply_lane {
         }
         // It hands the whole lifecycle over instead.
         assert!(lane.contains("ReplyTerminalContinuation {"));
-        assert!(lane.contains("produce_blocked_waiter_ordinary_cap_delivery_split("));
+        assert!(lane.contains("produce_blocked_waiter_ordinary_cap_delivery_outcome_split("));
         // And it never falls back to the broad dispatcher after a consuming step.
         assert!(
             !lane.contains("with_cpu("),
@@ -168494,7 +168509,9 @@ mod u9a64cow2_split_route {
             at = arm + "return R::".len();
         }
         assert_eq!(
-            checked, 5,
+            // VM-COPYOUT3: 5 -> 6. The receive a delivery copies for can end during the copy.
+            checked,
+            6,
             "every post-mutation give-up arm must be accounted for"
         );
     }
@@ -184468,7 +184485,7 @@ mod u9_ipc_residual1_closure {
             assert!(c.contains(mode), "the mode selection must produce {mode}");
         }
         assert!(c.contains(".commit_queued_reply_split("));
-        assert!(c.contains("produce_blocked_waiter_ordinary_cap_delivery_split("));
+        assert!(c.contains("produce_blocked_waiter_ordinary_cap_delivery_outcome_split("));
         // The deterministic refusals are ANSWERED here rather than handed over to be refused.
         assert!(
             c.contains("IPCCALL_DIRECT_REFUSED_PRE_LOCK"),
@@ -186084,8 +186101,9 @@ mod u9_ipc_residual3_reply_settlement {
         // And the lane is REACHED, not copied: exactly one definition and two call sites.
         assert_eq!(
             code.matches("nr7_queued_reply_lane(").count(),
-            3,
-            "one definition, the mode-selection call, and the settler's call"
+            4,
+            "one definition, the mode-selection call, the settler's call, and (VM-COPYOUT3) the \
+             capability lane's, for a caller that could not take its reply"
         );
         assert!(
             !body.contains("commit_queued_reply_split("),
@@ -204174,10 +204192,12 @@ mod ap_sched1 {
         // Still blocked, nothing delivered: the whole frame is captured.
         assert!(k.capture_outgoing_recv_user_context_split(83, &frame));
         assert_eq!(lanes(&k).1, 0x2008_0a40);
-        // The delivery: the blocked state is taken, then the recv-v2 result is published.
+        // The delivery: the receive is claimed, then the recv-v2 result is published.
         k.with(|s| {
             s.with_tcb_mut(83, |tcb| {
                 assert!(tcb.blocked_recv_state.take().is_some());
+                // VM-COPYOUT3: what the claim writes down.
+                tcb.claimed_recv_generation = Some(tcb.blocked_recv_generation);
             })
         });
         k.with_task_tcbs_split_mut(|tcbs| {
@@ -204216,8 +204236,8 @@ mod ap_sched1 {
     /// **AP-SCHED4 §B — x86_64: the reply-direct delivery commit, which leaves the blocked state
     /// in place, survives the park capture too.** It publishes the recv-v2 lanes and makes the
     /// receiver runnable in one acquisition; a recv-v2 receive no longer blocked in its receive
-    /// has been resolved, so the capture keeps its lanes. A LEGACY receiver woken to re-run its
-    /// receive (nothing published) is captured whole.
+    /// has been resolved, so the capture keeps its lanes. VM-COPYOUT3: so has a LEGACY receive
+    /// whose thread was woken: it has `WouldBlock`, which the capture used to erase.
     #[cfg(target_arch = "x86_64")]
     #[test]
     fn a_reply_direct_commit_before_the_x86_park_capture_survives_it() {
@@ -204245,7 +204265,7 @@ mod ap_sched1 {
         assert_eq!(rcx(&k), 0, "published");
         assert!(k.capture_outgoing_recv_user_context_split(84, &frame));
         assert_eq!(rcx(&k), 0, "the delivery survives the capture");
-        // A legacy waiter woken without a delivery: its capture is whole.
+        // A legacy waiter woken without a delivery was told to receive again.
         let (endpoint_idx, _) = blocked_receiver(&k, 85, false);
         k.with(|s| {
             s.with_tcb_mut(85, |tcb| {
@@ -204265,27 +204285,32 @@ mod ap_sched1 {
         assert_eq!(
             k.with(|s| s.with_tcb_mut(85, |tcb| tcb.user_context.user_gprs[2]))
                 .expect("tcb"),
-            0x2008_0a40,
-            "a legacy receiver is never inferred resolved from its status"
+            crate::kernel::syscall::SyscallError::WouldBlock.code(),
+            "the wake survives the capture"
         );
     }
 
-    /// **A legacy waiter is woken exactly as before**: it re-runs its receive, so nothing is
-    /// published into its context.
+    /// **A legacy waiter is told `WouldBlock` too** (VM-COPYOUT3). Nothing makes it re-run its
+    /// receive: it resumes after its system call, and used to read its own arguments there as a
+    /// message.
     #[test]
-    fn a_legacy_waiter_is_woken_unchanged() {
+    fn a_legacy_waiter_is_woken_with_would_block() {
         let k = SharedKernel::new(Bootstrap::init().expect("init"));
-        let (endpoint_idx, _asid) = blocked_receiver(&k, 81, false);
-        let arg0 = k
-            .with(|s| s.with_tcb_mut(81, |tcb| tcb.user_context.arg0))
-            .expect("tcb");
+        let (endpoint_idx, asid) = blocked_receiver(&k, 81, false);
         k.wake_waiter_for_endpoint_split(CPU0, endpoint_idx)
             .expect("wake");
         k.with(|s| {
             s.with_tcb_mut(81, |tcb| {
                 assert_eq!(tcb.status, TaskStatus::Runnable);
-                assert!(tcb.pending_syscall_completion.is_none());
-                assert_eq!(tcb.user_context.arg0, arg0);
+                let done = tcb.pending_syscall_completion.expect("a completion");
+                assert_eq!(
+                    (done.tid, done.asid, done.result),
+                    (
+                        81,
+                        asid,
+                        crate::kernel::syscall::SyscallError::WouldBlock.code() as u64
+                    )
+                );
             })
         });
     }
@@ -220885,7 +220910,9 @@ mod futex_requeue1 {
             let commit = at(
                 "let committed = crate::kernel::boot::riscv_commit_final_park_result(cpu_idx, frame);",
             );
-            let capture = at(".map(|t| shared.capture_outgoing_user_context_split(t, frame))");
+            let capture = at("shared.capture_outgoing_user_context_split(t, frame)");
+            // VM-COPYOUT3: only a receive's own park is captured around a delivery.
+            assert!(arm.contains("if futex_wait_outgoing.is_none()"));
             let reapply = at("shared.reapply_parked_recv_completion_split(t);");
             assert!(exiting < commit && commit < capture && capture < reapply);
             assert_eq!(arm.matches("riscv_commit_final_park_result").count(), 1);
@@ -226155,8 +226182,7 @@ mod vr1_f2_waiter_settlement {
     }
 
     /// From source: the lane answers `waiter_ordering` only under the negative control, a lost
-    /// delivery claim falls through to the queued path, and the old wrapper keeps NR 1's
-    /// contract (`InvalidArgs`).
+    /// delivery claim falls through to the queued path.
     #[test]
     fn vr1_f2_the_lane_refuses_waiter_ordering_only_under_the_control() {
         let split = include_str!("../syscall_split.rs");
@@ -226174,10 +226200,9 @@ mod vr1_f2_waiter_settlement {
         );
         assert!(lane.contains("Err(Nr6DeliveryClaimLost) => {}"));
         assert!(lane.contains("shared.settle_request_after_waiter_appeared_split("));
+        // VM-COPYOUT3: the boolean wrapper is gone with its last caller.
         let runtime = include_str!("../../runtime.rs");
-        assert!(runtime.contains(
-            "ReplyCapDeliveryProduced::ClaimLost => {\n                Err(crate::kernel::syscall::SyscallError::InvalidArgs)"
-        ));
+        assert!(!runtime.contains("fn produce_blocked_waiter_reply_cap_delivery_split("));
     }
 }
 
@@ -226437,11 +226462,12 @@ mod f3_receive_claim {
     fn nr1_plain_send(k: &SharedKernel, eidx: usize) -> BlockedWaiterDelivery {
         let msg = plain_msg();
         let out = k
-            .produce_blocked_waiter_plain_delivery_outcome_split(SERVER, eidx, &msg)
+            .produce_blocked_waiter_plain_delivery_outcome_split(SERVER, eidx, &msg, true)
             .expect("producer");
         if out == BlockedWaiterDelivery::ClaimLost {
+            let generation = k.with(|s| s.with_ipc_state(|ipc| ipc.endpoint_generations[eidx]));
             assert_eq!(
-                k.ipc_endpoint_enqueue_authoritative_split(eidx, msg),
+                k.ipc_endpoint_enqueue_authoritative_split(eidx, generation, msg),
                 Ok(true)
             );
             k.wake_waiter_for_endpoint_split(CPU0, eidx).expect("wake");
@@ -226603,10 +226629,10 @@ mod f3_receive_claim {
         nothing_more(&fx);
     }
 
-    /// Plain first: the plain producer claims the receive; the direct route then finds nothing
-    /// to claim and declines before any mutation, and the request is admitted through the
-    /// queued lane. The receive gets the plain message intact, the next receive the request, and
-    /// the caller one reply.
+    /// Plain first: the plain producer claims the receive and completes it (VM-COPYOUT3: in one
+    /// call); the direct route then finds nothing to claim and declines before any mutation, and
+    /// the request is admitted through the queued lane. The receive gets the plain message
+    /// intact, the next receive the request, and the caller one reply.
     #[test]
     fn f3_plain_claims_first_direct_declines_and_is_received_next() {
         let fx = fixture();
@@ -226621,19 +226647,9 @@ mod f3_receive_claim {
             "the direct route loses the claim and declines before any mutation"
         );
         assert_eq!(live_records(&fx), 0, "the declined route reserved nothing");
-        assert!(
-            matches!(
-                nr6_admit(&fx),
-                S::Enqueued {
-                    found: F::ReceiverNotClaimable,
-                    woken: None
-                }
-            ),
-            "the request is admitted behind the claimed receive, which is left to its claimant"
-        );
+        assert!(matches!(nr6_admit(&fx), S::Enqueued { woken: None, .. }));
         assert_eq!(queued(&fx, fx.eidx), 1);
-        // The plain delivery completes the receive.
-        fx.k.drain_dispatch_post_work(CPU0, None).expect("drain");
+        // The plain delivery completed the receive.
         assert_eq!(status(&fx), Some(TaskStatus::Runnable));
         let (bytes, _cap, sender) = delivered(&fx);
         assert_eq!(bytes, PLAIN, "the receive holds exactly the plain message");
@@ -226848,14 +226864,30 @@ mod f3_receive_claim {
             .expect("(5)");
         assert!(inner[..first_mutation].find("copy_slice_to_user").is_none());
         let runtime = include_str!("../../runtime.rs");
+        // VM-COPYOUT3: three producers deliver through one owner, which holds the claim.
         for producer in [
             "pub(crate) fn produce_blocked_waiter_plain_delivery_outcome_split(",
             "pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(",
-            "pub(crate) fn produce_blocked_waiter_shared_region_delivery_outcome_split(",
-            "pub(crate) fn claim_blocked_recv_state_split(",
+            "pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(",
         ] {
             let at = runtime.find(producer).expect(producer);
             let body = &runtime[at..][..runtime[at..].find("\n    }\n").expect("end")];
+            assert!(
+                body.contains("self.deliver_to_parked_receiver_split("),
+                "{producer}"
+            );
+            assert!(!body.contains("blocked_recv_state"), "{producer}");
+        }
+        let parked = include_str!("parked_delivery.rs");
+        for (source, producer) in [
+            (parked, "pub(crate) fn deliver_to_parked_receiver_split("),
+            (
+                runtime,
+                "pub(crate) fn produce_blocked_waiter_shared_region_delivery_outcome_split(",
+            ),
+        ] {
+            let at = source.find(producer).expect(producer);
+            let body = &source[at..][..source[at..].find("\n    }\n").expect("end")];
             assert!(body.contains("claim_endpoint_receive_split("), "{producer}");
             assert!(!body.contains("blocked_recv_state.take()"), "{producer}");
         }
@@ -226870,13 +226902,18 @@ mod f3_receive_claim {
             .expect("the arm ends at the no-owner arm");
         let arm_body = &route[arm..arm + arm_end];
         assert!(arm_body.contains("IPC_SEND_SPLIT_CLAIM_LOST"));
+        // VM-COPYOUT3: but for a Reply, which no endpoint queue stores: its sender keeps it.
+        assert_eq!(arm_body.matches("return ").count(), 1);
+        let reply = arm_body
+            .find("Some(CapObject::Reply { .. })")
+            .expect("the one answer is for a Reply");
         assert!(
-            !arm_body.contains("return "),
-            "the lost-claim arm admits, never answers"
+            reply < arm_body.find("return ").expect("counted"),
+            "for every other message the lost-claim arm admits, never answers"
         );
         assert!(
             route[arm..]
-                .find("ipc_endpoint_enqueue_authoritative_split(endpoint_idx, msg)")
+                .find("ipc_endpoint_enqueue_authoritative_split(")
                 .is_some(),
             "the authoritative enqueue follows"
         );
@@ -227218,7 +227255,7 @@ mod ipc_lease1 {
     /// NR 1's split producer claims `tid`'s blocked receive on `eidx` for the plain message.
     fn nr1_plain_claims(k: &SharedKernel, tid: u64, eidx: usize) -> BlockedWaiterDelivery {
         let msg = Message::new(PLAIN_SENDER, PLAIN).expect("plain message");
-        k.produce_blocked_waiter_plain_delivery_outcome_split(tid, eidx, &msg)
+        k.produce_blocked_waiter_plain_delivery_outcome_split(tid, eidx, &msg, true)
             .expect("producer")
     }
 
@@ -228005,11 +228042,12 @@ mod ipc_lease1 {
         assert_eq!(snap.payload_user_ptr, SRV_B.payload);
     }
 
-    /// (C, E) — the OTHER race order: NR 1 wins receive A, the drain's settle re-arms A's lease
-    /// while A's waiter record still stands, and only then does NR 1's executor remove the
-    /// waiter. The removal ends the re-armed lease exactly once; nothing survives A.
+    /// (C, E) — the OTHER race order: NR 1 wins receive A. VM-COPYOUT3: it claims A, writes, and
+    /// removes A's waiter record in one call, so the drain that lost finds no record and its settle
+    /// has no lease of A to re-arm (it did, for as long as NR 1's work waited for its executor).
+    /// The lease ended once, and nothing survives A.
     #[test]
-    fn lease1_restore_before_the_removal_is_ended_by_the_removal() {
+    fn lease1_a_receive_that_was_completed_leaves_nothing_to_restore() {
         let fx = fixture();
         let _d = Drainer::arm();
         server_blocks_in(&fx, SRV_A);
@@ -228026,18 +228064,6 @@ mod ipc_lease1 {
         );
         assert_eq!(server_page(&fx), page, "and wrote nothing");
         let store = ipccall_direct_ack::store();
-        assert_eq!(
-            ipccall_direct_ack::commit_seq(fx.eidx, fx.egen),
-            seq_a,
-            "A's waiter record still stood, so the same publication was re-armed"
-        );
-        let releases = store.release_count();
-        nr1_executor_runs(&fx.k);
-        assert_eq!(
-            store.release_count(),
-            releases + 1,
-            "the removal ended it once"
-        );
         server_store_holds_nothing_live(&fx);
         assert!(!store.restore(seq_a), "and nothing can re-arm it");
         let (bytes, _cap, sender) = delivered(&fx, fx.server.asid, SRV_A);

@@ -1651,6 +1651,33 @@ For NR 2 and NR 5 with a receiver that has user memory, §0.8, §54 to §56 and 
   runs, a receive with output waits for it with rank 3 held, and with it every other IPC operation. Before, only the receiver waited. The other way
   round nothing changed: the clone takes no lower rank.
 
+### 0.7b) VM-COPYOUT3 — a delivery into a sleeping receiver is one hold (current)
+
+For NR 1, NR 6, NR 7 and the fault report with a receiver asleep in NR 2 or NR 5 (`src/kernel/boot/parked_delivery.rs`). The older
+sections that describe a snapshot executed after the trap's work (`BlockedWaiterPlainDeliverySnapshot` and its siblings) hold for shared
+regions and for the broad owners only.
+
+| Step | Locks |
+|---|---|
+| a place in the receiver's run queue | rank 1 |
+| the claim: exact waiter, wait generation, saved state | 2 → 3 |
+| look at the waiter record and judge the output pages | 3 → 5 → 6, or 3 → 4 → 5 → 6 if a capability is made |
+| a page is shared by a fork: private copy, then the step above again, at most 16 times | none held in between; those of `cow_private_copy_split`, with rank 3 outside ranks 5 and 6 while it looks and while it installs |
+| commit, in the same hold as the last look: capability or reply record, payload, metadata, envelope, waiter record | as above |
+| a reply's record, terminal and lease | rank 3, after the hold |
+| result, deadline, claim and `Runnable` | rank 2 |
+| the place in the run queue is used; log | rank 1 |
+
+- *The copy for a sleeper.* `CowPage.parked` names the claimed receive. Where a running task is authenticated as the current one of its CPU, a
+  sleeper is by its claim (rank 2) and by its waiter record (rank 3, held around the look and the install). The invalidation is
+  requested by the CPU that delivers. Nothing pretends to be the receiver.
+- *Teardown* takes the waiter record before it touches the address space, so the space cannot be replaced while the record is there.
+- *A deadline* that falls due skips a claimed receive and is collected again if the claim is given back.
+- *Price.* As in §0.7a: rank 3 is held while ranks 5 and 6 are taken, so IPC can wait for a fork's clone.
+- *A CPU that did not acknowledge* the new page loads its root again before it dispatches a thread there (`note_unacknowledged`,
+  `src/arch/hal.rs`). x86_64 skips the load for a root that is already there, and that is the only fence such a CPU has when its request
+  was never posted or was written over.
+
 ### 0.8) Stage 187A (IPC-RECV-DELIVERY-BOUNDARY-SPLIT) — LIVE queued-recv boundary split
 
 First live resolution of the §0.7 aliasing blocker, on the one recv path with a

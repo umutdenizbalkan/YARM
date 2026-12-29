@@ -4,7 +4,7 @@
 //! VM-SHARED2 — the kernel half of the live fork-exclusion witness (`vm-shared2-witness`, default
 //! off, never shipped).
 //!
-//! It decides nothing about a mapping, a capability or a transfer. It does eight things. Four are for init's
+//! It decides nothing about a mapping, a capability or a transfer. It does nine things. Five are for init's
 //! cell (`init/vm_shared2_witness.rs`), each asked for by a `CapRelinquish` of a capability value
 //! that names nothing ([`MAGIC`]) and is refused like any other, and four of its own accord:
 //!
@@ -32,7 +32,10 @@
 //!   copy in hand, with no lock held, until another CPU says it has stored to the page;
 //! * **report** every NR 2 and NR 5 whose payload pointer lies in the two pages init names
 //!   (VM-COPYOUT2): its arguments, what the immediate lane answered, both pages before and after it,
-//!   and the hold it ran in. Each private copy a receive makes is reported wherever it happens.
+//!   and the hold it ran in. Each private copy a receive makes is reported wherever it happens;
+//! * **report** the receives one named thread sleeps in with its output in those pages (VM-COPYOUT3):
+//!   the waiter record's publication, whether the thread is asleep and on no CPU, and the delivery:
+//!   who made it, on which CPU, for which wait, and both pages before and after it.
 
 use crate::kernel::boot::KernelError;
 use crate::kernel::capabilities::CapObject;
@@ -111,6 +114,11 @@ static STORES: AtomicU64 = AtomicU64::new(0);
 static LINGER: AtomicU64 = AtomicU64::new(0);
 static IN_HAND: AtomicU32 = AtomicU32::new(NONE);
 static STORED: AtomicU32 = AtomicU32::new(NONE);
+/// VM-COPYOUT3: the thread whose sleeping receives are reported, the two pages they write to, and
+/// the last one it published: address space, wait generation and endpoint.
+static SLEEPER: AtomicU64 = AtomicU64::new(0);
+static SLEEPER_PAGES: AtomicU64 = AtomicU64::new(0);
+static SLEEPS: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 /// The fork in progress on each CPU: its parent's TID, so a spawn on the same CPU is not taken
 /// for it.
 static FORKING: [AtomicU64; crate::kernel::scheduler::MAX_CPUS] =
@@ -173,6 +181,14 @@ pub(crate) fn command(shared: &SharedKernel, cpu: CpuId, tid: u64, cap: u64) -> 
             return (domain.topo().online() & !domain.topo().wake_only()).count_ones() >= 3;
         }
         18 if tid == INIT_TID => STORES.store(arg, SeqCst),
+        // The caller's next sleeping receive into the pages at `arg` is to be reported (0: none).
+        19 => {
+            SLEEPS[1].store(0, SeqCst);
+            SLEEPER_PAGES.store(arg, SeqCst);
+            SLEEPER.store(if arg == 0 { 0 } else { tid }, SeqCst);
+        }
+        // Is that thread asleep in it, and on no CPU?
+        20 => return asleep(shared, cpu, sub),
         _ => crate::yarm_log!("VS2_COMMAND_UNKNOWN tid={} op={} arg={}", tid, op, arg),
     }
     false
@@ -504,7 +520,142 @@ pub(crate) fn receive_copied(
     page: crate::kernel::boot::CowPage,
     outcome: crate::kernel::boot::CowRecovery,
 ) {
-    copied("VS2_RECV_COPY", page, outcome);
+    let who = if page.parked.is_some() {
+        "VS2_PARK_COPY"
+    } else {
+        "VS2_RECV_COPY"
+    };
+    copied(who, page, outcome);
+}
+
+type Shown = [(u8, u8, u64); 2];
+fn sleeper_pages(shared: &SharedKernel, asid: crate::kernel::vm::Asid) -> Shown {
+    pages_at(shared, Some(asid), SLEEPER_PAGES.load(SeqCst))
+        .map(|p| (u8::from(p.0), u8::from(p.1), p.2))
+}
+
+/// A receiver's waiter record has been published, and its lock released.
+pub(crate) fn waiter_published(
+    endpoint: usize,
+    generation: u64,
+    record: crate::kernel::boot::EndpointWaiterRecord,
+) {
+    if SLEEPER.load(SeqCst) != record.receiver.tid.0 {
+        return;
+    }
+    crate::yarm_log!(
+        "VS2_PARKED tid={} asid={} wait_gen={} endpoint={}/{} at_ns={}",
+        record.receiver.tid.0,
+        record.receiver.asid.0,
+        record.wait_generation,
+        endpoint,
+        generation,
+        now()
+    );
+    SLEEPS[0].store(u64::from(record.receiver.asid.0), SeqCst);
+    SLEEPS[2].store(endpoint as u64, SeqCst);
+    SLEEPS[1].store(record.wait_generation, SeqCst);
+}
+
+/// Is the named thread asleep in the receive it published last, and no CPU's current thread? It
+/// says so once a call finds it.
+fn asleep(shared: &SharedKernel, cpu: CpuId, tag: u32) -> bool {
+    let tid = SLEEPER.load(SeqCst);
+    let [asid, wait, endpoint] = [0, 1, 2].map(|i| SLEEPS[i].load(SeqCst));
+    if tid == 0 || wait == 0 {
+        return false;
+    }
+    let asid = crate::kernel::vm::Asid(asid as u16);
+    let blocked = matches!(
+        shared.task_incarnation_status_split_read(tid, asid),
+        Some(crate::kernel::task::TaskStatus::Blocked(
+            crate::kernel::task::WaitReason::EndpointReceive(_)
+        ))
+    );
+    let record = shared
+        .with_ipc_split_mut(|ipc| ipc.endpoint_waiter_record(endpoint as usize))
+        .is_some_and(|r| {
+            r.receiver.tid.0 == tid && r.receiver.asid == asid && r.wait_generation == wait
+        });
+    let on = (0..crate::kernel::scheduler::MAX_CPUS)
+        .find(|c| shared.current_tid_authoritative(CpuId(*c as u8)) == Some(tid));
+    if !blocked || !record || on.is_some() {
+        return false;
+    }
+    let [a, b] = sleeper_pages(shared, asid);
+    crate::yarm_log!(
+        "VS2_ASLEEP tag={} tid={} asid={} wait_gen={} seen_by_cpu={} at_ns={} pages={}/{}/{:x},{}/{}/{:x}",
+        tag,
+        tid,
+        asid.0,
+        wait,
+        cpu.0,
+        now(),
+        a.0,
+        a.1,
+        a.2,
+        b.0,
+        b.1,
+        b.2
+    );
+    true
+}
+
+/// A delivery into a sleeping receiver begins: the time, and the two pages. No lock is held.
+pub(crate) fn delivery_begins(
+    shared: &SharedKernel,
+    out: &crate::kernel::boot::parked_delivery::ParkedOutput,
+) -> Option<(u64, Shown)> {
+    (SLEEPER.load(SeqCst) == out.to.receiver.tid.0)
+        .then(|| (now(), sleeper_pages(shared, out.to.receiver.asid)))
+}
+
+/// It has stored its output. The receiver has not been woken yet, and no lock is held.
+pub(crate) fn delivery_stored(
+    shared: &SharedKernel,
+    out: &crate::kernel::boot::parked_delivery::ParkedOutput,
+    began: Option<(u64, Shown)>,
+) {
+    let Some((began, [a, b])) = began else {
+        return;
+    };
+    let to = out.to;
+    let [(payload, payload_len), (meta, meta_len)] = out.ranges;
+    let ended = now();
+    let [c, d] = sleeper_pages(shared, to.receiver.asid);
+    // Two lines: one alone would not fit the log's.
+    crate::yarm_log!(
+        "VS2_PARK_STORED by={} cpu={} tid={} asid={} wait_gen={} endpoint={} payload=0x{:x}+{} meta=0x{:x}+{}",
+        shared.current_tid_authoritative(out.cpu).unwrap_or(0),
+        out.cpu.0,
+        to.receiver.tid.0,
+        to.receiver.asid.0,
+        to.wait_generation,
+        to.endpoint_idx,
+        payload,
+        payload_len,
+        meta,
+        meta_len
+    );
+    crate::yarm_log!(
+        "VS2_PARK_PAGES tid={} wait_gen={} begin_ns={} end_ns={} before={}/{}/{:x},{}/{}/{:x} after={}/{}/{:x},{}/{}/{:x}",
+        to.receiver.tid.0,
+        to.wait_generation,
+        began,
+        ended,
+        a.0,
+        a.1,
+        a.2,
+        b.0,
+        b.1,
+        b.2,
+        c.0,
+        c.1,
+        c.2,
+        d.0,
+        d.1,
+        d.2
+    );
 }
 
 fn copied(

@@ -1915,7 +1915,17 @@ pub fn handle_riscv_trap_entry_shared(
                 false
             } else {
                 outgoing
-                    .map(|t| shared.capture_outgoing_user_context_split(t, frame))
+                    .map(|t| {
+                        // VM-COPYOUT3: a delivery made into this receive before the capture keeps
+                        // its result.
+                        if futex_wait_outgoing.is_none()
+                            && crate::kernel::boot::d2_recv_dispatch_outgoing(cpu_idx) == Some(t)
+                        {
+                            shared.capture_outgoing_recv_user_context_split(t, frame)
+                        } else {
+                            shared.capture_outgoing_user_context_split(t, frame)
+                        }
+                    })
                     .unwrap_or(false)
             };
             // AP-SCHED1 §4 — a RECEIVE's park capture must not erase a completion already

@@ -210,6 +210,7 @@ impl SharedKernel {
                         tid: to.tid,
                         asid: to.asid,
                         page,
+                        parked: None,
                     };
                     let outcome = self.cow_private_copy_split(page, true);
                     #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
@@ -224,7 +225,7 @@ impl SharedKernel {
     }
 
     /// Rank 2: the process `tid` belongs to.
-    fn process_of_split(&self, tid: u64) -> Option<u64> {
+    pub(super) fn process_of_split(&self, tid: u64) -> Option<u64> {
         self.with_task_tcbs_split_mut(|tcbs| {
             tcbs.iter()
                 .flatten()
@@ -277,7 +278,7 @@ fn take_locked(ipc: &mut IpcSubsystem, index: usize) -> (Message, Option<SenderW
 
 /// What a message's capability will be, before anything is made.
 #[derive(Clone, Copy)]
-struct Plan {
+pub(super) struct Plan {
     cnode: CNodeId,
     capability: Capability,
     from: (u64, CapId),
@@ -285,15 +286,15 @@ struct Plan {
 }
 
 /// The next message, while the locks are held.
-struct Next {
-    to: UserReceive,
-    index: usize,
-    msg: Message,
-    transfer: Option<RecvCapTransferPlan>,
-    receiver: Option<u64>,
-    source: Option<(ThreadId, Option<u64>)>,
+pub(super) struct Next {
+    pub(super) to: UserReceive,
+    pub(super) index: usize,
+    pub(super) msg: Message,
+    pub(super) transfer: Option<RecvCapTransferPlan>,
+    pub(super) receiver: Option<u64>,
+    pub(super) source: Option<(ThreadId, Option<u64>)>,
     /// This call has made pages private, each of which took a slot of the receiver's table.
-    used_slots: bool,
+    pub(super) used_slots: bool,
 }
 
 impl Next {
@@ -308,17 +309,9 @@ impl Next {
         // the output.
         let mut plan = None;
         if let (Some(transfer), Some(capability)) = (self.transfer, capability.as_deref()) {
-            let envelope =
-                envelope_for_locked(ipc, transfer.raw_handle, self.index, ThreadId(self.to.tid));
-            if let Some(envelope) = envelope
-                && !transfer.is_reply_cap
-                && !matches!(envelope.source_object, CapObject::Reply { .. })
-                && self.source.map(|s| s.0) != Some(envelope.source_tid)
-            {
-                return Round::ProcessOf(envelope.source_tid);
-            }
-            match self.plan(ipc, capability, transfer, envelope) {
-                Ok(p) => plan = Some(p),
+            match self.plan_or_source(ipc, capability, transfer) {
+                Ok(Ok(p)) => plan = Some(p),
+                Ok(Err(tid)) => return Round::ProcessOf(tid),
                 Err(refusal) => return self.take(ipc, None, Output::NoCapability(refusal)),
             }
         }
@@ -435,6 +428,25 @@ impl Next {
         }
     }
 
+    /// The plan, or the thread whose process has to be known for it.
+    pub(super) fn plan_or_source(
+        &self,
+        ipc: &IpcSubsystem,
+        capability: &CapabilitySubsystem,
+        transfer: RecvCapTransferPlan,
+    ) -> Result<Result<Plan, ThreadId>, MintRefusal> {
+        let envelope =
+            envelope_for_locked(ipc, transfer.raw_handle, self.index, ThreadId(self.to.tid));
+        if let Some(envelope) = envelope
+            && !transfer.is_reply_cap
+            && !matches!(envelope.source_object, CapObject::Reply { .. })
+            && self.source.map(|s| s.0) != Some(envelope.source_tid)
+        {
+            return Ok(Err(envelope.source_tid));
+        }
+        self.plan(ipc, capability, transfer, envelope).map(Ok)
+    }
+
     fn plan(
         &self,
         ipc: &IpcSubsystem,
@@ -491,7 +503,7 @@ impl Next {
     }
 
     /// Make the capability and what keeps track of it, or change nothing.
-    fn make(
+    pub(super) fn make(
         &self,
         ipc: &mut IpcSubsystem,
         capability: &mut CapabilitySubsystem,
@@ -635,7 +647,7 @@ fn cnode_of_locked(capability: &CapabilitySubsystem, process: u64) -> Option<CNo
         .map(|record| record.cnode)
 }
 
-fn two_slots_free_locked(capability: &CapabilitySubsystem, cnode: CNodeId) -> bool {
+pub(super) fn two_slots_free_locked(capability: &CapabilitySubsystem, cnode: CNodeId) -> bool {
     capability
         .cnode_spaces
         .iter()

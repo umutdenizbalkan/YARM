@@ -5839,6 +5839,7 @@ impl KernelState {
             return None;
         }
         let state = tcb.blocked_recv_state.take()?;
+        tcb.claimed_recv_generation = Some(record.wait_generation);
         Some(super::ClaimedReceive {
             tid: tcb.tid,
             asid: tcb.asid,
@@ -5849,9 +5850,12 @@ impl KernelState {
     }
 
     /// F3 — is the receive this waiter record names CLAIMED by an in-flight delivery? Its task
-    /// is still `Blocked(EndpointReceive)` at the record's wait generation, but its state has
-    /// been taken. That delivery completes the receive — result, waiter clear, wake — or returns
-    /// it; nobody else may take the record or wake the task meanwhile.
+    /// is still `Blocked(EndpointReceive)` at the record's wait generation, and that generation is
+    /// the claimed one. That delivery completes the receive — result, waiter clear, wake — or
+    /// returns it; nobody else may take the record or wake the task meanwhile.
+    ///
+    /// VM-COPYOUT3: a missing state says nothing. A register-only NR 2 sleeps without any, and a
+    /// sender that took it for claimed left it asleep with the message in its queue.
     pub(crate) fn endpoint_receive_claimed_locked(
         tcbs: &[Option<crate::kernel::task::ThreadControlBlock>],
         record: &EndpointWaiterRecord,
@@ -5865,13 +5869,13 @@ impl KernelState {
                     TaskStatus::Blocked(WaitReason::EndpointReceive(_))
                 )
                 && t.blocked_recv_generation == record.wait_generation
-                && t.blocked_recv_state.is_none()
+                && t.claimed_recv_generation == Some(record.wait_generation)
         })
     }
 
     /// F3 — return a claimed receive that was NOT delivered, only while it is still exactly that
     /// receive: the same incarnation, still `Blocked(EndpointReceive)` on the same capability, at
-    /// the same wait generation, with no state present. Anything else — it ended, was woken,
+    /// the same wait generation, still claimed. Anything else — it ended, was woken,
     /// blocked again, or was claimed anew — leaves the TCB untouched. `true` iff restored.
     pub(crate) fn restore_claimed_receive_locked(
         tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
@@ -5889,9 +5893,11 @@ impl KernelState {
             tcb.status,
             TaskStatus::Blocked(WaitReason::EndpointReceive(cap)) if cap == claimed.recv_cap
         ) && tcb.blocked_recv_generation == claimed.wait_generation;
+        // A direct delivery that has to undo its commit finds the claim ended by it.
         if !same_wait || tcb.blocked_recv_state.is_some() {
             return false;
         }
+        tcb.claimed_recv_generation = None;
         tcb.blocked_recv_state = Some(claimed.state);
         true
     }
@@ -5965,7 +5971,8 @@ impl KernelState {
         let record = ipc.endpoint_waiter_record(endpoint_idx);
         // The exact receive the record names: same `{tid, asid}` (absent ASID normalised to 0,
         // as `ReceiverWaiterIdentity` publishes it), blocked in a receive, at the record's own
-        // generation, with its recv-v2 state still present (unclaimed).
+        // generation, not claimed by a delivery. VM-COPYOUT3: whatever form that receive has. One
+        // that saved no recv-v2 state was passed over here and slept on beside the message.
         let blocked_at = record.and_then(|r| {
             tcbs.iter().position(|slot| {
                 slot.as_ref().is_some_and(|t| {
@@ -5978,9 +5985,7 @@ impl KernelState {
                             )
                         )
                         && t.blocked_recv_generation == r.wait_generation
-                        && t.blocked_recv_state.as_ref().is_some_and(|s| {
-                            s.recv_abi == crate::kernel::task::RecvAbiVariant::RecvV2
-                        })
+                        && t.claimed_recv_generation != Some(r.wait_generation)
                 })
             })
         });
@@ -6013,7 +6018,7 @@ impl KernelState {
             let woken = match (record, blocked_at) {
                 (Some(r), Some(i)) => {
                     let tcb = tcbs[i].as_mut().expect("position guarantees Some");
-                    // The claim: no other delivery can take this receive once its state is gone.
+                    // No delivery can take this receive once its state is gone.
                     let _ = tcb.blocked_recv_state.take();
                     publish_blocked_recv_timeout_result_with_identity(
                         tcb,
@@ -6042,6 +6047,18 @@ impl KernelState {
         };
         let endpoint = kernel_mut(endpoint_storage);
         Ok(endpoint.send(msg).is_ok())
+    }
+
+    /// VM-COPYOUT3 — can a message be delivered into this sleeping thread's memory? It saved what
+    /// it asked for, in either form that has a destination: recv-v2, or NR 5 with registers.
+    pub(crate) fn task_takes_delivery_locked(
+        tcbs: &[Option<crate::kernel::task::ThreadControlBlock>],
+        tid: u64,
+    ) -> bool {
+        tcbs.iter()
+            .flatten()
+            .find(|tcb| tcb.tid.0 == tid)
+            .is_some_and(|tcb| tcb.blocked_recv_state.is_some() && tcb.asid.is_some())
     }
 
     /// 199G-C4 §3 — THE recv-v2 blocked-waiter question, over `&[Option<TCB>]` (rank 2 only).

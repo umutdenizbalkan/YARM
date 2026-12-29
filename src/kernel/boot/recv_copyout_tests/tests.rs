@@ -37,6 +37,10 @@ use std::sync::mpsc;
 use std::time::Duration;
 use std::vec::Vec;
 
+/// VM-COPYOUT3 — the same world with the receiver asleep.
+#[path = "parked.rs"]
+mod parked_tests;
+
 const PG: usize = PAGE_SIZE;
 /// Pages `P - PG` to `P + 3 * PG` are the receiver's, filled with [`old`] bytes.
 const P: usize = 0x60_0000;

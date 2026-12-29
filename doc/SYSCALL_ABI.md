@@ -1141,11 +1141,26 @@ Notes:
 Blocked recv-v2 completion:
 
 - Portable `BlockedRecvState` is stored in task state when recv-v2 blocks.
-- Delivery-time completion copies payload into saved user receive buffer.
-- Delivery-time completion copies `IpcRecvMetaV2` into saved out-meta pointer.
-- Completion is used for both send-delivery and reply-delivery waiter paths.
+- Whoever sends, calls or replies writes payload and `IpcRecvMetaV2` into the sleeping receiver's saved buffers, both in one
+  step, and completes the call.
 - Message is consumed exactly once (no enqueue duplication after waiter completion).
 - No syscall re-exec model and no userspace recv retry workaround.
+
+What a receiver that sleeps can count on (VM-COPYOUT3; `doc/IPC.md` §8.6.1):
+
+- *Copy-on-write.* A sibling thread may fork while the receiver sleeps. The pages of its output are still writable memory: the kernel
+  makes the private copies, and the one call returns with everything. A child of such a fork has all of the output or none.
+- *A receiver whose pages cannot be prepared now* (no frame, object or slot; an invalidation without an answer; 16 lost
+  rounds), or whose table has no slot for the message's capability, is not delivered to. The message goes on the queue and the call returns
+  `WouldBlock`. Receiving again brings it, by the rules above. The sender's call has succeeded: the message was accepted.
+- *`IpcRecv` without metadata* saves nothing to deliver into, by design. It is always answered this way: `WouldBlock`, and the message is
+  in the queue. So `WouldBlock` from a blocking receive means "receive again", with or without a message there.
+- *A bad output is the sender's error*, as it always was: memory that is not mapped or may not be written (`PageFault`), a payload
+  buffer shorter than the message (`InvalidArgs`). Nothing is written, nothing is queued, and the receiver sleeps on for the next one.
+- *A deadline and a delivery*: one of them ends the call. A receiver that was told `TimedOut` gets nothing afterwards, and a
+  message that came too late is on the queue.
+- *`IpcReply` to a caller that sleeps without metadata, or whose pages cannot be prepared*: the reply is accepted, uses the
+  one-shot capability, and waits in the queue of the caller's reply endpoint. The caller is told to receive again.
 
 One live receiver per endpoint (IPC-DISPLACE1, `doc/IPC.md` §8.7):
 

@@ -263,36 +263,91 @@ impl core::fmt::Debug for KernelStateCell {
 /// F3 — what a blocked-waiter delivery producer did with the receive it was pointed at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BlockedWaiterDelivery {
-    /// It claimed the receive and stashed the delivery; the drain completes it.
+    /// It claimed the receive and delivered into it (VM-COPYOUT3): the receiver has the message,
+    /// its result and its wake. (The shared-region producer has its own executor.)
     Produced,
     /// The message or the trap path is not this producer's; nothing was touched.
     Declined,
     /// The receive was not claimable — another delivery owns it, or it ended. Nothing was
     /// consumed; the sender follows normal endpoint admission.
     ClaimLost,
+    /// VM-COPYOUT3 — the receiver could not take this message now: a page of its output could not
+    /// be made private, or its table has no slot. Nothing was consumed and the receive is as it
+    /// was. The message is queued, and the receiver told to receive again.
+    NotReady,
+}
+
+/// The rank-3 body of [`SharedKernel::sr_claim_endpoint_waiter_split`].
+///
+/// VM-COPYOUT3: a direct delivery claims the waiter in the hold that writes its output, so a
+/// waiter that is gone was not written to.
+pub(crate) fn sr_claim_endpoint_waiter_locked(
+    ipc: &mut crate::kernel::boot::IpcSubsystem,
+    eidx: usize,
+    egen: u64,
+    receiver: crate::kernel::boot::ReceiverWaiterIdentity,
+    owner: crate::kernel::boot::waiter_ownership::WaiterOwner,
+    held_lease: Option<crate::kernel::boot::HeldDirectAckLease>,
+) -> Option<WaiterClaim> {
+    // Stage 198E3B2B2: the slot must hold the COMPLETE identity (tid + ASID) — numeric TID
+    // reuse with a different ASID is not our receiver and is never claimed/cleared.
+    // Stage 199D-WA3C1: capture the exact record BEFORE removal so a restore can
+    // republish the same incarnation.
+    let record = ipc.endpoint_waiter_record(eidx);
+    if eidx < ipc.endpoint_waiters.len()
+        && ipc.endpoint_generations[eidx] == egen
+        && record.map(|r| r.receiver) == Some(receiver)
+    {
+        let record = record?;
+        let key = ipc.waiter_ownership_key_for(eidx, record)?;
+        let token = match ipc.waiter_ownership_claim(key, owner) {
+            Ok(token) => token,
+            Err(err) => {
+                crate::yarm_log!(
+                    "WA3C2_WAITER_CLAIM_REFUSED endpoint={} tid={} wait_gen={} owner={} error={:?}",
+                    eidx,
+                    record.tid().0,
+                    record.wait_generation,
+                    owner.as_str(),
+                    err
+                );
+                return None;
+            }
+        };
+        match held_lease {
+            Some(held) => ipc.take_endpoint_waiter_holding(eidx, held),
+            None => ipc.take_endpoint_waiter(eidx),
+        };
+        Some(WaiterClaim {
+            eidx,
+            generation: egen,
+            receiver,
+            wait_generation: record.wait_generation,
+            token,
+            held_lease,
+        })
+    } else {
+        None
+    }
 }
 
 impl BlockedWaiterDelivery {
-    /// The boolean contract these producers had before F3: a lost receive is `InvalidArgs`.
+    /// The boolean contract the shared-region producer had before F3: a lost receive is
+    /// `InvalidArgs`.
+    #[cfg(test)]
     pub(crate) fn as_bool(self) -> Result<bool, crate::kernel::syscall::SyscallError> {
+        use crate::kernel::syscall::SyscallError;
         match self {
             Self::Produced => Ok(true),
             Self::Declined => Ok(false),
-            Self::ClaimLost => Err(crate::kernel::syscall::SyscallError::InvalidArgs),
+            Self::ClaimLost => Err(SyscallError::InvalidArgs),
+            Self::NotReady => Err(SyscallError::WouldBlock),
         }
     }
 }
 
-/// VR1-F2 — what the reply-cap blocked-waiter producer did, when it consumed nothing it says why.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ReplyCapDeliveryProduced {
-    /// The delivery is stashed for the post-lock drain.
-    Produced,
-    /// Not this producer's class, or no drainer to run it. Nothing consumed.
-    Declined,
-    /// The receive was already claimed by another delivery (or its task is gone). Nothing consumed.
-    ClaimLost,
-}
+/// VR1-F2 — what the reply-cap blocked-waiter producer did: the same answers.
+pub(crate) type ReplyCapDeliveryProduced = BlockedWaiterDelivery;
 
 #[derive(Debug)]
 pub struct SharedKernel {
@@ -351,6 +406,15 @@ pub(crate) struct OffLockReplyTimeout<'a>(pub(crate) &'a SharedKernel);
 pub(crate) struct IpcWakePlacement {
     plan: crate::kernel::task_enqueue::EnqueuePlan,
     home: CpuId,
+    /// `home` is the task's own affinity, not a choice made for it.
+    by_affinity: bool,
+}
+
+/// Where a promised wake went, for the owner that logs it (`SCHED_WAKE_ENQUEUE`).
+pub(crate) struct QueuedWake {
+    pub(crate) cpu: CpuId,
+    pub(crate) queue_len: usize,
+    pub(crate) reason: &'static str,
 }
 
 impl IpcWakePlacement {
@@ -358,7 +422,12 @@ impl IpcWakePlacement {
     /// copyable delivery snapshot carries). Only a pinned plan names a reserved home.
     pub(crate) fn from_plan(plan: crate::kernel::task_enqueue::EnqueuePlan) -> Option<Self> {
         match plan.target {
-            crate::kernel::task_enqueue::EnqueueTarget::Pinned(home) => Some(Self { plan, home }),
+            crate::kernel::task_enqueue::EnqueueTarget::Pinned(home) => Some(Self {
+                plan,
+                home,
+                // The plan does not say it, and who commits this one does not log it.
+                by_affinity: false,
+            }),
             crate::kernel::task_enqueue::EnqueueTarget::Balanced => None,
         }
     }
@@ -7770,6 +7839,12 @@ impl SharedKernel {
             crate::kernel::recv_waiter_split::PublishWaiterOutcome::Published
         ) {
             crate::yarm_log!("D2_RECV_WAITER_PUBLISHED tid={}", record.receiver.tid.0);
+            #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+            crate::kernel::vm_shared2_witness::waiter_published(
+                endpoint_idx,
+                self.with_ipc_split_mut(|ipc| ipc.endpoint_generations[endpoint_idx]),
+                record,
+            );
             match armed {
                 crate::kernel::boot::ReplyWaitArm::Armed { identity, token } => {
                     crate::yarm_log!(
@@ -8346,11 +8421,9 @@ impl SharedKernel {
     ///
     /// * the route and its generation come from the policy snapshot the caller already read;
     /// * the payload comes from `SupervisorFaultReportWire::encode`, the one encoder;
-    /// * a waiting receiver is served by `produce_blocked_waiter_plain_delivery_split`, which
-    ///   plans the delivery through `plan_blocked_waiter_plain_delivery`, validates the waiter's
-    ///   writable ranges and stashes the post-work the existing drain executes — user copy,
-    ///   register projection, receiver-slot clear and exactly one wake;
-    /// * everything else is `commit_buffered_fault_report_shared`, unchanged.
+    /// * a waiting receiver is served by `produce_blocked_waiter_plain_delivery_outcome_split`:
+    ///   user copy, register projection, receiver-slot clear and exactly one wake;
+    /// * everything else is `commit_buffered_fault_report_shared`.
     ///
     /// ## Order is the emitter's
     ///
@@ -8363,8 +8436,14 @@ impl SharedKernel {
     /// A waiter can arrive between the preflight and the commit. The commit sees it under the
     /// same rank-3 acquisition that would have enqueued, refuses as `RefusedWaiterArrived`, and
     /// this function retries the waiter path EXACTLY once. One retry, not a loop: the second
-    /// attempt either claims the waiter or finds the endpoint in a state the buffer accepts, and
-    /// a third would be chasing an adversary rather than resolving a race.
+    /// attempt either claims the waiter or uses the buffer, and a third would be chasing an
+    /// adversary rather than resolving a race.
+    ///
+    /// ## A waiter that cannot take it (VM-COPYOUT3)
+    ///
+    /// A receiver may sleep and yet not be able to take the report: another delivery has claimed
+    /// its receive, it saved no state, or its output cannot be prepared now. The report was then
+    /// lost. It is buffered beside the waiter, which is woken to receive it.
     ///
     /// ## What it never does
     ///
@@ -8424,23 +8503,27 @@ impl SharedKernel {
         // (3) Waiter first, exactly as the emitter orders it. One retry, on the one race that
         // can legitimately flip this decision.
         for attempt in 0..2u8 {
+            let mut beside_waiter = attempt > 0;
             if let Some(waiter_tid) = self.endpoint_fault_report_waiter_split(endpoint_idx) {
                 crate::yarm_log!(
                     "TASK_FAULT_REPORT_BLOCKED_WAITER_FOUND endpoint={} waiter_tid={}",
                     endpoint_idx,
                     waiter_tid
                 );
-                return match self.deliver_fault_report_to_waiter_split(
+                match self.deliver_fault_report_to_waiter_split(
                     faulted_tid,
                     fault,
                     endpoint_idx,
                     waiter_tid,
                     target.via_fault_handler,
                 ) {
-                    Some(()) => O::DeliveredToWaiter {
-                        endpoint_idx,
-                        waiter_tid,
-                    },
+                    Some(true) => {
+                        return O::DeliveredToWaiter {
+                            endpoint_idx,
+                            waiter_tid,
+                        };
+                    }
+                    Some(false) => beside_waiter = true,
                     // The emitter's `TASK_FAULT_REPORT_BLOCKED_COMPLETE_FAIL` arm. It does NOT
                     // fall back to the buffer, and neither does this.
                     None => {
@@ -8453,9 +8536,9 @@ impl SharedKernel {
                             "TASK_FAULT_REPORT_FAIL tid={} reason=waiter_delivery",
                             faulted_tid
                         );
-                        O::Failed(F::WaiterDelivery)
+                        return O::Failed(F::WaiterDelivery);
                     }
-                };
+                }
             }
             // (4) No waiter — the buffered publication, through the unchanged owner. It
             // revalidates generation, waiter absence and capacity under the SAME acquisition
@@ -8467,8 +8550,14 @@ impl SharedKernel {
                 endpoint_idx,
                 generation,
                 target.via_fault_handler,
+                beside_waiter,
             ) {
-                C::Buffered { .. } => return O::Buffered { endpoint_idx },
+                C::Buffered { .. } => {
+                    if beside_waiter {
+                        let _ = self.wake_waiter_for_endpoint_split(cpu, endpoint_idx);
+                    }
+                    return O::Buffered { endpoint_idx };
+                }
                 // THE race. A waiter arrived under the commit's own acquisition; go serve it.
                 // `attempt` bounds this to one retry.
                 C::RefusedWaiterArrived { .. } if attempt == 0 => continue,
@@ -8515,14 +8604,12 @@ impl SharedKernel {
     /// U9-PAGEFAULT2 §2 — hand ONE fault report to a blocked receiver, off the broad lock.
     ///
     /// The mechanism is the receive family's, and it is used rather than reproduced: the same
-    /// producer the IPC-send split path calls plans the delivery, validates the waiter's
-    /// writable ranges and stashes the post-work whose existing drain performs the user copy,
-    /// the register projection, the receiver-slot clear and exactly one wake.
+    /// producer the IPC-send split path calls.
     ///
-    /// `Some(())` means the delivery is published and the wake is owed to the drain. `None`
-    /// means it is not — nothing was copied, nothing was woken, and the caller reports the
-    /// emitter's delivery-failure ending rather than trying the buffer.
-    #[cfg(not(feature = "hosted-dev"))]
+    /// `Some(true)`: the receiver has the report and its wake. `Some(false)`: it cannot take it
+    /// now, and nothing changed. `None`: its output is no output; the caller reports the
+    /// emitter's delivery-failure ending.
+    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
     pub(crate) fn deliver_fault_report_to_waiter_split(
         &self,
         faulted_tid: u64,
@@ -8530,7 +8617,7 @@ impl SharedKernel {
         endpoint_idx: usize,
         waiter_tid: u64,
         via_fault_handler: bool,
-    ) -> Option<()> {
+    ) -> Option<bool> {
         // The ONE encoder, and the same bytes the buffered commit would have enqueued.
         let payload = crate::kernel::boot::SupervisorFaultReportWire {
             faulting_tid: faulted_tid,
@@ -8550,12 +8637,13 @@ impl SharedKernel {
             endpoint_idx,
             waiter_tid
         );
-        // The receive family's own producer. It consumes the waiter's blocked state under rank
-        // 2, plans through the shared planner, validates both writable ranges against the
-        // waiter's ASID, and stashes the post-work. `Ok(false)` means it declined a
-        // precondition — the message class or the trap-drain path — and published nothing.
-        match self.produce_blocked_waiter_plain_delivery_split(waiter_tid, endpoint_idx, &msg) {
-            Ok(true) => {
+        match self.produce_blocked_waiter_plain_delivery_outcome_split(
+            waiter_tid,
+            endpoint_idx,
+            &msg,
+            false,
+        ) {
+            Ok(BlockedWaiterDelivery::Produced) => {
                 crate::yarm_log!(
                     "TASK_FAULT_REPORT_WAKE_RUNNABLE endpoint={} waiter_tid={}",
                     endpoint_idx,
@@ -8570,22 +8658,13 @@ impl SharedKernel {
                         "supervisor"
                     }
                 );
-                Some(())
+                Some(true)
             }
-            Ok(false) | Err(_) => None,
+            // `WouldBlock`: its home CPU had no place for it.
+            Ok(BlockedWaiterDelivery::NotReady | BlockedWaiterDelivery::ClaimLost)
+            | Err(crate::kernel::syscall::SyscallError::WouldBlock) => Some(false),
+            Ok(BlockedWaiterDelivery::Declined) | Err(_) => None,
         }
-    }
-
-    #[cfg(feature = "hosted-dev")]
-    pub(crate) fn deliver_fault_report_to_waiter_split(
-        &self,
-        _faulted_tid: u64,
-        _fault: crate::kernel::trap::FaultInfo,
-        _endpoint_idx: usize,
-        _waiter_tid: u64,
-        _via_fault_handler: bool,
-    ) -> Option<()> {
-        None
     }
 
     /// U9-FT3 §2 — the rank-3 buffered commit.
@@ -8606,6 +8685,7 @@ impl SharedKernel {
         endpoint_idx: usize,
         expected_generation: u64,
         via_fault_handler: bool,
+        beside_waiter: bool,
     ) -> crate::kernel::boot::BufferedFaultCommit {
         use crate::kernel::boot::BufferedFaultCommit as C;
         let target = if via_fault_handler {
@@ -8639,8 +8719,9 @@ impl SharedKernel {
                 return C::RefusedEndpointStale { endpoint_idx };
             }
             // A waiter that arrived since the preflight belongs to the broad emitter's direct
-            // path. Refuse BEFORE publishing anything.
-            if ipc.endpoint_waiter_present(endpoint_idx) {
+            // path. Refuse BEFORE publishing anything. (VM-COPYOUT3: unless that was tried; the
+            // caller then wakes the waiter.)
+            if !beside_waiter && ipc.endpoint_waiter_present(endpoint_idx) {
                 return C::RefusedWaiterArrived { endpoint_idx };
             }
             let Some(Some(storage)) = ipc.endpoints.get_mut(endpoint_idx) else {
@@ -9037,40 +9118,48 @@ impl SharedKernel {
         // gives it back exactly once: with `drop_source` before the first mutation, with `rollback`
         // or in the installing hold after it.
         enum Seen {
+            Gone,
             Absent,
             Writable,
             NotMarked,
             Shared(Mapping, u32, bool, bool),
         }
-        let seen = self.with_vm_then_memory_split_mut(|vm, memory| {
-            let Some(space) = vm.get(asid) else {
-                return Seen::Absent;
-            };
-            let Some(mapping) = space.resolve(page) else {
-                return Seen::Absent;
-            };
-            if mapping.flags.write {
-                return Seen::Writable;
-            }
-            if !memory
-                .cow_pages
-                .get(&asid.0)
-                .is_some_and(|set| set.contains(&page.0))
-            {
-                return Seen::NotMarked;
-            }
-            Seen::Shared(
-                mapping,
-                space.write_protections(),
-                space.fork_protection_pending(),
-                KS::hold_frame_locked(memory, mapping.phys),
-            )
+        //
+        // VM-COPYOUT3: for a sleeping receiver both this look and the install happen while its
+        // waiter record is there (rank 3, outermost). The record goes before the address space
+        // does, so `asid` is the receiver's own space in both holds.
+        let seen = self.with_receive_waiting_split(facts.parked, Seen::Gone, || {
+            self.with_vm_then_memory_split_mut(|vm, memory| {
+                let Some(space) = vm.get(asid) else {
+                    return Seen::Absent;
+                };
+                let Some(mapping) = space.resolve(page) else {
+                    return Seen::Absent;
+                };
+                if mapping.flags.write {
+                    return Seen::Writable;
+                }
+                if !memory
+                    .cow_pages
+                    .get(&asid.0)
+                    .is_some_and(|set| set.contains(&page.0))
+                {
+                    return Seen::NotMarked;
+                }
+                Seen::Shared(
+                    mapping,
+                    space.write_protections(),
+                    space.fork_protection_pending(),
+                    KS::hold_frame_locked(memory, mapping.phys),
+                )
+            })
         });
         // U9-PAGEFAULT2 §3: three distinct states, three distinct refusals. They used to share
         // `RefusedMappingChanged`, which made their settlements indistinguishable — and they are
         // not the same at all: an absent mapping is an error, an already-writable one is a retry,
         // and a cleared mark is the next owner's business.
         let (old_mapping, protections, pending, source_held) = match seen {
+            Seen::Gone => return R::RefusedIdentityChanged,
             Seen::Absent => return R::RefusedMappingAbsent,
             Seen::Writable => return R::RefusedAlreadyWritable,
             Seen::NotMarked => return R::RefusedNotCowMarked,
@@ -9085,8 +9174,13 @@ impl SharedKernel {
                     .with_memory_split_mut(|memory| KS::release_frame_hold_locked(memory, source));
             }
         };
-        // (3) rank 1/2 — still the same incarnation.
-        if self.current_tid_split_read(facts.cpu) != Some(facts.tid) {
+        // (3) rank 1/2 — still the same incarnation. A task that writes to its own memory runs on
+        // this CPU; one that is written to sleeps in the receive this operation has claimed.
+        let authorized = match &facts.parked {
+            None => self.current_tid_split_read(facts.cpu) == Some(facts.tid),
+            Some(receive) => self.with_task_tcbs_split_mut(|tcbs| receive.is_claimed_locked(tcbs)),
+        };
+        if !authorized {
             drop_source(self);
             return R::RefusedIdentityChanged;
         }
@@ -9175,59 +9269,67 @@ impl SharedKernel {
             /// The object's identity hold on the page that was replaced, and whether this copy's
             /// own hold of its frame goes on until the invalidation.
             Done(Option<u64>, bool),
+            Gone,
             Overtaken,
             Exhausted,
             Failed(crate::kernel::vm::VmError),
         }
-        let installed = self.with_capability_then_vm_memory_split_mut(|capability, vm, memory| {
-            let Some(space) = vm.get_mut(asid) else {
-                return Install::Failed(crate::kernel::vm::VmError::InvalidAsid);
-            };
-            if space.resolve(page) != Some(old_mapping)
-                || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
-                || protections != space.write_protections()
-            {
-                return Install::Overtaken;
-            }
-            let Ok(published) = crate::kernel::boot::private_page::publish_locked(
-                capability,
-                memory,
-                cnode,
-                new_phys,
-                max_objects,
-            ) else {
-                return Install::Exhausted;
-            };
-            if let Err(e) = space.map_page(
-                page,
-                Mapping {
-                    phys: new_phys,
-                    flags,
-                },
-            ) {
-                crate::kernel::boot::private_page::withdraw_locked(
-                    capability, memory, cnode, published,
-                );
-                return Install::Failed(e);
-            }
-            // (8) rank 6 — the refcount transition and the COW-mark clear.
-            // SHARED-REGION-LIFETIME1: the old frame's reference becomes an identity hold here, so
-            // its owner — any page of it, interior pages included — survives until (10).
-            let old_phys = source;
-            let hold = crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_phys);
-            KS::clear_cow_page_locked(memory, asid, page);
-            KS::note_mapping_inserted_locked(memory, new_phys);
-            // The bytes were read long ago. A frame without an object has no identity hold, and
-            // another CPU may still read it through the old translation: there the copy's own hold
-            // stays until the invalidation completes.
-            let keep = source_held && hold.is_none();
-            if source_held && !keep {
-                KS::release_frame_hold_locked(memory, old_phys);
-            }
-            Install::Done(hold, keep)
+        let installed = self.with_receive_waiting_split(facts.parked, Install::Gone, || {
+            self.with_capability_then_vm_memory_split_mut(|capability, vm, memory| {
+                let Some(space) = vm.get_mut(asid) else {
+                    return Install::Failed(crate::kernel::vm::VmError::InvalidAsid);
+                };
+                if space.resolve(page) != Some(old_mapping)
+                    || !crate::kernel::boot::cow_clone::is_cow_page_locked(memory, asid, page)
+                    || protections != space.write_protections()
+                {
+                    return Install::Overtaken;
+                }
+                let Ok(published) = crate::kernel::boot::private_page::publish_locked(
+                    capability,
+                    memory,
+                    cnode,
+                    new_phys,
+                    max_objects,
+                ) else {
+                    return Install::Exhausted;
+                };
+                if let Err(e) = space.map_page(
+                    page,
+                    Mapping {
+                        phys: new_phys,
+                        flags,
+                    },
+                ) {
+                    crate::kernel::boot::private_page::withdraw_locked(
+                        capability, memory, cnode, published,
+                    );
+                    return Install::Failed(e);
+                }
+                // (8) rank 6 — the refcount transition and the COW-mark clear.
+                // SHARED-REGION-LIFETIME1: the old frame's reference becomes an identity hold here, so
+                // its owner — any page of it, interior pages included — survives until (10).
+                let old_phys = source;
+                let hold =
+                    crate::kernel::syscall::vm::retire_mapping_to_hold_locked(memory, old_phys);
+                KS::clear_cow_page_locked(memory, asid, page);
+                KS::note_mapping_inserted_locked(memory, new_phys);
+                // The bytes were read long ago. A frame without an object has no identity hold, and
+                // another CPU may still read it through the old translation: there the copy's own hold
+                // stays until the invalidation completes.
+                let keep = source_held && hold.is_none();
+                if source_held && !keep {
+                    KS::release_frame_hold_locked(memory, old_phys);
+                }
+                Install::Done(hold, keep)
+            })
         });
         let (hold, keep) = match installed {
             Install::Done(hold, keep) => (hold, keep),
+            Install::Gone => {
+                rollback(self);
+                return R::RefusedIdentityChanged;
+            }
             Install::Overtaken => {
                 rollback(self);
                 return R::RefusedOvertaken;
@@ -9284,6 +9386,26 @@ impl SharedKernel {
             );
             R::FailedClosedInvalidation { old_phys, new_phys }
         }
+    }
+
+    /// VM-COPYOUT3 — run `f` while the parked receive still waits: under rank 3, with its exact
+    /// waiter record there. Else the answer is `gone`. Without a parked receive, just run it.
+    fn with_receive_waiting_split<R>(
+        &self,
+        parked: Option<crate::kernel::boot::parked_delivery::ParkedReceive>,
+        gone: R,
+        f: impl FnOnce() -> R,
+    ) -> R {
+        let Some(receive) = parked else {
+            return f();
+        };
+        self.with_ipc_split_mut(|ipc| {
+            if receive.is_waiting_locked(ipc) {
+                f()
+            } else {
+                gone
+            }
+        })
     }
 
     /// U9-COW1 §3 — the page copy, off every domain lock.
@@ -12719,7 +12841,7 @@ impl SharedKernel {
     /// `match=1` proves object identity is preserved (SAME object, fresh CapId); a genuine mismatch
     /// or a missing install yields `match=0`. This is a real cnode lookup, not a `CapId != 0` check.
     /// Both ordinary-cap delivery executors (blocked-waiter + recv-boundary) call it on materialize.
-    fn log_ordinary_cap_object_identity(
+    pub(crate) fn log_ordinary_cap_object_identity(
         &self,
         receiver_tid: u64,
         receiver_cnode: crate::kernel::capabilities::CNodeId,
@@ -12946,12 +13068,10 @@ impl SharedKernel {
     /// under the broad borrow and executes it through `&SharedKernel` seams.
     ///
     /// # Validation status
-    /// - DISPATCH_RETURN_CHANNEL (Stage 188A) — **infrastructure only**. No live
-    ///   handler stashes work in Stage 188A, so on every production trap the stash
-    ///   is empty and this is a no-op (a one-shot `DISPATCH_RETURN_CHANNEL_READY
-    ///   mode=helper_only` marker is emitted as honest evidence the channel is
-    ///   present and inert). The `BlockedWaiterPlainDelivery` executor arm is
-    ///   complete and unit-tested (186E copy seam) but produced by nothing live.
+    /// - Since VM-COPYOUT3 the split routes stash shared-region deliveries only. Plain messages and
+    ///   capabilities for a sleeping receiver are delivered where they are sent
+    ///   (`boot::parked_delivery`). The arms for them serve the broad producers, which hosted
+    ///   tests drive. With an empty stash this is a no-op.
     ///
     /// Aliasing: this runs only AFTER `with_cpu` returned, so no broad
     /// `&mut KernelState` is live when the 186E `copy_to_user_split` seam derives
@@ -13138,6 +13258,8 @@ impl SharedKernel {
         work: crate::kernel::dispatch_post_work::DispatchPostWork,
     ) -> Result<(), TrapHandleError> {
         use crate::kernel::dispatch_post_work::DispatchPostWork;
+        #[cfg(test)]
+        crate::kernel::direct_ack_store::race_hook::fire("post_work_begins");
         match work {
             DispatchPostWork::None => Ok(()),
             // U6 §4: routed by `drain_dispatch_post_work` before it reaches here, because it
@@ -15222,15 +15344,10 @@ impl SharedKernel {
     /// * `Err(_)` — a real Phase-A error raised AFTER the blocked state was consumed, exactly
     ///   as the broad producer (and the legacy in-lock helper) behave.
     ///
-    /// Rank order, each acquisition taken and fully released before the next:
-    /// 1. rank 1 — read `current_cpu` to address the per-CPU drainer flag and stash;
-    /// 2. rank 2 — consume the waiter's blocked state and read its ASID, in ONE acquisition, so
-    ///    no other holder can observe a waiter whose state is taken but whose ASID is unread;
-    /// 3. no lock — the shared plan owner decides projection, both length contracts, the meta
-    ///    encoding, the payload capture and the ranges to validate;
-    /// 4. rank 5 — pre-validate exactly those ranges, through the same page walk the broad
-    ///    producer uses, so the deferred copy is infallible for the same reason;
-    /// 5. per-CPU — stash the snapshot the drain will execute.
+    /// VM-COPYOUT3 — it delivers, and does not leave the delivery to the drain
+    /// ([`Self::deliver_to_parked_receiver_split`]). A stash separated the claim, the check of the
+    /// output, the store and the wake: the sender had its success before the store could fail, and
+    /// the receive could end or be another one by then. `from_send`: NR 1 delivers.
     ///
     /// The class predicate is asked FIRST and touches nothing, so a message belonging to
     /// another class leaves the waiter exactly as it was found.
@@ -15240,278 +15357,58 @@ impl SharedKernel {
         waiter_tid: u64,
         endpoint_idx: usize,
         msg: &crate::kernel::ipc::Message,
+        from_send: bool,
     ) -> Result<BlockedWaiterDelivery, crate::kernel::syscall::SyscallError> {
-        use crate::kernel::dispatch_post_work::DispatchPostWork;
-        use crate::kernel::syscall::{
-            SyscallError, blocked_waiter_plain_delivery_class_matches,
-            plan_blocked_waiter_plain_delivery,
-        };
-
-        // (0) The class question — THE one owner, asked before anything is touched.
-        if !blocked_waiter_plain_delivery_class_matches(msg) {
+        use crate::kernel::boot::parked_delivery::{ParkedClass, ParkedDelivery};
+        // The class question — THE one owner, asked before anything is touched.
+        if !crate::kernel::syscall::blocked_waiter_plain_delivery_class_matches(msg) {
             return Ok(BlockedWaiterDelivery::Declined);
         }
-        // (1) rank 1 — only produce when a trap-entry drainer will run, exactly as the broad
-        // producer decides. Without a drainer the snapshot would never be executed.
-        let cpu_idx = self.current_cpu_split_read().0 as usize;
-        if cpu_idx >= crate::kernel::scheduler::MAX_CPUS
-            || !crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[cpu_idx]
-                .load(core::sync::atomic::Ordering::Relaxed)
-        {
-            return Ok(BlockedWaiterDelivery::Declined);
-        }
-
-        // (2) rank 2 — consume the blocked state and read the ASID. The broad producer takes
-        // two separate rank-2 acquisitions for these two facts; one acquisition here is the
-        // only difference, and it is strictly tighter — nothing can run between the take and
-        // the read. The dispositions are deliberately identical to the broad producer's: a
-        // missing TCB or missing blocked state is `InvalidArgs` having consumed nothing, and a
-        // missing ASID is `InvalidArgs` with the state already consumed (the broad producer's
-        // `take` likewise precedes its `task_asid`). Changing that would be a delivery-policy
-        // change, which is not this pass's.
-        //
-        // F3: the take is THE receive claim — the exact receive this endpoint's waiter record
-        // names, at its wait generation. Nothing to take means another delivery owns it (or it
-        // ended): reported apart, having consumed nothing, so the sender admits normally.
-        let Some(claimed) =
-            self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None, None)
-        else {
-            return Ok(BlockedWaiterDelivery::ClaimLost);
-        };
-        let (blocked_state, waiter_asid) = (claimed.state, claimed.asid);
-        let waiter_asid = waiter_asid.ok_or(SyscallError::InvalidArgs)?;
-
-        // (3) no lock — the shared plan.
-        let plan = plan_blocked_waiter_plain_delivery(
+        self.deliver_to_parked_receiver_split(ParkedDelivery {
+            cpu: self.current_cpu_split_read(),
+            from_send,
             waiter_tid,
-            waiter_asid,
-            &blocked_state,
             endpoint_idx,
             msg,
-        )?;
-
-        // (4) rank 5 — pre-validate the planned ranges (no copy, no fault-in).
-        self.validate_user_range_writable_for_asid_split(
-            waiter_asid,
-            plan.writable.payload_ptr,
-            plan.writable.payload_len,
-        )
-        .map_err(SyscallError::from)?;
-        self.validate_user_range_writable_for_asid_split(
-            waiter_asid,
-            plan.writable.meta_ptr,
-            plan.writable.meta_len,
-        )
-        .map_err(SyscallError::from)?;
-
-        // (5) per-CPU stash — the drain executes it after this route returns.
-        // SAFETY: local-CPU trap path, interrupts disabled, no concurrent access —
-        // identical discipline to the broad producer's store.
-        unsafe {
-            crate::kernel::boot::DISPATCH_POST_WORK_STASH[cpu_idx]
-                .store(DispatchPostWork::BlockedWaiterPlainDelivery(plan.snapshot));
-        }
-        crate::yarm_log!(
-            "DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_plain waiter_tid={}",
-            waiter_tid
-        );
-        Ok(BlockedWaiterDelivery::Produced)
-    }
-
-    /// The boolean form of [`Self::produce_blocked_waiter_plain_delivery_outcome_split`] for the
-    /// callers that have always read a lost receive as `InvalidArgs` (unchanged for them).
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
-    pub(crate) fn produce_blocked_waiter_plain_delivery_split(
-        &self,
-        waiter_tid: u64,
-        endpoint_idx: usize,
-        msg: &crate::kernel::ipc::Message,
-    ) -> Result<bool, crate::kernel::syscall::SyscallError> {
-        self.produce_blocked_waiter_plain_delivery_outcome_split(waiter_tid, endpoint_idx, msg)?
-            .as_bool()
+            class: ParkedClass::Plain,
+            reply: None,
+        })
     }
 
     /// 199G-C4 §3 — the OFF-LOCK ORDINARY cap-transfer blocked-waiter delivery producer: the
     /// split counterpart of `produce_blocked_waiter_ordinary_cap_delivery`.
     ///
-    /// Same three answers, meaning the same things, as the broad producer — and, critically, the
-    /// same envelope disposition on each: a payload fault leaves the envelope UNconsumed, while
-    /// a metadata fault happens after the single consume and leaves nothing minted to roll back.
-    /// That ordering is why the plan is two pieces rather than one.
+    /// VM-COPYOUT3 — it delivers at once, like the plain producer. The capability, both writes and
+    /// the envelope's consume are one step: a refusal of any kind leaves the envelope where it
+    /// was, for the route to settle or to queue. The receiver's capability is made from the
+    /// source's own slot in that step, so a source revoked before it grants nothing.
     ///
-    /// Rank order, each acquisition taken and fully released before the next:
-    /// 1. rank 1 — `current_cpu`, for the drainer flag and the stash;
-    /// 2. rank 2 — consume the blocked state and read the ASID in ONE acquisition;
-    /// 3. rank 2+4 — resolve the waiter's own receive endpoint from its saved `recv_cap`,
-    ///    exactly as the broad producer does;
-    /// 4. no lock — the shared pre-consume plan;
-    /// 5. rank 5 — validate the PAYLOAD range, BEFORE the envelope is touched;
-    /// 6. no lock — the shared metadata contract;
-    /// 7. rank 3 — consume the envelope once (its facts owner), then rank 2+4 to resolve the
-    ///    source capability and rank 2 for the receiver's cnode;
-    /// 8. rank 5 — validate the META range;
-    /// 9. no lock, then per-CPU — assemble the snapshot through the shared owner and stash it.
-    ///
-    /// The receiver-local capability is NOT minted here: `(source_tid, source_cap)` travels only
-    /// as the delegation-link parent edge and the executor's seam mints the receiver's own cap,
-    /// which is the whole reason a producer may run off the capability lock.
-    ///
-    /// One deliberate difference from the broad producer, stated rather than hidden: the broad
-    /// consume compares the envelope's endpoint object for equality, while the facts owner used
-    /// here compares its index. This route establishes the same fact by other means — it checks
-    /// the waiter's receive endpoint IS this endpoint index, and the caller resolved
-    /// `endpoint_idx` from a live, generation-checked endpoint capability during this very send,
-    /// which is also the send that stashed the envelope.
+    /// DIRECT3-CAP-FINAL — `reply_continuation` is the reply lifecycle this delivery still owes.
+    /// It is settled after the capability and both writes, and before the caller runs. A refused
+    /// delivery leaves it to the route. `None` for the IpcSend-origin callers.
     #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
-    ///
-    /// DIRECT3-CAP-FINAL — `reply_continuation` is the reply lifecycle this delivery still
-    /// owes, attached to the stashed snapshot so the executor settles it only after the
-    /// materialize and both user copies have succeeded. `None` for the IpcSend-origin callers
-    /// this producer has always served, whose behaviour is unchanged.
     pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_outcome_split(
         &self,
         waiter_tid: u64,
         endpoint_idx: usize,
         msg: &crate::kernel::ipc::Message,
         reply_continuation: Option<crate::kernel::dispatch_post_work::ReplyTerminalContinuation>,
+        from_send: bool,
     ) -> Result<BlockedWaiterDelivery, crate::kernel::syscall::SyscallError> {
-        use crate::kernel::capabilities::CapObject;
-        use crate::kernel::dispatch_post_work::DispatchPostWork;
-        use crate::kernel::syscall::{
-            SyscallError, blocked_waiter_ordinary_cap_delivery_class_matches,
-            check_blocked_recv_meta_contract, plan_blocked_waiter_delivery_prelude,
-            plan_blocked_waiter_ordinary_cap_snapshot,
-        };
-
-        // (0) The class question — THE one owner, asked before anything is touched.
-        if !blocked_waiter_ordinary_cap_delivery_class_matches(msg) {
+        use crate::kernel::boot::parked_delivery::{ParkedClass, ParkedDelivery};
+        // The class question — THE one owner, asked before anything is touched.
+        if !crate::kernel::syscall::blocked_waiter_ordinary_cap_delivery_class_matches(msg) {
             return Ok(BlockedWaiterDelivery::Declined);
         }
-        // (1) rank 1 — no drainer, no snapshot: nothing would ever execute it.
-        let cpu_idx = self.current_cpu_split_read().0 as usize;
-        if cpu_idx >= crate::kernel::scheduler::MAX_CPUS
-            || !crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[cpu_idx]
-                .load(core::sync::atomic::Ordering::Relaxed)
-        {
-            return Ok(BlockedWaiterDelivery::Declined);
-        }
-
-        // (2) rank 2 — the two waiter facts together; dispositions identical to the broad
-        // producer's (see the plain producer for why the ASID miss consumes).
-        // F3: the take is THE receive claim (see the plain producer).
-        let Some(claimed) =
-            self.claim_endpoint_receive_split(endpoint_idx, None, waiter_tid, None, None)
-        else {
-            return Ok(BlockedWaiterDelivery::ClaimLost);
-        };
-        let (blocked_state, waiter_asid) = (claimed.state, claimed.asid);
-        let waiter_asid = waiter_asid.ok_or(SyscallError::InvalidArgs)?;
-
-        // (3) rank 2+4 — the endpoint the envelope is bound to, read from the waiter's own saved
-        // receive capability, exactly as the broad producer reads it.
-        let recv_endpoint = self
-            .resolve_capability_for_task_split(waiter_tid, blocked_state.recv_cap)
-            .map_err(SyscallError::from)?
-            .object;
-        match recv_endpoint {
-            CapObject::Endpoint { index, .. } if index == endpoint_idx => {}
-            _ => return Err(SyscallError::InvalidCapability),
-        }
-
-        // (4) no lock — the shared pre-consume plan.
-        let prelude = plan_blocked_waiter_delivery_prelude(&blocked_state, msg)?;
-
-        // (5) rank 5 — the PAYLOAD range, BEFORE the envelope is consumed, so a payload fault
-        // leaves the transfer intact and the source capability recoverable.
-        self.validate_user_range_writable_for_asid_split(
-            waiter_asid,
-            prelude.payload_writable.0,
-            prelude.payload_writable.1,
-        )
-        .map_err(SyscallError::from)?;
-        // (6) no lock — the shared metadata contract, still before the consume.
-        check_blocked_recv_meta_contract(&blocked_state)?;
-
-        // (7) rank 3 — consume the envelope exactly once through its owner, then resolve the
-        // source capability (rank 2+4) and the receiver's cnode (rank 2). A `pinned_object`
-        // would mean a shared-region envelope reached the ordinary class; that is another
-        // class's message and this producer must not service it, so it refuses rather than
-        // guessing at a pin it does not own.
-        let facts = self
-            .take_transfer_envelope_facts_split(
-                msg.transferred_cap()
-                    .ok_or(SyscallError::InvalidCapability)?
-                    .0,
-                endpoint_idx,
-                crate::kernel::ipc::ThreadId(waiter_tid),
-            )
-            .ok_or(SyscallError::InvalidCapability)?;
-        if facts.pinned_object.is_some() {
-            return Err(SyscallError::InvalidCapability);
-        }
-        let source_capability = self
-            .resolve_capability_for_task_split(facts.source_tid, facts.source_cap)
-            .map_err(SyscallError::from)?;
-        let receiver_cnode = self
-            .task_cnode_split(waiter_tid)
-            .ok_or(SyscallError::InvalidCapability)?;
-
-        // (8) rank 5 — the META range. The envelope is already consumed; nothing was minted, so
-        // there is nothing to roll back, exactly as in the broad producer.
-        self.validate_user_range_writable_for_asid_split(
-            waiter_asid,
-            prelude.meta_writable.0,
-            prelude.meta_writable.1,
-        )
-        .map_err(SyscallError::from)?;
-
-        // (9) the shared snapshot assembly, then the stash.
-        let snapshot = plan_blocked_waiter_ordinary_cap_snapshot(
-            waiter_tid,
-            waiter_asid,
-            &blocked_state,
-            endpoint_idx,
-            msg,
-            &prelude,
-            (
-                source_capability.object,
-                source_capability.rights(),
-                facts.source_tid,
-                facts.source_cap,
-                receiver_cnode,
-            ),
-            reply_continuation,
-        );
-        // SAFETY: local-CPU trap path, interrupts disabled, no concurrent access —
-        // identical discipline to the broad producer's store.
-        unsafe {
-            crate::kernel::boot::DISPATCH_POST_WORK_STASH[cpu_idx]
-                .store(DispatchPostWork::BlockedWaiterOrdinaryCapDelivery(snapshot));
-        }
-        crate::yarm_log!(
-            "DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_ordinary_cap waiter_tid={}",
-            waiter_tid
-        );
-        Ok(BlockedWaiterDelivery::Produced)
-    }
-
-    /// The boolean form of [`Self::produce_blocked_waiter_ordinary_cap_delivery_outcome_split`]
-    /// for the callers that have always read a lost receive as `InvalidArgs`.
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
-    pub(crate) fn produce_blocked_waiter_ordinary_cap_delivery_split(
-        &self,
-        waiter_tid: u64,
-        endpoint_idx: usize,
-        msg: &crate::kernel::ipc::Message,
-        reply_continuation: Option<crate::kernel::dispatch_post_work::ReplyTerminalContinuation>,
-    ) -> Result<bool, crate::kernel::syscall::SyscallError> {
-        self.produce_blocked_waiter_ordinary_cap_delivery_outcome_split(
+        self.deliver_to_parked_receiver_split(ParkedDelivery {
+            cpu: self.current_cpu_split_read(),
+            from_send,
             waiter_tid,
             endpoint_idx,
             msg,
-            reply_continuation,
-        )?
-        .as_bool()
+            class: ParkedClass::OrdinaryCap,
+            reply: reply_continuation.as_ref(),
+        })
     }
 
     /// 199G-C4 §3 — the OFF-LOCK shared-region Phase A: the split counterpart of
@@ -15781,7 +15678,7 @@ impl SharedKernel {
 
     /// The boolean form of [`Self::produce_blocked_waiter_shared_region_delivery_outcome_split`]
     /// for the callers that have always read a lost receive as `InvalidArgs`.
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn produce_blocked_waiter_shared_region_delivery_split(
         &self,
         waiter_tid: u64,
@@ -15822,44 +15719,10 @@ impl SharedKernel {
         })
     }
 
-    /// 199G-C4 §3 — the OFF-LOCK REPLY-CAP blocked-waiter delivery producer: the split
-    /// counterpart of `produce_blocked_waiter_reply_cap_delivery`.
-    ///
-    /// The same shape and the same envelope disposition as the ordinary-cap producer — payload
-    /// range before the single consume, metadata range after — plus the two things the reply
-    /// class carries of its own: the transferred object must still be a LIVE `Reply`, and the
-    /// receiver's cspace must be provisioned here, because the executor's rank-4 mint does not
-    /// provision and would otherwise fail on a growable cspace.
-    ///
-    /// Nothing is minted and no reply record is touched: only the reply object's registry
-    /// coordinates and the receiver cnode travel in the snapshot, and the executor's seam does
-    /// the mint and the record binding together.
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
-    pub(crate) fn produce_blocked_waiter_reply_cap_delivery_split(
-        &self,
-        waiter_tid: u64,
-        endpoint_idx: usize,
-        msg: &crate::kernel::ipc::Message,
-    ) -> Result<bool, crate::kernel::syscall::SyscallError> {
-        // The contract every caller but NR 6's delivery arm relies on, unchanged: a receive
-        // another delivery already claimed answers `InvalidArgs`, as it always has.
-        match self.produce_blocked_waiter_reply_cap_delivery_outcome_split(
-            waiter_tid,
-            endpoint_idx,
-            msg,
-        )? {
-            ReplyCapDeliveryProduced::Produced => Ok(true),
-            ReplyCapDeliveryProduced::Declined => Ok(false),
-            ReplyCapDeliveryProduced::ClaimLost => {
-                Err(crate::kernel::syscall::SyscallError::InvalidArgs)
-            }
-        }
-    }
-
     /// VR1-F2 — the claim half of the reply-cap delivery producer, alone: take the waiter's
     /// blocked receive state, or report that there is none to take. `None` means another
     /// delivery claimed this receive first (or the task is gone); NOTHING was consumed.
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
+    #[cfg(test)]
     pub(crate) fn claim_blocked_recv_state_split(
         &self,
         waiter_tid: u64,
@@ -15873,155 +15736,51 @@ impl SharedKernel {
             .map(|c| (c.state, c.asid))
     }
 
-    /// VR1-F2 — [`Self::produce_blocked_waiter_reply_cap_delivery_split`] with its three
-    /// consume-nothing answers kept apart: `Declined` (wrong class or no drainer — the existing
-    /// `Ok(false)`), `ClaimLost` (another delivery claimed the receive between the caller's
-    /// admission read and this claim — before VR1-F2 an `InvalidArgs` the caller could not tell
-    /// from a real failure) and `Produced`. Every `Err` is unchanged.
+    /// 199G-C4 §3 / VR1-F2 — the OFF-LOCK reply-cap blocked-waiter delivery producer. Its
+    /// consume-nothing answers are kept apart (see [`BlockedWaiterDelivery`]).
+    ///
+    /// VM-COPYOUT3 — it delivers at once, like the ordinary-cap producer.
     #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
     pub(crate) fn produce_blocked_waiter_reply_cap_delivery_outcome_split(
         &self,
         waiter_tid: u64,
         endpoint_idx: usize,
         msg: &crate::kernel::ipc::Message,
+        from_send: bool,
     ) -> Result<ReplyCapDeliveryProduced, crate::kernel::syscall::SyscallError> {
-        use crate::kernel::capabilities::CapObject;
-        use crate::kernel::dispatch_post_work::DispatchPostWork;
-        use crate::kernel::syscall::{
-            SyscallError, blocked_waiter_reply_cap_delivery_class_matches,
-            check_blocked_recv_meta_contract, plan_blocked_waiter_delivery_prelude,
-            plan_blocked_waiter_reply_cap_snapshot,
-        };
-
-        // (0) The class question — THE one owner, asked before anything is touched.
-        if !blocked_waiter_reply_cap_delivery_class_matches(msg) {
+        use crate::kernel::boot::parked_delivery::{ParkedClass, ParkedDelivery};
+        // The class question — THE one owner, asked before anything is touched.
+        if !crate::kernel::syscall::blocked_waiter_reply_cap_delivery_class_matches(msg) {
             return Ok(ReplyCapDeliveryProduced::Declined);
         }
-        // (1) rank 1 — no drainer, no snapshot: nothing would ever execute it.
-        let cpu_idx = self.current_cpu_split_read().0 as usize;
-        if cpu_idx >= crate::kernel::scheduler::MAX_CPUS
-            || !crate::kernel::boot::GLOBAL_LOCK_DROP_TRAP_PATH_ACTIVE[cpu_idx]
-                .load(core::sync::atomic::Ordering::Relaxed)
-        {
-            return Ok(ReplyCapDeliveryProduced::Declined);
-        }
-
-        // (2) rank 2 — the two waiter facts together; dispositions identical to the broad
-        // producer's, including that a missing ASID fails with the state already consumed.
-        // VR1-F2: a receive with no state left to take was claimed by another delivery (or
-        // its task is gone) — reported apart, because nothing has been consumed.
-        let Some((blocked_state, waiter_asid)) =
-            self.claim_blocked_recv_state_split(waiter_tid, endpoint_idx)
-        else {
-            return Ok(ReplyCapDeliveryProduced::ClaimLost);
-        };
-        let waiter_asid = waiter_asid.ok_or(SyscallError::InvalidArgs)?;
-
-        // (3) rank 2+4 — the endpoint the envelope is bound to, from the waiter's saved cap.
-        let recv_endpoint = self
-            .resolve_capability_for_task_split(waiter_tid, blocked_state.recv_cap)
-            .map_err(SyscallError::from)?
-            .object;
-        match recv_endpoint {
-            CapObject::Endpoint { index, .. } if index == endpoint_idx => {}
-            _ => return Err(SyscallError::InvalidCapability),
-        }
-
-        // (4) no lock — the shared prelude.
-        let prelude = plan_blocked_waiter_delivery_prelude(&blocked_state, msg)?;
-
-        // (5) rank 5 — the PAYLOAD range, BEFORE the envelope is consumed.
-        self.validate_user_range_writable_for_asid_split(
-            waiter_asid,
-            prelude.payload_writable.0,
-            prelude.payload_writable.1,
-        )
-        .map_err(SyscallError::from)?;
-        // (6) no lock — the shared metadata contract, still before the consume.
-        check_blocked_recv_meta_contract(&blocked_state)?;
-
-        // (7) rank 3 — consume the envelope exactly once, then require the transferred object to
-        // be a `Reply` whose generation is still live. A `pinned_object` would mean a
-        // shared-region envelope reached this class; refuse rather than take a pin this producer
-        // does not own.
-        let facts = self
-            .take_transfer_envelope_facts_split(
-                msg.transferred_cap()
-                    .ok_or(SyscallError::InvalidCapability)?
-                    .0,
-                endpoint_idx,
-                crate::kernel::ipc::ThreadId(waiter_tid),
-            )
-            .ok_or(SyscallError::InvalidCapability)?;
-        if facts.pinned_object.is_some() {
-            return Err(SyscallError::InvalidCapability);
-        }
-        let (reply_index, reply_generation) = match facts.source_object {
-            CapObject::Reply { index, generation } => (index, generation),
-            _ => return Err(SyscallError::WrongObject),
-        };
-        if !self.reply_object_live_split(reply_index, reply_generation) {
-            return Err(SyscallError::InvalidCapability);
-        }
-        // (8) rank 2 then rank 4 — the receiver's cnode, and its provisioning, so the
-        // executor's mint cannot fail on an unprovisioned growable cspace.
-        let receiver_cnode = self
-            .task_cnode_split(waiter_tid)
-            .ok_or(SyscallError::InvalidCapability)?;
-        self.ensure_cnode_space_split(receiver_cnode)
-            .map_err(SyscallError::from)?;
-
-        // (9) rank 5 — the META range. The envelope is consumed; nothing was minted, so there is
-        // nothing to roll back.
-        self.validate_user_range_writable_for_asid_split(
-            waiter_asid,
-            prelude.meta_writable.0,
-            prelude.meta_writable.1,
-        )
-        .map_err(SyscallError::from)?;
-
-        // (10) the shared snapshot assembly, then the stash.
-        let snapshot = plan_blocked_waiter_reply_cap_snapshot(
+        self.deliver_to_parked_receiver_split(ParkedDelivery {
+            cpu: self.current_cpu_split_read(),
+            from_send,
             waiter_tid,
-            waiter_asid,
-            &blocked_state,
             endpoint_idx,
             msg,
-            &prelude,
-            &crate::kernel::cap_transfer_split::ReplyCapRecvSnapshot {
-                handle: msg.transferred_cap().map_or(0, |c| c.0),
-                endpoint: recv_endpoint,
-                reply_index,
-                reply_generation,
-                receiver_tid: waiter_tid,
-                receiver_cnode,
-            },
-        );
-        // SAFETY: local-CPU trap path, interrupts disabled, no concurrent access —
-        // identical discipline to the broad producer's store.
-        unsafe {
-            crate::kernel::boot::DISPATCH_POST_WORK_STASH[cpu_idx]
-                .store(DispatchPostWork::BlockedWaiterReplyCapDelivery(snapshot));
-        }
-        crate::yarm_log!(
-            "DISPATCH_POST_WORK_SNAPSHOT_OK kind=blocked_waiter_reply_cap waiter_tid={}",
-            waiter_tid
-        );
-        Ok(ReplyCapDeliveryProduced::Produced)
+            class: ParkedClass::ReplyCap,
+            reply: None,
+        })
     }
 
     /// 199G-C4 §3 — the OFF-LOCK authoritative endpoint enqueue: the split entry to THE enqueue
     /// the broad `ipc_send_routed` performs when the conservative Stage-4E screen declines.
     ///
     /// One bounded rank-3 acquisition. `Ok(false)` means the endpoint was full, which is the
-    /// blocking origin rather than a failure; `Err` means the endpoint was missing.
+    /// blocking origin rather than a failure; `Err` means the endpoint was missing. VM-COPYOUT3: or
+    /// is no longer the one the sender's capability named. A refused delivery comes here late.
     #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
     pub(crate) fn ipc_endpoint_enqueue_authoritative_split(
         &self,
         endpoint_idx: usize,
+        endpoint_generation: u64,
         msg: crate::kernel::ipc::Message,
     ) -> Result<bool, KernelError> {
         self.with_ipc_split_mut(|ipc| {
+            if ipc.endpoint_generations.get(endpoint_idx) != Some(&endpoint_generation) {
+                return Err(KernelError::StaleCapability);
+            }
             KernelState::ipc_endpoint_enqueue_authoritative_locked(ipc, endpoint_idx, msg)
         })
     }
@@ -16032,6 +15791,36 @@ impl SharedKernel {
     #[must_use]
     pub(crate) fn is_task_recv_v2_blocked_split_read(&self, tid: u64) -> bool {
         self.with_task_tcbs_split_mut(|tcbs| KernelState::task_is_recv_v2_blocked_locked(tcbs, tid))
+    }
+
+    /// VM-COPYOUT3 — can a delivery be made into this sleeping thread? (One rank-2 acquisition.)
+    #[must_use]
+    pub(crate) fn task_takes_delivery_split_read(&self, tid: u64) -> bool {
+        self.with_task_tcbs_split_mut(|tcbs| KernelState::task_takes_delivery_locked(tcbs, tid))
+    }
+
+    /// VM-COPYOUT3 — does the caller of reply record `(index, generation)` sleep on
+    /// `endpoint_idx` in a receive that has no direct-reply acknowledgement, now or later? Only
+    /// recv-v2 publishes one, after its waiter record. (Ranks 2 → 3, read-only.)
+    pub(crate) fn caller_sleeps_without_ack_split_read(
+        &self,
+        index: usize,
+        generation: u64,
+        endpoint_idx: usize,
+    ) -> bool {
+        let Some(caller) = self.reply_record_caller_split_read(index, generation) else {
+            return false;
+        };
+        self.with_task_tcbs_split_mut(|tcbs| {
+            self.with_ipc_split_mut(|ipc| {
+                ipc.endpoint_waiter_record(endpoint_idx)
+                    .is_some_and(|record| {
+                        record.receiver == caller
+                            && !KernelState::endpoint_receive_claimed_locked(tcbs, &record)
+                            && !KernelState::task_is_recv_v2_blocked_locked(tcbs, caller.tid.0)
+                    })
+            })
+        })
     }
 
     /// 199G-C4 §3 — the OFF-LOCK endpoint-waiter read: which thread, if any, is parked on this
@@ -16142,11 +15931,9 @@ impl SharedKernel {
                     crate::kernel::task::WaitReason::EndpointReceive(_)
                 )
             );
-            let recv_v2 = tcb
-                .blocked_recv_state
-                .as_ref()
-                .is_some_and(|state| state.recv_abi == crate::kernel::task::RecvAbiVariant::RecvV2);
-            if !(receiving && recv_v2) {
+            // VM-COPYOUT3: whatever form its receive has. One that returns in registers resumes
+            // after its syscall too, and read its own arguments back as a message.
+            if !receiving {
                 return false;
             }
             crate::kernel::boot::publish_blocked_recv_timeout_result_with_identity(
@@ -16410,6 +16197,7 @@ impl SharedKernel {
 
     /// rank 3 — bind the provisional server-local reply CapId into a `Reserved` record
     /// (its `waiter_cap_id`). `false` on slot/generation mismatch or non-`Reserved`.
+    #[cfg(test)]
     pub(crate) fn bind_direct_reply_record_server_cap_split(
         &self,
         index: usize,
@@ -17769,46 +17557,7 @@ impl SharedKernel {
         held_lease: Option<crate::kernel::boot::HeldDirectAckLease>,
     ) -> Option<WaiterClaim> {
         let claim = self.with_ipc_split_mut(|ipc| {
-            // Stage 198E3B2B2: the slot must hold the COMPLETE identity (tid + ASID) — numeric TID
-            // reuse with a different ASID is not our receiver and is never claimed/cleared.
-            // Stage 199D-WA3C1: capture the exact record BEFORE removal so a restore can
-            // republish the same incarnation.
-            let record = ipc.endpoint_waiter_record(eidx);
-            if eidx < ipc.endpoint_waiters.len()
-                && ipc.endpoint_generations[eidx] == egen
-                && record.map(|r| r.receiver) == Some(receiver)
-            {
-                let record = record?;
-                let key = ipc.waiter_ownership_key_for(eidx, record)?;
-                let token = match ipc.waiter_ownership_claim(key, owner) {
-                    Ok(token) => token,
-                    Err(err) => {
-                        crate::yarm_log!(
-                            "WA3C2_WAITER_CLAIM_REFUSED endpoint={} tid={} wait_gen={} owner={} error={:?}",
-                            eidx,
-                            record.tid().0,
-                            record.wait_generation,
-                            owner.as_str(),
-                            err
-                        );
-                        return None;
-                    }
-                };
-                match held_lease {
-                    Some(held) => ipc.take_endpoint_waiter_holding(eidx, held),
-                    None => ipc.take_endpoint_waiter(eidx),
-                };
-                Some(WaiterClaim {
-                    eidx,
-                    generation: egen,
-                    receiver,
-                    wait_generation: record.wait_generation,
-                    token,
-                    held_lease,
-                })
-            } else {
-                None
-            }
+            sr_claim_endpoint_waiter_locked(ipc, eidx, egen, receiver, owner, held_lease)
         });
         // IPC-LEASE1 hosted interleaving point: the waiter is claimed, no lock is held and the
         // claimant has not acted on its claim yet.
@@ -18075,6 +17824,7 @@ impl SharedKernel {
                 .find(|t| t.tid.0 == tid)
                 .expect("prevalidated present");
             tcb.status = TaskStatus::Runnable;
+            tcb.claimed_recv_generation = None;
             // BL5a-2 — a delivery ends the wait, so it ends the wait's reply-deadline
             // registration too, exactly as the wake owner (`wake_tid_to_runnable`) does for every
             // other wake. Taken HERE, in the acquisition that makes the receiver Runnable, so the
@@ -19730,6 +19480,12 @@ impl SharedKernel {
                 ) {
                     return false;
                 }
+                // VM-COPYOUT3: a delivery that has claimed this receive finishes it, or gives it
+                // back. The deadline stays armed: if the receive comes back, the next collection
+                // ends it.
+                if tcb.claimed_recv_generation == Some(work.wait_generation) {
+                    return false;
+                }
                 // A token-bearing receive belongs to the reply class and is never selected here;
                 // refusing defensively keeps that a property of this function too.
                 if tcb.reply_timeout_token.is_some() {
@@ -19896,6 +19652,7 @@ impl SharedKernel {
                 te::plan_balanced_enqueue_locked(tcbs, classes, tid, cpu)
             })
             .ok()?;
+        let by_affinity = matches!(plan.target, EnqueueTarget::Pinned(_));
         self.resolve_plan_home_split(&mut plan, cpu);
         let EnqueueTarget::Pinned(home) = plan.target else {
             return None;
@@ -19906,23 +19663,37 @@ impl SharedKernel {
         .map_err(crate::kernel::boot::map_scheduler_error)
         .and_then(|r| r)
         .ok()
-        .map(|()| IpcWakePlacement { plan, home })
+        .map(|()| IpcWakePlacement {
+            plan,
+            home,
+            by_affinity,
+        })
     }
 
     /// IPC-TIMEOUT-CAP1 — fill a promise after its owner's claim committed. It cannot be refused
     /// for capacity; the destination's 1L only, the IPI after its release.
-    pub(crate) fn commit_ipc_wake_split(&self, placement: IpcWakePlacement) {
+    pub(crate) fn commit_ipc_wake_split(&self, placement: IpcWakePlacement) -> Option<QueuedWake> {
         use crate::kernel::task_enqueue::{self as te, ReservedCommit};
         match self.with_cpu_sched_and_tcbs_split(placement.home, |c, tcbs| {
             te::commit_reserved_enqueue_on_cpu_locked(c, &placement.plan, tcbs)
+                .map(|done| (done, c.runnable_count()))
         }) {
-            Ok(Ok(ReservedCommit::Queued(cpu))) => {
+            Ok(Ok((ReservedCommit::Queued(cpu), queue_len))) => {
                 #[cfg(feature = "sched-lock1-witness")]
                 crate::kernel::schedlock1_witness::claim(self, cpu, placement.plan.tid);
                 crate::arch::hal::notify_enqueued(cpu);
+                return Some(QueuedWake {
+                    cpu,
+                    queue_len,
+                    reason: if placement.by_affinity {
+                        "pinned"
+                    } else {
+                        "home"
+                    },
+                });
             }
             // Already current or queued there: its existing placement is the one it has.
-            Ok(Ok(ReservedCommit::AlreadyPlaced(_))) => {}
+            Ok(Ok((ReservedCommit::AlreadyPlaced(_), _))) => {}
             other => crate::yarm_log!(
                 "IPC_WAKE_RESERVED_COMMIT_REFUSED tid={} cpu={} result={:?}",
                 placement.plan.tid,
@@ -19930,6 +19701,7 @@ impl SharedKernel {
                 other
             ),
         }
+        None
     }
 
     /// IPC-TIMEOUT-CAP1 — give back a promise whose claim did not commit.
@@ -20198,6 +19970,8 @@ impl SharedKernel {
             #[cfg(feature = "hosted-dev")]
             {
                 for j in 0..chunk {
+                    #[cfg(test)]
+                    crate::kernel::boot::cow_hook::byte((va + j) as u64);
                     self.write_user_byte_split(
                         asid,
                         crate::kernel::vm::VirtAddr(phys + j as u64),
