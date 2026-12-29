@@ -84,5 +84,5 @@ fn the_full_endpoint_grader_passes_its_three_boots_and_refuses_every_mutation() 
         .expect("python3 must be available");
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(out.status.success(), "{text}");
-    assert!(text.contains("SELF_TEST cases=60 failed=0"), "{text}");
+    assert!(text.contains("SELF_TEST cases=132 failed=0"), "{text}");
 }

@@ -1,170 +1,276 @@
 USER_LOG tid=1 msg=IPC_RESIDUAL2_PARK_WITNESS_BEGIN ep_cap=65540 child_tid=10011 calls=20 shared=1
+IPC_EP_ENQ q=6/1/1 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65565 record_index=1 record_generation=20 len=12 result=ok
+IPC_EP_ENQ q=6/1/2 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65566 record_index=2 record_generation=24 len=12 result=ok
+IPC_EP_ENQ q=6/1/3 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65567 record_index=3 record_generation=17 len=12 result=ok
+IPC_EP_ENQ q=6/1/4 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65568 record_index=4 record_generation=1 len=12 result=ok
+IPC_EP_ENQ q=6/1/5 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65569 record_index=5 record_generation=1 len=12 result=ok
+IPC_EP_ENQ q=6/1/6 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65570 record_index=6 record_generation=1 len=12 result=ok
+IPC_EP_ENQ q=6/1/7 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65571 record_index=7 record_generation=1 len=12 result=ok
+IPC_EP_ENQ q=6/1/8 sender=1 kind=call
 IPCCALL_QUEUED_SPLIT_OK tid=1 endpoint=6 endpoint_generation=1 reply_cap=65572 record_index=8 record_generation=1 len=12 result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65573 record_index=9 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=1 deferral_armed=1 result=ok
+IPC_EP_ENQ q=3/1/1 sender=0 kind=msg
+IPC_EP_ENQ q=6/1/9 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=1
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=1 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=1 reply_gen=20 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=1 reply_gen=20 cap=65574
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/1 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=0 seq=0 sender=1 reply_cap=65574 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=1 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=1 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65575 record_index=10 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=2 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/10 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=2
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=2 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=2 reply_gen=24 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=2 reply_gen=24 cap=65576
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/2 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=1 seq=1 sender=1 reply_cap=65576 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=2 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=2 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65577 record_index=11 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=3 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/11 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=3
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=3 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=3 reply_gen=17 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=3 reply_gen=17 cap=65578
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/3 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=2 seq=2 sender=1 reply_cap=65578 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=3 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=3 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65579 record_index=12 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=4 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/12 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=4
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=4 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=4 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=4 reply_gen=1 cap=65580
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/4 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=3 seq=3 sender=1 reply_cap=65580 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=4 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=4 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65581 record_index=13 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=5 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/13 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=5
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=5 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=5 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=5 reply_gen=1 cap=65582
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/5 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=4 seq=4 sender=1 reply_cap=65582 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=5 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=5 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65583 record_index=14 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=6 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/14 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=6
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=6 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=6 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=6 reply_gen=1 cap=65584
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/6 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=5 seq=5 sender=1 reply_cap=65584 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=6 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=6 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65585 record_index=15 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=7 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/15 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=7
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=7 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=7 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=7 reply_gen=1 cap=65586
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/7 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=6 seq=6 sender=1 reply_cap=65586 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=7 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=7 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65587 record_index=16 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=8 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/16 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=8
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=8 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=8 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=8 reply_gen=1 cap=65588
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/8 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=7 seq=7 sender=1 reply_cap=65588 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=8 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=8 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65589 record_index=17 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=9 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/17 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=9
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=9 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=9 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=9 reply_gen=1 cap=65590
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/9 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=8 seq=8 sender=1 reply_cap=65590 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=9 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=9 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65591 record_index=18 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=10 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/18 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=10
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=10 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=10 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=10 reply_gen=1 cap=65592
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/10 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=9 seq=9 sender=1 reply_cap=65592 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=10 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=10 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65593 record_index=19 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=11 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/19 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=11
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=11 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=11 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=11 reply_gen=1 cap=65594
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/11 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=10 seq=10 sender=1 reply_cap=65594 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=11 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=11 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 IPCCALL_PARK_SPLIT_PUBLISHED tid=1 endpoint=6 endpoint_generation=1 reply_cap=65595 record_index=20 record_generation=1 result=blocking_publication_pending
+U6_BLOCKING_SEND_COMMIT tid=1 asid=1 endpoint=6 endpoint_generation=1 cpu=0 outcome=committed
 U6_BLOCKING_SEND_COMMITTED tid=1 send_generation=12 deferral_armed=1 result=ok
+IPC_EP_ENQ q=6/1/20 sender=1 kind=call
 IPC_RECV_SPLIT_REFILL_WAKE_APPLY tid=1 send_generation=12
 U6_SEND_COMPLETION_PUBLISHED tid=1 asid=1 send_generation=12 result=0 result=ok
-IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid=1 phase=after_commit
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=12 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=12 reply_gen=1 cap=65596
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/12 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=11 seq=11 sender=1 reply_cap=65596 shared=0
-RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=12 sepc=0x0000000000409040 final_a0=0 final_a1=0 origin=post_lock_drain result=ok
+RISCV_BLOCKED_SEND_COMPLETION_DELIVERED tid=1 class=ipc_send result=0 blocked_generation=12 sepc=0x000000000040904c final_a0=0 final_a1=0 origin=post_lock_drain result=ok
 VS2_RECV_COPY tid=10011 cpu=0 asid=1 va=0x3a680000 outcome=committed old_pa=0x871d8000 new_pa=0x871de000
 VS2_RECV_COPY tid=10011 cpu=0 asid=1 va=0x3a681000 outcome=committed old_pa=0x871d9000 new_pa=0x871df000
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=13 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=13 reply_gen=1 cap=65599
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/13 route=user_plain_v2
 VS2_RECV tid=10011 cpu=0 asid=1 nr=5 ptr=0x3a680ffc len=10 a3=0x0 a4=0x3a680100 a5=0x28 hold=0 result=ok err=0
-VS2_RECV_PAGES tid=10011 begin_ns=10976739000 end_ns=10993215800 before=0/1/871d8000,0/1/871d9000 after=1/0/871de000,1/0/871df000
+VS2_RECV_PAGES tid=10011 begin_ns=7446025200 end_ns=7455090600 before=0/1/871d8000,0/1/871d9000 after=1/0/871de000,1/0/871df000
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_SHARED ret=0/10/65599 meta=1/a00020000/1003f/1/1 guards=1
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=12 seq=12 sender=1 reply_cap=65599 shared=1
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=14 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=14 reply_gen=1 cap=65600
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/14 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=13 seq=13 sender=1 reply_cap=65600 shared=0
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=15 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=15 reply_gen=1 cap=65601
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/15 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=14 seq=14 sender=1 reply_cap=65601 shared=0
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=16 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=16 reply_gen=1 cap=65602
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/16 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=15 seq=15 sender=1 reply_cap=65602 shared=0
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=17 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=17 reply_gen=1 cap=65603
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/17 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=16 seq=16 sender=1 reply_cap=65603 shared=0
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=18 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=18 reply_gen=1 cap=65604
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/18 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=17 seq=17 sender=1 reply_cap=65604 shared=0
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=19 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=19 reply_gen=1 cap=65605
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/19 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=18 seq=18 sender=1 reply_cap=65605 shared=0
 IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index=20 reply_gen=1 responder_tid=10011 responder_asid=1 result=ok
 IPC_RECV_REPLY_CAP_WAITER_CAP_SET reply_index=20 reply_gen=1 cap=65606
+IPC_RECV_QUEUED_DELIVERED tid=10011 q=6/1/20 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REQUEST n=19 seq=19 sender=1 reply_cap=65606 shared=0
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_WITNESS_CHILD drained=20 iterations=20 wrong=0 result=ok
+IPC_RECV_PROBE_SPLIT_EMPTY cpu=0 tid=1 err=WouldBlock parked=0 deadline_armed=0 advances=0 result=ok
+IPC_RECV_PROBE_SPLIT_EMPTY cpu=0 tid=1 err=WouldBlock parked=0 deadline_armed=0 advances=0 result=ok
+IPC_EP_ENQ q=6/1/21 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=1 record_generation=20 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/21 route=user_plain_v2
+IPC_EP_ENQ q=6/1/22 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=2 record_generation=24 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/22 route=user_plain_v2
+IPC_EP_ENQ q=6/1/23 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=3 record_generation=17 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/23 route=user_plain_v2
+IPC_EP_ENQ q=6/1/24 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=4 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/24 route=user_plain_v2
+IPC_RECV_PROBE_SPLIT_EMPTY cpu=0 tid=1 err=WouldBlock parked=0 deadline_armed=0 advances=0 result=ok
+IPC_EP_ENQ q=6/1/25 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=5 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/25 route=user_plain_v2
+IPC_EP_ENQ q=6/1/26 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=6 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/26 route=user_plain_v2
+IPC_EP_ENQ q=6/1/27 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=7 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/27 route=user_plain_v2
+IPC_EP_ENQ q=6/1/28 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=8 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/28 route=user_plain_v2
+IPC_EP_ENQ q=6/1/29 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=9 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/29 route=user_plain_v2
+IPC_EP_ENQ q=6/1/30 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=10 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/30 route=user_plain_v2
+IPC_EP_ENQ q=6/1/31 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=11 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/31 route=user_plain_v2
+IPC_EP_ENQ q=6/1/32 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=12 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/32 route=user_plain_v2
+IPC_EP_ENQ q=6/1/33 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=13 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/33 route=user_plain_v2
+IPC_RECV_PROBE_SPLIT_EMPTY cpu=0 tid=1 err=WouldBlock parked=0 deadline_armed=0 advances=0 result=ok
+IPC_EP_ENQ q=6/1/34 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=14 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/34 route=user_plain_v2
+IPC_EP_ENQ q=6/1/35 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=15 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/35 route=user_plain_v2
+IPC_EP_ENQ q=6/1/36 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=16 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/36 route=user_plain_v2
+IPC_EP_ENQ q=6/1/37 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=17 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/37 route=user_plain_v2
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_EP_ENQ q=6/1/38 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=18 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/38 route=user_plain_v2
+IPC_EP_ENQ q=6/1/39 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=19 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/39 route=user_plain_v2
+IPC_EP_ENQ q=6/1/40 sender=10011 kind=msg
 IPC_REPLY_QUEUED_SPLIT_OK record_index=20 record_generation=1 replier_tid=10011 endpoint=6 endpoint_generation=1 len=10 woken=0 result=ok
+IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=18446744073709551615 record_generation=18446744073709551615 replier_tid=10011 reason=reply_cap err=InvalidCapability reply_copies=0 caller_wakes=0
+IPC_RECV_QUEUED_DELIVERED tid=1 q=6/1/40 route=user_plain_v2
 USER_LOG tid=10011 msg=IPC_RESIDUAL2_PARK_REPLIES answered=20 refused_again=20
+IPC_RECV_PROBE_SPLIT_EMPTY cpu=0 tid=1 err=WouldBlock parked=0 deadline_armed=0 advances=0 result=ok
 USER_LOG tid=1 msg=IPC_RESIDUAL2_PARK_WITNESS calls_ok=20 calls_failed=0 first_err=0 drained=20 after_calls=12 replies=20 empty=1 empty_again=1 wrong=0 result=1
 USER_LOG tid=1 msg=IPC_RESIDUAL2_PARK_WITNESS_DONE child_tid=10011 result=ok
