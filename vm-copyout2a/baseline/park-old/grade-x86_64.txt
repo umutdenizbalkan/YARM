@@ -1,0 +1,22 @@
+[fail] RECEIPT: the child names 0 requests: none
+[fail] RECEIPT: call 0 has capability ['65569'], the child names None
+[fail] RECEIPT: call 1 has capability ['65571'], the child names None
+[fail] RECEIPT: call 2 has capability ['65573'], the child names None
+[fail] RECEIPT: call 3 has capability ['65575'], the child names None
+[fail] RECEIPT: call 4 has capability ['65577'], the child names None
+[fail] RECEIPT: call 5 has capability ['65579'], the child names None
+[fail] RECEIPT: call 6 has capability ['65581'], the child names None
+[fail] RECEIPT: call 7 has capability ['65583'], the child names None
+[fail] RECEIPT: call 8 has capability ['65585'], the child names None
+[fail] RECEIPT: call 9 has capability ['65587'], the child names None
+[fail] RECEIPT: call 10 has capability ['65589'], the child names None
+[fail] RECEIPT: call 11 has capability ['65591'], the child names None
+[fail] RECEIPT: call 12 (record 12/1) reached ['1']
+[fail] RECEIPT: call 13 (record 13/1) reached nobody
+[fail] RECEIPT: call 14 (record 14/1) reached nobody
+[fail] RECEIPT: call 15 (record 15/1) reached nobody
+[fail] RECEIPT: call 16 (record 16/1) reached nobody
+[fail] RECEIPT: call 17 (record 17/1) reached nobody
+[fail] RECEIPT: call 18 (record 18/1) reached nobody
+[fail] RECEIPT: call 19 (record 19/1) reached nobody
+IPC_RESIDUAL2_PARK_GRADE arch=x86_64 calls=20 parked=12 completed=12 resumed=12 bound_to_child=12 received=0 result=fail

@@ -1,0 +1,1353 @@
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/service.rs b/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+index 117e266..bd0af93 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+@@ -1835,6 +1835,18 @@ pub(super) mod ipc_residual1_queued_cap_witness {
+ /// buffered lane would then take its DELIVERY arm instead of ever filling the queue, so the shape
+ /// under test would never occur.
+ ///
++/// # Every request is accounted for (VM-COPYOUT2A)
++///
++/// A sender that goes on has got room for its message. That says nothing about who received it. So
++/// the child goes on until it has all twenty requests, also after the parent's last call has returned,
++/// and names each one: its number, its sender and the reply capability that came with it. Only then
++/// does the parent look at the endpoint, which must be empty. Then the endpoint carries replies: the
++/// child answers each request once, and tries each capability a second time.
++///
++/// One request that waited for room arrives in two pages that a fork left copy-on-write and that
++/// nobody has stored to since. The kernel says what state they were in (`VS2_RECV_CALL`), if it is built
++/// with `vm-shared2-witness`.
++///
+ /// # What it proves that the source guards cannot
+ ///
+ /// That the park's publication reaches the post-lock drain, that `commit_blocking_send_split`
+@@ -1845,19 +1857,24 @@ pub(super) mod ipc_residual1_queued_cap_witness {
+ /// that every call returned Ok and the child drained at least one message.
+ #[cfg(not(feature = "hosted-dev"))]
+ pub(super) mod ipc_residual2_park_witness {
+-    use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
++    use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
+ 
+     pub(super) static RESULT: AtomicU32 = AtomicU32::new(0);
+-    /// How many messages the child has taken off the endpoint.
+-    pub(super) static DRAINED: AtomicU32 = AtomicU32::new(0);
+-    /// Set by the parent when its call loop is finished, so the child stops.
+-    pub(super) static DONE: AtomicU32 = AtomicU32::new(0);
++    /// How many requests the child has.
++    static DRAINED: AtomicU32 = AtomicU32::new(0);
++    /// The child will take nothing more from the endpoint.
++    static CHILD_DONE: AtomicU32 = AtomicU32::new(0);
++    /// The parent has found the endpoint empty: replies may use it.
++    static REPLY_NOW: AtomicU32 = AtomicU32::new(0);
++    /// How many replies the parent has.
++    static ANSWERED: AtomicU32 = AtomicU32::new(0);
++    /// The child has tried every capability twice.
++    static REPLIED: AtomicU32 = AtomicU32::new(0);
+     /// The endpoint both roles use, published before the spawn.
+-    pub(super) static EP_CAP: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+-    /// U9-IPC-RESIDUAL3 §3 — what the child observed about the message STREAM, not its size.
+-    pub(super) static OUT_OF_ORDER: AtomicU32 = AtomicU32::new(0);
+-    pub(super) static DUPLICATES: AtomicU32 = AtomicU32::new(0);
+-    pub(super) static MALFORMED: AtomicU32 = AtomicU32::new(0);
++    pub(super) static EP_CAP: AtomicU64 = AtomicU64::new(0);
++    /// What was wrong with the requests or the replies, counted.
++    static WRONG: AtomicU32 = AtomicU32::new(0);
++    static REPLY_CAPS: [AtomicU64; CALLS as usize] = [const { AtomicU64::new(0) }; CALLS as usize];
+ 
+     /// The drainer's stack, deliberately SMALL — 4 KiB, against the 16 KiB every other oracle
+     /// child takes.
+@@ -1881,71 +1898,202 @@ pub(super) mod ipc_residual2_park_witness {
+     /// How many calls the parent issues. Comfortably more than the provisioned endpoint's depth
+     /// (8), so the queue fills and the park arm is reached even if that depth is raised later.
+     const CALLS: u32 = 20;
+-    /// A bound on the child's polling so a parent failure cannot spin the boot forever.
+-    const CHILD_ITERATIONS: u32 = 4096;
++    /// A bound on every loop here, so that a failure cannot spin the boot forever.
++    const ITERATIONS: u32 = 4096;
++
++    /// The request that arrives in the shared pages. The parent waited for room to send it.
++    const SHARED_AT: u32 = 12;
++    const PAGE: usize = 4096;
++    /// Two pages of init's that only this witness uses: metadata in the first, the payload across
++    /// the boundary to the second.
++    const PAGES: usize = 0x3A68_0000;
++    const META: usize = PAGES + 256;
++    const PAYLOAD: usize = PAGES + PAGE - 4;
++    static SHARED_READY: AtomicU32 = AtomicU32::new(0);
++
++    const BODY: usize = 10;
++    const REQUEST: &[u8; 6] = b"U9PARK";
++    const REPLY: &[u8; 6] = b"U9ANSW";
+ 
+     pub(super) fn armed(slot5: Option<u64>) -> bool {
+         matches!(slot5, Some(14))
+     }
+ 
+-    /// The child: drain, verify, yield, repeat, until the parent says it is done. Never returns.
+-    ///
+-    /// U9-IPC-RESIDUAL3 §3 — it does not merely count. Each request carries its own sequence
+-    /// number in the payload, and the child checks three things the count cannot:
+-    ///
+-    /// * **order** — the sequence numbers arrive strictly increasing, so the queue and the
+-    ///   sender-waiter completions preserved the order the parent sent in. A park that resumed a
+-    ///   sender out of turn would show up here and nowhere else.
+-    /// * **no duplicates** — a repeated sequence number means a message was delivered twice,
+-    ///   which is the failure a committed park followed by a re-run of the same send would give.
+-    /// * **reply-capability validity** — every request must arrive with a materialized one-shot,
+-    ///   because the caller is waiting on it. A park that lost the envelope would deliver the
+-    ///   payload with `reply_cap = None`.
++    fn numbered(tag: &[u8; 6], n: u32) -> [u8; BODY] {
++        let mut body = [0u8; BODY];
++        body[..6].copy_from_slice(tag);
++        body[6..].copy_from_slice(&n.to_be_bytes());
++        body
++    }
++
++    /// The number of a message that starts with `tag` and has nothing else.
++    fn number_of(tag: &[u8; 6], body: &[u8]) -> Option<u32> {
++        let n = u32::from_be_bytes(body.get(6..BODY)?.try_into().ok()?);
++        (body.len() == BODY && &body[..6] == tag).then_some(n)
++    }
++
++    fn filled(at: usize) -> u8 {
++        0x80 | ((at ^ (at >> 7)) as u8 & 0x7F)
++    }
++
++    /// Map the pages, fill them, and fork. The child of the fork leaves at once. The pages stay
++    /// copy-on-write until somebody writes to them, and nobody does before the kernel.
++    fn share_the_pages() -> bool {
++        use yarm_user_rt::syscall as sys;
++        const RW: usize = 0x3;
++        // SAFETY: an unused range of init's own.
++        if unsafe { sys::vm_anon_map(PAGES, 2 * PAGE, RW) }.is_err() {
++            return false;
++        }
++        for i in 0..2 * PAGE {
++            // SAFETY: just mapped.
++            unsafe { core::ptr::write_volatile((PAGES + i) as *mut u8, filled(i)) };
++        }
++        // SAFETY: init has one thread here, and the child only leaves.
++        match unsafe { sys::fork() } {
++            Some(0) => loop {
++                // SAFETY: the child holds nothing that others need.
++                let _ = unsafe { sys::exit_current_task() };
++            },
++            Some(tid) => {
++                // The kernel half of `vm-shared2-witness`, if it is there: report receives into
++                // these pages.
++                let _ = sys::cap_relinquish(0x5653 << 48 | 10 << 40 | PAGES as u64);
++                yarm_user_rt::user_log!("IPC_RESIDUAL2_PARK_FORK child={} pages=0x{:x}", tid, PAGES);
++                true
++            }
++            None => false,
++        }
++    }
++
++    /// NR 5 with 0 ticks into the shared pages, once. No wrapper stores to them first. The number,
++    /// sender and reply capability, or nothing, which leaves the pages to a later look.
++    fn receive_into_the_pages(ep: u64) -> Option<(Option<u32>, u64, u64)> {
++        let args = [ep as usize, PAYLOAD, BODY, 0, META, 40];
++        // SAFETY: both ranges are in the two pages.
++        let r = unsafe { yarm_user_rt::syscall::ipc_recv_raw(5, args) };
++        // SAFETY: mapped.
++        let at = |a: usize| unsafe { core::ptr::read_volatile(a as *const u8) };
++        let word = |n: usize| u64::from_le_bytes(core::array::from_fn(|i| at(META + 8 * n + i)));
++        if word(0) != 1 {
++            return None;
++        }
++        let body: [u8; BODY] = core::array::from_fn(|i| at(PAYLOAD + i));
++        let guards = (0..2 * PAGE).all(|i| {
++            let a = PAGES + i;
++            (META..META + 40).contains(&a)
++                || (PAYLOAD..PAYLOAD + BODY).contains(&a)
++                || at(a) == filled(i)
++        });
++        let whole = guards && r.ret0 == 0 && r.ret1 == BODY as u64 && word(1) >> 32 == BODY as u64;
++        // Bit 0 of the flags: the capability is a reply's.
++        let cap = if word(3) == 1 { word(2) } else { 0 };
++        yarm_user_rt::user_log!(
++            "IPC_RESIDUAL2_PARK_SHARED ret={}/{}/{} meta={:x}/{:x}/{:x}/{:x}/{:x} guards={}",
++            r.ret0,
++            r.ret1,
++            r.ret2,
++            word(0),
++            word(1),
++            word(2),
++            word(3),
++            word(4),
++            guards as u32
++        );
++        Some((number_of(REQUEST, &body).filter(|_| whole), word(4), cap))
++    }
++
++    fn receive(ep: u64) -> Option<(Option<u32>, u64, u64)> {
++        // SAFETY: `ep` carries RECEIVE. Deadline 0 is the NON-BLOCKING probe — a blocking receive
++        // here would publish a receiver waiter and the queue would never fill.
++        let got = unsafe { yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(ep, 0) };
++        let m = got.ok()??;
++        let body = m.message.as_slice();
++        Some((number_of(REQUEST, body), m.sender_tid, m.reply_cap.unwrap_or(0)))
++    }
++
++    /// Yield until `done`, within the bound.
++    fn until(done: impl Fn() -> bool) -> bool {
++        for _ in 0..ITERATIONS {
++            if done() {
++                return true;
++            }
++            let _ = yarm_user_rt::syscall::yield_now();
++        }
++        done()
++    }
++
++    /// The child: take the requests, all of them, then answer them. Never returns.
+     pub(super) extern "C" fn child_body() -> ! {
+         let ep = EP_CAP.load(Relaxed);
+-        let mut drained = 0u32;
+-        let mut iterations = 0u32;
+-        let mut last_seq: i64 = -1;
+-        let mut out_of_order = 0u32;
+-        let mut duplicates = 0u32;
+-        let mut malformed = 0u32;
+-        while iterations < CHILD_ITERATIONS && DONE.load(Relaxed) == 0 {
++        let (mut drained, mut iterations, mut wrong) = (0u32, 0u32, 0u32);
++        while iterations < ITERATIONS && drained < CALLS {
+             iterations += 1;
+-            // SAFETY: `ep` carries RECEIVE. Deadline 0 is the NON-BLOCKING probe — a blocking
+-            // receive here would publish a receiver waiter and the queue would never fill.
+-            if let Ok(Some(m)) = unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(ep, 0) } {
++            let shared = drained == SHARED_AT && SHARED_READY.load(Relaxed) == 1;
++            let got = if shared {
++                receive_into_the_pages(ep)
++            } else {
++                receive(ep)
++            };
++            if let Some((seq, sender, cap)) = got {
++                yarm_user_rt::user_log!(
++                    "IPC_RESIDUAL2_PARK_REQUEST n={} seq={} sender={} reply_cap={} shared={}",
++                    drained,
++                    seq.map_or(-1, i64::from),
++                    sender,
++                    cap,
++                    shared as u32
++                );
++                if seq != Some(drained) || cap == 0 {
++                    wrong += 1;
++                }
++                REPLY_CAPS[drained as usize].store(cap, Relaxed);
+                 drained += 1;
+                 DRAINED.store(drained, Relaxed);
+-                let body = &m.payload[..usize::from(m.len).min(m.payload.len())];
+-                // `U9PARK` + one big-endian u32 sequence number.
+-                if body.len() >= 10 && &body[..6] == b"U9PARK" {
+-                    let seq = i64::from(u32::from_be_bytes([body[6], body[7], body[8], body[9]]));
+-                    if seq == last_seq {
+-                        duplicates += 1;
+-                    } else if seq < last_seq {
+-                        out_of_order += 1;
+-                    }
+-                    last_seq = seq;
+-                } else {
+-                    malformed += 1;
+-                }
+             }
+             // Hand the CPU back. When the parent is parked this is what lets the scheduler
+             // re-select it once a drained slot has completed its sender waiter.
+             let _ = yarm_user_rt::syscall::yield_now();
+         }
+-        OUT_OF_ORDER.store(out_of_order, Relaxed);
+-        DUPLICATES.store(duplicates, Relaxed);
+-        MALFORMED.store(malformed, Relaxed);
++        WRONG.fetch_add(wrong, Relaxed);
+         yarm_user_rt::user_log!(
+-            "IPC_RESIDUAL2_PARK_WITNESS_CHILD drained={} iterations={} last_seq={} out_of_order={} duplicates={} malformed={} result=ok",
++            "IPC_RESIDUAL2_PARK_WITNESS_CHILD drained={} iterations={} wrong={} result={}",
+             drained,
+             iterations,
+-            last_seq,
+-            out_of_order,
+-            duplicates,
+-            malformed
++            wrong,
++            if drained == CALLS && wrong == 0 {
++                "ok"
++            } else {
++                "fail"
++            }
++        );
++        CHILD_DONE.store(1, Relaxed);
++
++        let (mut answered, mut refused) = (0u32, 0u32);
++        if until(|| REPLY_NOW.load(Relaxed) == 1) {
++            for n in 0..drained {
++                let cap = REPLY_CAPS[n as usize].load(Relaxed);
++                let Ok(reply) = yarm_user_rt::ipc::Message::new(0, &numbered(REPLY, n)) else {
++                    break;
++                };
++                // SAFETY: a capability of this process; the kernel judges it.
++                answered += unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) }.is_ok() as u32;
++                // SAFETY: as above. It is used up, so nothing may be sent.
++                refused += unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) }.is_err() as u32;
++                if !until(|| ANSWERED.load(Relaxed) > n) {
++                    break;
++                }
++            }
++        }
++        yarm_user_rt::user_log!(
++            "IPC_RESIDUAL2_PARK_REPLIES answered={} refused_again={}",
++            answered,
++            refused
+         );
++        if answered != CALLS || refused != CALLS {
++            WRONG.fetch_add(1, Relaxed);
++        }
++        REPLIED.store(1, Relaxed);
+         // Leave the runnable set without exiting: the parent may still be reporting.
+         loop {
+             let _ = yarm_user_rt::syscall::yield_now();
+@@ -1962,6 +2110,8 @@ pub(super) mod ipc_residual2_park_witness {
+             return;
+         }
+         EP_CAP.store(ep_cap, Relaxed);
++        let shared = share_the_pages();
++        SHARED_READY.store(shared as u32, Relaxed);
+ 
+         // SAFETY: `child_entry` is a valid `extern "C" fn() -> !` for this architecture; the
+         // static stack and TLS above outlive the thread, which never returns.
+@@ -1979,10 +2129,11 @@ pub(super) mod ipc_residual2_park_witness {
+             }
+         };
+         yarm_user_rt::user_log!(
+-            "IPC_RESIDUAL2_PARK_WITNESS_BEGIN ep_cap={} child_tid={} calls={}",
++            "IPC_RESIDUAL2_PARK_WITNESS_BEGIN ep_cap={} child_tid={} calls={} shared={}",
+             ep_cap,
+             child_tid,
+-            CALLS
++            CALLS,
++            shared as u32
+         );
+ 
+         // The child is Runnable but has not run: `spawn_thread` does not switch. So the calls
+@@ -1992,11 +2143,8 @@ pub(super) mod ipc_residual2_park_witness {
+         let mut first_err = 0u32;
+         for i in 0..CALLS {
+             // U9-IPC-RESIDUAL3 §3 — each request carries its own sequence number, so the child
+-            // can check order and duplication rather than only counting arrivals.
+-            let mut body = [0u8; 10];
+-            body[..6].copy_from_slice(b"U9PARK");
+-            body[6..].copy_from_slice(&i.to_be_bytes());
+-            let Ok(req) = Message::new(0, &body) else {
++            // can name every request rather than only counting arrivals.
++            let Ok(req) = Message::new(0, &numbered(REQUEST, i)) else {
+                 yarm_user_rt::user_log!("IPC_RESIDUAL2_PARK_WITNESS step=req_build result=fail");
+                 RESULT.store(0xF2, Relaxed);
+                 return;
+@@ -2012,50 +2160,60 @@ pub(super) mod ipc_residual2_park_witness {
+                 }
+             }
+         }
+-        DONE.store(1, Relaxed);
+-        // Let the child observe DONE and emit its own line before this cell reports.
+-        let _ = yarm_user_rt::syscall::yield_now();
++        // The last call has returned: its message has a place in the queue, no more. The child takes
++        // what is left, and this thread keeps its hands off the endpoint until it has.
++        let after_calls = DRAINED.load(Relaxed);
++        until(|| CHILD_DONE.load(Relaxed) == 1);
+         let drained = DRAINED.load(Relaxed);
+-
+-        // ESSENTIAL AUTHORITY INTACT: the endpoint init depends on still resolves after a park
+-        // and a resume. Deadline 0 is the non-blocking probe (AI_AGENT_RULES §8.2).
++        // The endpoint init depends on still resolves after a park and a resume, and nothing is left
++        // in it. Deadline 0 is the non-blocking probe (AI_AGENT_RULES §8.2).
+         // SAFETY: `ep_cap` carries RECEIVE.
+-        let after = unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(ep_cap, 0) };
+-        let caps_intact = !matches!(
+-            after,
+-            Err(yarm_user_rt::syscall::SyscallError::InvalidCapability)
+-                | Err(yarm_user_rt::syscall::SyscallError::MissingRight)
+-        );
+-
+-        // The park happened iff the child ran, and the child only runs when the parent blocks.
+-        // So `drained > 0` is not incidental progress — it is the proof that the sender parked
+-        // and that the scheduler advanced past it.
+-        let out_of_order = OUT_OF_ORDER.load(Relaxed);
+-        let duplicates = DUPLICATES.load(Relaxed);
+-        let malformed = MALFORMED.load(Relaxed);
+-        // U9-IPC-RESIDUAL3 §3 — `drained > 0` is NOT the park evidence and is not treated as it:
+-        // timer preemption and Yield can both run the child. The park is attested by the kernel's
+-        // own identity-correlated chain, which the smoke script checks
+-        // (`IPCCALL_PARK_SPLIT_PUBLISHED` -> `U6_BLOCKING_SEND_COMMITTED` ->
+-        // `U6_BLOCKING_SEND_WRAPPER_BLOCKED` -> `U6_SEND_COMPLETION_PUBLISHED`, paired by
+-        // `send_generation`). What this cell attests is the userspace half: every call returned,
+-        // and the stream the receiver saw was ordered, un-duplicated and reply-capable.
+-        // Reply-capability validity is NOT checked here: `ipc_recv_with_deadline` surfaces the
+-        // payload only, and switching the child to the blocking `ipc_recv_v2` would publish a
+-        // receiver waiter and send every later call down the DELIVERY arm instead of filling the
+-        // queue. It is evidenced from the kernel side instead, which is the stronger place: each
+-        // park logs its own `reply_cap` and `record_index`, and the smoke script requires those
+-        // to be distinct across parks — no two parked requests may share a one-shot.
+-        let stream_ok = out_of_order == 0 && duplicates == 0 && malformed == 0;
+-        let all = failed == 0 && ok == CALLS && drained > 0 && caps_intact && stream_ok;
+-        yarm_user_rt::user_log!(
+-            "IPC_RESIDUAL2_PARK_WITNESS calls_ok={} calls_failed={} first_err={} drained={} intact={} stream_ok={} result={}",
++        let look = || unsafe { yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(ep_cap, 0) };
++        let empty = matches!(look(), Ok(None));
++
++        // Now the replies. Each is the next one, and comes from the child.
++        let mut replies = 0u32;
++        REPLY_NOW.store(1, Relaxed);
++        for _ in 0..ITERATIONS {
++            if replies == CALLS || REPLIED.load(Relaxed) == 1 {
++                break;
++            }
++            if let Ok(Some(m)) = look() {
++                let n = number_of(REPLY, m.message.as_slice());
++                if n != Some(replies) || m.sender_tid != child_tid || m.reply_cap.is_some() {
++                    WRONG.fetch_add(1, Relaxed);
++                }
++                replies += 1;
++                ANSWERED.store(replies, Relaxed);
++            }
++            let _ = yarm_user_rt::syscall::yield_now();
++        }
++        until(|| REPLIED.load(Relaxed) == 1);
++        let empty_again = matches!(look(), Ok(None));
++
++        // The park is attested by the kernel's own identity-correlated chain, which
++        // scripts/grade-ipc-residual2-park-witness.py follows for every request: call, park,
++        // completion, resumption, receipt, reply. What this cell attests is the userspace half.
++        let wrong = WRONG.load(Relaxed);
++        let all = failed == 0
++            && ok == CALLS
++            && drained == CALLS
++            && replies == CALLS
++            && shared
++            && empty
++            && empty_again
++            && wrong == 0;
++        yarm_user_rt::user_log!(
++            "IPC_RESIDUAL2_PARK_WITNESS calls_ok={} calls_failed={} first_err={} drained={} after_calls={} replies={} empty={} empty_again={} wrong={} result={}",
+             ok,
+             failed,
+             first_err,
+             drained,
+-            caps_intact as u32,
+-            stream_ok as u32,
++            after_calls,
++            replies,
++            empty as u32,
++            empty_again as u32,
++            wrong,
+             all as u32
+         );
+         yarm_user_rt::user_log!(
+diff --git a/src/kernel/boot/recv_copyout_tests/tests.rs b/src/kernel/boot/recv_copyout_tests/tests.rs
+index 876b891..d74b837 100644
+--- a/src/kernel/boot/recv_copyout_tests/tests.rs
++++ b/src/kernel/boot/recv_copyout_tests/tests.rs
+@@ -943,80 +943,162 @@ fn a_call_received_into_shared_memory_is_answered_once() {
+ 
+ // ── 3. A fork beside the receive ─────────────────────────────────────────────────────────────
+ 
+-/// A sibling forks just before the kernel writes output byte `cut`, from its own CPU. Its child
+-/// gets none of the output or all of it.
++/// When the sibling of [`fork_beside`] starts its fork.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Fork {
++    /// Just before the kernel writes output byte `n`.
++    AtByte(usize),
++    /// After the receive has returned: nothing overlaps.
++    Afterwards,
++}
++
++struct Beside {
++    got: Got,
++    child: Asid,
++    /// The sibling found the VM lock held while the receive was between two bytes of its output.
++    waited: bool,
++    /// Its clone was done before the next byte was written.
++    overtook: bool,
++}
++
++/// One receive, and a fork by a sibling on a CPU of its own. The receive goes on only when the
++/// sibling either waits for the VM lock or is done: nothing here depends on how long a thread takes.
++fn fork_beside(w: &Ipc, nr: Nr, b: Buf, when: Fork) -> Beside {
++    enum Says {
++        Waits,
++        Done(Asid),
++    }
++    let k: &SharedKernel = &w.k;
++    let parent = asid_of(&w.k, RECEIVER);
++    let vm_lock = w.k.with(|s| {
++        // SAFETY: only the address of a field is taken.
++        unsafe { super::KernelState::vm_split_mut_ptrs_from_raw(s) }.0 as usize
++    });
++    let (go, started) = mpsc::channel::<()>();
++    let (say, says) = mpsc::channel::<Says>();
++    let says = Rc::new(says);
++    let first = Rc::new(RefCell::new(None));
++    let got = std::thread::scope(|scope| {
++        scope.spawn(move || {
++            if started.recv().is_err() {
++                return;
++            }
++            let (waits, told) = (say.clone(), Cell::new(false));
++            crate::kernel::lock::wait_watch::watch(Some(Box::new(move |lock| {
++                if lock == vm_lock && !told.replace(true) {
++                    let _ = waits.send(Says::Waits);
++                }
++            })));
++            let token = k.clone_address_space_cow_split(parent, 7).expect("clone");
++            crate::kernel::lock::wait_watch::watch(None);
++            let _ = say.send(Says::Done(token.child_asid));
++        });
++        if let Fork::AtByte(cut) = when {
++            let (go, says, first, count) = (go.clone(), says.clone(), first.clone(), Cell::new(0));
++            cow_hook::watch_bytes(Some(Box::new(move |_| {
++                if count.replace(count.get() + 1) == cut {
++                    go.send(()).expect("the sibling is there");
++                    let said = says.recv_timeout(Duration::from_secs(20));
++                    *first.borrow_mut() = Some(said.expect("it waits or is done"));
++                }
++            })));
++        }
++        let got = recv(w, nr, b);
++        cow_hook::watch_bytes(None);
++        if when == Fork::Afterwards {
++            go.send(()).expect("the sibling is there");
++        }
++        drop(go);
++        got
++    });
++    let said = first.borrow_mut().take();
++    let overtook = matches!(said, Some(Says::Done(_)));
++    let mut waited = matches!(said, Some(Says::Waits));
++    let mut child = match said {
++        Some(Says::Done(child)) => Some(child),
++        _ => None,
++    };
++    while child.is_none() {
++        match says.try_recv().expect("the fork ran") {
++            Says::Done(asid) => child = Some(asid),
++            Says::Waits => waited = true,
++        }
++    }
++    Beside {
++        got,
++        child: child.expect("set"),
++        waited,
++        overtook,
++    }
++}
++
++/// What the child of [`fork_beside`] has: all of the output, or a panic.
++fn child_has_all(w: &Ipc, b: Buf, r: &Beside, sent: &Sent) {
++    let cap = r.got.map_or(NO_CAP, |r| r.2 as u64);
++    let mut all = untouched();
++    if let Some(m) = b.meta {
++        put(&mut all, m, &meta_of(sent, cap));
++    }
++    put(&mut all, b.ptr, &sent.data);
++    same_bytes(
++        &window_of(&w.k, r.child),
++        &all,
++        "the child has a part of the output",
++    );
++}
++
++/// A sibling forks just before the kernel writes output byte `cut`, from its own CPU, for every
++/// byte of the output. Each time it is seen to wait for the lock that the writer holds, and its
++/// child gets all of the output.
+ #[test]
+ fn a_fork_during_the_output_gets_all_or_nothing() {
+     run(|| {
+         let mut cases = Vec::new();
+-        for nr in NRS {
+-            for (v2, cuts) in [
+-                (true, &[0, 1, 17, 39, 40, 41, 75, 109][..]),
+-                (false, &[0, 1, 35, 69][..]),
+-            ] {
+-                for layout in [Layout::TwoPages, Layout::BothCross] {
++        for (v2, bytes) in [(true, 110), (false, 70)] {
++            for layout in [Layout::TwoPages, Layout::BothCross] {
++                for cut in 0..bytes {
++                    cases.push((Nr::Two, v2, layout, Plain, cut));
++                }
++                for nr in NRS {
+                     for kind in [Plain, Grant] {
+-                        for cut in cuts {
+-                            cases.push((nr, v2, layout, kind, *cut));
++                        for cut in [0, 1, 39, 40, 41, bytes - 1] {
++                            cases.push((nr, v2, layout, kind, cut));
+                         }
+                     }
+                 }
+             }
+         }
++        cases.retain(|c| c.1 || c.4 < 70);
+         each(cases, |(nr, v2, layout, kind, cut)| {
+             let w = ipc_world(4);
+             let sent = send(&w, S1, kind, &data(10, 70));
+             let b = buffers(layout, v2, 70);
+-            let k: &SharedKernel = &w.k;
+-            let parent = asid_of(&w.k, RECEIVER);
+-            let (go, started) = mpsc::channel::<()>();
+-            let (done, cloned) = mpsc::channel::<Asid>();
+-            let during = Rc::new(Cell::new(None));
+-            let (got, child) = std::thread::scope(|scope| {
+-                scope.spawn(move || {
+-                    if started.recv().is_ok() {
+-                        let token = k.clone_address_space_cow_split(parent, 7).expect("clone");
+-                        let _ = done.send(token.child_asid);
+-                    }
+-                });
+-                let (seen, count) = (during.clone(), Cell::new(0));
+-                let slot = Rc::new(RefCell::new(Some((go, cloned))));
+-                let ends = slot.clone();
+-                cow_hook::watch_bytes(Some(Box::new(move |_| {
+-                    if count.replace(count.get() + 1) == cut {
+-                        let ends = ends.borrow();
+-                        let (go, cloned) = ends.as_ref().expect("open");
+-                        go.send(()).expect("the sibling waits");
+-                        seen.set(cloned.recv_timeout(Duration::from_millis(40)).ok());
+-                    }
+-                })));
+-                let got = recv(&w, nr, b);
+-                cow_hook::watch_bytes(None);
+-                let child = during.get().or_else(|| {
+-                    let (go, cloned) = slot.borrow_mut().take().expect("open");
+-                    drop(go);
+-                    cloned.recv().ok()
+-                });
+-                (got, child)
+-            });
+-            let child = child.expect("the fork ran");
+-            let bytes = window_of(k, child);
+-            if bytes != untouched() {
+-                let cap = got.map_or(NO_CAP, |r| r.2 as u64);
+-                let mut all = untouched();
+-                if let Some(m) = b.meta {
+-                    put(&mut all, m, &meta_of(&sent, cap));
+-                }
+-                put(&mut all, b.ptr, &sent.data);
+-                same_bytes(&bytes, &all, "the child has a part of the output");
+-            }
+-            delivered(&w, RECEIVER, b, got, &sent);
+-            assert_eq!(during.get(), None, "the clone waited for the output");
+-            assert_ne!(bytes, untouched(), "it began after the first byte");
++            let r = fork_beside(&w, nr, b, Fork::AtByte(cut));
++            assert!(!r.overtook, "a clone between two bytes");
++            assert!(r.waited, "no overlap was seen: the case shows nothing");
++            child_has_all(&w, b, &r, &sent);
++            delivered(&w, RECEIVER, b, r.got, &sent);
+         });
+     });
+ }
+ 
++/// The control of the one above: a fork that runs after the receive has the same child and the same
++/// bytes, and is not taken for one that overlapped.
++#[test]
++fn a_fork_after_the_output_is_not_counted_as_contention() {
++    run(|| {
++        for v2 in [false, true] {
++            let w = ipc_world(4);
++            let sent = send(&w, S1, Plain, &data(10, 70));
++            let b = buffers(Layout::BothCross, v2, 70);
++            let r = fork_beside(&w, Nr::Two, b, Fork::Afterwards);
++            assert!(!r.waited && !r.overtook, "nothing overlapped");
++            child_has_all(&w, b, &r, &sent);
++            delivered(&w, RECEIVER, b, r.got, &sent);
++        }
++    });
++}
++
+ /// A complete fork at each point of the receive where no lock is held. The page is shared before,
+ /// or becomes shared only then.
+ #[test]
+@@ -1074,12 +1156,15 @@ fn a_fork_between_the_steps_costs_a_round_and_nothing_else() {
+ enum Out {
+     Frames,
+     Slots,
++    /// Memory objects, while frames and slots are left.
++    Objects,
+ }
+ 
+ struct Taken {
+     k: K,
+     frames: Vec<u64>,
+     caps: Vec<CapId>,
++    objects: Vec<CapId>,
+ }
+ 
+ fn take(k: &K, out: Out, leave: usize) -> Taken {
+@@ -1087,8 +1172,14 @@ fn take(k: &K, out: Out, leave: usize) -> Taken {
+         k: k.clone(),
+         frames: Vec::new(),
+         caps: Vec::new(),
++        objects: Vec::new(),
+     };
+     k.with(|s| match out {
++        Out::Objects => {
++            while let Ok((_, cap)) = s.alloc_anonymous_memory_object() {
++                t.objects.push(cap);
++            }
++        }
+         Out::Frames => {
+             while let Ok(pa) = s.alloc_user_data_frame() {
+                 t.frames.push(pa);
+@@ -1119,17 +1210,44 @@ impl Taken {
+                 self.k
+                     .rollback_minted_cap_split(cnode, cap, CapObject::Kernel);
+             }
++            if let Some(cap) = self.objects.pop() {
++                self.k
++                    .with(|s| s.revoke_capability_in_cnode(cnode, cap))
++                    .expect("taken");
++            }
+         }
+     }
+ }
+ 
+ impl Drop for Taken {
+     fn drop(&mut self) {
+-        self.give(self.frames.len().max(self.caps.len()));
++        self.give(
++            self.frames
++                .len()
++                .max(self.caps.len())
++                .max(self.objects.len()),
++        );
+     }
+ }
+ 
+-/// The pages cannot be made private: out of frames or slots, at the first page or later; a CPU
++/// What is left of what a private page needs: frames, objects, slots of the receiver.
++fn left(k: &K) -> [usize; 3] {
++    let max = k.runtime_capacity_config_split_read().max_memory_objects;
++    let cnode = k.task_cnode_split(RECEIVER).expect("cnode");
++    k.with(|s| {
++        let slots = s.with_capability_state(|c| {
++            let space = c.cnode_spaces.iter().flatten().find(|sp| sp.id == cnode);
++            let space = kernel_ref(&space.expect("space").cspace);
++            space.capacity() - space.occupied_slots()
++        });
++        s.with_memory_state(|m| {
++            let objects = m.memory_objects.iter().flatten().count();
++            [m.frame_allocator.free_frames(), max - objects, slots]
++        })
++    })
++}
++
++/// The pages cannot be made private: out of frames, objects or slots, at the first page or later; a CPU
+ /// that does not answer; a fork in every round. The message, its order, what it carries and the
+ /// waiting sender are as they were, no byte changed, and the same call then gets the message.
+ #[test]
+@@ -1150,6 +1268,8 @@ fn a_page_that_cannot_be_prepared_costs_no_message() {
+                         Why::Lacks(Out::Frames, 1),
+                         Why::Lacks(Out::Slots, 0),
+                         Why::Lacks(Out::Slots, 1),
++                        Why::Lacks(Out::Objects, 0),
++                        Why::Lacks(Out::Objects, 1),
+                         Why::NoAnswer,
+                         Why::Forks,
+                     ] {
+@@ -1178,6 +1298,15 @@ fn a_page_that_cannot_be_prepared_costs_no_message() {
+             if why == Why::NoAnswer {
+                 cow_hook::answer_with(Some(Rc::new(|_, _, _| false)));
+             }
++            if let Why::Lacks(out, leave) = why {
++                // The error is the same for all three. This is what tells them apart.
++                let [frames, objects, slots] = left(&w.k);
++                match out {
++                    Out::Frames => assert!(frames == leave && objects > 8 && slots > 8),
++                    Out::Objects => assert!(frames > 8 && objects == leave && slots > 8),
++                    Out::Slots => assert!(frames > 8 && objects > 8 && slots == leave),
++                }
++            }
+             let (got, steps) = recv_with(&w, nr, b, move |k, step| {
+                 if why == Why::Forks && step == Step::BeforeInstall {
+                     // A fork that fails: the pages stay shared, but the copy in hand is stale.
+@@ -1759,3 +1888,542 @@ fn an_answer_uses_up_the_deadline() {
+         }
+     });
+ }
++
++// ── 7. When a message is kept, and when it is not (VM-COPYOUT2A) ─────────────────────────────
++
++/// What one receive did to the endpoint of a world whose sender S2 waits behind the first message.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++struct After {
++    got: Got,
++    queued: usize,
++    /// S2 can run again: its message moved up.
++    woken: bool,
++}
++
++/// The first message stays and nobody is woken.
++const KEPT: (usize, bool) = (1, false);
++/// It is gone, and S2's is in the queue.
++const CONSUMED: (usize, bool) = (1, true);
++
++fn after(w: &Ipc, got: Got) -> After {
++    After {
++        got,
++        queued: depth(w),
++        woken: status(&w.k, S2) == Some(TaskStatus::Runnable),
++    }
++}
++
++fn full(end: (usize, bool)) -> After {
++    After {
++        got: code(KernelError::CapabilityFull),
++        queued: end.0,
++        woken: end.1,
++    }
++}
++
++fn links(k: &K) -> usize {
++    k.with_capability_state_split_mut(|c| {
++        kernel_ref(&c.delegated_capability_links)
++            .iter()
++            .flatten()
++            .count()
++    })
++}
++
++/// Fill the table of delegation links as applications would: S1 grants its capability again and
++/// again with NR 1, and receivers with memory and capabilities of their own take it with NR 5, until
++/// one of them has a free slot and gets no capability all the same. Returns them.
++fn fill_links(w: &Ipc) -> Vec<u64> {
++    const BUF: usize = 0x3000;
++    let max = super::max_delegated_capability_links();
++    let mut receivers = Vec::new();
++    w.k.with(|s| assert_eq!(s.block_current_on_cpu(CPU3), Some(OTHER)));
++    for tid in 40.. {
++        let cap = w.k.with(|s| {
++            s.register_task_with_class(tid, TaskClass::App)
++                .expect("receiver");
++            let (own, map_cap) = s.create_user_address_space().expect("asid");
++            s.bind_task_asid(tid, own).expect("bind");
++            s.map_user_page(
++                map_cap,
++                VirtAddr(BUF as u64),
++                Mapping {
++                    phys: PhysAddr(0x9000),
++                    flags: PageFlags::USER_RW,
++                },
++            )
++            .expect("map");
++            let cap = s
++                .grant_capability_task_to_task(0, w.recv, tid)
++                .expect("a link is left for it");
++            s.enqueue_on_cpu(CPU3, tid).expect("enqueue");
++            assert_eq!(s.dispatch_next_on_cpu(CPU3), Some(tid));
++            cap
++        });
++        receivers.push(tid);
++        let b = Buf {
++            ptr: BUF,
++            len: 8,
++            meta: None,
++        };
++        let slots = |k: &K| {
++            let cnode = k.task_cnode_split(tid).expect("cnode");
++            k.with_capability_state_split_mut(|c| {
++                let space = c.cnode_spaces.iter().flatten().find(|sp| sp.id == cnode);
++                let space = kernel_ref(&space.expect("space").cspace);
++                space.capacity() - space.occupied_slots()
++            })
++        };
++        while slots(&w.k) > 1 && links(&w.k) < max {
++            send(w, S1, Grant, &[1]);
++            recv_on(&w.k, CPU3, Nr::Probe, cap, b).expect("a slot and a link are left");
++        }
++        if links(&w.k) == max {
++            // The real refusal, with a slot to spare.
++            assert!(slots(&w.k) >= 1);
++            send(w, S1, Grant, &[1]);
++            assert_eq!(
++                recv_on(&w.k, CPU3, Nr::Probe, cap, b),
++                code(KernelError::CapabilityFull)
++            );
++            w.k.with(|s| assert_eq!(s.block_current_on_cpu(CPU3), Some(tid)));
++            return receivers;
++        }
++        w.k.with(|s| assert_eq!(s.block_current_on_cpu(CPU3), Some(tid)));
++    }
++    unreachable!()
++}
++
++/// The table of delegation links is full, by real grants, and slots are free. The capability of
++/// this message cannot be made, and that has nothing to do with the receiver's pages: the message
++/// ends on the first call and the next sender goes on, shared pages or not. When a receiver has
++/// exited, its links are free and a grant arrives again.
++#[test]
++fn a_full_link_table_ends_the_message_on_the_first_call() {
++    run(|| {
++        let mut cases = Vec::new();
++        for shared in [false, true] {
++            for (nr, v2) in [
++                (Nr::Two, false),
++                (Nr::Two, true),
++                (Nr::Probe, true),
++                (Nr::Timed, true),
++            ] {
++                cases.push((nr, v2, shared));
++            }
++        }
++        each(cases, |(nr, v2, shared)| {
++            let w = ipc_world(1);
++            fork_sharing(&w, if shared { &[P] } else { &[] });
++            let receivers = fill_links(&w);
++            send(&w, S1, Grant, &data(26, 40));
++            let next = send(&w, S2, Plain, &data(27, 40));
++            assert!(parked(&w, S2));
++            let (refs, slots, max) = (grant_refs(&w), left(&w.k)[2], links(&w.k));
++            assert!(slots > 2, "slots are not what is missing");
++            let b = buffers(Layout::OnePage, v2, 40);
++            let first = after(&w, recv(&w, nr, b));
++            std::eprintln!(
++                "LINKS full={max} receivers={} shared={shared} {nr:?} v2={v2} first={first:?}",
++                receivers.len()
++            );
++            if first.woken {
++                no_envelope_of(&w, S1);
++            } else {
++                let second = after(&w, recv(&w, nr, b));
++                std::eprintln!("LINKS shared={shared} {nr:?} v2={v2} second={second:?}");
++            }
++            assert_eq!(first, full(CONSUMED));
++            assert_eq!(grant_refs(&w), refs, "what was granted");
++            assert_eq!(links(&w.k), max);
++            assert_eq!(
++                left(&w.k)[2],
++                slots - usize::from(shared),
++                "one private page"
++            );
++            same_bytes(
++                &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                &untouched(),
++                "the receiver",
++            );
++            delivered(&w, RECEIVER, b, recv(&w, nr, b), &next);
++            for tid in receivers {
++                end_child(&w.k, tid);
++            }
++            let sent = send(&w, S1, Grant, &data(28, 40));
++            let over = window_of(&w.k, asid_of(&w.k, RECEIVER));
++            delivered_over(&w, RECEIVER, b, recv(&w, nr, b), &sent, over);
++            assert_owned(&w.k, 0, &[], "after the receivers");
++        });
++    });
++}
++
++/// The slot for the message's capability goes while the pages are prepared, in the order of the
++/// cases. As long as a page has to be made private, a missing slot keeps the message. So does a slot that
++/// this call's own page took. The next call, whose pages can be written, is an ordinary one with a
++/// full table: it costs the message, like any other. The error is the same in both.
++#[test]
++fn a_slot_that_goes_during_the_call() {
++    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
++    enum When {
++        /// Two are free and one page is shared: one goes between the look and the page.
++        BetweenLookAndPage,
++        /// All go when the only page has got its own.
++        AfterThePage,
++        /// Three are free and two pages are shared: one goes before the first page.
++        BeforeTheSecond,
++    }
++    use When::{AfterThePage, BeforeTheSecond, BetweenLookAndPage};
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Grant, Call] {
++                    for when in [BetweenLookAndPage, AfterThePage, BeforeTheSecond] {
++                        for returns in [false, true] {
++                            cases.push((nr, v2, kind, when, returns));
++                        }
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind, when, returns)| {
++            let w = ipc_world(1);
++            let sent = send(&w, S1, kind, &data(13, 40));
++            let next = send(&w, S2, Plain, &data(14, 40));
++            assert!(parked(&w, S2));
++            let two = when == BeforeTheSecond;
++            let layout = match (two, v2) {
++                (false, _) => Layout::OnePage,
++                (true, true) => Layout::TwoPages,
++                (true, false) => Layout::PayloadCrosses,
++            };
++            let b = buffers(layout, v2, 40);
++            fork_sharing(&w, &ALL);
++            let pages = {
++                let mut all = pages(b.ptr, 40);
++                all.extend(b.meta.into_iter().flat_map(|m| pages(m, 40)));
++                all.sort();
++                all.dedup();
++                all
++            };
++            assert_eq!(pages.len(), 1 + usize::from(two));
++            let free = 2 + usize::from(two);
++            let mut held = take(&w.k, Out::Slots, free);
++            assert_eq!(left(&w.k)[2], free);
++            let state = ipc_state(&w);
++            let more = Rc::new(RefCell::new(None));
++            let slot = more.clone();
++            let at = if when == AfterThePage {
++                Step::Installed
++            } else {
++                Step::BeforeInstall
++            };
++            let (got, _) = recv_with(
++                &w,
++                nr,
++                b,
++                once(at, move |k| {
++                    let leave = left(k)[2] - 1;
++                    *slot.borrow_mut() = Some(take(k, Out::Slots, leave));
++                }),
++            );
++            assert_eq!(after(&w, got), full(KEPT));
++            assert_eq!(ipc_state(&w), state, "messages, senders and records");
++            let shared = pages.iter().filter(|p| cow(&w.k, RECEIVER, **p)).count();
++            assert_eq!(shared, usize::from(two), "the first page is private");
++            assert_eq!(left(&w.k)[2], usize::from(two));
++            if two {
++                // One slot, one page to go: it stays like this.
++                for _ in 0..3 {
++                    assert_eq!(after(&w, recv(&w, nr, b)), full(KEPT));
++                    assert_eq!(ipc_state(&w), state);
++                }
++            }
++            if returns {
++                held.give(1 + usize::from(two));
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++                assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable));
++                drop((held, more.borrow_mut().take()));
++                assert_owned(&w.k, 0, &[], "after");
++            } else if !two {
++                let slots = left(&w.k)[2];
++                assert_eq!(after(&w, recv(&w, nr, b)), full(CONSUMED));
++                no_envelope_of(&w, S1);
++                assert_eq!(left(&w.k)[2], slots);
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &next);
++                drop((held, more.borrow_mut().take()));
++                assert_reconciled(&w.k, &[]);
++            }
++        });
++    });
++}
++
++/// The control: the same full table and a page that can be written. The first call costs the message.
++#[test]
++fn a_full_table_and_a_writable_page_cost_the_message() {
++    run(|| {
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Grant, Call] {
++                    for shared in [false, true] {
++                        let w = ipc_world(1);
++                        send(&w, S1, kind, &data(13, 40));
++                        let next = send(&w, S2, Plain, &data(14, 40));
++                        let b = buffers(Layout::OnePage, v2, 40);
++                        fork_sharing(&w, if shared { &ALL } else { &ALL[2..] });
++                        let held = take(&w.k, Out::Slots, 0);
++                        let end = if shared { KEPT } else { CONSUMED };
++                        assert_eq!(after(&w, recv(&w, nr, b)), full(end), "shared {shared}");
++                        if !shared {
++                            delivered(&w, RECEIVER, b, recv(&w, nr, b), &next);
++                        }
++                        drop(held);
++                    }
++                }
++            }
++        }
++    });
++}
++
++/// The private copy ends without a page of this call's own, because a sibling stored to the page
++/// first, and then no slot is free. Nothing this call did is missing: the message ends as with a page
++/// that was writable all the time.
++#[test]
++fn a_copy_that_installed_nothing_keeps_nothing() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Grant, Call] {
++                    cases.push((nr, v2, kind));
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind)| {
++            let w = ipc_world(1);
++            send(&w, S1, kind, &data(13, 40));
++            let next = send(&w, S2, Plain, &data(14, 40));
++            let b = buffers(Layout::OnePage, v2, 40);
++            fork_sharing(&w, &[P]);
++            let held = Rc::new(RefCell::new(None));
++            let slot = held.clone();
++            let (got, steps) = recv_with(
++                &w,
++                nr,
++                b,
++                once(Step::BeforeInstall, move |k| {
++                    make_private(k, P);
++                    *slot.borrow_mut() = Some(take(k, Out::Slots, 0));
++                }),
++            );
++            assert!(!steps.contains(&Step::Installed), "{steps:?}");
++            assert_eq!(after(&w, got), full(CONSUMED));
++            no_envelope_of(&w, S1);
++            delivered(&w, RECEIVER, b, recv(&w, nr, b), &next);
++            drop(held.borrow_mut().take());
++            assert_reconciled(&w.k, &[]);
++        });
++    });
++}
++
++/// While the first receiver prepares a page for message A, another thread takes A and B is next.
++/// B is judged by itself: it arrives if there is a slot. If there is none, it stays only if this
++/// call's own page has the slot, whoever the page was prepared for. A and B may hold the same bytes.
++#[test]
++fn the_next_message_is_judged_by_itself() {
++    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
++    enum Page {
++        /// This call's copy is installed.
++        Own,
++        /// A sibling's store was first.
++        Siblings,
++    }
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for page in [Page::Own, Page::Siblings] {
++                for first in [Plain, Grant] {
++                    for second in [Grant, Plain] {
++                        for room in [false, true] {
++                            cases.push((nr, page, first, second, room));
++                        }
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, by, first, second, room)| {
++            let w = ipc_world(4);
++            // An ordinary message has its opcode in the metadata only with a capability, so the
++            // bytes are the same for all kinds.
++            let same = data(29, 40);
++            let a = send(&w, S1, first, &same);
++            let z = send(&w, S2, second, &same);
++            let b = buffers(Layout::OnePage, true, 40);
++            fork_sharing(&w, &[P]);
++            let recv_cap = w.recv;
++            let held = Rc::new(RefCell::new(None));
++            let theirs = Rc::new(Cell::new(None));
++            let (slot, took) = (held.clone(), theirs.clone());
++            // The one step where both can still win.
++            let act = move |k: &K| {
++                let to = Buf {
++                    ptr: OTHER_BUF,
++                    len: 64,
++                    meta: None,
++                };
++                if by == Page::Siblings {
++                    make_private(k, P);
++                }
++                make_private(k, OTHER_BUF);
++                took.set(Some(recv_on(k, CPU3, Nr::Probe, recv_cap, to)));
++                // One for the page, if it is still to come, and one for B if it is to arrive.
++                let leave = usize::from(by == Page::Own) + usize::from(room);
++                *slot.borrow_mut() = Some(take(k, Out::Slots, leave));
++            };
++            let (got, steps) = recv_with(&w, nr, b, once(Step::BeforeInstall, act));
++            assert_eq!(steps.contains(&Step::Installed), by == Page::Own);
++            let theirs = theirs.get().expect("it ran").expect("A");
++            assert_eq!(
++                (theirs.0, theirs.1),
++                (a.from as usize, 40),
++                "A went to them"
++            );
++            no_envelope_of(&w, a.from);
++            if second == Plain || room {
++                delivered(&w, RECEIVER, b, got, &z);
++                assert_eq!(depth(&w), 0);
++            } else {
++                assert_eq!(got, code(KernelError::CapabilityFull));
++                let kept = by == Page::Own;
++                assert_eq!(
++                    depth(&w),
++                    usize::from(kept),
++                    "kept only for this call's own page"
++                );
++                same_bytes(
++                    &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                    &untouched(),
++                    "the receiver",
++                );
++                if !kept {
++                    no_envelope_of(&w, z.from);
++                }
++            }
++            drop(held.borrow_mut().take());
++            if depth(&w) == 1 {
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &z);
++            }
++            assert_eq!(recv(&w, Nr::Probe, b), Err(SyscallError::WouldBlock.code()));
++            assert_owned(&w.k, 0, &[], "after both");
++        });
++    });
++}
++
++/// Every CPU answers before the copy, and one does not answer after the page is installed. The
++/// call fails, the message stays, and the old frame is held. The page can be written now, so the next
++/// call delivers although that CPU still has not answered: it may go on reading the old frame, which
++/// keeps its old bytes and is given to nobody, for good. No request is made again.
++#[test]
++fn an_unanswered_invalidation_after_the_page_keeps_the_message_and_the_old_frame() {
++    run(|| {
++        let mut cases = Vec::new();
++        for nr in NRS {
++            for v2 in [false, true] {
++                for kind in [Plain, Grant, Call] {
++                    for page in [0, 1] {
++                        cases.push((nr, v2, kind, page));
++                    }
++                }
++            }
++        }
++        each(cases, |(nr, v2, kind, page)| {
++            let w = ipc_world(1);
++            let sent = send(&w, S1, kind, &data(12, 80));
++            send(&w, S2, Plain, &data(14, 40));
++            assert!(parked(&w, S2));
++            let b = buffers(Layout::PayloadCrosses, v2, 80);
++            // One page, or two of which the second is the one that fails.
++            let shared: &[usize] = if page == 0 {
++                &[P + PG]
++            } else {
++                &[P + PG, P + 2 * PG]
++            };
++            let child = fork_sharing(&w, shared);
++            let failing = shared[page];
++            let frame = assert_shared(&w.k, RECEIVER, failing);
++            let (state, before) = (ipc_state(&w), owned(&w.k));
++            let asked = Rc::new(RefCell::new(Vec::new()));
++            let log = asked.clone();
++            // Two requests a page: before the copy, and after the page is there.
++            let deny = 2 * page + 1;
++            cow_hook::answer_with(Some(Rc::new(move |_, _, va| {
++                let mut log = log.borrow_mut();
++                log.push(va as usize);
++                log.len() - 1 < deny
++            })));
++            let (got, _) = recv_with(&w, nr, b, |_, _| {});
++            let want: Vec<usize> = shared[..=page].iter().flat_map(|p| [*p, *p]).collect();
++            assert_eq!(*asked.borrow(), want, "who was asked about what");
++            assert_eq!(got, code(KernelError::WouldBlock));
++            assert_eq!(ipc_state(&w), state, "messages, senders and records");
++            same_bytes(
++                &window_of(&w.k, asid_of(&w.k, RECEIVER)),
++                &untouched(),
++                "the receiver",
++            );
++            assert_private(&w.k, RECEIVER, failing, frame);
++            assert_eq!(owned(&w.k), before.plus(page + 1));
++            assert_reconciled(&w.k, &[(frame, 1)]);
++            // The same call at once. Nobody has answered since.
++            delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++            assert_eq!(*asked.borrow(), want, "nothing was asked again");
++            assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable));
++            // What that CPU can still read: this space's bytes in the old frame.
++            let asid = asid_of(&w.k, RECEIVER);
++            let stale = w.k.with_memory_split_mut(|m| {
++                (0..PG)
++                    .map(|i| m.user_memory.get(&(asid.0, frame.0 + i as u64)).copied())
++                    .collect::<Vec<_>>()
++            });
++            assert!(
++                (0..PG).all(|i| stale[i].is_none_or(|b| b == old(failing + i))),
++                "the old frame has the old bytes"
++            );
++            every_cpu_answers();
++            end_child(&w.k, child);
++            assert_reconciled(&w.k, &[(frame, 1)]);
++            let all = take(&w.k, Out::Frames, 0);
++            assert!(!all.frames.contains(&frame.0), "it is not used again");
++        });
++    });
++}
++
++/// A failed preparation answers what an empty endpoint answers when another CPU is the reason. The
++/// number does not say which it was; the queue does.
++#[test]
++fn would_block_does_not_mean_empty() {
++    run(|| {
++        for nr in NRS {
++            for v2 in [false, true] {
++                let w = ipc_world(1);
++                let sent = send(&w, S1, Plain, &data(12, 80));
++                fork_sharing(&w, &ALL);
++                let b = buffers(Layout::BothCross, v2, 80);
++                cow_hook::answer_with(Some(Rc::new(|_, _, _| false)));
++                let refused = recv(&w, nr, b);
++                assert_eq!(
++                    (refused, depth(&w)),
++                    (Err(SyscallError::WouldBlock.code()), 1)
++                );
++                every_cpu_answers();
++                delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
++                assert_eq!(
++                    (recv(&w, nr, b), depth(&w)),
++                    (refused, 0),
++                    "the same answer"
++                );
++            }
++        }
++    });
++}
+diff --git a/src/kernel/lock.rs b/src/kernel/lock.rs
+index 8070d56..2cd1815 100644
+--- a/src/kernel/lock.rs
++++ b/src/kernel/lock.rs
+@@ -24,6 +24,27 @@ pub fn witness_contended_acquisitions() -> u64 {
+ 
+ use crate::arch::irq_guard::{self, ArchIrqState};
+ 
++/// VM-COPYOUT2A — a test learns that one of its threads waits for a lock somebody else holds.
++#[cfg(test)]
++pub(crate) mod wait_watch {
++    extern crate std;
++    type Hook = alloc::boxed::Box<dyn FnMut(usize)>;
++    std::thread_local! {
++        static HOOK: core::cell::RefCell<Option<Hook>> = const { core::cell::RefCell::new(None) };
++    }
++    /// The hook gets the address of each `SpinLockIrq` this thread has found held, once per look.
++    pub(crate) fn watch(hook: Option<Hook>) {
++        HOOK.with(|h| *h.borrow_mut() = hook);
++    }
++    pub(super) fn waits(lock: usize) {
++        let Some(mut hook) = HOOK.with(|h| h.borrow_mut().take()) else {
++            return;
++        };
++        hook(lock);
++        HOOK.with(|h| *h.borrow_mut() = Some(hook));
++    }
++}
++
+ #[inline]
+ fn irq_save() -> ArchIrqState {
+     irq_guard::irq_save()
+@@ -172,6 +193,8 @@ impl<T> SpinLockIrq<T> {
+         let mut observed_held = false;
+         loop {
+             while self.held.0.load(Ordering::Relaxed) {
++                #[cfg(test)]
++                wait_watch::waits(self as *const Self as usize);
+                 #[cfg(feature = "lock-witness")]
+                 if self.witness_id != 0 && !observed_held {
+                     observed_held = true;
