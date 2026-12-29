@@ -1,0 +1,2 @@
+HOSTED control=second_invalidation_ignored part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 2.05s :: an_unanswered_invalidation_after_the_page_keeps_the_message_and_the_old_frame 
+HOSTED_DONE

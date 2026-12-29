@@ -1,0 +1,15 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 594c011..da3247c 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -214,7 +214,9 @@ impl SharedKernel {
+                     let outcome = self.cow_private_copy_split(page, true);
+                     #[cfg(all(feature = "vm-shared2-witness", not(feature = "hosted-dev")))]
+                     crate::kernel::vm_shared2_witness::receive_copied(page, outcome);
+-                    outcome.for_syscall()?;
++                    if !matches!(outcome, CowRecovery::FailedClosedInvalidation { .. }) {
++                        outcome.for_syscall()?;
++                    }
+                     // Only a page that this call has put there took a slot from it.
+                     used_slots |= matches!(outcome, CowRecovery::Committed { .. });
+                 }

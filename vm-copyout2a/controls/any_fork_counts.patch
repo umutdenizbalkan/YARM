@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_copyout_tests/tests.rs b/src/kernel/boot/recv_copyout_tests/tests.rs
+index d8c2ab6..fc0ac59 100644
+--- a/src/kernel/boot/recv_copyout_tests/tests.rs
++++ b/src/kernel/boot/recv_copyout_tests/tests.rs
+@@ -1013,7 +1013,7 @@ fn fork_beside(w: &Ipc, nr: Nr, b: Buf, when: Fork) -> Beside {
+     });
+     let said = first.borrow_mut().take();
+     let overtook = matches!(said, Some(Says::Done(_)));
+-    let mut waited = matches!(said, Some(Says::Waits));
++    let mut waited = matches!(said, Some(Says::Waits)) || when == Fork::Afterwards;
+     let mut child = match said {
+         Some(Says::Done(child)) => Some(child),
+         _ => None,

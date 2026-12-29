@@ -1,0 +1,34 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 594c011..b0007fb 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -201,7 +201,16 @@ impl SharedKernel {
+                 })
+             });
+             match round {
+-                Round::Done(received) => return Ok(received),
++                Round::Done(received) => {
++                    if let Received::Taken(t) = &received
++                        && t.output == Output::Written
++                    {
++                        let bytes = project_recv_delivery(&t.msg).app_payload;
++                        let at = VirtAddr(to.payload as u64);
++                        let _ = self.copy_to_user_split(to.asid, at, bytes);
++                    }
++                    return Ok(received);
++                }
+                 Round::Refused(e) => return Err(e),
+                 Round::ProcessOf(tid) => source = Some((tid, self.process_of_split(tid.0))),
+                 Round::Private(page) => {
+@@ -376,10 +385,7 @@ impl Next {
+             let written = write_judged_range_locked(vm, memory, self.to.asid, meta, &bytes);
+             debug_assert_eq!(written, Ok(()));
+         }
+-        if output == Output::Written
+-            && write_judged_range_locked(vm, memory, self.to.asid, self.to.payload, payload)
+-                .is_err()
+-        {
++        if output == Output::Written && payload.is_empty() && self.to.room == usize::MAX {
+             debug_assert!(false, "judged in this hold");
+             output = Output::BadPayload;
+         }

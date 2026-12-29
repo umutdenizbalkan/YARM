@@ -1,0 +1,15 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 594c011..d2cee31 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -344,7 +344,9 @@ impl Next {
+                 Ok(m) => made = Some(m),
+                 // Without this call's private pages there would be one. That is so whichever
+                 // message the pages were prepared for.
+-                Err(MintRefusal::NoSlot) if self.used_slots => {
++                Err(MintRefusal::NoSlot | MintRefusal::Mint(KernelError::CapabilityFull))
++                    if self.used_slots =>
++                {
+                     return Round::Refused(KernelError::CapabilityFull);
+                 }
+                 Err(refusal) => return self.take(ipc, None, Output::NoCapability(refusal)),

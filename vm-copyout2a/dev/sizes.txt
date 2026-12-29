@@ -1,0 +1,6 @@
+aarch64 base text=1181553 data=174616 bss=107314304
+aarch64 cand text=1181553 data=174616 bss=107314304
+riscv64 base text=947987 data=172384 bss=109258801
+riscv64 cand text=947873 data=172384 bss=109259400
+x86_64 base text=1721692 data=218792 bss=41717568
+x86_64 cand text=1721756 data=218792 bss=41717568

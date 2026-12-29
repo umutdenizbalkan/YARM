@@ -79,8 +79,8 @@ All with production owners, a distinct sender and receiver, and the same asserti
 
 | Test | Base | Reachable by programs? |
 |---|---|---|
-| `a_full_link_table_ends_the_message_on_the_first_call` | 12 of 24 cases fail: all with a shared page. First call `Err(255)`, still queued, sender not woken; second call `Err(255)`, consumed, woken. With a writable page the first call consumes | **Yes, by capacity.** The table is filled by 4096 real grants (NR 1, NR 5) into four other processes (1024 slots each, 4096 links). The production profile has 512 slots and 2048 links, so five receivers of grants do it. Links go when a holder is reaped, by NR 22 or by revocation |
-| `a_copy_that_installed_nothing_keeps_nothing` | 4 of 8 cases fail | yes: a sibling prepares the page while this call copies |
+| `a_full_link_table_ends_the_message_on_the_first_call` | 4 of 8 cases fail: the four with a shared page. First call `Err(255)`, still queued, sender not woken; second call `Err(255)`, consumed, woken. With a writable page the first call consumes | **Yes, by capacity.** The table is filled by 4096 real grants (NR 1, NR 5) into four other processes (1024 slots each, 4096 links). The production profile has 512 slots and 2048 links, so five receivers of grants do it. Links go when a holder is reaped, by NR 22 or by revocation |
+| `a_copy_that_installed_nothing_keeps_nothing` | 12 of 12 cases fail | yes: a sibling prepares the page while this call copies |
 | `the_next_message_is_judged_by_itself` | 6 of 48 cases fail: a sibling's page kept B, whatever A was | yes: another receiver takes A |
 | `a_slot_that_goes_during_the_call`, `a_full_table_and_a_writable_page_cost_the_message`, `a_private_page_does_not_take_the_capabilitys_slot` | pass | – |
 | notification count at `u32::MAX` | not run | no: 2^32 live references do not fit in the tables |

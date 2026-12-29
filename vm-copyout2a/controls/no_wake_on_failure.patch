@@ -1,0 +1,15 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 644272c..5675524 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -10771,7 +10771,9 @@ impl SharedKernel {
+             |site| crate::kernel::ipc::note_queued_take_rolled_back(to.tid, &taken.msg, site);
+ 
+         // The sender first: whatever became of this message, the next one is in the queue.
+-        if let Some(sender) = taken.wake {
++        if let Some(sender) = taken.wake
++            && !matches!(taken.output, Output::NoCapability(_))
++        {
+             crate::yarm_log!(
+                 "IPC_RECV_SPLIT_CAP_REFILL_QUEUED waiter_tid={}",
+                 sender.tid.0

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 594c011..4460f3b 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -216,7 +216,7 @@ impl SharedKernel {
+                     crate::kernel::vm_shared2_witness::receive_copied(page, outcome);
+                     outcome.for_syscall()?;
+                     // Only a page that this call has put there took a slot from it.
+-                    used_slots |= matches!(outcome, CowRecovery::Committed { .. });
++                    used_slots = matches!(outcome, _);
+                 }
+             }
+         }

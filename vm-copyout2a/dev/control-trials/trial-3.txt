@@ -1,0 +1,7 @@
+HOSTED control=second_invalidation_ignored part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 2.44s :: an_unanswered_invalidation_after_the_page_keeps_the_message_and_the_old_frame 
+HOSTED control=failed_copy_takes part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 22.86s :: a_page_that_cannot_be_prepared_costs_no_message 
+HOSTED control=split_outputs part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 28.13s :: a_fork_during_the_output_gets_all_or_nothing 
+HOSTED control=no_wake_on_failure part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 0.77s :: a_failed_grant_does_not_strand_the_next_sender 
+HOSTED control=no_slot_rule part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 2.63s :: a_private_page_does_not_take_the_capabilitys_slot 
+HOSTED control=remembers_the_message part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 10.88s :: a_competing_receiver_takes_its_own_message 
+HOSTED_DONE

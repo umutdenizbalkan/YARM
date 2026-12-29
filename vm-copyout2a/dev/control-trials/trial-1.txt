@@ -1,0 +1,14 @@
+HOSTED control=as_on_the_base part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 7.96s :: a_full_link_table_ends_the_message_on_the_first_call 
+HOSTED control=as_on_the_base part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 1.16s :: a_copy_that_installed_nothing_keeps_nothing 
+HOSTED control=as_on_the_base part=3 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 12.41s :: the_next_message_is_judged_by_itself 
+HOSTED control=links_count_as_slots part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 6.66s :: a_full_link_table_ends_the_message_on_the_first_call 
+HOSTED control=someone_elses_page_counts part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 0.80s :: a_copy_that_installed_nothing_keeps_nothing 
+HOSTED control=someone_elses_page_counts part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 9.52s :: the_next_message_is_judged_by_itself 
+HOSTED control=own_page_does_not_count part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 5.78s :: a_slot_that_goes_during_the_call 
+HOSTED control=own_page_does_not_count part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 2.12s :: a_private_page_does_not_take_the_capabilitys_slot 
+HOSTED control=always_kept part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 0.07s :: a_full_table_and_a_writable_page_cost_the_message 
+HOSTED control=always_kept part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 1.60s :: a_failed_grant_does_not_strand_the_next_sender 
+HOSTED control=second_invalidation_ignored part=1 RC=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 10.00s :: 
+HOSTED control=any_fork_counts part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 0.06s :: a_fork_after_the_output_is_not_counted_as_contention 
+HOSTED control=fork_too_late part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 20.73s :: a_fork_during_the_output_gets_all_or_nothing 
+HOSTED_DONE

@@ -1,0 +1,4 @@
+recv_copyout_tests::a_copy_that rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 1.93s
+recv_copyout_tests::a_full_link rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 8.15s
+recv_copyout_tests::the_next_message rc=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 9.17s
+recv_copyout_tests::a_page_that_cannot rc=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7074 filtered out; finished in 22.46s

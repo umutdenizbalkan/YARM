@@ -1,0 +1,31 @@
+diff --git a/src/kernel/boot/recv_commit.rs b/src/kernel/boot/recv_commit.rs
+index 594c011..3e0efb7 100644
+--- a/src/kernel/boot/recv_commit.rs
++++ b/src/kernel/boot/recv_commit.rs
+@@ -166,6 +166,7 @@ impl SharedKernel {
+         let receiver = self.process_of_split(to.tid);
+         let mut source = None;
+         let mut used_slots = false;
++        let mut seen = None;
+         for _ in 0..RECEIVE_ATTEMPTS {
+             #[cfg(test)]
+             super::cow_hook::at(super::cow_hook::Step::BeforeWrite);
+@@ -177,6 +178,7 @@ impl SharedKernel {
+                 let Some(msg) = next_message_locked(ipc, index) else {
+                     return Round::Done(Received::Empty);
+                 };
++                let msg = *seen.get_or_insert(msg);
+                 let transfer = extract_cap_transfer_plan(&msg);
+                 if msg.opcode == OPCODE_SHARED_MEM && transfer.is_some_and(|t| !t.is_reply_cap) {
+                     let (msg, wake) = take_locked(ipc, index);
+@@ -387,8 +389,8 @@ impl Next {
+     }
+ 
+     fn take(&self, ipc: &mut IpcSubsystem, made: Option<Made>, output: Output) -> Round {
+-        let (msg, wake) = take_locked(ipc, self.index);
+-        debug_assert_eq!(msg, self.msg);
++        let (_, wake) = take_locked(ipc, self.index);
++        let msg = self.msg;
+         if let Some(transfer) = self.transfer {
+             let to = ThreadId(self.to.tid);
+             let _ = crate::runtime::take_transfer_envelope_facts_locked(

@@ -1,0 +1,4 @@
+[ipc-residual1-witness] building base riscv64 artifacts
+[ipc-residual1-witness] rebuilding kernel_boot with riscv-shared-region-direct-oracle,vm-shared2-witness
+[ipc-residual1-witness] booting QEMU -smp 1 with yarm.ipc_residual2_park_witness=1
+IPC_RESIDUAL2_PARK_SEAL arch=riscv64 result=fail reason=no_boot_log

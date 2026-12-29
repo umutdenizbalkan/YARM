@@ -1,0 +1,5 @@
+SOURCE head=dd014713db5b15d4e30b5e8f882624adb23fb6f7 dirty=4 start=2026-12-29T09:50:41Z
+PARK arch=riscv64 rc=1 :: IPC_RESIDUAL2_PARK_SEAL arch=riscv64 result=fail reason=no_boot_log 09:53:18
+PARK arch=aarch64 rc=0 :: IPC_RESIDUAL2_PARK_SEAL arch=aarch64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok 09:53:44
+PARK arch=x86_64 rc=0 :: IPC_RESIDUAL2_PARK_SEAL arch=x86_64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok 09:55:32
+PARK_DONE dirty=12 2026-12-29T09:55:32Z

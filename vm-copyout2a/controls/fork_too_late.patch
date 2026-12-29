@@ -1,0 +1,14 @@
+diff --git a/src/kernel/boot/recv_copyout_tests/tests.rs b/src/kernel/boot/recv_copyout_tests/tests.rs
+index d8c2ab6..d07c101 100644
+--- a/src/kernel/boot/recv_copyout_tests/tests.rs
++++ b/src/kernel/boot/recv_copyout_tests/tests.rs
+@@ -1073,7 +1073,8 @@ fn a_fork_during_the_output_gets_all_or_nothing() {
+             let w = ipc_world(4);
+             let sent = send(&w, S1, kind, &data(10, 70));
+             let b = buffers(layout, v2, 70);
+-            let r = fork_beside(&w, nr, b, Fork::AtByte(cut));
++            let _ = Fork::AtByte(cut);
++            let r = fork_beside(&w, nr, b, Fork::Afterwards);
+             assert!(!r.overtook, "a clone between two bytes");
+             assert!(r.waited, "no overlap was seen: the case shows nothing");
+             child_has_all(&w, b, &r, &sent);
