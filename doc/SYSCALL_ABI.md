@@ -1110,10 +1110,20 @@ VM-COPYOUT2):
 - *A page that cannot be prepared costs no message.* If a private copy cannot be made, the call returns `Internal`
   (`255`: no frame, memory object or capability slot) or `WouldBlock` (`7`: another CPU did not acknowledge an
   invalidation, or the pages changed in each of 16 attempts). The message is still first in the queue with everything it carries, no sender
-  is woken and no output byte is written. Trying again later is correct. A page that already had its private copy keeps it:
-  same bytes, one more private page and capability of the caller's.
-- *One capability slot left.* A private page takes a slot, and so does the capability of the message. If a page has to be
-  prepared and fewer than two slots are free for such a message, the call returns `Internal` and takes nothing.
+  is woken and no output byte is written. A page that already had its private copy keeps it: same bytes, one more
+  private page and capability of the caller's.
+- *A capability that cannot be made costs the message*, and the next sender goes on: the caller's table has no slot, the kernel's
+  table of delegation links is full, or the capability has ended. The call returns `Internal` for the first two.
+- *Two exceptions, both about slots.* A private page takes a slot of the caller's table, and so does the capability of the message.
+  (1) If a page has to be prepared and fewer than two slots are free for such a message, the call returns `Internal` and takes
+  nothing. That repeats until slots come free, and meanwhile the message holds up those behind it. (2) If this very call made a page private and the
+  capability then finds no slot, the message stays. That holds for this call only: the page is writable now, so the next
+  call loses the message if the table is still full (VM-COPYOUT2A).
+- *The error does not say whether the message is still there.* `Internal` covers both. `WouldBlock` can mean "empty" or "still queued".
+  Trying again is allowed and may bring the same message, a later one, or none: another receiver may have
+  taken it. The runtime's `ipc_recv_v2_timeout_quiet` and `ipc_recv_with_deadline` turn `WouldBlock` and
+  `TimedOut` into `Ok(None)`, so one `Ok(None)` does not prove that the endpoint is empty. A loop that polls again is right as it is.
+- *A finite `IpcRecvTimeout` that fails this way does not wait.* It has answered, and its time budget is gone.
 - *Order against a fork.* A child gets the output bytes from before the receive or all of them, metadata and payload
   together. An unsynchronized thread that reads them meanwhile has no such promise. The capability in the
   metadata is inherited by the ordinary rule ("Fork contract"), which is a step of its own: a child without

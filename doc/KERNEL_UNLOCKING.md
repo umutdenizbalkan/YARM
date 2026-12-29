@@ -42500,3 +42500,62 @@ profiles; 14 of 14 hosted controls. The same witness on the base loses 15 of 16 
   shared-region route and NR 30 use that copy too; this pass did not look at what a refusal costs there.
 - NR 5's witness-only notification probe keeps the old writer. It has no message to lose.
 - The broad NR 2 and NR 5 handlers, which only hosted tests reach, are unchanged.
+
+### VM-COPYOUT2A — when a failed receive keeps its message (from `5b04313e`)
+
+A review of VM-COPYOUT2. R1, R2, D1 and D2 stand. One decision was too wide, a witness stopped before its tail, and some
+of the record said more than the tests showed.
+
+**F1. A receive kept a message for a reason that was not its own.** VM-COPYOUT2 meant to keep a message whose capability
+finds no slot *because this call's private page took it*. It asked instead whether any copy in this call had answered Ok, and
+whether the error was `CapabilityFull`. Both are wider:
+
+- the table of delegation links also fails with `CapabilityFull`. With that table full, a receive into a shared page
+  returned `Internal`, kept the grant and left the next sender asleep; the same call again returned `Internal` and consumed it. With a
+  writable page the first call consumed it.
+- a copy also answers Ok when it installed nothing, because another thread made the page private meanwhile.
+- the answer was kept for the whole call, also when another receiver had taken the first message by then.
+
+All three were reproduced on `5b04313e` with the production owners. The full link table needs no test hook: 4096 real grants to four
+processes fill it in the hosted profile, 2048 to five would in the production profile.
+
+**Repair** (`src/kernel/boot/recv_commit.rs`). The mint names a missing slot as such (`MintRefusal::NoSlot`), and the call
+remembers only that it *installed* a page. Both together keep the message; anything else consumes it and wakes the
+next sender. Which message the page was prepared for does not matter: without this call's page there would be a slot for
+the one that is first now. Nothing compares messages. No ABI number, error, lock, order or round changed.
+
+**What a caller can know** is in `doc/SYSCALL_ABI.md`: the two exceptions about slots, that `Internal` and `WouldBlock` do
+not say whether the message is still there, and that `Ok(None)` from the runtime's quiet wrappers can mean queued work. The
+two-slot exception can hold up an endpoint for as long as the table has one free slot and the page is copy-on-write. That is
+its price. The other exception holds for one call: the next one can lose the message.
+
+**The waiting CALL.** The witness of the full endpoint proved that senders wait and go on. It did not prove that their requests arrive:
+in each of the three old logs the child had 12 of 20, the parent's own check of the endpoint took one more, and 7 have no
+receiver at all. Nothing was lost; the child just stopped. Now the child goes on until it has all twenty, and
+`scripts/grade-ipc-residual2-park-witness.py` follows each from the call's reply record to the capability that the child
+names, its one answer and the refusal of a second. A completion, a resumption, a receipt and an answer are four separate checks.
+One request that waited arrives by NR 5 in two pages that a fork left copy-on-write, with their state read by the kernel at entry. That
+closes the first limit of the record above.
+
+**Corrections to the record above.**
+- *"a fork at every step and at every byte"*: that test had 12 cuts, 4 for the plain form and 8 with metadata, and its hook runs before a
+  store. The base's 144 failures were 120 partial outputs and 24 receives whose first call failed (the cut at 0). A 40 ms timeout stood for
+  "the fork is waiting", which a slow thread also satisfies. Now every byte of the output is a cut (110 with metadata, 70 without)
+  for NR 2 in two layouts, with samples for NR 5 and for grants, and each case counts only if the forking thread was seen
+  waiting for the lock that the writer holds. A fork that runs afterwards is a control, and is not counted.
+- *Unanswered invalidations*: the hosted tests now refuse the one before the install and the one after it separately. After the
+  second, the page is private and writable, the call answers `WouldBlock`, the message stays, and the old frame is
+  held for good and never used again. The next receive writes to the new frame at once and nobody asks the silent CPU again. That is
+  safe for memory. It is not a promise that a thread on that CPU sees the new bytes: until it handles the request, which
+  stays posted on x86_64, it may read the old frame's old bytes. On AArch64 the broadcast has no such failure, and on
+  RISC-V it needs an error from SBI. Hosted tests show what the software decides, not what a translation buffer holds.
+- *No memory object* had no test of its own. It has now, with frames and slots to spare, at the first and at a later page.
+- *Receives that end with an error*: a bad payload pointer leaves no payload prefix, and the metadata of a short
+  buffer names no capability. Both messages are consumed, as before VM-COPYOUT2.
+
+**Cost.** One flag of the call has a narrower meaning. No new lock, wait, allocation, invalidation or copy; the hold is the same.
+
+**Limits.**
+- A receive that *parks* and is completed by its sender is still not repaired. That is VM-COPYOUT3.
+- Shared-region messages, NR 30, NR 23 and NR 29 were not looked at.
+- Whether a receive should wait again for a CPU that did not answer is a question for the VM's quarantine, not for a receive.

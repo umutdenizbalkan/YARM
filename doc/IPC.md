@@ -714,13 +714,21 @@ stage seal, and no production default was flipped.
 An NR 2 or NR 5 that finds a message takes it, makes its capability or reply record, and writes metadata and payload in
 one hold of ranks 3 to 6 (`src/kernel/boot/recv_commit.rs`). Pages that a fork shares get their private copies before
 that, with no lock held, and the endpoint is looked at again afterwards. So a message leaves the queue only when its output
-can be written or when the caller's arguments are bad, which no waiting would change.
+can be written, when the caller's arguments are bad, or when its capability cannot be made.
+
+**A sender that goes on has not been received.** Three things are easily taken for one another. A waiting sender (NR 1 or NR 6)
+*completes* when its message gets a place in the queue. The message is *received* when a receiver takes it, maybe much later,
+maybe never. A call is *answered* when the receiver uses the reply capability. The marker `phase=after_commit` says that the
+kernel went to wake a sender. It does not even say that this succeeded: `U6_SEND_COMPLETION_PUBLISHED` and the port's own
+resumption line do. The full-endpoint witness checks each of these for itself (VM-COPYOUT2A).
 
 | The call ends with | Message | Sender that was waiting for room | Capability |
 |---|---|---|---|
 | delivery | taken once | its message moved up, woken once, after the step | one, named in the metadata |
 | a page could not be prepared, or the endpoint is gone | stays, same place | still waits | none |
 | its capability cannot be made | taken | moved up, woken | none |
+| its capability finds no slot, and a private page that *this call* made has taken one | stays, same place | still waits | none |
+| a page has to be prepared, and fewer than two slots are free for a message with a capability | stays, same place | still waits | none |
 | bad metadata pointer, or short buffer | taken | moved up, woken | none |
 | bad payload pointer | taken | moved up, woken | kept |
 

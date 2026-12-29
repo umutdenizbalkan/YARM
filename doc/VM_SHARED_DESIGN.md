@@ -585,6 +585,7 @@ there as a child's TID. It now returns `None`: error codes are at most 255, and 
   forked, so a client had to repeat it. It now succeeds at once. The other syscalls that write to user memory still
   refuse a copy-on-write page (table in `doc/KERNEL_UNLOCKING.md`).
 - *Ordinary receives on two CPUs: repaired by VM-COPYOUT2.* A receive whose buffer another thread's fork had just shared
-  lost its message. NR 2 and NR 5 now deliver the first time, and a page that cannot be prepared costs no message. A
+  lost its message. NR 2 and NR 5 now deliver the first time, and a page that cannot be prepared costs no message. The
+  exceptions about capability slots, and what the error can tell the caller, are in `doc/SYSCALL_ABI.md` (VM-COPYOUT2A). A
   receive that *parked* and is completed by its sender is not repaired: a fork by a sibling while it waits still can cost it the
   message. A client of the ring that parks for its replies has to keep that in mind.
