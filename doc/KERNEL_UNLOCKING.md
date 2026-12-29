@@ -42565,3 +42565,82 @@ requests and 20 answers; 7530 of 7530 `yarm` tests in each of two CI profiles; 1
 - A receive that *parks* and is completed by its sender is still not repaired. That is VM-COPYOUT3.
 - Shared-region messages, NR 30, NR 23 and NR 29 were not looked at.
 - Whether a receive should wait again for a CPU that did not answer is a question for the VM's quarantine, not for a receive.
+
+
+### VM-COPYOUT3 — a delivery into a sleeping receiver (from `39ef8798`)
+
+VM-COPYOUT2 repaired the receiver that takes a message itself. Here the receiver sleeps, and whoever sends, calls or replies writes into its
+memory. Contract: `doc/IPC.md` §8.6.1, `doc/SYSCALL_ABI.md`; locks: `doc/KERNEL_LOCKING.md` §0.7b.
+
+**What was wrong.** All reproduced on `39ef8798` through the shared trap entry, 20 of 23 tests, before any repair was drafted:
+
+- **P1. The claim outlived its work.** A delivery took the receiver's saved state, then found the output unwritable, because a sibling's fork had shared it.
+  The sender got an error. Nobody gave the receive back. The next message was accepted and queued, its wake was left to a claimant
+  that no longer existed, and the receiver slept for ever. No message was lost by the first refusal: that sender was told.
+- **P2. A fork, or a full capability table, between judgement and output.** NR 1, NR 6 by its queued-style route and NR 7 with a capability wrote in the drain of the sender's trap, after the
+  sender had its success. The write failed, the drain's error left the trap entry on its fatal channel, and the kernel stopped. The two
+  direct routes told the sender instead. Payload and metadata were two writes, so a child could have one of them.
+- **P3. A deadline took a claimed receive**, before the output, after it, or collected before the claim. The receiver was told `TimedOut`,
+  slept again, and the old delivery, which knew it by TID, completed the *new* receive.
+- **L1.** An NR 2 without metadata saves no state, by design. No state meant "claimed", so it was never woken for its message. **L2.** A caller asleep
+  like that had no acknowledgement, and its replier was told `WouldBlock` for as long as it asked.
+- **D1.** On x86_64 and AArch64 nothing drained an NR 7 that carried a capability: the caller woke at some later trap. **D2.** Another delivery
+  by the same replier before that overwrote the first, whose caller never woke.
+
+**Repair** (`src/kernel/boot/parked_delivery.rs`).
+
+- *The claim is written down*, in the TCB, with the wait's generation. It keeps off other deliveries, wakes and the deadline, and ends with the
+  receive or by giving it back. Who gives back looks at the queue, because a message that came meanwhile left its wake to the claimant.
+- *The endpoint's waiter record decides.* One hold of ranks 3, 5 and 6, and 4 for a capability, finds the exact `{tid, asid, wait generation}`, finds all of
+  the output writable, makes the capability, writes payload and metadata, takes the envelope and removes the record. Exit, reply deadline, server
+  death and the end of the endpoint remove the same record at the same rank: they come before, and nothing is written, or after it.
+- *A page that a fork shares* becomes private between two such looks with no lock held, by `cow_private_copy_split`. A running task is known there by
+  its CPU; a sleeper by its claim and its record. The CPU that delivers asks for the invalidation. Nothing runs as the receiver.
+- *What the receiver lacks for the moment is not the sender's error.* No frame, object or slot, no answer, or 16 lost rounds: the message is queued, once, and
+  the receiver is told `WouldBlock`; receiving again follows VM-COPYOUT2. A reply is queued likewise, and its one-shot is used up. Memory that is none and a short
+  buffer remain the sender's error, and the receiver sleeps on.
+- *NR 7 delivers in the call* on every port. Only shared regions still use the deferred step.
+- *The result before the park capture.* A delivery can finish before the receiver's CPU has saved its registers. x86_64 kept the
+  result then. AArch64 and RISC-V do now too, and publish all three lanes: an NR 5 without metadata got its own buffer pointer as length there.
+
+**Two repairs of the VM came first**, each in a commit of its own.
+
+- *A read that meets a page being replaced.* Making a page private breaks its entry before it writes the new one. A sibling that only read
+  the page on another CPU could find no entry, and was ended by an unhandled fault. VM-COPYOUT1 had repaired this for writes. The live witness
+  met it on AArch64: init was killed. The entry is broken first on every port. A read of a page that may be read now runs again. AArch64 also gave
+  the page-fault owners alignment faults and external aborts of EL0, which such a rule would run for ever; they are the task's fault now.
+- *A resident root is no fence.* x86_64 loads no CR3 for a space that the CPU already holds. If an invalidation of that CPU was never posted, because its mailbox
+  stayed busy, or was written over after the wait for it had run out, the receiver could resume there and read the old frame. A CPU that did not
+  acknowledge now loads its root before it next dispatches a thread of the space it holds. The mailboxes are as they were.
+
+**Cost.**
+
+| | Base | Now |
+|---|---|---|
+| writable output of *n* bytes | judged, then written byte by byte after the trap's work, *n* acquisitions of rank 5 | one hold of ranks 3, 5 and 6 (4 for a capability) for judgement and bytes |
+| wake | rank 1, may find the queue full after the output | a place promised before the claim; used last |
+| each shared page | the delivery failed | one private page (frame, object, slot), its invalidations, one more look; at most 16 looks |
+| state | – | one `Option<u64>` for each TCB; one flag for each CPU |
+| rank 3 | not held for the output | held for it, so an IPC operation can wait for a fork's clone |
+
+No remote CPU is waited for with a lock held. There is no new lock.
+
+**Qualified at `551b337d`** (evidence `wip/vm-copyout3-evidence`): both CI workflows, with 7575 of 7575 tests of the `yarm` suite in each of two profiles and 3 ignored; eleven
+guards; 121 receive and VM tests, and 16 temporary defects that each fail the assertion named for them. On two CPUs of every port the parked witness puts a receiver to sleep eight times and
+gives it a message from another thread each time: once into writable memory, six times into pages that a fork shared after it slept, and once for the legacy NR 2 without
+metadata, which is told to receive again, as designed, and finds the message on the queue. Each time it wakes once and reports its own return and bytes. Two temporary defects are refused live.
+The boots ran on `b623e0fb`, whose images are the same.
+The run failed twice before that. The settlement boot broke off on x86_64, where the machine ran out of memory while a finished boot was graded, and on RISC-V, where my time limit was shorter than the
+boot. Both passed when repeated. The RISC-V census in it then showed 659 failures on which its smoke does not exit: it looked for a reply capability only after the line
+that reports the delivery, and this pass reports a delivery after it is made. The census now wants one execution in the whole boot, on either side of that line. Measured in QEMU, output and its page copies took 0.16 to 0.23 ms into writable pages and 0.5 to 6.0 ms (x86_64, AArch64) or 2 to 30 ms (RISC-V)
+with two shared pages. That is emulation time with a verbose console, not hardware latency.
+
+**Limits.**
+- *A thread that keeps running* on a CPU that did not answer may read the old frame until it takes the request or loads a root. The receiver
+  itself does not: it resumes through a dispatch. The old frame is held for good, so this is about old bytes, not about safety. x86_64, and RISC-V if SBI fails.
+- *32 retired address spaces.* The 33rd exit of a process with other CPUs to tell gives nothing back: its record table is full, and only a broad
+  route that no production trap runs empties it. Old: the boots of VM-COPYOUT2A stop getting frames back after 31 or 32 exits on every port. Reported, not repaired.
+- *No place in the receiver's run queue* is answered `WouldBlock` to the sender, before anything is claimed.
+- The live witness orders the fork before the delivery. A fork *during* the output, exhaustion, refused invalidations, deadlines and exits are
+  hosted schedules, where no translation buffer exists. NR 7 with a capability and the fault report have no live row.
+- Shared regions, NR 30, NR 23 and NR 29 were not looked at.
