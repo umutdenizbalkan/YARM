@@ -3,7 +3,8 @@
 
 //! VM-SHARED2 — init's live fork-exclusion witness (`vm-shared2-witness`, default off), cases
 //! L1–L9 of `doc/VM_SHARED_DESIGN.md` §8.1, VM-REAP1's process teardown, VM-COPYOUT1's clock,
-//! VM-COW-ORDER1's stores and overlapping forks, and VM-COPYOUT2's receives.
+//! VM-COW-ORDER1's stores and overlapping forks, VM-COPYOUT2's receives, and VM-COPYOUT3's
+//! deliveries into a thread that sleeps in its receive.
 //!
 //! The processes and threads, all real, over real syscalls only:
 //!
@@ -614,6 +615,250 @@ fn receive_call(who: &str, own: u64, row: &RecvRow, seed: u32, which: i64) -> bo
     payload == which && exact && around == -1
 }
 
+// ── a delivery into a thread that sleeps in its receive ─────────────────────────────────────
+
+/// Who sends, and what.
+#[derive(Clone, Copy, PartialEq)]
+enum By {
+    /// NR 1 of init's, or of the forked child's.
+    Init,
+    Child,
+    /// NR 6 of init's: the sleeper gets the request and a reply capability.
+    Call,
+    /// NR 7 of S's: the sleeper is init, which has made the call.
+    Reply,
+}
+struct ParkRow {
+    label: &'static str,
+    /// The fork while the receiver sleeps, if there is one.
+    why: Option<&'static str>,
+    shape: Shape,
+    by: By,
+    grant: bool,
+    /// This form is told to receive again: its message waits on the queue.
+    again: bool,
+}
+/// Long enough that no row meets it.
+const FAR: usize = 60_000;
+const PARK_ROWS: [ParkRow; 8] = {
+    const fn row(
+        label: &'static str,
+        why: Option<&'static str>,
+        shape: Shape,
+        by: By,
+        grant: bool,
+        again: bool,
+    ) -> ParkRow {
+        ParkRow {
+            label,
+            why,
+            shape,
+            by,
+            grant,
+            again,
+        }
+    }
+    [
+        row("writable", None, (2, 0, true), By::Init, false, false),
+        row(
+            "plain",
+            Some("PARK_plain"),
+            (2, 0, true),
+            By::Init,
+            false,
+            false,
+        ),
+        row(
+            "grant",
+            Some("PARK_grant"),
+            (2, 0, true),
+            By::Init,
+            true,
+            false,
+        ),
+        row(
+            "timed",
+            Some("PARK_timed"),
+            (5, FAR, true),
+            By::Child,
+            false,
+            false,
+        ),
+        row(
+            "legacy",
+            Some("PARK_legacy"),
+            (5, FAR, false),
+            By::Init,
+            false,
+            false,
+        ),
+        row(
+            "again",
+            Some("PARK_again"),
+            (2, 0, false),
+            By::Init,
+            false,
+            true,
+        ),
+        row(
+            "call",
+            Some("PARK_call"),
+            (2, 0, true),
+            By::Call,
+            false,
+            false,
+        ),
+        row(
+            "reply",
+            Some("PARK_reply"),
+            (2, 0, true),
+            By::Reply,
+            false,
+            false,
+        ),
+    ]
+};
+const ANSWER_NO: u32 = 3;
+
+/// The thread that calls is the one whose sleeping receives into the CLK pages are reported.
+fn watch_my_sleep() {
+    command(19, 0, CLK as u64);
+}
+/// That thread is asleep in one, and on no CPU. The kernel half says so, with `tag`.
+fn is_asleep(tag: u64) -> bool {
+    ask(20, tag << 32)
+}
+
+fn body(seed: u32, which: u32) -> [u8; BODY] {
+    core::array::from_fn(|i| body_byte(seed, which, i))
+}
+
+/// One receive into the CLK pages that is to sleep, what the registers hold after it, and what is
+/// in memory then: 1, message 1 with nothing beside it; 0, nothing new at all; -1, anything else.
+fn sleep_in(who: &str, own: u64, row: &ParkRow, seed: u32, turn: u32) -> i64 {
+    let (nr, ticks, v2) = row.shape;
+    let (meta, meta_len) = if v2 { (RCV_META, META_LEN) } else { (0, 0) };
+    let own = own as usize;
+    let args = if nr == 2 {
+        [own, RCV_PAY, PAY_LEN, meta, meta_len, 0]
+    } else {
+        [own, RCV_PAY, PAY_LEN, ticks, meta, meta_len]
+    };
+    let t0 = now();
+    // SAFETY: both ranges are in the CLK pages.
+    let r = unsafe { sys::ipc_recv_raw(nr, args) };
+    let t1 = now();
+    // A message with a capability, a request and a reply are their bytes alone.
+    let bare = row.grant || matches!(row.by, By::Call | By::Reply);
+    // SAFETY: both pages are mapped.
+    let at = |i: usize| unsafe { core::ptr::read_volatile((RCV_PAY + i) as *const u8) };
+    let there = (0..PAY_LEN).all(|i| at(i) == payload_byte(seed, 1, bare, i));
+    let m = metadata(seed);
+    let w = m.unwrap_or([0; 5]);
+    let around = around_differs(seed);
+    let memory = if clk_differs(seed, &[]) == -1 {
+        0
+    } else if there && around == -1 && m.is_some() == v2 {
+        1
+    } else {
+        -1
+    };
+    yarm_user_rt::user_log!(
+        "VS2_PARK_CALL label={} who={} turn={} t0={} t1={} ret={}/{}/{} err={} memory={} around={}",
+        row.label,
+        who,
+        turn,
+        t0,
+        t1,
+        r.ret0,
+        r.ret1,
+        r.ret2,
+        r.err,
+        memory,
+        around
+    );
+    yarm_user_rt::user_log!(
+        "VS2_PARK_META label={} who={} turn={} words={:x}/{:x}/{:x}/{:x}/{:x}",
+        row.label,
+        who,
+        turn,
+        w[0],
+        w[1],
+        w[2],
+        w[3],
+        w[4]
+    );
+    memory
+}
+
+fn call_numbered(own: u64, seed: u32) -> bool {
+    Message::with_header(0, RCV_OP, 0, None, &body(seed, 1))
+        // SAFETY: this process's own endpoint, which is the reply endpoint too.
+        .is_ok_and(|m| unsafe { sys::ipc_call(own, own, &m) }.is_ok())
+}
+fn reply_numbered(cap: u64, seed: u32, which: u32) -> bool {
+    Message::new(0, &body(seed, which))
+        // SAFETY: a capability of this process; the kernel judges it.
+        .is_ok_and(|m| unsafe { sys::ipc_reply_settled(cap, &m) }.is_ok())
+}
+/// The next message on `own`, without sleeping for it.
+fn poll(own: u64) -> Option<sys::ReceivedMessage> {
+    let mut got = None;
+    until(|| {
+        // SAFETY: P's own endpoint.
+        got = unsafe { sys::ipc_recv_v2_timeout_quiet(own, 0) }.unwrap_or(None);
+        got.is_some()
+    });
+    got
+}
+
+/// S's part.
+fn sleeper_job() {
+    let [own, seed, n] = [0, 1, 2].map(|i| S_RECEIVE[i].load(SeqCst));
+    let (row, seed) = (&PARK_ROWS[n as usize & 7], seed as u32);
+    let ok = if row.by == By::Reply {
+        // Init's request, taken from the queue; then init sleeps, this thread forks, and answers.
+        let cap = poll(own).and_then(|m| m.reply_cap).unwrap_or(0);
+        S_WARM.store(1, SeqCst);
+        let mut ok = cap != 0 && until(|| is_asleep(1));
+        let tid = if ok {
+            fork_by_sibling("VS2_PARK_FORK")
+        } else {
+            0
+        };
+        S_CHILD.store(tid, SeqCst);
+        ok &= tid != 0 && is_asleep(2);
+        ok & reply_numbered(cap, seed, 1)
+    } else {
+        // CPU 1 has writable translations of both pages before it sleeps.
+        warm_pages();
+        watch_my_sleep();
+        S_WARM.store(1, SeqCst);
+        let mut ok = sleep_in("sibling", own, row, seed, 1) == i64::from(!row.again);
+        if row.again {
+            ok &= sleep_in("sibling", own, row, seed, 2) == 1;
+        }
+        if row.by == By::Call {
+            let cap = metadata(seed).map_or(0, |m| m[2]);
+            ok &= cap != 0 && reply_numbered(cap, seed, ANSWER_NO);
+        }
+        ok
+    };
+    JOB_OK[S].store(ok as u32, SeqCst);
+    JOB[S].store(JOB_NONE, SeqCst);
+}
+
+/// Both pages, written by this thread; the bytes are the ones that are there.
+fn warm_pages() {
+    for at in [CLK, CLK + PAGE] {
+        // SAFETY: P's pages.
+        unsafe {
+            let p = at as *mut u8;
+            core::ptr::write_volatile(p, core::ptr::read_volatile(p));
+        }
+    }
+}
+
 // ── the backend ─────────────────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Copy, Default)]
@@ -901,6 +1146,8 @@ const EXIT: i64 = 5;
 const CLOCK: i64 = 6;
 const PAGES: i64 = 7;
 const RECEIVE: i64 = 8;
+const SEND: i64 = 9;
+const UNCHANGED: i64 = 10;
 
 /// Everything a child needs, computed by its parent before the fork.
 #[derive(Clone, Copy)]
@@ -976,6 +1223,9 @@ fn child(f: &Family, names: [u64; 2]) -> ! {
                 a[3] = around_differs(seed);
                 a[4] = receive_call("child", own, row, seed, 2) as i64;
             }
+            SEND => a[0] = send_numbered(own, order[1] as u32, 1, None) as i64,
+            // The two pages as they were at the fork, all of them.
+            UNCHANGED => a[0] = clk_differs(order[1] as u32, &[]),
             NAMES => a = try_names(own, f.g0, names, [order[1] as u32, order[2] as u32]),
             TOUCH => {
                 yarm_user_rt::user_log!("VS2_TOUCH va={:#x}", X1);
@@ -1091,6 +1341,7 @@ const JOB_STORE: u32 = 1;
 const JOB_FORK: u32 = 2;
 const JOB_RACE: u32 = 3;
 const JOB_RECEIVE: u32 = 4;
+const JOB_SLEEP: u32 = 5;
 /// What a receive of S's needs: the endpoint, the seed and the row; and S has its translations.
 static S_RECEIVE: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 static S_WARM: AtomicU32 = AtomicU32::new(0);
@@ -1197,18 +1448,41 @@ fn store_word(at: usize, value: u64) -> bool {
     }
 }
 
+/// A whole fork by S. Returns the child, or 0.
+fn fork_by_sibling(line: &str) -> u64 {
+    let w: [u64; 7] = core::array::from_fn(|i| S_FAMILY[i].load(SeqCst));
+    let f = Family {
+        g0: w[0],
+        b_send: w[1] as usize,
+        own: w[2] as usize,
+        up: w[3] as usize,
+        down: w[4] as usize,
+    };
+    let t0 = now();
+    // SAFETY: the child runs `child`, which uses no other thread and none of P's locks.
+    let r = unsafe { sys::fork() };
+    if r == Some(0) {
+        child(&f, [w[5], w[6]]);
+    }
+    yarm_user_rt::user_log!(
+        "{} child={} t0={} t1={}",
+        line,
+        r.map_or(-1, |tid| tid as i64),
+        t0,
+        now()
+    );
+    r.unwrap_or(0)
+}
+
 /// S's part of a store case, all of it while P's fork is held on CPU 0.
 fn sibling_job() {
     let job = JOB[S].load(SeqCst);
+    if job == JOB_SLEEP {
+        return sleeper_job();
+    }
     if job == JOB_RECEIVE {
         // CPU 1 has writable translations of both pages before the fork.
-        for at in [CLK, CLK + PAGE] {
-            // SAFETY: P's pages; the byte is the one that is there.
-            unsafe {
-                let p = at as *mut u8;
-                core::ptr::write_volatile(p, core::ptr::read_volatile(p));
-            }
-        }
+        warm_pages();
         S_WARM.store(1, SeqCst);
     }
     let mut ok = until(fork_is_held);
@@ -1229,28 +1503,9 @@ fn sibling_job() {
             command(13, 1, 0);
         }
         _ => {
-            let w: [u64; 7] = core::array::from_fn(|i| S_FAMILY[i].load(SeqCst));
-            let f = Family {
-                g0: w[0],
-                b_send: w[1] as usize,
-                own: w[2] as usize,
-                up: w[3] as usize,
-                down: w[4] as usize,
-            };
-            let t0 = now();
-            // SAFETY: the child runs `child`, which uses no other thread and none of P's locks.
-            let r = unsafe { sys::fork() };
-            if r == Some(0) {
-                child(&f, [w[5], w[6]]);
-            }
-            yarm_user_rt::user_log!(
-                "VS2_ORDER_FORK child={} t0={} t1={}",
-                r.map_or(-1, |tid| tid as i64),
-                t0,
-                now()
-            );
-            S_CHILD.store(r.unwrap_or(0), SeqCst);
-            ok &= r.is_some();
+            let tid = fork_by_sibling("VS2_ORDER_FORK");
+            S_CHILD.store(tid, SeqCst);
+            ok &= tid != 0;
         }
     }
     // The hold ends here, on another CPU than the one it stops.
@@ -1968,21 +2223,6 @@ fn clock(w: &mut W) {
 fn order(w: &mut W, third: bool) {
     let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
     command(18, 0, CLK as u64);
-    let f = w.f;
-    for (i, v) in [
-        f.g0,
-        f.b_send as u64,
-        f.own as u64,
-        f.up as u64,
-        f.down as u64,
-        w.x1,
-        w.x2,
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        S_FAMILY[i].store(v, SeqCst);
-    }
     let cases = [
         ("store", JOB_STORE, 4, 0),
         ("early", JOB_FORK, 4, 1),
@@ -2176,6 +2416,115 @@ fn receive(w: &mut W) {
     let released = release(objects[0], CLK, 1) & release(objects[1], CLK + PAGE, 1);
     yarm_user_rt::user_log!("VS2_RECV_END good={} released={}", good, released as u8);
     w.case("RECV", good == RECV_ROWS.len() && released);
+}
+
+/// VM-COPYOUT3: a message for a thread that sleeps in NR 2 or NR 5, into two pages that a fork has
+/// made copy-on-write while it slept: metadata in one, the payload across both. S sleeps on CPU 1
+/// and init forks and sends on CPU 0, or its child sends, from another process; in the last row
+/// init sleeps, for the answer to its call, and S forks and replies. The first row has no fork.
+/// The kernel half says that the receiver slept, before the fork and after it, and who delivered.
+/// Each receive is made once and returns once; the form that cannot be delivered to is told to
+/// receive again. The child has both pages as they were at the fork.
+fn park(w: &mut W) {
+    let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
+    yarm_user_rt::user_log!("VS2_PARK_BEGIN rows={}", PARK_ROWS.len());
+    let mut good = 0;
+    for (n, row) in PARK_ROWS.iter().enumerate() {
+        let seed = 0xF0 + n as u32;
+        fill(CLK, TWO, seed);
+        for (slot, v) in S_RECEIVE.iter().zip([w.own, u64::from(seed), n as u64]) {
+            slot.store(v, SeqCst);
+        }
+        S_WARM.store(0, SeqCst);
+        JOB_OK[S].store(0, SeqCst);
+        JOB[S].store(JOB_SLEEP, SeqCst);
+        S_RUN.store(1, SeqCst);
+        let _ = sys::futex_wake(S_RUN.as_ptr(), 1, FutexScope::Private);
+        let done = || {
+            until(|| JOB[S].load(SeqCst) == JOB_NONE)
+                && until(|| S_IDLE.load(SeqCst) == 1)
+                && JOB_OK[S].load(SeqCst) == 1
+        };
+        let (ready, sent, child);
+        let mut mine = true;
+        if row.by == By::Reply {
+            warm_pages();
+            watch_my_sleep();
+            // S has taken the request before this thread receives at the same endpoint.
+            sent = call_numbered(w.own, seed) && until(|| S_WARM.load(SeqCst) == 1);
+            mine = sleep_in("init", w.own, row, seed, 1) == 1;
+            // Its later receives are the witness's own talk.
+            command(19, 0, 0);
+            ready = done();
+            child = S_CHILD.load(SeqCst);
+            if child != 0 {
+                w.first_report("PARK_reply", child);
+            }
+        } else {
+            let slept = until(|| S_WARM.load(SeqCst) == 1) && until(|| is_asleep(1));
+            child = row.why.and_then(|why| w.born(why)).unwrap_or(0);
+            let still = is_asleep(2);
+            sent = match row.by {
+                By::Child => w.order_with(SEND, [seed, 0]).is_some_and(|a| a[0] == 1),
+                By::Call => call_numbered(w.own, seed),
+                _ => {
+                    let grant = row.grant.then(|| O1_CAP.load(SeqCst));
+                    send_numbered(w.own, seed, 1, grant)
+                }
+            };
+            if row.by == By::Call {
+                // S's answer to it.
+                mine = poll(w.own).is_some_and(|m| {
+                    m.message.as_slice() == body(seed, ANSWER_NO) && m.reply_cap.is_none()
+                });
+            }
+            ready = slept && still && done();
+        }
+        // The capability that came is this process's, and names the object.
+        let granted = !row.grant
+            || metadata(seed).is_some_and(|m| m[2] != 0 && sys::cap_relinquish(m[2]).is_ok());
+        let there = around_differs(seed);
+        let kept = if child == 0 {
+            -1
+        } else {
+            w.order_with(UNCHANGED, [seed, 0]).map_or(-9, |a| a[0])
+        };
+        // SAFETY: P's own endpoint.
+        let left = unsafe { sys::ipc_recv_v2_timeout_quiet(w.own, 0) };
+        let empty = matches!(left, Ok(None));
+        let gone = child == 0 || {
+            w.dismiss();
+            w.reaped(child)
+        };
+        let ok = ready
+            && sent
+            && mine
+            && granted
+            && there == -1
+            && kept == -1
+            && empty
+            && gone
+            && (child != 0) == row.why.is_some();
+        good += ok as usize;
+        yarm_user_rt::user_log!(
+            "VS2_PARK_CASE label={} child={} ready={} sent={} mine={} granted={} around={} child_kept={} empty={} reaped={} ok={}",
+            row.label,
+            child,
+            ready as u8,
+            sent as u8,
+            mine as u8,
+            granted as u8,
+            there,
+            kept,
+            empty as u8,
+            gone as u8,
+            ok as u8
+        );
+    }
+    command(19, 0, 0);
+    let released = release(objects[0], CLK, 1) & release(objects[1], CLK + PAGE, 1);
+    yarm_user_rt::user_log!("VS2_PARK_END good={} released={}", good, released as u8);
+    w.case("PARK", good == PARK_ROWS.len() && released);
 }
 
 /// L7: three forks that fail at three steps, with a READ accepted before the first and carried out
@@ -2681,25 +3030,12 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
         holds: [0, 0],
         failed: 0,
     };
-    l1_l4(&mut w);
-    ledger(2);
-    l2_l3(&mut w);
-    ledger(3);
-    l5(&mut w);
-    l6(&mut w);
-    ledger(6);
-    clock(&mut w);
-    order(&mut w, third);
-    receive(&mut w);
-    l7(&mut w);
-    for round in 0..2 {
-        teardown(&mut w, round);
+    family_of(&w);
+    if cfg!(feature = "vm-copyout3-witness") {
+        park(&mut w);
+    } else {
+        every_case(&mut w, third);
     }
-    let parent = l8_parent(&mut w);
-    let child = l8_child(&mut w);
-    let rounds = w.round("after_exits");
-    w.case("L8", parent && child && rounds);
-    l9(&mut w);
     ledger(9);
 
     // Everything back, B last.
@@ -2725,4 +3061,46 @@ pub(super) fn run(slots: [u64; 3], pm_send: u64, pm_recv: u64) {
         (w.failed == 0 && clean) as u8,
         w.failed
     );
+}
+
+/// What the sibling's own forks need to know.
+fn family_of(w: &W) {
+    let f = w.f;
+    for (i, v) in [
+        f.g0,
+        f.b_send as u64,
+        f.own as u64,
+        f.up as u64,
+        f.down as u64,
+        w.x1,
+        w.x2,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        S_FAMILY[i].store(v, SeqCst);
+    }
+}
+
+/// VM-SHARED2's cases, and those of VM-REAP1, VM-COPYOUT1, VM-COW-ORDER1 and VM-COPYOUT2.
+fn every_case(w: &mut W, third: bool) {
+    l1_l4(w);
+    ledger(2);
+    l2_l3(w);
+    ledger(3);
+    l5(w);
+    l6(w);
+    ledger(6);
+    clock(w);
+    order(w, third);
+    receive(w);
+    l7(w);
+    for round in 0..2 {
+        teardown(w, round);
+    }
+    let parent = l8_parent(w);
+    let child = l8_child(w);
+    let rounds = w.round("after_exits");
+    w.case("L8", parent && child && rounds);
+    l9(w);
 }

@@ -384,6 +384,9 @@ vm-shared2-witness = ["printk-witness-ring"]
 # receives into two pages. Init's VM-SHARED2 cell is not in that image, and this name says so to the
 # checks that a kernel and an initramfs carry the same workload.
 ipc-park-pages-witness = ["vm-shared2-witness"]
+# VM-COPYOUT3 — deliveries into receivers that sleep (default off): the kernel half and the set-up of
+# VM-SHARED2, and one case of its own in place of all the others. Accepted in every package.
+vm-copyout3-witness = ["vm-shared2-witness"]
 # FUTEX-SEAL1 — the live futex seal witness (default off): the kernel half `kernel::seal_witness`
 # (the budget sequence's one induced exhaustion and its record) on top of the FUTEX-TIME1 markers;
 # init's cell is the same-named feature of yarm-control-plane-servers.

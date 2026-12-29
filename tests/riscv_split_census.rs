@@ -225,6 +225,7 @@ const FIX_LIFE: &str = include_str!("../scripts/fixtures/riscv-workload/lifetime
 const FIX_ST1: &str =
     include_str!("../scripts/fixtures/riscv-workload/storage-transport-witness.txt");
 const FIX_VS2: &str = include_str!("../scripts/fixtures/riscv-workload/vm-shared2-witness.txt");
+const FIX_VC3: &str = include_str!("../scripts/fixtures/riscv-workload/vm-copyout3-witness.txt");
 const FIX_PERF: &str = include_str!("../scripts/fixtures/riscv-workload/vfs-perf-witness.txt");
 const HELPER: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -1021,6 +1022,65 @@ fn vs2_the_fault_reject_is_lifted_for_this_image_only() {
     let line = r#"if [[ "${RISCV_WORKLOAD:-core}" == "vm-shared2-witness" && "$pat" == 'PAGE_FAULT_UNHANDLED' ]]; then"#;
     assert_eq!(SMOKE.matches(line).count(), 1);
     assert_eq!(SMOKE.matches("vm-shared2-witness").count(), 1);
+}
+
+// ── VM-COPYOUT3: deliveries into a sleeping receiver ─────────────────────────────────────────
+
+const VC3: &str = "vm-copyout3-witness";
+
+#[test]
+fn vc3_the_parked_delivery_image_passes_its_own_obligations_and_no_others() {
+    let (n, out) = smoke_of(FIX_VC3, VC3);
+    assert_eq!(n, 0, "{out}");
+    assert!(
+        out.contains("RISCV_WORKLOAD_OBLIGATIONS workload=vm-copyout3-witness result=ok"),
+        "{out}"
+    );
+    for w in ["core", VS2, "storage-transport-witness"] {
+        let (n, out) = census_of(FIX_VC3, w);
+        assert!(n > 0, "the parked-delivery boot passed as {w}:\n{out}");
+    }
+    for (log, w) in [(FIX_CORE, "core"), (FIX_VS2, VS2)] {
+        let (n, out) = census_of(log, VC3);
+        assert!(
+            n > 0,
+            "the {w} boot passed as the parked-delivery image:\n{out}"
+        );
+    }
+    type Edit = fn(&mut Vec<String>);
+    let cases: [(&str, &str, Edit); 5] = [
+        ("a page fault", "FAULT:", |v| {
+            let i = at(v, "msg=VS2_DONE ok=1");
+            v.insert(
+                i,
+                "PAGE_FAULT_UNHANDLED tid=10012 addr=0x3a101000".to_string(),
+            );
+        }),
+        ("the sibling's fork as another's", "WITNESS:", |v| {
+            let i = at(v, "msg=VS2_PARK_FORK ");
+            v[i] = v[i].replace("tid=10011 ", "tid=10012 ");
+        }),
+        ("a child reaped twice", "REAP:", |v| {
+            let i = at(v, "msg=PM_ST1_REAP_EXITED_CHILD ");
+            let l = v[i].clone();
+            v.insert(i, l);
+        }),
+        ("an exit lost", "EXIT", |v| {
+            let i = at(v, "EXIT_TASK_CLAIM_RETIRED ");
+            v.remove(i);
+        }),
+        ("a witness that failed", "WITNESS:", |v| {
+            let i = at(v, "msg=VS2_DONE ok=1");
+            v[i] = v[i].replace("ok=1", "ok=0");
+        }),
+    ];
+    for (what, rule, f) in cases {
+        let (n, out) = census_of(&edit(FIX_VC3, f), VC3);
+        assert!(
+            n > 0 && out.contains(&format!("obligation: {rule}")),
+            "{what} was not refused by {rule}\n{out}"
+        );
+    }
 }
 
 // ── VFS-PERF1: the VFS benchmark's census ─────────────────────────────────────────────────────

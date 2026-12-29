@@ -46,20 +46,24 @@ case "$ARCH" in
   *) echo "[vm-shared2-witness][fail] unknown arch: $ARCH"; exit 1 ;;
 esac
 
-FEATURES=vm-shared2-witness
+# scripts/qemu-vm-copyout3-witness-smoke.sh runs this script for its own image and grader.
+WITNESS=${WITNESS:-vm-shared2-witness}
+FEATURES=$WITNESS
+GRADER=scripts/grade-$WITNESS.py
 # A strict x86_64 core smoke grades the timer-contract witness, so a strict x86_64 witness run
 # builds it too (IPC-D2-RULE1).
 if [[ "${QEMU_SMOKE_STRICT:-0}" == "1" && "$ARCH" == "x86_64" ]]; then
   FEATURES="$FEATURES,timer-contract-witness"
 fi
-LOGDIR=${LOGDIR:-/tmp/vm-shared2-witness-$ARCH-smp$SMP}
+LOGDIR=${LOGDIR:-/tmp/$WITNESS-$ARCH-smp$SMP}
 TIMEOUT_SECS=${TIMEOUT_SECS:-900}
 mkdir -p "$LOGDIR"
 BOOT_LOG="$LOGDIR/boot.log"
-SEAL="VM_SHARED2_WITNESS_SMOKE arch=$ARCH smp=$SMP expect_rule=${EXPECT_RULE:-none}"
-note() { echo "[vm-shared2-witness] $*"; }
+NAME=${WITNESS//-/_}
+SEAL="${NAME^^}_SMOKE arch=$ARCH smp=$SMP expect_rule=${EXPECT_RULE:-none}"
+note() { echo "[$WITNESS] $*"; }
 
-python3 -I scripts/grade-vm-shared2-witness.py --self-test >"$LOGDIR/self-test.txt" 2>&1 \
+python3 -I "$GRADER" --self-test >"$LOGDIR/self-test.txt" 2>&1 \
   || { echo "$SEAL result=fail reason=grader_self_test"; exit 1; }
 
 if [[ "${SKIP_BUILD:-0}" != 1 ]]; then
@@ -122,7 +126,7 @@ NORM="$LOGDIR/boot.norm.log"
 tr '\r' '\n' <"$BOOT_LOG" >"$NORM"
 sha256sum "$BOOT_LOG" "$DEST" "$INITRAMFS_IMAGE" >"$LOGDIR/sha256.txt" 2>/dev/null || true
 
-python3 -I scripts/grade-vm-shared2-witness.py --arch "$ARCH" --smp "$SMP" --core-rc "$core_rc" \
+python3 -I "$GRADER" --arch "$ARCH" --smp "$SMP" --core-rc "$core_rc" \
   "$NORM" | tee "$LOGDIR/grade.txt"
 rc=${PIPESTATUS[0]}
 if [[ -z "$EXPECT_RULE" ]]; then

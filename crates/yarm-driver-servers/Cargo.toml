@@ -181,6 +181,8 @@ riscv-exit-current-task-oracle = []
 storage-transport-witness = ["yarm-fs-servers/storage-transport-witness"]
 # VM-SHARED2: accepted and inert here.
 vm-shared2-witness = []
+# VM-COPYOUT3: accepted and inert here.
+vm-copyout3-witness = ["vm-shared2-witness"]
 storage-transport-nc-poll-once = ["storage-transport-witness"]
 storage-transport-nc-cache-echo = ["storage-transport-witness"]
 storage-transport-nc-no-generation = ["storage-transport-witness", "yarm-fs-servers/storage-transport-nc-no-generation"]

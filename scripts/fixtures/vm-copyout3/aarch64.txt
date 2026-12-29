@@ -1,0 +1,345 @@
+VS2_PLACE parent=1 tid=10010 want=1 home=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10010 asid=12 va=0x48b000 old_pa=0x46a77000 new_pa=0x46e68000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46a77000 new_pa=0x46e67000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46b54000 new_pa=0x46e69000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x482000 old_pa=0x46a6e000 new_pa=0x46e6a000 acked=1
+VS2_PLACE parent=1 tid=10011 want=1 home=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10010 asid=12 va=0x3fbfe000 old_pa=0x46b53000 new_pa=0x46e6b000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46a66000 new_pa=0x46e7c000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46a13000 new_pa=0x46e7d000 acked=1
+VS2_LEDGER tag=0 tid=1 cpu=0 ns=2949560480 objects=32 excluded=0 envelopes=0 transfers=0 tasks=16 cnodes=13 slots=183 free_frames=233269 memory_slots=41 memory_refs=41 unmatched=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46b53000 new_pa=0x46e84000 acked=1
+VS2_LEDGER tag=1 tid=1 cpu=0 ns=2989588288 objects=38 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=192 free_frames=233261 memory_slots=50 memory_refs=50 unmatched=0
+VS2_OBJECT tag=1 id=38 excluded=1 phys=0x46e7e000 pages=1 caps=2 maps=2 pins=0
+VS2_OBJECT tag=1 id=40 excluded=1 phys=0x46e80000 pages=2 caps=2 maps=4 pins=0
+VS2_OBJECT tag=1 id=41 excluded=1 phys=0x46e82000 pages=2 caps=2 maps=4 pins=0
+USER_LOG tid=1 msg=VS2_SETUP b=10010 s=10011 x1=65569 x2=65570 ranks=3/4/5/6 ok=1
+USER_LOG tid=1 msg=VS2_PARK_BEGIN rows=8
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46a65000 new_pa=0x46e88000 acked=1
+VS2_PARKED tid=10011 asid=1 wait_gen=1 endpoint=7/1 at_ns=3003156832
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=1 seen_by_cpu=0 at_ns=3008641856 pages=1/0/46e86000,1/0/46e87000
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=1 seen_by_cpu=0 at_ns=3009697280 pages=1/0/46e86000,1/0/46e87000
+VS2_PARK_STORED by=1 cpu=0 tid=10011 asid=1 wait_gen=1 endpoint=7 payload=0x3a680ff0+66 meta=0x3a680100+40
+VS2_PARK_PAGES tid=10011 wait_gen=1 begin_ns=3011152912 end_ns=3011354224 before=1/0/46e86000,1/0/46e87000 after=1/0/46e86000,1/0/46e87000
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10011
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=writable who=sibling turn=1 t0=3001496544 t1=3015366272 ret=0/0/0 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=writable who=sibling turn=1 words=0/4200000000/ffffffffffffffff/0/1
+USER_LOG tid=1 msg=VS2_PARK_CASE label=writable child=0 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VS2_PARKED tid=10011 asid=1 wait_gen=2 endpoint=7/1 at_ns=3026564272
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=2 seen_by_cpu=0 at_ns=3027369840 pages=1/0/46e86000,1/0/46e87000
+VS2_PLACE parent=1 tid=10012 want=0 home=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46e67000 new_pa=0x46e89000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46e69000 new_pa=0x46e8a000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46e84000 new_pa=0x46e8b000 acked=1
+USER_LOG tid=1 msg=VS2_FORK why=PARK_plain child=10012 epoch=2
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10012 asid=13 va=0x48b000 old_pa=0x46e67000 new_pa=0x46e8c000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10012 asid=13 va=0x3fbfe000 old_pa=0x46e84000 new_pa=0x46e8d000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10012 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10012 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10012 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10012 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10012 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+USER_LOG tid=1 msg=VS2_BORN why=PARK_plain tid=10012 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=2 seen_by_cpu=0 at_ns=3097895344 pages=0/1/46e86000,0/1/46e87000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a680000 outcome=committed old_pa=0x46e86000 new_pa=0x46e8e000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a681000 outcome=committed old_pa=0x46e87000 new_pa=0x46e8f000
+VS2_PARK_STORED by=1 cpu=0 tid=10011 asid=1 wait_gen=2 endpoint=7 payload=0x3a680ff0+66 meta=0x3a680100+40
+VS2_PARK_PAGES tid=10011 wait_gen=2 begin_ns=3098919328 end_ns=3100730576 before=0/1/46e86000,0/1/46e87000 after=1/0/46e8e000,1/0/46e8f000
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10011
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46e88000 new_pa=0x46e90000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=plain who=sibling turn=1 t0=3024934288 t1=3105872480 ret=0/0/0 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=plain who=sibling turn=1 words=0/4200000000/ffffffffffffffff/0/1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46e6a000 new_pa=0x46e91000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46e7d000 new_pa=0x46e92000 acked=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10012
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10012
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=655362 record_index=0 record_generation=20 len=10 result=ok
+VS2_TEARDOWN cnode=10012 slots=39 memory=22 distinct=22 excluded=0 returned=22 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=20 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=plain child=10012 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46e7c000 new_pa=0x46e8c000 acked=1
+VS2_PARKED tid=10011 asid=1 wait_gen=3 endpoint=7/1 at_ns=4640009168
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=3 seen_by_cpu=0 at_ns=4640821792 pages=1/0/46e8e000,1/0/46e8f000
+VS2_PLACE parent=1 tid=10013 want=0 home=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10013 asid=14 va=0x48b000 old_pa=0x46e89000 new_pa=0x46e8d000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10013 asid=14 va=0x3fbfe000 old_pa=0x46e8b000 new_pa=0x46e93000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10013 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10013 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10013 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10013 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10013 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46e89000 new_pa=0x46e94000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46e8a000 new_pa=0x46e95000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46e8b000 new_pa=0x46e96000 acked=1
+USER_LOG tid=1 msg=VS2_FORK why=PARK_grant child=10013 epoch=2
+USER_LOG tid=1 msg=VS2_BORN why=PARK_grant tid=10013 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=3 seen_by_cpu=0 at_ns=4708751488 pages=0/1/46e8e000,0/1/46e8f000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a680000 outcome=committed old_pa=0x46e8e000 new_pa=0x46e97000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a681000 outcome=committed old_pa=0x46e8f000 new_pa=0x46e98000
+VS2_PARK_STORED by=1 cpu=0 tid=10011 asid=1 wait_gen=3 endpoint=7 payload=0x3a680ff0+64 meta=0x3a680100+40
+VS2_PARK_PAGES tid=10011 wait_gen=3 begin_ns=4710201856 end_ns=4711238128 before=0/1/46e8e000,0/1/46e8f000 after=1/0/46e97000,1/0/46e98000
+IPC_SEND_CAP_BOUNDARY_WAKE_OK waiter_tid=10011
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46e90000 new_pa=0x46e99000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=grant who=sibling turn=1 t0=4638082080 t1=4716489344 ret=0/0/0 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=grant who=sibling turn=1 words=0/4000005630/10036/2/1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46e91000 new_pa=0x46e9a000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46e92000 new_pa=0x46e9b000 acked=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10013
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10013
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=720898 record_index=0 record_generation=21 len=10 result=ok
+VS2_TEARDOWN cnode=10013 slots=48 memory=31 distinct=31 excluded=0 returned=31 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=21 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=grant child=10013 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46e8c000 new_pa=0x46e8d000 acked=1
+VS2_PARKED tid=10011 asid=1 wait_gen=4 endpoint=7/1 at_ns=6201962096
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=4 seen_by_cpu=0 at_ns=6202459920 pages=1/0/46e97000,1/0/46e98000
+VS2_PLACE parent=1 tid=10014 want=0 home=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46e94000 new_pa=0x46e93000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46e95000 new_pa=0x46e9c000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46e96000 new_pa=0x46e9d000 acked=1
+USER_LOG tid=1 msg=VS2_FORK why=PARK_timed child=10014 epoch=2
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10014 asid=15 va=0x48b000 old_pa=0x46e94000 new_pa=0x46e9e000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10014 asid=15 va=0x3fbfe000 old_pa=0x46e96000 new_pa=0x46e9f000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10014 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10014 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10014 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10014 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10014 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+USER_LOG tid=1 msg=VS2_BORN why=PARK_timed tid=10014 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=4 seen_by_cpu=0 at_ns=6269235152 pages=0/1/46e97000,0/1/46e98000
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10014
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a680000 outcome=committed old_pa=0x46e97000 new_pa=0x46ea0000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a681000 outcome=committed old_pa=0x46e98000 new_pa=0x46ea1000
+VS2_PARK_STORED by=10014 cpu=0 tid=10011 asid=1 wait_gen=4 endpoint=7 payload=0x3a680ff0+66 meta=0x3a680100+40
+VS2_PARK_PAGES tid=10011 wait_gen=4 begin_ns=6276384320 end_ns=6277191088 before=0/1/46e97000,0/1/46e98000 after=1/0/46ea0000,1/0/46ea1000
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10011
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46e99000 new_pa=0x46ea2000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=timed who=sibling turn=1 t0=6200312064 t1=6282702064 ret=0/0/0 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=timed who=sibling turn=1 words=0/4200000000/ffffffffffffffff/0/271e
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46e9a000 new_pa=0x46ea3000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46e9b000 new_pa=0x46ea4000 acked=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10014
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10014
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=786434 record_index=0 record_generation=22 len=10 result=ok
+VS2_TEARDOWN cnode=10014 slots=57 memory=40 distinct=40 excluded=0 returned=40 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=22 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=timed child=10014 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46e8d000 new_pa=0x46e9e000 acked=1
+VS2_PARKED tid=10011 asid=1 wait_gen=5 endpoint=7/1 at_ns=7955835808
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=5 seen_by_cpu=0 at_ns=7957155600 pages=1/0/46ea0000,1/0/46ea1000
+VS2_PLACE parent=1 tid=10015 want=0 home=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10015 asid=16 va=0x48b000 old_pa=0x46e93000 new_pa=0x46e9f000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10015 asid=16 va=0x3fbfe000 old_pa=0x46e9d000 new_pa=0x46ea5000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10015 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10015 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10015 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10015 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10015 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46e93000 new_pa=0x46ea6000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46e9c000 new_pa=0x46ea7000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46e9d000 new_pa=0x46ea8000 acked=1
+USER_LOG tid=1 msg=VS2_FORK why=PARK_legacy child=10015 epoch=2
+USER_LOG tid=1 msg=VS2_BORN why=PARK_legacy tid=10015 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=5 seen_by_cpu=0 at_ns=8031987200 pages=0/1/46ea0000,0/1/46ea1000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a680000 outcome=committed old_pa=0x46ea0000 new_pa=0x46ea9000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a681000 outcome=committed old_pa=0x46ea1000 new_pa=0x46eaa000
+VS2_PARK_STORED by=1 cpu=0 tid=10011 asid=1 wait_gen=5 endpoint=7 payload=0x3a680ff0+66 meta=0x0+0
+VS2_PARK_PAGES tid=10011 wait_gen=5 begin_ns=8033325744 end_ns=8035170560 before=0/1/46ea0000,0/1/46ea1000 after=1/0/46ea9000,1/0/46eaa000
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10011
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46ea2000 new_pa=0x46eab000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=legacy who=sibling turn=1 t0=7953113984 t1=8040582992 ret=1/66/18446744073709551615 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=legacy who=sibling turn=1 words=0/0/0/0/0
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46ea3000 new_pa=0x46eac000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46ea4000 new_pa=0x46ead000 acked=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10015
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10015
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=851970 record_index=0 record_generation=23 len=10 result=ok
+VS2_TEARDOWN cnode=10015 slots=66 memory=49 distinct=49 excluded=0 returned=49 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=23 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=legacy child=10015 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46e9e000 new_pa=0x46e9f000 acked=1
+VS2_PARKED tid=10011 asid=1 wait_gen=6 endpoint=7/1 at_ns=9446031440
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=6 seen_by_cpu=0 at_ns=9446238448 pages=1/0/46ea9000,1/0/46eaa000
+VS2_PLACE parent=1 tid=10016 want=0 home=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46ea6000 new_pa=0x46ea5000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46ea7000 new_pa=0x46eae000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46ea8000 new_pa=0x46eaf000 acked=1
+USER_LOG tid=1 msg=VS2_FORK why=PARK_again child=10016 epoch=2
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10016 asid=17 va=0x48b000 old_pa=0x46ea6000 new_pa=0x46eb0000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10016 asid=17 va=0x3fbfe000 old_pa=0x46ea8000 new_pa=0x46eb1000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10016 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10016 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10016 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10016 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10016 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+USER_LOG tid=1 msg=VS2_BORN why=PARK_again tid=10016 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=6 seen_by_cpu=0 at_ns=9516348640 pages=0/1/46ea9000,0/1/46eaa000
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46eab000 new_pa=0x46eb2000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=again who=sibling turn=1 t0=9444141216 t1=9523099104 ret=7/0/0 err=0 memory=0 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=again who=sibling turn=1 words=0/0/0/0/0
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46e9f000 new_pa=0x46eb3000 acked=1
+VS2_RECV_COPY tid=10011 cpu=1 asid=1 va=0x3a680000 outcome=committed old_pa=0x46ea9000 new_pa=0x46eb4000
+VS2_RECV_COPY tid=10011 cpu=1 asid=1 va=0x3a681000 outcome=committed old_pa=0x46eaa000 new_pa=0x46eb5000
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=again who=sibling turn=2 t0=9526401200 t1=9529639472 ret=1/66/18446744073709551615 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=again who=sibling turn=2 words=0/0/0/0/0
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46eac000 new_pa=0x46eb6000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46ead000 new_pa=0x46eb7000 acked=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10016
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10016
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=917506 record_index=0 record_generation=24 len=10 result=ok
+VS2_TEARDOWN cnode=10016 slots=75 memory=58 distinct=58 excluded=0 returned=58 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=24 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=again child=10016 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VS2_PARKED tid=10011 asid=1 wait_gen=7 endpoint=7/1 at_ns=10799295648
+VS2_ASLEEP tag=1 tid=10011 asid=1 wait_gen=7 seen_by_cpu=0 at_ns=10800110800 pages=1/0/46eb4000,1/0/46eb5000
+VS2_PLACE parent=1 tid=10017 want=0 home=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10017 asid=18 va=0x48b000 old_pa=0x46ea5000 new_pa=0x46eb0000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10017 asid=18 va=0x3fbfe000 old_pa=0x46eaf000 new_pa=0x46eb1000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10017 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10017 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10017 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10017 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10017 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x48b000 old_pa=0x46ea5000 new_pa=0x46eb8000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46eae000 new_pa=0x46eb9000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46eaf000 new_pa=0x46eba000 acked=1
+USER_LOG tid=1 msg=VS2_FORK why=PARK_call child=10017 epoch=2
+USER_LOG tid=1 msg=VS2_BORN why=PARK_call tid=10017 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+VS2_ASLEEP tag=2 tid=10011 asid=1 wait_gen=7 seen_by_cpu=0 at_ns=10869220016 pages=0/1/46eb4000,0/1/46eb5000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a680000 outcome=committed old_pa=0x46eb4000 new_pa=0x46ebb000
+VS2_PARK_COPY tid=10011 cpu=0 asid=1 va=0x3a681000 outcome=committed old_pa=0x46eb5000 new_pa=0x46ebc000
+VS2_PARK_STORED by=1 cpu=0 tid=10011 asid=1 wait_gen=7 endpoint=7 payload=0x3a680ff0+64 meta=0x3a680100+40
+VS2_PARK_PAGES tid=10011 wait_gen=7 begin_ns=10870475776 end_ns=10871388032 before=0/1/46eb4000,0/1/46eb5000 after=1/0/46ebb000,1/0/46ebc000
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=1 server_reply_cap=65626 record_index=0 record_generation=25 len=66 result=ok
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46eb2000 new_pa=0x46ebd000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_CALL label=call who=sibling turn=1 t0=10797401296 t1=10876060576 ret=0/0/0 err=0 memory=1 around=-1
+USER_LOG tid=10011 msg=VS2_PARK_META label=call who=sibling turn=1 words=0/4000005630/1005a/1/1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46eb3000 new_pa=0x46ebe000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46eb6000 new_pa=0x46ebf000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46eb7000 new_pa=0x46ec0000 acked=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10017
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10017
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=983042 record_index=0 record_generation=26 len=10 result=ok
+VS2_TEARDOWN cnode=10017 slots=84 memory=67 distinct=67 excluded=0 returned=67 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=26 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=call child=10017 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+VS2_PARKED tid=1 asid=1 wait_gen=34 endpoint=7/1 at_ns=12378427808
+VS2_ASLEEP tag=1 tid=1 asid=1 wait_gen=34 seen_by_cpu=1 at_ns=12378921872 pages=1/0/46ebb000,1/0/46ebc000
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x48b000 old_pa=0x46eb8000 new_pa=0x46eb0000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10018 asid=19 va=0x48b000 old_pa=0x46eb8000 new_pa=0x46eb1000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x479000 old_pa=0x46ebd000 new_pa=0x46ec1000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=0 tid=10018 asid=19 va=0x479000 old_pa=0x46ebd000 new_pa=0x46ec2000 acked=1
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x47a000 old_pa=0x46ebe000 new_pa=0x46ec3000 acked=1
+USER_LOG tid=10011 msg=VS2_PARK_FORK child=10018 t0=12379843184 t1=12405208976
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x482000 old_pa=0x46ebf000 new_pa=0x46ec4000 acked=1
+VS2_ASLEEP tag=2 tid=1 asid=1 wait_gen=34 seen_by_cpu=1 at_ns=12413561808 pages=0/1/46ebb000,0/1/46ebc000
+VS2_PARK_COPY tid=1 cpu=1 asid=1 va=0x3a680000 outcome=committed old_pa=0x46ebb000 new_pa=0x46ec5000
+VS2_PARK_COPY tid=1 cpu=1 asid=1 va=0x3a681000 outcome=committed old_pa=0x46ebc000 new_pa=0x46ec6000
+VS2_PARK_STORED by=10011 cpu=1 tid=1 asid=1 wait_gen=34 endpoint=7 payload=0x3a680ff0+64 meta=0x3a680100+40
+VS2_PARK_PAGES tid=1 wait_gen=34 begin_ns=12414721024 end_ns=12415583360 before=0/1/46ebb000,0/1/46ebc000 after=1/0/46ec5000,1/0/46ec6000
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=27 replier_tid=10011 caller_tid=1 replier_ok=1 caller_ok=1 result=ok
+VM_COW_SPLIT_COMMITTED cpu=1 tid=10011 asid=1 va=0x427000 old_pa=0x46ec0000 new_pa=0x46ec7000 acked=1
+FUTEX_WAIT_SPLIT_DONE tid=10018 addr=973078528 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10018 addr=974131200 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10018 addr=974135296 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10018 addr=974139392 result=value_check err=UserMemoryFault cpu=0
+FUTEX_WAIT_SPLIT_DONE tid=10018 addr=974143488 result=value_check err=UserMemoryFault cpu=0
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbfe000 old_pa=0x46eba000 new_pa=0x46ec8000 acked=1
+USER_LOG tid=1 msg=VS2_PARK_CALL label=reply who=init turn=1 t0=12376515264 t1=12431991280 ret=0/0/0 err=0 memory=1 around=-1
+USER_LOG tid=1 msg=VS2_PARK_META label=reply who=init turn=1 words=0/4000000000/0/0/271b
+VM_COW_SPLIT_COMMITTED cpu=0 tid=1 asid=1 va=0x3fbff000 old_pa=0x46eb9000 new_pa=0x46ec9000 acked=1
+USER_LOG tid=1 msg=VS2_BORN why=PARK_reply tid=10018 holes=fffff o1=1 o1_differs=-1 o2_differs=-1 ok=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10018
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=1
+IPC_SEND_BOUNDARY_WAKE_OK waiter_tid=10018
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1048578 record_index=0 record_generation=28 len=10 result=ok
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=28 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=3 endpoint=0 endpoint_generation=1 server_reply_cap=1114114 record_index=0 record_generation=29 len=10 result=ok
+VS2_TEARDOWN cnode=10018 slots=95 memory=76 distinct=76 excluded=0 returned=76 wrong=0 traced=0
+IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=0 record_generation=29 replier_tid=3 caller_tid=1 replier_ok=1 caller_ok=0 result=ok
+USER_LOG tid=1 msg=VS2_PARK_CASE label=reply child=10018 ready=1 sent=1 mine=1 granted=1 around=-1 child_kept=-1 empty=1 reaped=1 ok=1
+USER_LOG tid=1 msg=VS2_PARK_END good=8 released=1
+USER_LOG tid=1 msg=VS2_CASE case=PARK ok=1
+VS2_LEDGER tag=9 tid=1 cpu=0 ns=13954347696 objects=102 excluded=3 envelopes=0 transfers=3 tasks=16 cnodes=13 slots=256 free_frames=233197 memory_slots=114 memory_refs=114 unmatched=0
+VS2_OBJECT tag=9 id=38 excluded=1 phys=0x46e7e000 pages=1 caps=2 maps=2 pins=0
+VS2_OBJECT tag=9 id=40 excluded=1 phys=0x46e80000 pages=2 caps=2 maps=4 pins=0
+VS2_OBJECT tag=9 id=41 excluded=1 phys=0x46e82000 pages=2 caps=2 maps=4 pins=0
+USER_LOG tid=10010 msg=VS2_BACKEND_EXIT given_back=1
+VS2_TEARDOWN cnode=10010 slots=45 memory=27 distinct=27 excluded=0 returned=27 wrong=0 traced=0
+VS2_LEDGER tag=10 tid=1 cpu=0 ns=15376572464 objects=79 excluded=0 envelopes=0 transfers=0 tasks=15 cnodes=12 slots=203 free_frames=233227 memory_slots=79 memory_refs=79 unmatched=0
+VS2_OBJECT tag=10 id=42 excluded=0 phys=0x46e84000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=46 excluded=0 phys=0x46e88000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=47 excluded=0 phys=0x46e89000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=48 excluded=0 phys=0x46e8a000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=49 excluded=0 phys=0x46e8b000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=57 excluded=0 phys=0x46e8c000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=68 excluded=0 phys=0x46e8d000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=52 excluded=0 phys=0x46e8e000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=53 excluded=0 phys=0x46e8f000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=54 excluded=0 phys=0x46e90000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=55 excluded=0 phys=0x46e91000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=56 excluded=0 phys=0x46e92000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=69 excluded=0 phys=0x46e93000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=60 excluded=0 phys=0x46e94000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=61 excluded=0 phys=0x46e95000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=62 excluded=0 phys=0x46e96000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=63 excluded=0 phys=0x46e97000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=64 excluded=0 phys=0x46e98000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=65 excluded=0 phys=0x46e99000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=66 excluded=0 phys=0x46e9a000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=67 excluded=0 phys=0x46e9b000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=70 excluded=0 phys=0x46e9c000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=71 excluded=0 phys=0x46e9d000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=79 excluded=0 phys=0x46e9e000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=90 excluded=0 phys=0x46e9f000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=74 excluded=0 phys=0x46ea0000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=75 excluded=0 phys=0x46ea1000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=76 excluded=0 phys=0x46ea2000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=77 excluded=0 phys=0x46ea3000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=78 excluded=0 phys=0x46ea4000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=91 excluded=0 phys=0x46ea5000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=82 excluded=0 phys=0x46ea6000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=83 excluded=0 phys=0x46ea7000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=84 excluded=0 phys=0x46ea8000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=85 excluded=0 phys=0x46ea9000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=86 excluded=0 phys=0x46eaa000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=87 excluded=0 phys=0x46eab000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=88 excluded=0 phys=0x46eac000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=89 excluded=0 phys=0x46ead000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=92 excluded=0 phys=0x46eae000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=93 excluded=0 phys=0x46eaf000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=113 excluded=0 phys=0x46eb0000 pages=1 caps=1 maps=1 pins=0
+VS2_OBJECT tag=10 id=96 excluded=0 phys=0x46eb2000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=97 excluded=0 phys=0x46eb3000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=98 excluded=0 phys=0x46eb4000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=99 excluded=0 phys=0x46eb5000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=100 excluded=0 phys=0x46eb6000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=101 excluded=0 phys=0x46eb7000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=104 excluded=0 phys=0x46eb8000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=105 excluded=0 phys=0x46eb9000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=106 excluded=0 phys=0x46eba000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=107 excluded=0 phys=0x46ebb000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=108 excluded=0 phys=0x46ebc000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=109 excluded=0 phys=0x46ebd000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=110 excluded=0 phys=0x46ebe000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=111 excluded=0 phys=0x46ebf000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=112 excluded=0 phys=0x46ec0000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=115 excluded=0 phys=0x46ec1000 pages=1 caps=1 maps=1 pins=0
+VS2_OBJECT tag=10 id=117 excluded=0 phys=0x46ec3000 pages=1 caps=1 maps=1 pins=0
+VS2_OBJECT tag=10 id=118 excluded=0 phys=0x46ec4000 pages=1 caps=1 maps=1 pins=0
+VS2_OBJECT tag=10 id=119 excluded=0 phys=0x46ec5000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=120 excluded=0 phys=0x46ec6000 pages=1 caps=1 maps=0 pins=0
+VS2_OBJECT tag=10 id=121 excluded=0 phys=0x46ec7000 pages=1 caps=1 maps=1 pins=0
+VS2_OBJECT tag=10 id=122 excluded=0 phys=0x46ec8000 pages=1 caps=1 maps=1 pins=0
+VS2_OBJECT tag=10 id=123 excluded=0 phys=0x46ec9000 pages=1 caps=1 maps=1 pins=0
+USER_LOG tid=1 msg=VS2_CLEAN unregistered=1 backend_exited=1 backend_reaped=1 released=1
+USER_LOG tid=1 msg=VS2_DONE ok=1 failed=0

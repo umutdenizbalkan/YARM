@@ -176,6 +176,8 @@ vfs-lifetime-nc-revoke = ["vfs-lifetime-witness"]
 storage-transport-witness = []
 # VM-SHARED2: init's cell and PM's reap op.
 vm-shared2-witness = []
+# VM-COPYOUT3: init runs the one case instead of VM-SHARED2's.
+vm-copyout3-witness = ["vm-shared2-witness"]
 storage-transport-nc-poll-once = ["storage-transport-witness"]
 storage-transport-nc-cache-echo = ["storage-transport-witness"]
 storage-transport-nc-no-generation = ["storage-transport-witness"]

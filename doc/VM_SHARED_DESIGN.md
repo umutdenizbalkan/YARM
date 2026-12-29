@@ -385,7 +385,7 @@ This is a requirement list, not a device design.
 ## 8. Acceptance tests for the implementation
 
 §8.1 exists: `scripts/qemu-vm-shared2-witness-smoke.sh`, graded by `scripts/grade-vm-shared2-witness.py`
-(VM-SHARED2). §8.2 belongs to stage 4 and does not exist. Both were specified before the code, as fixed criteria.
+(VM-SHARED2). `scripts/qemu-vm-copyout3-witness-smoke.sh` uses its set-up for deliveries into a sleeping receiver. §8.2 belongs to stage 4 and does not exist. Both were specified before the code, as fixed criteria.
 
 ### 8.1 Live witnesses (strict SMP2, x86_64, AArch64 and RISC-V)
 
@@ -587,5 +587,8 @@ there as a child's TID. It now returns `None`: error codes are at most 255, and 
 - *Ordinary receives on two CPUs: repaired by VM-COPYOUT2.* A receive whose buffer another thread's fork had just shared
   lost its message. NR 2 and NR 5 now deliver the first time, and a page that cannot be prepared costs no message. The
   exceptions about capability slots, and what the error can tell the caller, are in `doc/SYSCALL_ABI.md` (VM-COPYOUT2A). A
-  receive that *parked* and is completed by its sender is not repaired: a fork by a sibling while it waits still can cost it the
-  message. A client of the ring that parks for its replies has to keep that in mind.
+  receive that *parked* is delivered to by its sender in the same way (VM-COPYOUT3), so a client of the ring may sleep for its replies while a
+  sibling forks.
+- *Address spaces: 32 retirements.* A process teardown that has other CPUs to tell takes one of 32 records, which only a route that no
+  production trap runs any more gives back. From the 33rd such exit on, the address space, its frames and its objects stay. Found
+  by VM-COPYOUT3, present since before it, not repaired here. `scripts/qemu-vm-shared2-witness-smoke.sh` is close to that number.
