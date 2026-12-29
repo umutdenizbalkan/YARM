@@ -709,6 +709,28 @@ YARM_BOOT_OK present_cpus=1 present_bitmap=0x1 online_cpus=1
 The seal covers the NR6/NR7 **oracle-confined** round trip only. It is **not** a Stage 199D
 stage seal, and no production default was flipped.
 
+#### A receive into the caller's own memory is one step (VM-COPYOUT2)
+
+An NR 2 or NR 5 that finds a message takes it, makes its capability or reply record, and writes metadata and payload in
+one hold of ranks 3 to 6 (`src/kernel/boot/recv_commit.rs`). Pages that a fork shares get their private copies before
+that, with no lock held, and the endpoint is looked at again afterwards. So a message leaves the queue only when its output
+can be written or when the caller's arguments are bad, which no waiting would change.
+
+| The call ends with | Message | Sender that was waiting for room | Capability |
+|---|---|---|---|
+| delivery | taken once | its message moved up, woken once, after the step | one, named in the metadata |
+| a page could not be prepared, or the endpoint is gone | stays, same place | still waits | none |
+| its capability cannot be made | taken | moved up, woken | none |
+| bad metadata pointer, or short buffer | taken | moved up, woken | none |
+| bad payload pointer | taken | moved up, woken | kept |
+
+The wake comes *after* the output and before the call returns. It used to come between the take and the copy, which left a
+gap in which a fork could share the pages again. The rule behind it stands and is now kept on every row: a sender whose message was
+accepted is woken whatever becomes of the message before it. Before, a capability that could not be made left that sender asleep.
+
+Not on this path: a receive that parked and is completed by its sender (another task's memory), a shared-region message,
+NR 30, and a receiver without user memory. They keep their order, wake first.
+
 ### 8.6.2 The direct-transaction disposition contract
 
 Every direct NR6/NR7 outcome is classified, never discarded. `src/kernel/direct_disposition.rs`

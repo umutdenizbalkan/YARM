@@ -825,8 +825,12 @@ context-management stage first.
 - `args[1]`: user receive buffer pointer
 - `args[2]`: user receive buffer length
 - `args[3]`: timeout budget in scheduler ticks (`0` means immediate probe)
-- `args[4]`: reserved (must be `0`)
-- `args[5]`: reserved (must be `0`)
+- `args[4]`: user pointer to an `IpcRecvMetaV2` struct, or `0`
+- `args[5]`: its length in bytes; at least `40` (`IPC_RECV_META_V2_ENCODED_LEN`) selects the recv-v2 form
+
+This text called `args[4]` and `args[5]` reserved until VM-COPYOUT2. The kernel and the runtime have used them for
+the metadata pointer since recv-v2 existed (`IpcRecv` has its own in `args[3]` and `args[4]`), so nothing changed
+but the text. A legacy caller passes `0` in both and gets the plain form.
 
 `IpcRecvTimeout` semantics:
 
@@ -1094,6 +1098,30 @@ read the `a3` error lane; userspace decodes errors from `a0`.
 - bytes `16..24`: cap field (receiver-local cap id when capability materialization applies; otherwise sentinel)
 - bytes `24..32`: recv-meta flags
 - bytes `32..40`: sender tid/status lane (where applicable)
+
+Output memory (`IpcRecv` and `IpcRecvTimeout`, plain and recv-v2, when a message is taken by the call itself;
+VM-COPYOUT2):
+
+- *What is written.* The 40 metadata bytes, if asked for, and as many payload bytes as the delivered message has. The
+  rest of a longer buffer is not touched. If the two ranges overlap, the payload is what remains.
+- *Copy-on-write.* A page that a fork left read-only until its first write is writable memory. The kernel makes the
+  caller's private copy, as a store would, and the call delivers the first time. The caller needs no retry and no
+  store to its buffers beforehand. An empty endpoint costs nothing: no page is looked at.
+- *A page that cannot be prepared costs no message.* If a private copy cannot be made, the call returns `Internal`
+  (`255`: no frame, memory object or capability slot) or `WouldBlock` (`7`: another CPU did not acknowledge an
+  invalidation, or the pages changed in each of 16 attempts). The message is still first in the queue with everything it carries, no sender
+  is woken and no output byte is written. Trying again later is correct. A page that already had its private copy keeps it:
+  same bytes, one more private page and capability of the caller's.
+- *One capability slot left.* A private page takes a slot, and so does the capability of the message. If a page has to be
+  prepared and fewer than two slots are free for such a message, the call returns `Internal` and takes nothing.
+- *Order against a fork.* A child gets the output bytes from before the receive or all of them, metadata and payload
+  together. An unsynchronized thread that reads them meanwhile has no such promise. The capability in the
+  metadata is inherited by the ordinary rule ("Fork contract"), which is a step of its own: a child without
+  the output may still have been given the capability.
+- *A bad argument consumes the message*, as it always did: metadata that is not writable (`PageFault`, nothing
+  written, no capability), a payload buffer shorter than the message (`InvalidArgs`; the recv-v2 metadata is written and
+  gives the length, and names no capability, because none is kept), or payload memory that is not writable (`PageFault`;
+  the metadata is written, a capability it names is the caller's, and no payload byte is).
 
 Notes:
 

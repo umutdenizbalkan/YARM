@@ -387,6 +387,14 @@ Reply-cap materialization, `ipc_reply` conversion, and full global-lock retireme
 deferred. Pinned by `stage186d4_ordinary_cap_transfer_live_wiring_hard_stop`. See
 `doc/KERNEL_UNLOCKING.md` (Stage 186D4) and `doc/KERNEL_LOCKING.md §0.7`.
 
+**VM-COPYOUT2 (current): NR 2 / NR 5 into the caller's own memory.** The split described in the two
+Stage 187 paragraphs below is history for a receiver with user memory. Such a receive goes through
+`receive_into_user_memory_split` (`src/kernel/boot/recv_commit.rs`): take, capability and output in one
+hold of ranks 3–6, the sender woken after it (`phase=after_commit`). Do not bring back a take whose
+output is still to be written: a fork can share the pages in between, and the message is lost.
+`PendingUserCopy`, `PendingOrdinaryCapUserCopy` and their completions compile only for the hosted tests
+written against them.
+
 **Stage 187A (IPC-RECV-DELIVERY-BOUNDARY-SPLIT) status — LIVE boundary split, DO NOT
 OVERCLAIM.** The queued-split recv delivery path now performs its user-space writeback
 AFTER the `with_cpu` broad `&mut KernelState` is dropped, through the Stage 186E

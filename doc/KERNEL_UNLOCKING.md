@@ -42232,7 +42232,7 @@ copy-on-write page:
 | Group | Helper | Destination | When it refuses |
 |---|---|---|---|
 | NR 18 | all-or-nothing | caller | repaired here |
-| NR 2 and 5, message taken by the receiver itself; recv-v2 metadata and payload | `copy_to_user_split` (`recv_core.rs`) | caller | the message is already taken. Metadata goes first, so a failure at the payload leaves the metadata written |
+| NR 2 and 5, message taken by the receiver itself; recv-v2 metadata and payload | `copy_to_user_split` (`recv_core.rs`) | caller | the message is already taken. Metadata goes first, so a failure at the payload leaves the metadata written. *(Repaired by VM-COPYOUT2, below)* |
 | the same, delivered by a sender or a wake | `copy_to_user_split` | **another task**, blocked or being resumed | the waiter's completion carries the error |
 | shared-region receive (NR 2/5) and NR 30 | `copy_to_user_split` (`recv_shared_region_split.rs`, `recv_v3_split.rs`) | caller | the received capability is given back and the sender is released |
 | NR 23 and 29, admin endpoint out-address | `copy_to_user` through `SpawnOwners` | caller | probed before anything exists; a refusal at the end unwinds the spawn |
@@ -42423,3 +42423,72 @@ tests, because neither defect leaves a trace in a boot log. Evidence: `wip/vm-co
 - Two CPUs asking one x86_64 target at once are still not forced by a test: the mailbox drives the local APIC and exists
   only in a freestanding build.
 - The copy under the broad kernel lock (`try_handle_cow_fault`) is unchanged. No port's fault route reaches it.
+
+### VM-COPYOUT2 — a receive into copy-on-write memory keeps its message and writes at once (from `1086ce9e`)
+
+VM-COPYOUT1's inventory left the ordinary receive open. Both of its concerns are real, and two faults of the same code were found
+while it was traced. Each was reproduced on the base first, with the production owners.
+
+**R1. A valid page cost the message.** NR 2 and NR 5 took the message from the queue, filled the free place from a waiting
+sender, made the capability and woke that sender. Only then did they write to the caller's memory, byte by byte, with
+the copy that refuses a page a fork left read-only. The caller got `PageFault` for memory it may write, and the message
+was gone. `IPC_RECV_QUEUED_TAKE_ROLLED_BACK` in the log means that, and never that the queue was restored. On the base,
+in one boot of each port, 15 of 16 first receives into pages nobody had stored to since a fork lost their message; the sixteenth
+had writable pages. The runtime's wrappers store to their buffers first, which hides it on one CPU.
+
+**R2. A fork could take half of the output.** Each of the 40 metadata bytes and each payload byte was looked up in a hold of the VM
+lock of its own, and written after that hold had ended. A fork's clone fits between any two, and an unmap between look-up and write.
+
+**D1. A capability that could not be made left another sender asleep.** The failing receive had moved the next sender's message
+up. It returned without the wake it owed, and nothing else finds that sender. **D2.** The endpoint was looked up by identity in one hold and
+taken from by number in the next, so one that was destroyed and replaced in between was read with a capability to the old one.
+
+The live boots show R1 only. R2, D1 and D2 were reproduced in hosted schedules.
+
+**Repair** (`src/kernel/boot/recv_commit.rs`). One hold of ranks 3, 5 and 6, and 4 if the message carries a capability, does
+all of it: endpoint by identity, next message, capability or reply record, metadata, payload, take and refill, envelope.
+Before that, in rounds of at most 16, the same hold judges the pages the message really needs; one that a fork shares gets its private
+copy with no lock held (`cow_private_copy_split`, unchanged), and everything is looked at again. Nothing that was seen in
+one round is used in the next, except the process of the capability's source, which never changes and is compared again.
+
+- *What a fork sees.* The clone holds ranks 5 and 6 throughout: all of the output, or none. The capability named in the metadata is
+  inherited at rank 4 by the ordinary rule, which is unchanged.
+- *What a failure costs.* No frame, no object, an unanswered invalidation, or 16 lost rounds: an error, and the message stays first with
+  its envelope, its pins and its place; nobody is woken, no byte is written. Pages that are private by then stay so.
+- *The last slot.* A private page takes a capability slot, and so does the message's capability. A page is not prepared for a
+  message with a capability unless two are free. Otherwise the page could take the slot, and the next call would lose the message to a full table.
+- *Bad arguments* consume the message as before. Two details of such calls changed: a payload pointer that fails leaves no
+  prefix of the payload, and the metadata of a short buffer no longer names a capability that was taken back.
+- *Wake order.* The sender is woken after the step, on every outcome that took a message. The old rule, wake before the write, came
+  from matching the broad route line by line. It cannot be kept with R1: a wake needs ranks 2 and 1, so the hold would end
+  between take and write. No ABI text promised the order. Routes that keep it keep their marker.
+
+An empty endpoint is answered before any page is looked at. A shared-region message goes to its own route untouched.
+
+**ABI text.** `SYSCALL_ABI.md` called NR 5's arguments 4 and 5 reserved. The kernel and the runtime use them for the metadata
+pointer and length, so the text was wrong, and a hosted test now holds both numbers' slots. No number, error code or
+argument changed. NR 2 and NR 5 can now return `Internal` and `WouldBlock` with the message still queued.
+
+**Cost.**
+
+| | Base | Now |
+|---|---|---|
+| writable output of *n* bytes (metadata included) | *n* acquisitions of rank 5, each byte written after its own | one hold of ranks 5 and 6 for judgement and bytes |
+| the message's capability | ranks 3, 2, 4, 6, 4 in turn | inside the same hold, plus one read of rank 2 for the source's process |
+| each shared page | the call failed | one private page (frame, object, slot), its invalidations, and one more look |
+| rank 3 | held for the take | held for the take **and** the output, so an IPC operation can wait for a fork's clone where only the receiver waited before |
+
+No remote CPU is waited for with a lock held, no lock was added, and there is no new kernel state.
+
+**Tests.** `src/kernel/boot/recv_copyout_tests/`: 23 hosted tests, the same file on the base and here. Both numbers, plain and
+with metadata, parent and child; plain messages, grants, and a CALL whose reply capability answers once; spans in one page, across two and overlapping;
+a fork at every step and at every byte of the output; unmap, remap, another owner, a competing receiver, a replaced endpoint;
+no frame, object or slot; no acknowledgement; 16 lost rounds. They compare queue, waiters, envelopes, slots, links, pins,
+counts and wakes before and after. The receives of the live witness are its case and grader rule `RECV`.
+
+**Limits.**
+- A receive that *parks* and is completed by its sender or a reply still writes into the sleeper's memory with the old copy.
+  If a sibling forks while it sleeps, it can lose the message as R1 did. The
+  shared-region route and NR 30 use that copy too; this pass did not look at what a refusal costs there.
+- NR 5's witness-only notification probe keeps the old writer. It has no message to lose.
+- The broad NR 2 and NR 5 handlers, which only hosted tests reach, are unchanged.

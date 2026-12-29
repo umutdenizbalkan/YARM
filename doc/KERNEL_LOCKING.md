@@ -1627,6 +1627,28 @@ no `CAP_TRANSFER_LIVE_SEAM_*` marker is emitted (that would dishonestly mark the
 global-lock path). The 186D2/186D3 seam stays `M2_SEAM_HELPER_ONLY`. Pinned by
 `stage186d4_ordinary_cap_transfer_live_wiring_hard_stop`. Recommended next step: Stage 187.
 
+### 0.7a) VM-COPYOUT2 — a receive into the caller's own memory is one hold (current)
+
+For NR 2 and NR 5 with a receiver that has user memory, §0.8, §54 to §56 and §58 describe how it was. Now
+(`src/kernel/boot/recv_commit.rs`):
+
+| Step | Locks |
+|---|---|
+| receiver's process, address space, endpoint identity | rank 2, rank 4, one at a time |
+| look at the endpoint and the next message; judge the output pages | 3 → 5 → 6, or 3 → 4 → 5 → 6 if the message carries a capability |
+| a page is shared by a fork: private copy, then the step above again, at most 16 times | none held in between; those of `cow_private_copy_split` |
+| the process of the capability's source, once | rank 2, then the step above again |
+| commit, in the same hold as the last look: capability or reply record, metadata, payload, take and refill, envelope | as above |
+| wake the sender whose message moved up; log | ranks 2 and 1, after the hold |
+
+- The hold ascends and waits for no other CPU. A log line is written after it, never inside.
+- `phase=before_writeback` in the sender-wake marker is `phase=after_commit` here. The wake needs ranks 2 and 1, so waking
+  first would mean giving up the hold between take and write. The marker keeps its old text on the routes that keep the old order: shared
+  region, NR 30, the receiver without user memory, and the broad owners.
+- *Price.* Rank 3 is held while ranks 5 and 6 are taken. A fork's clone holds both for its whole body, so while one
+  runs, a receive with output waits for it with rank 3 held, and with it every other IPC operation. Before, only the receiver waited. The other way
+  round nothing changed: the clone takes no lower rank.
+
 ### 0.8) Stage 187A (IPC-RECV-DELIVERY-BOUNDARY-SPLIT) — LIVE queued-recv boundary split
 
 First live resolution of the §0.7 aliasing blocker, on the one recv path with a
@@ -12069,7 +12091,7 @@ alone (len is application-provided, not kernel-verified against object bounds).
 | Plain message at head, plain sender-waiter | dequeue first + refill second; wake sender BEFORE `handle_ipc_recv_result` | dequeue first + refill second; `RecvSchedulerWakePlan::WakeSender`; wake BEFORE writeback | **Equivalent** |
 | Plain message at head, cap-transfer sender-waiter | dequeue first; sender-waiter stays (not handled by split) | `Ineligible(SenderWaiterPresent)` → `FallbackRequired(SenderWaiterWake)` → global path | **Equivalent** (fallback) |
 | Cap-transfer at queue head | dequeue; materialize; copy | `TransferOrReplyCapMessage` → `FallbackRequired(CapTransfer)` → global path | **Equivalent** (no dequeue on split) |
-| Wake ordering: plain sender-waiter | wake BEFORE copy (apply_split_sender_wake_plan at line 1165) | wake BEFORE writeback (`delivery.scheduler` applied before `match delivery.writeback`) | **Equivalent** |
+| Wake ordering: plain sender-waiter (until VM-COPYOUT2: §0.7a) | wake BEFORE copy (apply_split_sender_wake_plan at line 1165) | wake BEFORE writeback (`delivery.scheduler` applied before `match delivery.writeback`) | **Equivalent** |
 
 ### 56.6 Lock order (Stage 38+39 sender-waiter fix)
 
