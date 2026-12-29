@@ -1,0 +1,1 @@
+VERIFIED_TESTS mode=suite package=yarm features=default targets=48 selected=7530 passed=7530 ignored=3 failed=0 seconds=195 result=ok
