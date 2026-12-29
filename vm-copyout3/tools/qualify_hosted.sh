@@ -17,6 +17,7 @@ export CARGO_TARGET_DIR=$Q/target-hosted
 for p in yarm-user-rt:user-rt yarm-ipc-abi:ipc-abi yarm-fs-servers:fs yarm-driver-servers:driver; do
   I=(); [ "$p" = yarm-fs-servers:fs ] && I=(--ignored-list "$T/fs-ignored.txt")
   python3 -I scripts/ci/verified-tests.py suite --package ${p%%:*} "${I[@]}" >"$Q/out/suites/${p##*:}.txt" 2>&1; echo "SUITE ${p##*:} rc=$?" >>"$Q/out/suites.txt"; done
+wait; rm -rf "$Q/target-hosted" "$Q/target-hctl"   # build output is kept in memory: one set at a time
 "$T/hosted_control.sh" "$Q/tree-hctl2" "$Q/target-hctl2" "$Q/out/hosted-controls-2" no_slot_rule unanswered_ignored not_ready_is_an_error resident_root_trusted live_frame_wins capability_first read_ends_the_thread completed_without_the_deadline fork_too_late
 wait
 echo "HOSTED_ALL_DONE dirty=$(git status --porcelain | wc -l)/$(git -C "$Q/tree-hctl" status --porcelain | wc -l) $(date -u +%FT%TZ)" >>"$Q/out/guards-done.txt"
