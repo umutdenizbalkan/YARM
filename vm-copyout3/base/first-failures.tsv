@@ -1,0 +1,23 @@
+a_caller_without_metadata_gets_its_answer	parked.rs:750	assertion `left == right` failed: TimedPlain left: ((Ok(()), Some(7)), Some(Blocked(EndpointReceive(CapId(65556))))) right: ((Ok(()), None), Some(Runnable))
+a_reply_with_a_grant_arrives_with_the_reply	parked.rs:136	assertion `left == right` failed: the receiver was not woken left: Some(Blocked(EndpointReceive(CapId(65556)))) right: Some(Runnable)
+control_a_reply_beats_the_deadline_it_overlaps	pass
+control_a_reply_with_a_grant_arrives_when_it_is_drained	pass
+control_an_unclaimed_deadline_expires	pass
+legacy_nr2_is_woken	parked.rs:930	assertion `left == right` failed: a sleeper without saved state is taken for one that a delivery holds left: Some(Blocked(EndpointReceive(CapId(65543)))) right: Some(Runnable)
+p1_a_refused_delivery_gives_the_receive_back	parked.rs:327	assertion `left == right` failed: Two Plain: the next message is accepted and the sleeper stays asleep left: (1, Some(Blocked(EndpointReceive(CapId(65543))))) right: (0, Some(Runnable))
+p1_call	parked.rs:262	assertion `left == right` failed: Call Two Meta: the sender left: (Ok(()), Some(2)) right: (Ok(()), None)
+p1_grant	parked.rs:262	assertion `left == right` failed: Grant Two Meta: the sender left: (Ok(()), Some(8)) right: (Ok(()), None)
+p1_plain	parked.rs:262	assertion `left == right` failed: Plain Two Meta: the sender left: (Ok(()), Some(8)) right: (Ok(()), None)
+p1_reply	parked.rs:611	assertion `left == right` failed: reply grant=false Two Meta: the replier left: (Ok(()), Some(2)) right: (Ok(()), None)
+p1_reply_with_grant	parked.rs:611	assertion `left == right` failed: reply grant=true Two Meta: the replier left: (Ok(()), Some(8)) right: (Ok(()), None)
+p2_fork_during_call	parked.rs:434	assertion `left == right` failed: Call Two fork before byte 0: the sender left: Some(2) right: None
+p2_fork_during_grant	parked.rs:433	assertion `left == right` failed: Grant Two fork before byte 0: the trap entry's fatal channel left: Err(Syscall(InvalidArgs)) right: Ok(())
+p2_fork_during_plain	parked.rs:433	assertion `left == right` failed: Plain Two fork before byte 0: the trap entry's fatal channel left: Err(Syscall(InvalidArgs)) right: Ok(())
+p2_fork_during_reply	parked.rs:649	assertion `left == right` failed: reply grant=false Two fork before byte 0: the replier left: Some(2) right: None
+p2_fork_during_reply_with_grant	parked.rs:648	assertion `left == right` failed: reply grant=true Two fork before byte 0: the trap entry's fatal channel left: Err(Syscall(InvalidArgs)) right: Ok(())
+p2_no_slot_for_the_capability	parked.rs:470	assertion `left == right` failed: Two Grant: the trap entry's fatal channel left: Err(Syscall(Internal)) right: Ok(())
+p3_an_old_delivery_and_a_new_receive	parked.rs:862	the second receive was completed by the first one's delivery
+p3_deadline_after_the_claim	parked.rs:808	Timed Plain at receive_claimed: the deadline took a receive that a delivery holds: Some(Runnable)
+p3_deadline_before_the_output	parked.rs:808	Timed Plain at post_work_begins: the deadline took a receive that a delivery holds: Some(Runnable)
+p3_deadline_collected_before_the_claim	parked.rs:895	the deadline took a receive that a delivery holds: Some(Runnable)
+two_grants_in_a_row_both_arrive	parked.rs:730	assertion `left == right` failed: both sleepers were answered with success left: (Some(Runnable), Some(Blocked(EndpointReceive(CapId(65556))))) right: (Some(Runnable), Some(Runnable))
