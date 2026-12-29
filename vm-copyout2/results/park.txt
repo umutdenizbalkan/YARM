@@ -1,0 +1,5 @@
+SOURCE head=6613870d40b517d7424002b8f05fd03a95a7a2ed dirty=0 start=2026-12-29T05:55:46Z
+PARK arch=riscv64 rc=0 after_commit=12 before_writeback=0 :: IPC_RESIDUAL2_PARK_SEAL arch=riscv64 proposed=12 committed=12 resumed=12 stream_ok=1 broad_entries=0 result=ok
+PARK arch=x86_64 rc=0 after_commit=12 before_writeback=0 :: IPC_RESIDUAL2_PARK_SEAL arch=x86_64 proposed=12 committed=12 resumed=12 stream_ok=1 broad_entries=0 result=ok
+PARK arch=aarch64 rc=0 after_commit=12 before_writeback=0 :: IPC_RESIDUAL2_PARK_SEAL arch=aarch64 proposed=12 committed=12 resumed=12 stream_ok=1 broad_entries=0 result=ok
+PARK_DONE dirty=0 2026-12-29T06:04:23Z

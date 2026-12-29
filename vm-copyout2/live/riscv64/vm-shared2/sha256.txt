@@ -1,0 +1,3 @@
+d2ea027180deb54a5ab5848df1181c5c3eca52fc2611ed47b7302135ae706aa6  build-riscv64/yarm-riscv64.elf
+446d3cc07852e0dd0cea1050cdd10cb9e64ac934d140f111bdc5f4ca1c471199  build-riscv64/yarm-riscv64.bin
+16f7db2b79814e3ea79fcaa636714d06270b0383fc5b65d9a0bdc66c1428f1df  build-riscv64/initramfs-core.cpio

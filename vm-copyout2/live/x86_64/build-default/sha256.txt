@@ -1,0 +1,3 @@
+8ba2605a81e7dab17d059521e702cde2e0be503e786858d7a612e62d0338c729  build-x86_64/kernel_boot.debug.elf
+8ba2605a81e7dab17d059521e702cde2e0be503e786858d7a612e62d0338c729  build-x86_64/kernel_boot.elf
+ba6ba6ff4821e14e949a4ae1bb429aad2bff0abc0bde7cf82f7da631049af0c7  build-x86_64/initramfs-core.cpio

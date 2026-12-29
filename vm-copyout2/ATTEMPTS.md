@@ -30,3 +30,14 @@ Nothing here was rerun until it passed. Each failure has a cause and a change.
 | 1, fourteen controls on `652bfcff` (`dev/control-trials/trial-1.txt`) | twelve fail as intended; `envelope_kept` and `prepares_the_whole_buffer` **pass** | two gaps in my tests. Nothing looked at the envelopes of messages that were taken, and no buffer was longer than its message. Both are asserted now (commit `6613870d`: tests and one sentence, no kernel change) |
 | hosted tests again | candidate 23 of 23; base 3 of 23, as before | – |
 | 2, those two controls on `6613870d` | both fail as intended | – |
+
+## Qualification
+
+| Attempt | Outcome |
+|---|---|
+| 1, candidate `6613870d`, 05:33:03 to 05:55:35 UTC | every step and every control as expected; `results/verdict.txt`: failures=0 |
+| 1, the boots of the first addendum, 05:55:46 to 06:04:23 UTC | pass on each port |
+
+Two omissions in my plan were found while it ran and before their results: no boot had a waiting sender, and a comment in a test was
+wrong. Both are in the addenda of `PREDECLARATION.md`. My first draft of the results also said that an empty queue with a waiting sender cannot occur.
+`TRANSACTION.md` says why it can, and `a_waiting_sender_goes_on` tests it (`drained`).

@@ -10,3 +10,4 @@ Start with `TRANSACTION.md` (each route of a receive, what the base did, and the
   base's own code; `base-with-tests-and-witness.patch` is all that was added to the base.
 - `dev/`: development runs, which do not count for the qualification.
 - `controls/`, `results/`: the negative controls with their expected tests, and the qualification.
+- `live/`: raw logs of every qualification boot. Built images are kept as hashes, and `boot.norm.log` is left out: it is `boot.log` with each CR made a line break.

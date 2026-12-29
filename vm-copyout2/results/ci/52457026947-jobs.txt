@@ -1,0 +1,6 @@
+162276617651	riscv64-core-smoke	success
+162276617990	x86_64-core-smoke	success
+162276618050	aarch64-core-smoke	success
+162276618077	riscv64-core-smoke-strict	success
+162276618082	x86_64-core-smoke-strict	success
+162276618120	aarch64-core-smoke-strict	success

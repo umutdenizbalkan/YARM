@@ -2,11 +2,15 @@
 <!-- Copyright 2026 Umut Deniz Balkan -->
 # Results
 
-Candidate `6613870d40b517d7424002b8f05fd03a95a7a2ed`, one attempt, @TIME@.
+Candidate `6613870d40b517d7424002b8f05fd03a95a7a2ed`, one attempt, 22 minutes 32 seconds (05:33:03 to 05:55:35 UTC,
+2026-12-29), and the boots of the first addendum (05:55:46 to 06:04:23).
 `results/verdict.txt`: **failures=0**.
 
-CI on the candidate: @CI@
-Locally: @LOCAL@
+CI on the candidate: `compatibility-gates` 52457028310, all 22 jobs pass, `yarm` 7521 of 7521 in each of two profiles (3 ignored, as
+on the base), control-plane 293 of 293; `core-qemu-smoke` 52457026947, all jobs pass (`results/ci/`).
+Locally: nine of nine guards; user-rt 176, fs 666 (one ignored, as on the base), driver 103, ipc-abi 229, all passed. Smokes: x86_64
+core with one CPU; optional filesystems on x86_64 and AArch64; `ring-quiet` and the queued capability on each port; storage and lease on
+x86_64; D2 settlement on RISC-V.
 
 ## The findings
 
@@ -24,11 +28,30 @@ drained), and nothing. All four are reachable and tested.
 
 ## Boots
 
-@BOOTS@
+L1 to L9, TEARDOWN, CLOCK (seven single attempts), ORDER and RECV pass in all four. In each, all sixteen receives succeed on their only
+attempt with their own message, after 30 private copies (two of the sixteen receivers' pages were already private in the row `first`).
+The direct seal is `ok` and no record was lost.
+
+| Boot | One receive on CPU 1 inside init's held fork, before its clone / after it: hold in ms | D2 publish races |
+|---|---|---|
+| x86_64, 2 CPUs | 11 / 10 | 0 |
+| x86_64, 3 CPUs | 11 / 61 | 0 |
+| AArch64, 2 CPUs | 8 / 18 | 0 |
+| RISC-V, 2 CPUs | 115 / 91 | 2, both recovered |
+
+Every hold ended because the receive was observed. The child of the first fork has all of the output, that of the second none.
+
+The base with the same witness (`baseline/live/`): on every port, 15 of 16 receives answer `PageFault` with nothing written, and the
+endpoint is empty afterwards. The sixteenth had pages that its fork had not shared yet.
+
+**A waiting sender** (first addendum, `results/park.txt`): passes on each port. Twenty calls of init on a full endpoint; twelve of
+them wait. Each of the twelve is woken once by the receive that made room (`phase=after_commit`), after its message was taken with
+the output already written, and each request arrives in order with its one-shot capability. No marker of the old order. The archived logs end 4000 lines after the
+witness: from there its child only yields until the runner's timeout, 47 to 238 MB of it. `sha256.txt` names the whole log.
 
 ## Controls
 
-@CONTROLS@
+70 of 70 pass unpatched. Each of 14 controls fails its named tests by the named assertion, 17 of 17 (`results/controls/`).
 
 ## Cost
 

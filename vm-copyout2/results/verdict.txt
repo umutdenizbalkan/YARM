@@ -1,0 +1,86 @@
+ok   x86_64 source
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 vm-shared2-smp3
+ok   x86_64 queued-cap
+ok   x86_64 lease1
+ok   x86_64 ring-quiet
+ok   x86_64 storage
+ok   x86_64 no other step
+ok   x86_64 L1-L9, TEARDOWN and CLOCK grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 source
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 queued-cap
+ok   aarch64 ring-quiet
+ok   aarch64 no other step
+ok   aarch64 L1-L9, TEARDOWN and CLOCK grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 source
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 queued-cap
+ok   riscv64 d2-settle
+ok   riscv64 ring-quiet
+ok   riscv64 no other step
+ok   riscv64 L1-L9, TEARDOWN and CLOCK grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   x86_64 over the old limit references/distinct/past/gone 238/236/204/38 240/238/206/38 209/209/177/2
+ok   x86_64 no refused debit
+ok   aarch64 over the old limit references/distinct/past/gone 236/234/202/38 239/237/205/38 209/209/177/2
+ok   aarch64 no refused debit
+ok   riscv64 over the old limit references/distinct/past/gone 226/224/192/37 229/227/195/37 200/200/168/2
+ok   riscv64 no refused debit
+ok   x86_64 NR 18 on the first attempt attempts=7
+ok   aarch64 NR 18 on the first attempt attempts=7
+ok   riscv64 NR 18 on the first attempt attempts=7
+ok   x86_64 smp3 grade
+ok   x86_64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   aarch64 vm-shared2 ORDER cases=3 asked_before_copy=0
+ok   riscv64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   x86_64 vm-shared2-smp3 ORDER cases=4 asked_before_copy=3
+ok   x86_64 smp3 the third thread's store faulted while the copy was in hand
+ok   x86_64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   x86_64 vm-shared2 D2 and direct seal
+ok   aarch64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   aarch64 vm-shared2 D2 and direct seal
+ok   riscv64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   riscv64 vm-shared2 D2 and direct seal
+ok   x86_64 vm-shared2-smp3 RECV on the first attempt receives=16 private_copies=30
+ok   x86_64 vm-shared2-smp3 D2 and direct seal
+ok   hosted unpatched recv_copyout_tests test result: ok. 23 passed; 0 failed; 0 ignored
+ok   hosted unpatched cow_order_tests test result: ok. 15 passed; 0 failed; 0 ignored
+ok   hosted unpatched cow_lifetime_tests test result: ok. 11 passed; 0 failed; 0 ignored
+ok   hosted unpatched clock_copyout_tests test result: ok. 21 passed; 0 failed; 0 ignored
+ok   hosted unpatched, all 70
+ok   every control, once
+ok   hosted cow_refused_late the_first_call_delivers_a_plain_message
+ok   hosted cow_refused_late the_child_receives_into_its_own_copy
+ok   hosted failed_copy_takes a_page_that_cannot_be_prepared_costs_no_message
+ok   hosted split_outputs a_fork_during_the_output_gets_all_or_nothing
+ok   hosted no_wake a_waiting_sender_goes_on
+ok   hosted no_wake a_failed_grant_does_not_strand_the_next_sender
+ok   hosted no_wake_on_failure a_failed_grant_does_not_strand_the_next_sender
+ok   hosted endpoint_by_number a_replaced_endpoint_is_not_read
+ok   hosted no_slot_rule a_private_page_does_not_take_the_capabilitys_slot
+ok   hosted remembers_the_message a_competing_receiver_takes_its_own_message
+ok   hosted prepares_the_whole_buffer only_real_outputs_are_prepared
+ok   hosted grant_not_undone bad_arguments_keep_their_answers
+ok   hosted envelope_kept the_first_call_delivers_a_grant
+ok   hosted envelope_kept bad_arguments_keep_their_answers
+ok   hosted metadata_last the_payload_wins_where_the_outputs_overlap
+ok   hosted deadline_kept an_answer_uses_up_the_deadline
+ok   hosted two_looks_only the_first_call_delivers_a_plain_message
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=5 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=12 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=5 resul
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=3 result=ok
+ok   guards
+VERDICT candidate=6613870d40b517d7424002b8f05fd03a95a7a2ed failures=0 result=ok

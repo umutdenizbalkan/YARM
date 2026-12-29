@@ -1,0 +1,5 @@
+[ipc-residual1-witness] building base aarch64 artifacts
+[ipc-residual1-witness] rebuilding kernel_boot with aarch64-shared-region-direct-oracle
+[ipc-residual1-witness] booting QEMU -smp 1 with yarm.ipc_residual2_park_witness=1
+[ipc-residual1-witness] a full endpoint parked the sender, the receiver drained, and the sender resumed
+IPC_RESIDUAL2_PARK_SEAL arch=aarch64 proposed=12 committed=12 resumed=12 stream_ok=1 broad_entries=0 result=ok
