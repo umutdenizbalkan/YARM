@@ -1,0 +1,12 @@
+SOURCE arch=x86_64 head=a7a26d98ec8e39dcdd391d15d75476c0d3deb749 dirty=0 start=2026-12-29T10:06:10Z
+STEP arch=x86_64 name=build-default rc=0 secs=160 :: [next] run smoke boot: scripts/qemu-x86_64-core-smoke.sh
+STEP arch=x86_64 name=core-smp1 rc=0 secs=61 :: [ok] x86_64 boot markers detected
+STEP arch=x86_64 name=optional-fs rc=0 secs=121 :: [ok] x86_64 optional-FS smoke: all checks passed (status=124)
+STEP arch=x86_64 name=vm-shared2 rc=0 secs=196 :: VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok
+STEP arch=x86_64 name=vm-shared2-smp3 rc=0 secs=133 :: VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=3 expect_rule=none result=ok
+STEP arch=x86_64 name=queued-cap rc=0 secs=233 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=x86_64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+STEP arch=x86_64 name=park rc=0 secs=40 :: IPC_RESIDUAL2_PARK_SEAL arch=x86_64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok
+STEP arch=x86_64 name=lease1 rc=0 secs=303 :: IPC_LEASE1_WITNESS_VERDICT arch=x86_64 smp=2 rounds=4 s=10010 c=10011 t=10012 windows=4 cross_cpu_windows=4 b_retries=0,0,0,0 duplicate_release=0 not_committed=0 anomalies=committed_other=0;spent_othe
+STEP arch=x86_64 name=ring-quiet rc=0 secs=79 :: VFS_PERF_SMOKE arch=x86_64 smp=2 profile=ring-quiet result=ok
+STEP arch=x86_64 name=storage rc=0 secs=104 :: STORAGE_TRANSPORT_WITNESS_SMOKE arch=x86_64 smp=2 profile=witness result=ok
+ARCH_DONE arch=x86_64 dirty=0 end=2026-12-29T10:30:00Z

@@ -1,0 +1,1 @@
+self-test ok: 4 logs, 148 mutations each, 19 more with three CPUs

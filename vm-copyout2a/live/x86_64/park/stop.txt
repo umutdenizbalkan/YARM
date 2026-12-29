@@ -1,0 +1,1 @@
+stopped qemu pid=14826 10s after the witness and the seal at 2026-12-29T10:21:53Z

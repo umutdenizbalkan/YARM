@@ -1,0 +1,8 @@
+SOURCE arch=riscv64 head=a7a26d98ec8e39dcdd391d15d75476c0d3deb749 dirty=0 start=2026-12-29T10:06:11Z
+STEP arch=riscv64 name=build-default rc=0 secs=141 :: [next] run smoke boot: scripts/qemu-riscv64-core-smoke.sh
+STEP arch=riscv64 name=vm-shared2 rc=0 secs=226 :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+STEP arch=riscv64 name=queued-cap rc=0 secs=230 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=riscv64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+STEP arch=riscv64 name=park rc=0 secs=65 :: IPC_RESIDUAL2_PARK_SEAL arch=riscv64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok
+STEP arch=riscv64 name=d2-settle rc=0 secs=66 :: D2SW_SEAL arch=riscv64 cases=recv injected=recv result=pass
+STEP arch=riscv64 name=ring-quiet rc=0 secs=84 :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-quiet result=ok
+ARCH_DONE arch=riscv64 dirty=0 end=2026-12-29T10:19:43Z
