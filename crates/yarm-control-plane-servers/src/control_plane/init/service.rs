@@ -2085,9 +2085,15 @@ pub(super) mod ipc_residual2_park_witness {
                     break;
                 };
                 // SAFETY: a capability of this process; the kernel judges it.
-                answered += unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) }.is_ok() as u32;
-                // SAFETY: as above. It is used up, so nothing may be sent.
-                refused += unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) }.is_err() as u32;
+                let first = unsafe { yarm_user_rt::syscall::ipc_reply_settled(cap, &reply) };
+                answered += first.is_ok() as u32;
+                // One attempt: the capability is used up, so the kernel refuses it for good. "Not
+                // now" would be no such answer.
+                // SAFETY: as above.
+                let second = unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) };
+                refused += second
+                    .is_err_and(|e| !matches!(e, yarm_user_rt::syscall::SyscallError::WouldBlock))
+                    as u32;
                 if !until(|| ANSWERED.load(Relaxed) > n) {
                     break;
                 }

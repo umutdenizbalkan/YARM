@@ -35,7 +35,22 @@ fn the_witness_is_off_unless_its_own_smoke_builds_it() {
         "crates/yarm-fs-servers/Cargo.toml",
     ] {
         let s = fs::read_to_string(Path::new(ROOT).join(manifest)).expect("manifest");
-        assert_eq!(s.matches("vm-shared2-witness").count(), 1, "{manifest}");
+        // Once, and in the kernel's own manifest under the name that the full-endpoint witness
+        // uses for its kernel (VM-COPYOUT2A).
+        let alias = s
+            .matches("\nipc-park-pages-witness = [\"vm-shared2-witness\"]\n")
+            .count();
+        assert_eq!(alias, usize::from(manifest == "Cargo.toml"), "{manifest}");
+        assert_eq!(
+            s.matches("vm-shared2-witness").count(),
+            1 + alias,
+            "{manifest}"
+        );
+        assert_eq!(
+            s.matches("ipc-park-pages-witness").count(),
+            alias,
+            "{manifest}"
+        );
     }
     for entry in fs::read_dir(Path::new(ROOT).join("scripts")).expect("scripts") {
         let path = entry.expect("entry").path();
@@ -48,5 +63,26 @@ fn the_witness_is_off_unless_its_own_smoke_builds_it() {
         }
         let s = fs::read_to_string(&path).expect("script");
         assert!(!s.contains("vm-shared2-witness"), "{name}");
+        assert!(
+            !s.contains("ipc-park-pages-witness")
+                || name == "qemu-ipc-residual2-park-witness-smoke.sh",
+            "{name}"
+        );
     }
+}
+
+/// The full-endpoint witness's grader (VM-COPYOUT2A): one boot of each architecture passes, and each
+/// edit of it is refused by the rule that owns it.
+#[test]
+fn the_full_endpoint_grader_passes_its_three_boots_and_refuses_every_mutation() {
+    let out = Command::new("python3")
+        .arg("-I")
+        .arg("scripts/grade-ipc-residual2-park-witness.py")
+        .arg("--self-test")
+        .current_dir(ROOT)
+        .output()
+        .expect("python3 must be available");
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(out.status.success(), "{text}");
+    assert!(text.contains("SELF_TEST cases=60 failed=0"), "{text}");
 }

@@ -23,7 +23,8 @@ use std::path::{Path, PathBuf};
 /// precisely the attempts it counts (a duplicate reply, a late reply, a racing reply).
 const SINGLE_ATTEMPT_AUDITED: &[(&str, usize)] = &[(
     "crates/yarm-control-plane-servers/src/control_plane/init/service.rs",
-    9,
+    // Nine, and since VM-COPYOUT2A the full-endpoint witness's second use of each capability.
+    10,
 )];
 
 const SINGLE: &str = "syscall::ipc_reply(";
