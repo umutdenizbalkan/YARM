@@ -131,25 +131,14 @@ impl crate::runtime::SharedKernel {
         &self,
         object: CapObject,
     ) -> Result<MintMemoryRef, KernelError> {
-        let id = match object {
-            CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } => id,
-            _ => return Ok(MintMemoryRef::NotMemoryBacked),
-        };
-        self.with_memory_split_mut(|memory| {
-            let Some(slot) = memory
-                .memory_objects
-                .iter()
-                .position(|entry| entry.is_some_and(|mem| mem.id == id))
-            else {
-                return Err(KernelError::StaleCapability);
-            };
-            // `slot` came from a positive `is_some_and` match, so the entry is
-            // `Some`; bump its cap_refcount by exactly one under this lock.
-            if let Some(mem) = memory.memory_objects[slot].as_mut() {
-                mem.cap_refcount = mem.cap_refcount.saturating_add(1);
-            }
-            Ok(MintMemoryRef::Bumped)
-        })
+        if !matches!(
+            object,
+            CapObject::MemoryObject { .. } | CapObject::DmaRegion { .. }
+        ) {
+            return Ok(MintMemoryRef::NotMemoryBacked);
+        }
+        self.with_memory_split_mut(|memory| bump_memory_ref_locked(memory, object))
+            .map(|()| MintMemoryRef::Bumped)
     }
 
     /// Phase 2 (rank 4): mint `capability` into an existing destination cnode
@@ -162,35 +151,14 @@ impl crate::runtime::SharedKernel {
         capability: Capability,
     ) -> Result<CapId, KernelError> {
         self.with_capability_state_split_mut(|cap| {
-            let space = cap
-                .cnode_spaces
-                .iter_mut()
-                .flatten()
-                .find(|space| space.id == cnode)
-                .ok_or(KernelError::TaskMissing)?;
-            kernel_mut(&mut space.cspace)
-                .mint(capability)
-                .map_err(|_| KernelError::CapabilityFull)
+            install_cnode_slot_locked(cap, cnode, capability)
         })
     }
 
     /// Rollback of Phase 1 (rank 6): drop the `cap_refcount` bump when Phase 2
     /// failed, so the increment/decrement stays symmetric (exactly one each).
     fn rollback_memory_ref_for_mint_split(&self, object: CapObject) {
-        let id = match object {
-            CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } => id,
-            _ => return,
-        };
-        self.with_memory_split_mut(|memory| {
-            if let Some(slot) = memory
-                .memory_objects
-                .iter()
-                .position(|entry| entry.is_some_and(|mem| mem.id == id))
-                && let Some(mem) = memory.memory_objects[slot].as_mut()
-            {
-                mem.cap_refcount = mem.cap_refcount.saturating_sub(1);
-            }
-        });
+        self.with_memory_split_mut(|memory| drop_memory_ref_locked(memory, object));
     }
 
     /// Stage 186D3 — un-mint the inverse of
@@ -288,4 +256,63 @@ impl crate::runtime::SharedKernel {
             }
         });
     }
+}
+
+/// The object of a memory-backed capability.
+fn memory_object_of(
+    memory: &mut MemorySubsystem,
+    object: CapObject,
+) -> Option<Option<&mut MemoryObject>> {
+    let id = match object {
+        CapObject::MemoryObject { id } | CapObject::DmaRegion { id, .. } => id,
+        _ => return None,
+    };
+    Some(
+        memory
+            .memory_objects
+            .iter_mut()
+            .flatten()
+            .find(|mem| mem.id == id),
+    )
+}
+
+/// Phase 1 of a mint, under rank 6: one more capability refers to this object. A memory object
+/// that is gone is `StaleCapability`; any other class has no such count.
+pub(super) fn bump_memory_ref_locked(
+    memory: &mut MemorySubsystem,
+    object: CapObject,
+) -> Result<(), KernelError> {
+    match memory_object_of(memory, object) {
+        None => Ok(()),
+        Some(None) => Err(KernelError::StaleCapability),
+        Some(Some(mem)) => {
+            mem.cap_refcount = mem.cap_refcount.saturating_add(1);
+            Ok(())
+        }
+    }
+}
+
+/// The inverse of [`bump_memory_ref_locked`] for a mint that did not come to be. It reclaims
+/// nothing: the object is as it was before the mint.
+pub(super) fn drop_memory_ref_locked(memory: &mut MemorySubsystem, object: CapObject) {
+    if let Some(Some(mem)) = memory_object_of(memory, object) {
+        mem.cap_refcount = mem.cap_refcount.saturating_sub(1);
+    }
+}
+
+/// Phase 2 of a mint, under rank 4.
+pub(super) fn install_cnode_slot_locked(
+    capability: &mut CapabilitySubsystem,
+    cnode: CNodeId,
+    granted: Capability,
+) -> Result<CapId, KernelError> {
+    let space = capability
+        .cnode_spaces
+        .iter_mut()
+        .flatten()
+        .find(|space| space.id == cnode)
+        .ok_or(KernelError::TaskMissing)?;
+    kernel_mut(&mut space.cspace)
+        .mint(granted)
+        .map_err(|_| KernelError::CapabilityFull)
 }

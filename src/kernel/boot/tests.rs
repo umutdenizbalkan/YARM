@@ -48639,7 +48639,7 @@ mod stage186d_proper_cap_memory_mint_atomicity {
             "helper must NOT accept a sender-local CapId to copy as receiver authority"
         );
         assert!(
-            code_only().contains(".mint(capability)"),
+            code_only().contains("granted: Capability,") && code_only().contains(".mint(granted)"),
             "helper must publish a freshly-minted receiver-local cap via cspace .mint()"
         );
     }
@@ -145012,9 +145012,51 @@ mod u9c_reply_cap_ordered_transaction {
                 "off-lock Phase A must not contain `{forbidden}`"
             );
         }
+        // VM-COPYOUT2 — no user output is deferred past Phase A any more: a receiver with user
+        // memory leaves it before anything is taken, for the one step that takes the message and
+        // writes its output. What is left of Phase A serves a receiver without user memory.
+        let leaves = body
+            .find("return self.recv_user_message_split(cpu, frame, snapshot, request);")
+            .expect("a user receiver goes to the one-step receive");
+        let takes = body
+            .find("ipc_try_recv_queued_admitted_locked(")
+            .expect("the take for a receiver without user memory");
+        assert!(leaves < takes, "nothing is taken for a user receiver here");
         assert!(
-            body.contains("RecvQueuedSplitPhaseA::PendingUserCopy"),
-            "user writeback stays deferred past Phase A"
+            !body.contains("PendingUserCopy") && !body.contains("PendingOrdinaryCapUserCopy"),
+            "a taken message whose output is still to be written must not come back"
+        );
+        assert_eq!(
+            SYSCALL
+                .matches("    #[cfg(test)]\n    PendingUserCopy(")
+                .count()
+                + SYSCALL
+                    .matches("    #[cfg(test)]\n    PendingOrdinaryCapUserCopy(")
+                    .count(),
+            2,
+            "production cannot name that state"
+        );
+        // The one step: no broad lock, no byte-by-byte copy after a check, and the output is
+        // written before the message is taken off, in one hold.
+        let commit = code_of(include_str!("recv_commit.rs"));
+        for forbidden in ["with_cpu(", ".with(|", "copy_to_user_split"] {
+            assert!(
+                !commit.contains(forbidden),
+                "one-step receive: `{forbidden}`"
+            );
+        }
+        let finish = code_of(body_of(
+            RUNTIME,
+            "fn finish_user_receive(",
+            "\n    /// The markers of a capability",
+        ));
+        let wake = finish
+            .find("apply_split_sender_wake_plan_split(")
+            .expect("the sender's wake");
+        let first_return = finish.find("return ").expect("the first refusal");
+        assert!(
+            wake < first_return,
+            "the sender whose message moved up is woken whatever the receiver is answered"
         );
     }
 
@@ -145399,8 +145441,15 @@ mod u9c_reply_cap_ordered_transaction {
             !phase_a.contains("return false"),
             "Phase A must no longer refuse a class from inside an admission closure"
         );
+        // VM-COPYOUT2 — a user receiver's shared region is served from the one-step receive.
+        let user = body_of(
+            RUNTIME,
+            "fn recv_user_message_split(",
+            "\n    /// What is left to do for a message that was taken",
+        );
         assert!(
-            phase_a.contains("RecvQueuedSplitPhaseA::PendingSharedRegion("),
+            phase_a.contains("self.recv_user_message_split(")
+                && user.contains("A::PendingSharedRegion("),
             "the shared-region shape must be SERVED, not declined"
         );
     }
@@ -147243,6 +147292,20 @@ mod u9f_split_capability_revocation {
             // (`posix_compat`) is a separate crate under `crates/` and is not scanned here; it
             // builds its own `Bootstrap::init()` and is driven only by `tests/kernel_scenarios.rs`,
             // so it is not a production path either.
+            // A directory `*_tests/` is a hosted test module of its own, declared so in `mod.rs`.
+            if let Some((module, _)) = rel
+                .strip_prefix("src/kernel/boot/")
+                .and_then(|r| r.split_once("_tests/"))
+            {
+                let declared = std::format!(
+                    "#[cfg(test)]\n#[path = \"{module}_tests/tests.rs\"]\nmod {module}_tests;"
+                );
+                assert!(
+                    include_str!("mod.rs").contains(&declared),
+                    "{rel} is not a test module: {declared}"
+                );
+                continue;
+            }
             let code = code_of(&src);
             // The definitions themselves are not callers.
             let defines_create = code.contains("pub fn create_notification(")

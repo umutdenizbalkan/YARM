@@ -732,6 +732,7 @@ pub enum RecvUserWritebackOutcome {
 /// Acquires and releases `ipc_state_lock` (rank 3) only.
 /// Must not be called while holding scheduler (1), task (2), or cap (4) locks.
 /// User-ASID plain queued-recv core. U9-C: dequeue + the shared mapping.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn try_recv_core_user_plain(
     kernel: &mut KernelState,
     request: &RecvRequest,
@@ -945,6 +946,7 @@ pub(crate) fn execute_user_asid_plain_v2_writeback(
 /// carried solely so a writeback failure can roll it back (legacy §58
 /// semantics), never as transferable authority.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct RecvBoundaryUserCopySnapshot {
     /// Receiver's ASID captured in Phase A (same resolution
     /// `copy_to_current_user` performs: `current_tid → task_asid`). `None`
@@ -989,6 +991,7 @@ pub(crate) struct RecvBoundaryUserCopySnapshot {
 /// `materialize → wake → writeback` (the reason materialization is not done
 /// before the wake decision, per the Stage 187B contract).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct RecvBoundaryOrdinaryCapSnapshot {
     /// Receiver's destination cnode (resolved in Phase A under the lock).
     pub(crate) receiver_cnode: super::capabilities::CNodeId,
@@ -1059,6 +1062,7 @@ pub(crate) struct RecvBoundarySharedRegionSnapshot {
 /// `CopyFault`. Takes ONLY `&SharedKernel`; the copy goes through
 /// `copy_to_user_split` (VM rank 5 + memory rank 6 seams) — no
 /// `ipc_state_lock`, no capability lock, no broad `&mut KernelState`.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn execute_user_asid_plain_writeback_boundary(
     shared: &crate::runtime::SharedKernel,
     snapshot: &RecvBoundaryUserCopySnapshot,
@@ -1098,6 +1102,7 @@ pub(crate) fn execute_user_asid_plain_writeback_boundary(
 /// The 40-byte meta encoding is the same single pure `encode_recv_v2_meta`
 /// codec with the same plain-path constants (`NO_TRANSFER_CAP`,
 /// `recv_meta_flags = 0`).
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn execute_user_asid_plain_v2_writeback_boundary(
     shared: &crate::runtime::SharedKernel,
     snapshot: &RecvBoundaryUserCopySnapshot,
@@ -1841,9 +1846,9 @@ pub(crate) fn try_recv_core_user_plain_v2(
 
 /// U9-C — the `RecvWritebackPlan` builders, one per receiver class, shared by every owner.
 ///
-/// `kernel_register_plan` and `user_memory_v2_plan` are driven by `SharedKernel`'s off-lock
-/// Phase A; `user_memory_plan` additionally by `try_recv_core_user_plain`, which `recv_shared_v3`
-/// still calls. The two broad cores that used to wrap the first and third
+/// `kernel_register_plan` is driven by `SharedKernel`'s off-lock Phase A. Since VM-COPYOUT2 the
+/// other two serve hosted tests, and `user_memory_v2_plan` also the witness-only notification
+/// probe: a receiver with user memory is served by `boot::recv_commit`. The two broad cores that used to wrap the first and third
 /// (`try_recv_core_kernel_plain`, `try_recv_core_user_plain_v2`) died with the broad Phase A and
 /// were deleted rather than left as unreachable duplicates.
 pub(crate) fn kernel_register_plan(msg: &Message, sender_tid: usize) -> RecvWritebackPlan {
@@ -1853,6 +1858,7 @@ pub(crate) fn kernel_register_plan(msg: &Message, sender_tid: usize) -> RecvWrit
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn user_memory_plan(request: &RecvRequest, sender_tid: usize) -> RecvWritebackPlan {
     let (ptr, user_buf_len) = match request.payload_target {
         RecvPayloadTarget::UserMemory { ptr, len } => (ptr, len),

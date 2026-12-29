@@ -1918,7 +1918,7 @@ pub(crate) fn try_split_recv_queued_plain_into_frame_locked(
 /// preserved). The kernel-register writeback also still completes here. What
 /// changed: the **user-space writeback no longer runs under the broad
 /// `&mut KernelState`** — for the `UserMemory`/`UserMemoryV2` plans this
-/// function returns [`RecvQueuedSplitPhaseA::PendingUserCopy`] carrying a
+/// function returns `RecvQueuedSplitPhaseA::PendingUserCopy` carrying a
 /// by-value [`RecvBoundaryUserCopySnapshot`]; the caller
 /// (`SharedKernel::try_split_ipc_recv_queued_plain_into_frame`) drops the
 /// global lock and performs the copy through the Stage 186E user-copy seam
@@ -1926,13 +1926,18 @@ pub(crate) fn try_split_recv_queued_plain_into_frame_locked(
 /// the boundary Stage 186D4 identified as the prerequisite for calling any
 /// `data_ptr()`-derived seam from the live recv path.
 ///
+/// **VM-COPYOUT2.** Production no longer calls the function described here; it and the two states
+/// that defer a user copy compile for the hosted tests written against them. A receiver with user
+/// memory is served by [`crate::kernel::boot::recv_commit`], which writes the output in the step
+/// that takes the message.
+///
 /// Return contract:
 /// - [`RecvQueuedSplitPhaseA::Fallback`] — non-split-eligible (was `None`), carrying
 ///   [`RecvSplitDecline`] so the caller can tell WHY.
 /// - [`RecvQueuedSplitPhaseA::Completed`] — kernel-register delivery or an
 ///   error fully handled in Phase A (was `Some(..)`).
-/// - [`RecvQueuedSplitPhaseA::PendingUserCopy`] — dequeue + materialize + wake
-///   done; user copy deferred to the seam phase.
+/// - `RecvQueuedSplitPhaseA::PendingUserCopy` — dequeue + materialize + wake
+///   done; user copy deferred to the seam phase (hosted tests only).
 pub(crate) enum RecvQueuedSplitPhaseA {
     /// Non-split-eligible; the caller decides what to do from the carried reason.
     Fallback(RecvSplitDecline),
@@ -1941,6 +1946,7 @@ pub(crate) enum RecvQueuedSplitPhaseA {
     /// Everything except the user copy is done; the caller must run Phase B
     /// (186E seam copy) and Phase C (frame/rollback/fault completion) after
     /// the global-lock borrow is dropped.
+    #[cfg(test)]
     PendingUserCopy(crate::kernel::recv_core::RecvBoundaryUserCopySnapshot),
     /// Stage 187B — an ordinary (non-reply, non-shared-region) cap-transfer to a
     /// user receiver: the envelope has been consumed once under the lock and the
@@ -1948,6 +1954,7 @@ pub(crate) enum RecvQueuedSplitPhaseA {
     /// cap is NOT yet materialized and the sender is NOT yet woken. The caller
     /// must, after dropping the borrow: materialize the cap via the 186D2/186D3
     /// seam, wake the sender, then run the 186E user copy — in that order.
+    #[cfg(test)]
     PendingOrdinaryCapUserCopy(crate::kernel::recv_core::RecvBoundaryOrdinaryCapSnapshot),
     /// U9-RECV-QUEUE1 §2 — a queued `OPCODE_SHARED_MEM` transfer to a user-ASID receiver. The
     /// message is consumed and the sender wake decided, but NOTHING else has run: the cap is not
@@ -2090,7 +2097,7 @@ fn phase_a_snapshot_ordinary_transfer(
 // the off-lock route against it; deleting it would remove the very comparison that proves the
 // two routes agree. Same pattern as `try_split_recv_queued_plain_into_frame_locked` and
 // `execute_user_asid_plain_v2_writeback`.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg(test)]
 pub(crate) fn try_split_recv_queued_plain_with_snapshot_locked(
     kernel: &mut KernelState,
     frame: &mut TrapFrame,

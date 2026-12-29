@@ -8,7 +8,7 @@ use crate::kernel::vm::{Asid, VirtAddr, VmError};
 /// How often an all-or-nothing copy-out judges its pages. One round per copy-on-write page is
 /// ordinary. Each further round needs another thread of the same process to fork, or to change the
 /// page, inside the few microseconds of one private copy, so this bound is not a wait.
-const COPY_OUT_ATTEMPTS: usize = 16;
+pub(super) const COPY_OUT_ATTEMPTS: usize = 16;
 
 impl KernelState {
     #[cfg(feature = "hosted-dev")]
@@ -792,6 +792,8 @@ impl crate::runtime::SharedKernel {
     ) -> Result<(), KernelError> {
         for (i, &byte) in bytes.iter().enumerate() {
             let addr = va.0 as usize + i;
+            #[cfg(test)]
+            super::cow_hook::byte(addr as u64);
             let phys = self.validate_user_access_for_asid_split(asid, addr, true)?;
             self.write_user_byte_split(asid, VirtAddr(phys), byte)?;
         }

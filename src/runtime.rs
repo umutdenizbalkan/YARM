@@ -1700,6 +1700,61 @@ impl D6PublishRefusal {
     }
 }
 
+/// The envelope behind `handle` and its slot, if a message on `endpoint_idx` may hand it to
+/// `receiver_tid`: the generation, the endpoint, the bound receiver and the state all fit.
+pub(crate) fn transfer_envelope_for_locked(
+    ipc: &crate::kernel::boot::IpcSubsystem,
+    handle: u64,
+    endpoint_idx: usize,
+    receiver_tid: crate::kernel::ipc::ThreadId,
+) -> Option<(usize, crate::kernel::boot::TransferEnvelope)> {
+    use crate::kernel::boot::{MAX_TRANSFER_ENVELOPES, TransferState};
+    let idx = usize::try_from(handle & 0xFFFF).ok()?;
+    let generation = handle >> 16;
+    if idx >= MAX_TRANSFER_ENVELOPES || generation == 0 {
+        return None;
+    }
+    if ipc.transfer_envelope_generations[idx] != generation {
+        return None;
+    }
+    let envelope = ipc.transfer_envelopes[idx]?;
+    let endpoint_matches = matches!(
+        envelope.endpoint,
+        CapObject::Endpoint { index, .. } if index == endpoint_idx);
+    let receiver_matches = envelope
+        .receiver_tid
+        .is_none_or(|bound| bound == receiver_tid);
+    if !endpoint_matches || !receiver_matches {
+        return None;
+    }
+    Some((idx, envelope.transition(TransferState::Released)?))
+}
+
+/// The rank-3 body of [`SharedKernel::take_transfer_envelope_facts_split`].
+pub(crate) fn take_transfer_envelope_facts_locked(
+    ipc: &mut crate::kernel::boot::IpcSubsystem,
+    handle: u64,
+    endpoint_idx: usize,
+    receiver_tid: crate::kernel::ipc::ThreadId,
+) -> Option<TakenTransferEnvelopeFacts> {
+    let (idx, envelope) = transfer_envelope_for_locked(ipc, handle, endpoint_idx, receiver_tid)?;
+    ipc.telemetry.transfer_records_materialized = ipc
+        .telemetry
+        .transfer_records_materialized
+        .saturating_add(1);
+    ipc.transfer_envelopes[idx] = None;
+    Some(TakenTransferEnvelopeFacts {
+        source_object: envelope.source_object,
+        source_tid: envelope.source_tid.0,
+        source_cap: envelope.source_cap,
+        pinned_object: envelope
+            .shared_region
+            .is_some()
+            .then_some(envelope.source_object),
+        shared_region: envelope.shared_region,
+    })
+}
+
 impl SharedKernel {
     /// Stage 114 fix: this used to also cache `scheduler_state` /
     /// `boot_config_state_lock` / `boot_config` raw pointers computed from
@@ -10276,10 +10331,9 @@ impl SharedKernel {
         use crate::kernel::recv_core::{
             RecvOutcome, RecvPlan, RecvSchedulerWakePlan, RecvWritebackPlan, kernel_register_plan,
             map_queued_recv_outcome, plan_recv_core, queued_recv_result_delivered,
-            user_memory_plan, user_memory_v2_plan,
         };
         use crate::kernel::syscall::{
-            OPCODE_SHARED_MEM, RecvQueuedSplitPhaseA, SYSCALL_ARG_CAP, SYSCALL_ARG_INLINE_PAYLOAD0,
+            RecvQueuedSplitPhaseA, SYSCALL_ARG_CAP, SYSCALL_ARG_INLINE_PAYLOAD0,
             SYSCALL_ARG_INLINE_PAYLOAD1, SYSCALL_ARG_LEN, SYSCALL_ARG_PTR, SyscallError,
             recv_boundary_encode_transfer_cap_ret,
         };
@@ -10310,6 +10364,12 @@ impl SharedKernel {
         // rather than re-derived below, so the one place that decides it is the planner.
         let kernel_register_meta_owed = matches!(plan, RecvPlan::KernelRegisterV2MetaFaults);
         crate::yarm_log!("YARM_RECV_CORE_ADAPTER kind={}", kind);
+
+        // VM-COPYOUT2 — a receiver with user memory gets the message, its capability and its bytes
+        // in one step. What follows this call serves a receiver that takes them in registers.
+        if is_user_writeback {
+            return self.recv_user_message_split(cpu, frame, snapshot, request);
+        }
 
         let endpoint = snapshot.endpoint;
         let endpoint_idx = match self.resolve_endpoint_index_split(endpoint) {
@@ -10351,13 +10411,9 @@ impl SharedKernel {
             RecvPlan::KernelPlainEligible | RecvPlan::KernelRegisterV2MetaFaults => {
                 map_queued_recv_outcome(result, kernel_register_plan)
             }
-            RecvPlan::UserPlainEligible => {
-                map_queued_recv_outcome(result, |_m, tid| user_memory_plan(request, tid))
-            }
-            RecvPlan::UserPlainV2Eligible => {
-                map_queued_recv_outcome(result, |_m, tid| user_memory_v2_plan(request, tid))
-            }
-            RecvPlan::FallbackRequired(_) => unreachable!("fallback returned above"),
+            RecvPlan::UserPlainEligible
+            | RecvPlan::UserPlainV2Eligible
+            | RecvPlan::FallbackRequired(_) => unreachable!("returned above"),
         };
 
         let delivery = match outcome {
@@ -10417,122 +10473,11 @@ impl SharedKernel {
 
         let is_reply_cap = (delivery.msg.flags & Message::FLAG_REPLY_CAP) != 0;
 
-        // ── queued SHARED-REGION transfer to a user receiver ────────────────────────────────
-        //
-        // U9-RECV-QUEUE1 §2. The gate is the canonical one, taken apart:
-        // `handle_ipc_recv_result_with_empty_error` enters its shared-region arm when
-        // `current_task_has_user_asid` AND `msg.opcode == OPCODE_SHARED_MEM`, which is
-        // `is_user_writeback` and the opcode here; a kernel-register receiver falls through to
-        // the raw-payload arm below regardless of opcode, exactly as it does on the broad route.
-        //
-        // The writeback plan `map_queued_recv_outcome` built is deliberately DROPPED for this
-        // class: it plans a payload copy, and a shared-region receive does not copy a payload —
-        // it maps the region and reports the mapping in the frame's argument registers. The
-        // planner works from the REQUEST, which cannot know the opcode of a message that had
-        // not been dequeued yet, so the correction belongs here, after the take.
-        //
-        // Nothing has been consumed beyond the message itself: the cap is not minted, no page is
-        // mapped, and the sender wake is carried rather than applied, so the whole receiver-side
-        // transaction runs in the canonical order at the boundary.
-        if is_user_writeback
-            && !is_reply_cap
-            && delivery.msg.opcode == OPCODE_SHARED_MEM
-            && let Some(plan) = delivery.cap_transfer
-            && !plan.is_reply_cap
-        {
-            let wake_tid = match delivery.scheduler {
-                RecvSchedulerWakePlan::WakeSender(t) => Some(t),
-                RecvSchedulerWakePlan::None => None,
-            };
-            // `is_user_writeback` is exactly `RecvPayloadTarget::UserMemory`, so the destination
-            // is present by construction — but it is matched, not unwrapped.
-            let crate::kernel::recv_core::RecvPayloadTarget::UserMemory { ptr, len } =
-                request.payload_target
-            else {
-                return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(
-                    SyscallError::Internal,
-                )));
-            };
-            return RecvQueuedSplitPhaseA::PendingSharedRegion(
-                crate::kernel::recv_core::RecvBoundarySharedRegionSnapshot {
-                    endpoint,
-                    receiver_tid,
-                    asid: self.task_asid_option_split_read(receiver_tid),
-                    msg: delivery.msg,
-                    user_ptr: ptr,
-                    user_len: len,
-                    wake_tid,
-                },
-            );
-        }
-
-        // ── ordinary cap to a USER receiver: unchanged route, its mint already off-lock ─────
-        if is_user_writeback
-            && !is_reply_cap
-            && let Some(plan) = delivery.cap_transfer
-            && !plan.is_reply_cap
-        {
-            let Some(facts) = self.take_transfer_envelope_facts_split(
-                plan.raw_handle,
-                endpoint_idx,
-                crate::kernel::ipc::ThreadId(receiver_tid),
-            ) else {
-                return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(
-                    SyscallError::InvalidCapability,
-                )));
-            };
-            // U9-RECV-QUEUE1 §2 — the forbidden ordinary-transfer Reply object, decided from the
-            // envelope's own resolved source object at the position the broad route decides it:
-            // immediately after the consume, before the source capability is resolved. This arm's
-            // gate is the message's FLAGS, and a Reply object tagged as an ordinary transfer is
-            // precisely a message whose flags lie about its object, so it lands here. Answering
-            // later — from the routed materializer's `DeferredReplyCap` — would give `Internal`
-            // for a forbidden shape whose source task has since died, where broad gives
-            // `InvalidCapability`.
-            if matches!(facts.source_object, CapObject::Reply { .. }) {
-                return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(
-                    Self::queued_reply_cap_refusal(plan.raw_handle, receiver_tid),
-                )));
-            }
-            let source_capability =
-                match self.resolve_capability_for_task_split(facts.source_tid, facts.source_cap) {
-                    Ok(c) => c,
-                    Err(e) => {
-                        return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(
-                            SyscallError::from(e),
-                        )));
-                    }
-                };
-            let Some(receiver_cnode) = self.task_cnode_split(receiver_tid) else {
-                return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(
-                    SyscallError::InvalidCapability,
-                )));
-            };
-            let wake_tid = match delivery.scheduler {
-                RecvSchedulerWakePlan::WakeSender(t) => Some(t),
-                RecvSchedulerWakePlan::None => None,
-            };
-            return RecvQueuedSplitPhaseA::PendingOrdinaryCapUserCopy(
-                crate::kernel::recv_core::RecvBoundaryOrdinaryCapSnapshot {
-                    receiver_cnode,
-                    object: source_capability.object,
-                    rights: source_capability.rights(),
-                    source_tid: facts.source_tid,
-                    source_cap: facts.source_cap,
-                    wake_tid,
-                    asid: self.task_asid_option_split_read(receiver_tid),
-                    receiver_tid,
-                    msg: delivery.msg,
-                    writeback: delivery.writeback,
-                },
-            );
-        }
-
         // ── ordinary cap to a KERNEL-REGISTER receiver: same off-lock seam, no user copy ────
         //
-        // The user-receiver form of this class already mints off-lock through
-        // `complete_recv_boundary_ordinary_cap`; a kernel-register receiver differs only in
-        // having no user copy to defer, so it mints through the SAME seam and completes here.
+        // The user-receiver form of this class is made in the hold that takes the message
+        // (`boot::recv_commit`); a kernel-register receiver has no user copy that could fail, so it
+        // mints through the split seam and completes here.
         // Keeping it ADMITTED is what preserves the split path's long-standing contract that a
         // cap-transfer message is dequeued and materialized rather than handed back — including
         // surfacing a bad handle as `Some(Err(InvalidCapability))` instead of `None`.
@@ -10544,8 +10489,7 @@ impl SharedKernel {
         // error the broad path does not raise — broad mints the cap and returns the raw payload
         // in registers regardless of opcode, because its shared-region arm is gated on the
         // receiver having a user ASID and a kernel task has none.
-        if !is_user_writeback
-            && !is_reply_cap
+        if !is_reply_cap
             && let Some(plan) = delivery.cap_transfer
             && !plan.is_reply_cap
         {
@@ -10561,6 +10505,7 @@ impl SharedKernel {
                         plan.raw_handle,
                         e
                     );
+                    self.wake_sender_after_failed_take(cpu, delivery.scheduler);
                     return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(e)));
                 }
             };
@@ -10614,7 +10559,7 @@ impl SharedKernel {
                 raw_len,
             } = delivery.writeback
             else {
-                unreachable!("!is_user_writeback implies a KernelRegister plan");
+                unreachable!("a user writeback returned above");
             };
             frame.set_ok(sender_tid, raw_len, frame.ret2());
             let words = match pack_register_payload(delivery.msg.as_slice()) {
@@ -10633,12 +10578,10 @@ impl SharedKernel {
         }
 
         // ── reply cap: the exact ordered transaction ────────────────────────────────────────
-        let mut reply_record: Option<(usize, u64)> = None;
         let materialized_cap: Option<u64> = if let Some(plan) = delivery.cap_transfer {
             match self.materialize_reply_cap_split(endpoint_idx, receiver_tid, plan.raw_handle) {
                 Ok(materialized) => {
                     let local_cap = materialized.cap;
-                    reply_record = Some((materialized.reply_index, materialized.reply_generation));
                     if recv_boundary_encode_transfer_cap_ret(frame, Some(local_cap.0)).is_err() {
                         return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(
                             SyscallError::Internal,
@@ -10668,6 +10611,7 @@ impl SharedKernel {
                         plan.raw_handle,
                         e
                     );
+                    self.wake_sender_after_failed_take(cpu, delivery.scheduler);
                     return RecvQueuedSplitPhaseA::Completed(Err(TrapHandleError::Syscall(e)));
                 }
             }
@@ -10732,19 +10676,271 @@ impl SharedKernel {
                 RecvQueuedSplitPhaseA::Completed(Ok(()))
             }
             RecvWritebackPlan::UserMemory { .. } | RecvWritebackPlan::UserMemoryV2 { .. } => {
-                RecvQueuedSplitPhaseA::PendingUserCopy(
-                    crate::kernel::recv_core::RecvBoundaryUserCopySnapshot {
-                        asid: self.task_asid_option_split_read(receiver_tid),
-                        receiver_tid,
-                        msg: delivery.msg,
-                        writeback: delivery.writeback,
-                        materialized_cap,
-                        is_reply_cap,
-                        reply_record,
-                    },
-                )
+                unreachable!("a user writeback returned above")
             }
         }
+    }
+
+    /// The capability of a taken message could not be made. The sender whose message moved up
+    /// into the queue is owed its wake all the same: nothing else will find it.
+    fn wake_sender_after_failed_take(
+        &self,
+        cpu: CpuId,
+        wake: crate::kernel::recv_core::RecvSchedulerWakePlan,
+    ) {
+        if let crate::kernel::recv_core::RecvSchedulerWakePlan::WakeSender(sender) = wake {
+            let _ = self.apply_split_sender_wake_plan_split(cpu, sender);
+        }
+    }
+
+    /// VM-COPYOUT2 — NR 2 and NR 5 for a receiver with user memory: take the waiting message and
+    /// write its output, all or nothing ([`crate::kernel::boot::recv_commit`]).
+    fn recv_user_message_split(
+        &self,
+        cpu: CpuId,
+        frame: &mut TrapFrame,
+        snapshot: &EndpointRecvCapSnapshot,
+        request: &crate::kernel::recv_core::RecvRequest,
+    ) -> crate::kernel::syscall::RecvQueuedSplitPhaseA {
+        use crate::kernel::boot::recv_commit::{Received, UserReceive};
+        use crate::kernel::recv_core::{RecvMetaTarget, RecvPayloadTarget};
+        use crate::kernel::syscall::{RecvQueuedSplitPhaseA as A, RecvSplitDecline, SyscallError};
+
+        let refused = |e| A::Completed(Err(TrapHandleError::Syscall(e)));
+        let tid = snapshot.requester_tid;
+        let RecvPayloadTarget::UserMemory { ptr, len } = request.payload_target else {
+            return refused(SyscallError::Internal);
+        };
+        let Some(asid) = self.task_asid_option_split_read(tid) else {
+            return refused(KernelError::TaskMissing.into());
+        };
+        let to = UserReceive {
+            cpu,
+            tid,
+            asid,
+            endpoint: snapshot.endpoint,
+            payload: ptr,
+            room: len,
+            meta: match request.meta_target {
+                RecvMetaTarget::V2 { ptr, .. } => Some(ptr),
+                _ => None,
+            },
+        };
+        match self.receive_into_user_memory_split(to) {
+            Ok(Received::Empty) => A::Fallback(RecvSplitDecline::EmptyTake),
+            Ok(Received::SharedRegion(msg, wake_tid)) => {
+                A::PendingSharedRegion(crate::kernel::recv_core::RecvBoundarySharedRegionSnapshot {
+                    endpoint: to.endpoint,
+                    receiver_tid: tid,
+                    asid: Some(asid),
+                    msg,
+                    user_ptr: ptr,
+                    user_len: len,
+                    wake_tid,
+                })
+            }
+            Ok(Received::Taken(taken)) => A::Completed(self.finish_user_receive(frame, to, &taken)),
+            Err(e) => {
+                crate::yarm_log!(
+                    "IPC_RECV_USER_COMMIT_REFUSED tid={} err={:?} taken=0",
+                    tid,
+                    e
+                );
+                refused(e.into())
+            }
+        }
+    }
+
+    /// What is left to do for a message that was taken: say so, answer, wake its sender. No lock is
+    /// held, and nothing here changes what the receiver has got.
+    fn finish_user_receive(
+        &self,
+        frame: &mut TrapFrame,
+        to: crate::kernel::boot::recv_commit::UserReceive,
+        taken: &crate::kernel::boot::recv_commit::Taken,
+    ) -> Result<(), TrapHandleError> {
+        use crate::kernel::boot::recv_commit::{MintRefusal, Output};
+        use crate::kernel::syscall::{
+            SyscallError, ipc_recv_core::project_recv_delivery,
+            recv_boundary_clear_transfer_cap_ret, recv_boundary_encode_transfer_cap_ret,
+        };
+        let v2 = to.meta.is_some();
+        let kind = if v2 { "user_plain_v2" } else { "user_plain" };
+        let is_reply_cap = taken.transfer.is_some_and(|t| t.is_reply_cap);
+        let rolled =
+            |site| crate::kernel::ipc::note_queued_take_rolled_back(to.tid, &taken.msg, site);
+
+        // The sender first: whatever became of this message, the next one is in the queue.
+        if let Some(sender) = taken.wake {
+            crate::yarm_log!(
+                "IPC_RECV_SPLIT_CAP_REFILL_QUEUED waiter_tid={}",
+                sender.tid.0
+            );
+            let _ = self.apply_split_sender_wake_plan_split(to.cpu, sender);
+            crate::yarm_log!(
+                "IPC_RECV_V2_SENDER_WAKE_ORDER_OK wake_tid={} phase=after_commit",
+                sender.tid.0
+            );
+        }
+
+        if let Some(made) = taken.made {
+            self.log_received_cap(to.tid, &made);
+        }
+        if let Output::NoCapability(refusal) = taken.output {
+            let raw = taken.transfer.map_or(0, |t| t.raw_handle);
+            let error = match refusal {
+                MintRefusal::Envelope(e) => e,
+                MintRefusal::ReplyAsGrant => Self::queued_reply_cap_refusal(raw, to.tid),
+                MintRefusal::Mint(e) => {
+                    if !is_reply_cap {
+                        rolled("ordinary_cap_materialize");
+                    }
+                    e.into()
+                }
+                MintRefusal::CallWithdrawn {
+                    index,
+                    generation,
+                    cap,
+                    why,
+                } => {
+                    // STORAGE-TRANSPORT1: names its receiver, so the D2 publish-race checker can
+                    // place it in that receiver's program order: a raced call withdrawn by its
+                    // caller's exit ends here, in the receive that tried to take it.
+                    crate::yarm_log!(
+                        "YARM_D5_SPLIT_RECORD_ROLLBACK reply_index={} reply_gen={} cap={} reason={} receiver_tid={}",
+                        index,
+                        generation,
+                        cap.0,
+                        why.stale_reason().unwrap_or("unknown"),
+                        to.tid
+                    );
+                    SyscallError::WrongObject
+                }
+            };
+            if is_reply_cap {
+                crate::yarm_log!(
+                    "IPC_RECV_CAP_MATERIALIZE_FAILED kind=reply raw={} err={:?}",
+                    raw,
+                    error
+                );
+            }
+            return Err(TrapHandleError::Syscall(error));
+        }
+
+        // The return lane names the capability the receiver holds, or none.
+        let cap = taken.made.map(|m| m.cap.0);
+        if recv_boundary_encode_transfer_cap_ret(frame, cap).is_err() {
+            return Err(TrapHandleError::Syscall(SyscallError::Internal));
+        }
+        let undone = |frame: &mut TrapFrame, site: &str| {
+            if taken.made.is_some() {
+                recv_boundary_clear_transfer_cap_ret(frame);
+                crate::yarm_log!(
+                    "IPC_RECV_V2_ROLLBACK_OK site={} reply={}",
+                    site,
+                    is_reply_cap
+                );
+            }
+        };
+        match taken.output {
+            Output::NoCapability(_) => unreachable!("answered above"),
+            Output::Written => {
+                let sender = if v2 {
+                    0
+                } else {
+                    taken.msg.sender_tid.0 as usize
+                };
+                let len = project_recv_delivery(&taken.msg).app_payload.len();
+                frame.set_ok(sender, len, frame.ret2());
+                crate::yarm_log!("IPC_RECV_BOUNDARY_USER_COPY_SEAM_OK kind={}", kind);
+                crate::yarm_log!("YARM_RECV_CORE_LIVE kind={}", kind);
+                if v2 {
+                    crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=ok");
+                    crate::yarm_log!("IPC_RECV_V2_META_QUEUED_SPLIT_OK len=40");
+                }
+                crate::yarm_log!("IPC_RECV_BOUNDARY_SPLIT_DONE result=ok");
+                crate::kernel::ipc::note_queued_delivery(to.tid, &taken.msg, kind);
+                if let Some(cap) = cap
+                    && !is_reply_cap
+                {
+                    crate::yarm_log!(
+                        "CAP_TRANSFER_BOUNDARY_SEAM_DONE result=ok kind=ordinary local_cap={}",
+                        cap
+                    );
+                }
+                Ok(())
+            }
+            Output::BadMeta => {
+                crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=meta_fault");
+                rolled("user_plain_v2_meta_fault");
+                undone(frame, "queued_split_meta");
+                Err(TrapHandleError::Syscall(SyscallError::PageFault))
+            }
+            Output::Short => {
+                if v2 {
+                    crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=payload_undersized");
+                    rolled("user_plain_v2_undersize");
+                } else {
+                    rolled("user_plain_undersize");
+                }
+                undone(frame, "queued_split_undersize");
+                Err(TrapHandleError::Syscall(SyscallError::InvalidArgs))
+            }
+            Output::BadPayload => {
+                if v2 {
+                    crate::yarm_log!("YARM_RECV_CORE_V2_WRITEBACK result=payload_fault");
+                    rolled("user_plain_v2_copy_fault");
+                } else {
+                    rolled("user_plain_copy_fault");
+                }
+                let _ = self.record_recv_boundary_user_fault_split(to.cpu, frame, to.payload);
+                Ok(())
+            }
+        }
+    }
+
+    /// The markers of a capability that came with a message. Also when it was undone since: the
+    /// marker of that follows.
+    fn log_received_cap(&self, tid: u64, made: &crate::kernel::boot::recv_commit::Made) {
+        let cap = made.cap.0;
+        let Some((index, generation)) = made.reply else {
+            crate::yarm_log!(
+                "CAP_TRANSFER_BOUNDARY_SEAM_ATOMIC_MINT_OK kind=ordinary local_cap={}",
+                cap
+            );
+            crate::yarm_log!("CAP_TRANSFER_BOUNDARY_SEAM_DELEGATION_OK kind=ordinary");
+            self.log_ordinary_cap_object_identity(
+                tid,
+                made.cnode,
+                made.capability.object,
+                made.capability.rights(),
+                made.cap,
+            );
+            return;
+        };
+        made.log_reply_record(tid);
+        self.note_d5_split_reply_materialize_split();
+        crate::yarm_log!(
+            "YARM_D5_SPLIT_RECORD reply_index={} reply_gen={} cap={}",
+            index,
+            generation,
+            cap
+        );
+        crate::yarm_log!(
+            "YARM_D5_SPLIT_MATERIALIZE kind=reply receiver_tid={} local_cap={}",
+            tid,
+            cap
+        );
+        crate::yarm_log!(
+            "IPC_REPLY_CAP_ONESHOT_OK receiver_tid={} local_reply_cap={}",
+            tid,
+            cap
+        );
+        crate::yarm_log!(
+            "YARM_RECV_CORE_CAP_MATERIALIZE receiver_tid={} local_cap={}",
+            tid,
+            cap
+        );
     }
 
     /// U9-C — rank-2 `Option<Asid>` read for an exact TID. `task_asid_for_tid_split_read` flattens
@@ -11531,47 +11727,8 @@ impl SharedKernel {
         endpoint_idx: usize,
         receiver_tid: crate::kernel::ipc::ThreadId,
     ) -> Option<TakenTransferEnvelopeFacts> {
-        use crate::kernel::boot::{MAX_TRANSFER_ENVELOPES, TransferState};
-        let idx = usize::try_from(handle & 0xFFFF).ok()?;
-        if idx >= MAX_TRANSFER_ENVELOPES {
-            return None;
-        }
-        let generation = handle >> 16;
-        if generation == 0 {
-            return None;
-        }
         self.with_ipc_split_mut(|ipc| {
-            if ipc.transfer_envelope_generations[idx] != generation {
-                return None;
-            }
-            let envelope = ipc.transfer_envelopes[idx]?;
-            let endpoint_matches = matches!(
-                envelope.endpoint,
-                CapObject::Endpoint { index, .. } if index == endpoint_idx);
-            if !endpoint_matches {
-                return None;
-            }
-            if let Some(bound_receiver) = envelope.receiver_tid
-                && bound_receiver != receiver_tid
-            {
-                return None;
-            }
-            let envelope = envelope.transition(TransferState::Released)?;
-            ipc.telemetry.transfer_records_materialized = ipc
-                .telemetry
-                .transfer_records_materialized
-                .saturating_add(1);
-            ipc.transfer_envelopes[idx] = None;
-            Some(TakenTransferEnvelopeFacts {
-                source_object: envelope.source_object,
-                source_tid: envelope.source_tid.0,
-                source_cap: envelope.source_cap,
-                pinned_object: envelope
-                    .shared_region
-                    .is_some()
-                    .then_some(envelope.source_object),
-                shared_region: envelope.shared_region,
-            })
+            take_transfer_envelope_facts_locked(ipc, handle, endpoint_idx, receiver_tid)
         })
     }
 
@@ -11963,25 +12120,11 @@ impl SharedKernel {
                 );
                 I::Answered(r)
             }
-            crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingUserCopy(pending) => {
-                consume_preread_deadline(cpu);
-                crate::yarm_log!(
-                    "IPC_RECV_PROBE_SPLIT_DONE cpu={} tid={} timeout={} result=user_copy",
-                    cpu.0,
-                    requester_tid,
-                    timeout_ticks
-                );
-                I::Answered(self.complete_recv_boundary_user_copy(cpu, frame, &pending))
-            }
-            crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingOrdinaryCapUserCopy(pending) => {
-                consume_preread_deadline(cpu);
-                crate::yarm_log!(
-                    "IPC_RECV_PROBE_SPLIT_DONE cpu={} tid={} timeout={} result=ordinary_cap",
-                    cpu.0,
-                    requester_tid,
-                    timeout_ticks
-                );
-                I::Answered(self.complete_recv_boundary_ordinary_cap(cpu, frame, pending))
+            // Only the retained broad Phase A defers a user copy; it is compiled for tests alone.
+            #[cfg(test)]
+            crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingUserCopy(_)
+            | crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingOrdinaryCapUserCopy(_) => {
+                unreachable!("the off-lock engine completes a user receive itself")
             }
             crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingSharedRegion(pending) => {
                 consume_preread_deadline(cpu);
@@ -12195,9 +12338,9 @@ impl SharedKernel {
         // broad &mut KernelState live): plan + rank-3 dequeue + legacy cap
         // materialization + deferred sender wake (§56 order) + kernel-register
         // writeback. NO seam helper is called inside this closure. For a
-        // user-ASID receiver the closure returns a by-value PendingUserCopy
-        // snapshot instead of copying; the copy runs AFTER this closure
-        // returns, i.e. after the broad borrow is dead (Phase B, 186E seam).
+        // user-ASID receiver the closure returned a by-value PendingUserCopy
+        // snapshot instead of copying (until VM-COPYOUT2: such a receiver is now
+        // completed inside the call below, see `recv_user_message_split`).
         // U9-C — Phase A runs OFF the broad lock. The former `with_cpu(cpu, …)` existed for two
         // reasons, and both are gone: it supplied the `&mut KernelState` every step now reaches
         // through its own ordered split seam, and it bound `current_cpu` so the ambient
@@ -12234,26 +12377,11 @@ impl SharedKernel {
                 };
             }
             crate::kernel::syscall::RecvQueuedSplitPhaseA::Completed(r) => Some(r),
-            crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingUserCopy(pending) => {
-                // The with_cpu closure has returned: the global SpinLock is
-                // released and no &mut KernelState is live. Phase B/C below may
-                // now safely use the data_ptr()-derived seams (Stage 186D4's
-                // aliasing blocker does not apply past this point).
-                crate::yarm_log!(
-                    "IPC_RECV_BOUNDARY_SNAPSHOT_OK receiver_tid={} cap={} reply={}",
-                    pending.receiver_tid,
-                    pending.materialized_cap.map(|c| c as i64).unwrap_or(-1),
-                    pending.is_reply_cap
-                );
-                crate::yarm_log!("IPC_RECV_BOUNDARY_GLOBAL_DROPPED_OK");
-                Some(self.complete_recv_boundary_user_copy(cpu, frame, &pending))
-            }
-            crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingOrdinaryCapUserCopy(pending) => {
-                // Stage 187B — the global lock is released; materialize the
-                // ordinary transferred cap through the 186D2/186D3 seam, wake the
-                // sender, then run the 186E user copy.
-                crate::yarm_log!("IPC_RECV_BOUNDARY_GLOBAL_DROPPED_OK");
-                Some(self.complete_recv_boundary_ordinary_cap(cpu, frame, pending))
+            // Only the retained broad Phase A defers a user copy; it is compiled for tests alone.
+            #[cfg(test)]
+            crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingUserCopy(_)
+            | crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingOrdinaryCapUserCopy(_) => {
+                unreachable!("the off-lock engine completes a user receive itself")
             }
             crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingSharedRegion(pending) => {
                 // U9-RECV-QUEUE1 §2 — the receiver-side shared-region transaction, in NR 2's own
@@ -12287,7 +12415,8 @@ impl SharedKernel {
     /// Stage 187A — Phase B (186E user-copy seam) + Phase C (frame/rollback/
     /// fault completion) for a queued-split recv whose user writeback was
     /// deferred past the global-lock boundary by
-    /// [`crate::kernel::syscall::RecvQueuedSplitPhaseA::PendingUserCopy`].
+    /// `RecvQueuedSplitPhaseA::PendingUserCopy`. Since VM-COPYOUT2 only the witness-only
+    /// notification probe and hosted tests get here.
     ///
     /// # Validation status
     /// - M2_SEAM_LIVE_187A_RECV_BOUNDARY — first live seam call on the recv
@@ -12636,7 +12765,8 @@ impl SharedKernel {
     }
 
     /// Stage 187B — Phase B/C for an ordinary (non-reply, non-shared-region)
-    /// cap transfer to a user receiver on the queued-split recv boundary.
+    /// cap transfer to a user receiver on the queued-split recv boundary. Hosted tests only since
+    /// VM-COPYOUT2.
     ///
     /// # Validation status
     /// - M2_SEAM_LIVE_187B_CAP_TRANSFER — the FIRST live use of the Stage
@@ -12660,6 +12790,7 @@ impl SharedKernel {
     /// writeback failure the cap is rolled back via `rollback_materialized_recv_cap`
     /// (revoke + delegation-link removal + refcount drop), exactly as the legacy
     /// §58 path. The transfer envelope was consumed once in Phase A (one-shot).
+    #[cfg(test)]
     fn complete_recv_boundary_ordinary_cap(
         &self,
         cpu: CpuId,

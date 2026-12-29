@@ -645,8 +645,24 @@ pub(crate) fn write_user_all_or_nothing_locked(
     bytes: &[u8],
 ) -> Result<Option<VirtAddr>, KernelError> {
     let start = va.0 as usize;
+    if let Some(page) = first_page_to_copy_locked(vm, memory, asid, start, bytes.len())? {
+        return Ok(Some(page));
+    }
+    write_judged_range_locked(vm, memory, asid, start, bytes)?;
+    Ok(None)
+}
+
+/// Can the kernel write all of `len` bytes at `start`? `Ok(Some(page))`: yes, after `page`, the
+/// first of them, has got a private copy.
+pub(crate) fn first_page_to_copy_locked(
+    vm: &AddressSpaceManager,
+    memory: &MemorySubsystem,
+    asid: Asid,
+    start: usize,
+    len: usize,
+) -> Result<Option<VirtAddr>, KernelError> {
     let mut shared = None;
-    super::user_memory_state::walk_user_range_by_page(start, bytes.len(), |addr| {
+    super::user_memory_state::walk_user_range_by_page(start, len, |addr| {
         let page = VirtAddr(addr as u64).page_align_down();
         if page_for_write_locked(vm, memory, asid, page)? == PageForWrite::NeedsPrivateCopy
             && shared.is_none()
@@ -655,9 +671,18 @@ pub(crate) fn write_user_all_or_nothing_locked(
         }
         Ok(())
     })?;
-    if shared.is_some() {
-        return Ok(shared);
-    }
+    Ok(shared)
+}
+
+/// Write `bytes` at `start`, a range that [`first_page_to_copy_locked`] found writable in this same
+/// hold of ranks 5 and 6.
+pub(crate) fn write_judged_range_locked(
+    vm: &AddressSpaceManager,
+    memory: &mut MemorySubsystem,
+    asid: Asid,
+    start: usize,
+    bytes: &[u8],
+) -> Result<(), KernelError> {
     super::user_memory_state::walk_user_range_by_page(start, bytes.len(), |addr| {
         let page = VirtAddr(addr as u64).page_align_down();
         let PageForWrite::Writable(phys) = page_for_write_locked(vm, memory, asid, page)? else {
@@ -669,6 +694,8 @@ pub(crate) fn write_user_all_or_nothing_locked(
             .take(PAGE_SIZE - offset)
             .enumerate()
         {
+            #[cfg(test)]
+            super::cow_hook::byte((addr + i) as u64);
             let at = VirtAddr(phys.0 + (offset + i) as u64);
             #[cfg(feature = "hosted-dev")]
             write_user_byte_locked(memory, asid, at, byte);
@@ -676,8 +703,7 @@ pub(crate) fn write_user_all_or_nothing_locked(
             write_user_byte_locked(memory, asid, at, byte)?;
         }
         Ok(())
-    })?;
-    Ok(None)
+    })
 }
 
 /// THE user-stack allocator, in rank-local form.

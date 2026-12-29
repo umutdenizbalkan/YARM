@@ -248,6 +248,13 @@ pub(super) fn owned(k: &K) -> Owned {
 }
 
 impl Owned {
+    /// `n` capabilities more, to objects that exist.
+    pub(super) fn caps(self, n: usize) -> Self {
+        Self {
+            slots: self.slots + n,
+            ..self
+        }
+    }
     /// `n` private pages more: one object, one capability and one frame each.
     pub(super) fn plus(self, n: usize) -> Self {
         Self {

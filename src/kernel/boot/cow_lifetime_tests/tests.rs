@@ -47,7 +47,7 @@ fn cpu_of(tid: u64) -> CpuId {
     })
 }
 
-fn every_cpu_answers() {
+pub(super) fn every_cpu_answers() {
     cow_hook::answer_with(Some(Rc::new(|_, _, _| true)));
 }
 
@@ -74,7 +74,7 @@ fn threads() -> K {
     k
 }
 
-fn facts(asid: Asid, tid: u64, va: usize) -> PageFaultFacts {
+pub(super) fn facts(asid: Asid, tid: u64, va: usize) -> PageFaultFacts {
     PageFaultFacts {
         cpu: cpu_of(tid),
         tid,
@@ -125,7 +125,7 @@ fn object_id(object: CapObject) -> Option<u64> {
 }
 
 /// The memory objects that a process can name, with the slots that name them.
-fn named_by(k: &SharedKernel, tid: u64) -> BTreeMap<CapId, u64> {
+pub(super) fn named_by(k: &SharedKernel, tid: u64) -> BTreeMap<CapId, u64> {
     let cnode = k.task_cnode_split(tid).expect("cnode");
     k.with_capability_state_split_mut(|c| {
         let space = c
@@ -143,7 +143,7 @@ fn named_by(k: &SharedKernel, tid: u64) -> BTreeMap<CapId, u64> {
 
 /// Everything that names memory, checked in both directions, and every frame accounted for. `raw`:
 /// frames in use that no object describes. `held`: pages held for an invalidation.
-fn assert_owned(k: &K, raw: usize, held: &[(PhysAddr, u32)], why: &str) {
+pub(super) fn assert_owned(k: &K, raw: usize, held: &[(PhysAddr, u32)], why: &str) {
     let live = objects(k);
     assert_reconciled(k, held);
     // From the slots and links, not from the objects that are left: a slot or a link whose other
@@ -268,7 +268,7 @@ fn copy_stopped<R>(
 }
 
 /// Take a child that never ran off its queue, let it end and reap it.
-fn end_child(k: &K, child: u64) {
+pub(super) fn end_child(k: &K, child: u64) {
     k.with(|s| {
         {
             let mut guard = s.scheduler_state();
@@ -315,7 +315,7 @@ fn cap_of(k: &K, va: usize) -> CapId {
 }
 
 /// Every case on its own, so that one that fails does not hide the next. Fails with the list.
-fn each<C: core::marker::Copy + core::fmt::Debug>(cases: Vec<C>, case: impl Fn(C)) {
+pub(super) fn each<C: core::marker::Copy + core::fmt::Debug>(cases: Vec<C>, case: impl Fn(C)) {
     let all = cases.len();
     let failed: Vec<C> = cases
         .into_iter()

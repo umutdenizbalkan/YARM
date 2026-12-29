@@ -2171,14 +2171,42 @@ pub(crate) fn record_reply_waiter_cap_locked(
     cap: CapId,
     responder: Option<ReceiverWaiterIdentity>,
 ) -> ReplyRecordSetOutcome {
+    let (outcome, binding) =
+        record_reply_waiter_cap_quiet_locked(ipc, reply_index, reply_generation, cap, responder);
+    if outcome == ReplyRecordSetOutcome::Set {
+        log_reply_waiter_cap_set(reply_index, reply_generation, cap, responder, binding);
+    }
+    outcome
+}
+
+/// What recording a call's capability did to the record's responder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ResponderBinding {
+    /// It is the offered one already, or none was offered.
+    Unchanged,
+    Bound,
+    /// Another one is bound, and stays.
+    Conflict(Option<ThreadId>, Option<Asid>),
+}
+
+/// [`record_reply_waiter_cap_locked`] without its log lines, for a caller that holds more than
+/// rank 3. It logs with [`log_reply_waiter_cap_set`] once its locks are released.
+pub(crate) fn record_reply_waiter_cap_quiet_locked(
+    ipc: &mut IpcSubsystem,
+    reply_index: usize,
+    reply_generation: u64,
+    cap: CapId,
+    responder: Option<ReceiverWaiterIdentity>,
+) -> (ReplyRecordSetOutcome, ResponderBinding) {
+    let mut binding = ResponderBinding::Unchanged;
     if reply_index >= super::MAX_REPLY_CAPS {
-        return ReplyRecordSetOutcome::IndexOutOfRange;
+        return (ReplyRecordSetOutcome::IndexOutOfRange, binding);
     }
     if ipc.reply_cap_generations[reply_index] != reply_generation {
-        return ReplyRecordSetOutcome::GenerationMismatch;
+        return (ReplyRecordSetOutcome::GenerationMismatch, binding);
     }
     let Some(record) = &mut ipc.reply_caps[reply_index] else {
-        return ReplyRecordSetOutcome::SlotEmpty;
+        return (ReplyRecordSetOutcome::SlotEmpty, binding);
     };
     record.waiter_cap_id = Some(cap);
     if let Some(responder) = responder {
@@ -2186,25 +2214,40 @@ pub(crate) fn record_reply_waiter_cap_locked(
             (None, None) => {
                 record.responder_tid = Some(responder.tid);
                 record.replier_asid = Some(responder.asid);
-                crate::yarm_log!(
-                    "IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index={} reply_gen={} responder_tid={} responder_asid={} result=ok",
-                    reply_index,
-                    reply_generation,
-                    responder.tid.0,
-                    responder.asid.0
-                );
+                binding = ResponderBinding::Bound;
             }
             (Some(tid), _) if tid == responder.tid => {}
-            (tid, asid) => {
-                crate::yarm_log!(
-                    "IPC_RECV_REPLY_CAP_RESPONDER_CONFLICT reply_index={} reply_gen={} bound_tid={:?} bound_asid={:?} offered_tid={} result=fail",
-                    reply_index,
-                    reply_generation,
-                    tid.map(|t| t.0),
-                    asid.map(|a| a.0),
-                    responder.tid.0
-                );
-            }
+            (tid, asid) => binding = ResponderBinding::Conflict(tid, asid),
+        }
+    }
+    (ReplyRecordSetOutcome::Set, binding)
+}
+
+pub(crate) fn log_reply_waiter_cap_set(
+    reply_index: usize,
+    reply_generation: u64,
+    cap: CapId,
+    responder: Option<ReceiverWaiterIdentity>,
+    binding: ResponderBinding,
+) {
+    if let Some(responder) = responder {
+        match binding {
+            ResponderBinding::Unchanged => {}
+            ResponderBinding::Bound => crate::yarm_log!(
+                "IPC_RECV_REPLY_CAP_RESPONDER_BOUND reply_index={} reply_gen={} responder_tid={} responder_asid={} result=ok",
+                reply_index,
+                reply_generation,
+                responder.tid.0,
+                responder.asid.0
+            ),
+            ResponderBinding::Conflict(tid, asid) => crate::yarm_log!(
+                "IPC_RECV_REPLY_CAP_RESPONDER_CONFLICT reply_index={} reply_gen={} bound_tid={:?} bound_asid={:?} offered_tid={} result=fail",
+                reply_index,
+                reply_generation,
+                tid.map(|t| t.0),
+                asid.map(|a| a.0),
+                responder.tid.0
+            ),
         }
     }
     crate::yarm_log!(
@@ -2213,7 +2256,6 @@ pub(crate) fn record_reply_waiter_cap_locked(
         reply_generation,
         cap.0
     );
-    ReplyRecordSetOutcome::Set
 }
 
 /// Release a reply-record terminal claim back to `Open` after a PRE-DELIVERY failure.

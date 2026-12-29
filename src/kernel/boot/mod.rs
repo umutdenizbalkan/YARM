@@ -99,6 +99,7 @@ pub(crate) mod futex;
 pub(crate) mod process_cnode_txn;
 pub(crate) mod provisional_cap;
 pub(crate) mod reap_claim;
+pub(crate) mod recv_commit;
 mod reply_cap_rank_split;
 mod restart_state;
 mod scheduler_state;
@@ -10761,6 +10762,9 @@ mod fork_exclusion_tests;
 #[cfg(test)]
 #[path = "overtaken_tests/tests.rs"]
 mod overtaken_tests;
+#[cfg(test)]
+#[path = "recv_copyout_tests/tests.rs"]
+mod recv_copyout_tests;
 #[cfg(test)]
 #[path = "storage_transport_tests/tests.rs"]
 mod storage_transport_tests;

@@ -658,6 +658,22 @@ pub(crate) mod cow_hook {
         let answer = ANSWER.with(|a| a.borrow().clone());
         answer.is_some_and(|answer| answer(targets, asid, va))
     }
+    type Bytes = alloc::boxed::Box<dyn FnMut(u64)>;
+    std::thread_local! {
+        static BYTES: core::cell::RefCell<Option<Bytes>> = const { core::cell::RefCell::new(None) };
+    }
+    /// VM-COPYOUT2 — watch this thread's syscall output: the hook runs before every byte that is
+    /// written to user memory, with its user address. It may run with locks held.
+    pub(crate) fn watch_bytes(hook: Option<Bytes>) {
+        BYTES.with(|h| *h.borrow_mut() = hook);
+    }
+    pub(crate) fn byte(at: u64) {
+        let Some(mut hook) = BYTES.with(|h| h.borrow_mut().take()) else {
+            return;
+        };
+        hook(at);
+        BYTES.with(|h| *h.borrow_mut() = Some(hook));
+    }
     pub(crate) fn at(step: Step) {
         let Some(mut hook) = HOOK.with(|h| h.borrow_mut().take()) else {
             return;
