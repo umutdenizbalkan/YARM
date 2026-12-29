@@ -1835,6 +1835,18 @@ pub(super) mod ipc_residual1_queued_cap_witness {
 /// buffered lane would then take its DELIVERY arm instead of ever filling the queue, so the shape
 /// under test would never occur.
 ///
+/// # Every request is accounted for (VM-COPYOUT2A)
+///
+/// A sender that goes on has got room for its message. That says nothing about who received it. So
+/// the child goes on until it has all twenty requests, also after the parent's last call has returned,
+/// and names each one: its number, its sender and the reply capability that came with it. Only then
+/// does the parent look at the endpoint, which must be empty. Then the endpoint carries replies: the
+/// child answers each request once, and tries each capability a second time.
+///
+/// One request that waited for room arrives in two pages that a fork left copy-on-write and that
+/// nobody has stored to since. The kernel says what state they were in (`VS2_RECV_PAGES`), if it is built
+/// with `ipc-park-pages-witness`.
+///
 /// # What it proves that the source guards cannot
 ///
 /// That the park's publication reaches the post-lock drain, that `commit_blocking_send_split`
@@ -1845,19 +1857,24 @@ pub(super) mod ipc_residual1_queued_cap_witness {
 /// that every call returned Ok and the child drained at least one message.
 #[cfg(not(feature = "hosted-dev"))]
 pub(super) mod ipc_residual2_park_witness {
-    use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+    use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
     pub(super) static RESULT: AtomicU32 = AtomicU32::new(0);
-    /// How many messages the child has taken off the endpoint.
-    pub(super) static DRAINED: AtomicU32 = AtomicU32::new(0);
-    /// Set by the parent when its call loop is finished, so the child stops.
-    pub(super) static DONE: AtomicU32 = AtomicU32::new(0);
+    /// How many requests the child has.
+    static DRAINED: AtomicU32 = AtomicU32::new(0);
+    /// The child will take nothing more from the endpoint.
+    static CHILD_DONE: AtomicU32 = AtomicU32::new(0);
+    /// The parent has found the endpoint empty: replies may use it.
+    static REPLY_NOW: AtomicU32 = AtomicU32::new(0);
+    /// How many replies the parent has.
+    static ANSWERED: AtomicU32 = AtomicU32::new(0);
+    /// The child has tried every capability twice.
+    static REPLIED: AtomicU32 = AtomicU32::new(0);
     /// The endpoint both roles use, published before the spawn.
-    pub(super) static EP_CAP: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
-    /// U9-IPC-RESIDUAL3 §3 — what the child observed about the message STREAM, not its size.
-    pub(super) static OUT_OF_ORDER: AtomicU32 = AtomicU32::new(0);
-    pub(super) static DUPLICATES: AtomicU32 = AtomicU32::new(0);
-    pub(super) static MALFORMED: AtomicU32 = AtomicU32::new(0);
+    pub(super) static EP_CAP: AtomicU64 = AtomicU64::new(0);
+    /// What was wrong with the requests or the replies, counted.
+    static WRONG: AtomicU32 = AtomicU32::new(0);
+    static REPLY_CAPS: [AtomicU64; CALLS as usize] = [const { AtomicU64::new(0) }; CALLS as usize];
 
     /// The drainer's stack, deliberately SMALL — 4 KiB, against the 16 KiB every other oracle
     /// child takes.
@@ -1881,74 +1898,215 @@ pub(super) mod ipc_residual2_park_witness {
     /// How many calls the parent issues. Comfortably more than the provisioned endpoint's depth
     /// (8), so the queue fills and the park arm is reached even if that depth is raised later.
     const CALLS: u32 = 20;
-    /// A bound on the child's polling so a parent failure cannot spin the boot forever.
-    const CHILD_ITERATIONS: u32 = 4096;
+    /// A bound on every loop here, so that a failure cannot spin the boot forever.
+    const ITERATIONS: u32 = 4096;
+
+    /// The request that arrives in the shared pages. The parent waited for room to send it.
+    const SHARED_AT: u32 = 12;
+    const PAGE: usize = 4096;
+    /// Two pages of init's that only this witness uses: metadata in the first, the payload across
+    /// the boundary to the second.
+    const PAGES: usize = 0x3A68_0000;
+    const META: usize = PAGES + 256;
+    const PAYLOAD: usize = PAGES + PAGE - 4;
+    static SHARED_READY: AtomicU32 = AtomicU32::new(0);
+
+    const BODY: usize = 10;
+    const REQUEST: &[u8; 6] = b"U9PARK";
+    const REPLY: &[u8; 6] = b"U9ANSW";
 
     pub(super) fn armed(slot5: Option<u64>) -> bool {
         matches!(slot5, Some(14))
     }
 
-    /// The child: drain, verify, yield, repeat, until the parent says it is done. Never returns.
-    ///
-    /// U9-IPC-RESIDUAL3 §3 — it does not merely count. Each request carries its own sequence
-    /// number in the payload, and the child checks three things the count cannot:
-    ///
-    /// * **order** — the sequence numbers arrive strictly increasing, so the queue and the
-    ///   sender-waiter completions preserved the order the parent sent in. A park that resumed a
-    ///   sender out of turn would show up here and nowhere else.
-    /// * **no duplicates** — a repeated sequence number means a message was delivered twice,
-    ///   which is the failure a committed park followed by a re-run of the same send would give.
-    /// * **reply-capability validity** — every request must arrive with a materialized one-shot,
-    ///   because the caller is waiting on it. A park that lost the envelope would deliver the
-    ///   payload with `reply_cap = None`.
+    fn numbered(tag: &[u8; 6], n: u32) -> [u8; BODY] {
+        let mut body = [0u8; BODY];
+        body[..6].copy_from_slice(tag);
+        body[6..].copy_from_slice(&n.to_be_bytes());
+        body
+    }
+
+    /// The number of a message that starts with `tag` and has nothing else.
+    fn number_of(tag: &[u8; 6], body: &[u8]) -> Option<u32> {
+        let n = u32::from_be_bytes(body.get(6..BODY)?.try_into().ok()?);
+        (body.len() == BODY && &body[..6] == tag).then_some(n)
+    }
+
+    fn filled(at: usize) -> u8 {
+        0x80 | ((at ^ (at >> 7)) as u8 & 0x7F)
+    }
+
+    /// Map the pages, fill them, and fork. The child of the fork leaves at once. The pages stay
+    /// copy-on-write until somebody writes to them, and nobody does before the kernel.
+    fn share_the_pages() -> bool {
+        use yarm_user_rt::syscall as sys;
+        const RW: usize = 0x3;
+        // SAFETY: an unused range of init's own.
+        if unsafe { sys::vm_anon_map(PAGES, 2 * PAGE, RW) }.is_err() {
+            return false;
+        }
+        for i in 0..2 * PAGE {
+            // SAFETY: just mapped.
+            unsafe { core::ptr::write_volatile((PAGES + i) as *mut u8, filled(i)) };
+        }
+        // SAFETY: init has one thread here, and the child only leaves.
+        match unsafe { sys::fork() } {
+            Some(0) => loop {
+                // SAFETY: the child holds nothing that others need.
+                let _ = unsafe { sys::exit_current_task() };
+            },
+            Some(tid) => {
+                // The kernel half of `ipc-park-pages-witness`, if it is there: report receives into
+                // these pages.
+                let _ = sys::cap_relinquish(0x5653 << 48 | 10 << 40 | PAGES as u64);
+                yarm_user_rt::user_log!(
+                    "IPC_RESIDUAL2_PARK_FORK child={} pages=0x{:x}",
+                    tid,
+                    PAGES
+                );
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// NR 5 with 0 ticks into the shared pages, once. No wrapper stores to them first. The number,
+    /// sender and reply capability, or nothing, which leaves the pages to a later look.
+    fn receive_into_the_pages(ep: u64) -> Option<(Option<u32>, u64, u64)> {
+        let args = [ep as usize, PAYLOAD, BODY, 0, META, 40];
+        // SAFETY: both ranges are in the two pages.
+        let r = unsafe { yarm_user_rt::syscall::ipc_recv_raw(5, args) };
+        // SAFETY: mapped.
+        let at = |a: usize| unsafe { core::ptr::read_volatile(a as *const u8) };
+        let word = |n: usize| u64::from_le_bytes(core::array::from_fn(|i| at(META + 8 * n + i)));
+        if word(0) != 1 {
+            return None;
+        }
+        let body: [u8; BODY] = core::array::from_fn(|i| at(PAYLOAD + i));
+        let guards = (0..2 * PAGE).all(|i| {
+            let a = PAGES + i;
+            (META..META + 40).contains(&a)
+                || (PAYLOAD..PAYLOAD + BODY).contains(&a)
+                || at(a) == filled(i)
+        });
+        let whole = guards && r.ret0 == 0 && r.ret1 == BODY as u64 && word(1) >> 32 == BODY as u64;
+        // Bit 0 of the flags: the capability is a reply's.
+        let cap = if word(3) == 1 { word(2) } else { 0 };
+        yarm_user_rt::user_log!(
+            "IPC_RESIDUAL2_PARK_SHARED ret={}/{}/{} meta={:x}/{:x}/{:x}/{:x}/{:x} guards={}",
+            r.ret0,
+            r.ret1,
+            r.ret2,
+            word(0),
+            word(1),
+            word(2),
+            word(3),
+            word(4),
+            guards as u32
+        );
+        Some((number_of(REQUEST, &body).filter(|_| whole), word(4), cap))
+    }
+
+    fn receive(ep: u64) -> Option<(Option<u32>, u64, u64)> {
+        // SAFETY: `ep` carries RECEIVE. Deadline 0 is the NON-BLOCKING probe — a blocking receive
+        // here would publish a receiver waiter and the queue would never fill.
+        let got = unsafe { yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(ep, 0) };
+        let m = got.ok()??;
+        let body = m.message.as_slice();
+        Some((
+            number_of(REQUEST, body),
+            m.sender_tid,
+            m.reply_cap.unwrap_or(0),
+        ))
+    }
+
+    /// Yield until `done`, within the bound.
+    fn until(done: impl Fn() -> bool) -> bool {
+        for _ in 0..ITERATIONS {
+            if done() {
+                return true;
+            }
+            let _ = yarm_user_rt::syscall::yield_now();
+        }
+        done()
+    }
+
+    /// The child: take the requests, all of them, then answer them. Never returns.
     pub(super) extern "C" fn child_body() -> ! {
         let ep = EP_CAP.load(Relaxed);
-        let mut drained = 0u32;
-        let mut iterations = 0u32;
-        let mut last_seq: i64 = -1;
-        let mut out_of_order = 0u32;
-        let mut duplicates = 0u32;
-        let mut malformed = 0u32;
-        while iterations < CHILD_ITERATIONS && DONE.load(Relaxed) == 0 {
+        let (mut drained, mut iterations, mut wrong) = (0u32, 0u32, 0u32);
+        while iterations < ITERATIONS && drained < CALLS {
             iterations += 1;
-            // SAFETY: `ep` carries RECEIVE. Deadline 0 is the NON-BLOCKING probe — a blocking
-            // receive here would publish a receiver waiter and the queue would never fill.
-            if let Ok(Some(m)) = unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(ep, 0) } {
+            let shared = drained == SHARED_AT && SHARED_READY.load(Relaxed) == 1;
+            let got = if shared {
+                receive_into_the_pages(ep)
+            } else {
+                receive(ep)
+            };
+            if let Some((seq, sender, cap)) = got {
+                yarm_user_rt::user_log!(
+                    "IPC_RESIDUAL2_PARK_REQUEST n={} seq={} sender={} reply_cap={} shared={}",
+                    drained,
+                    seq.map_or(-1, i64::from),
+                    sender,
+                    cap,
+                    shared as u32
+                );
+                if seq != Some(drained) || cap == 0 {
+                    wrong += 1;
+                }
+                REPLY_CAPS[drained as usize].store(cap, Relaxed);
                 drained += 1;
                 DRAINED.store(drained, Relaxed);
-                let body = &m.payload[..usize::from(m.len).min(m.payload.len())];
-                // `U9PARK` + one big-endian u32 sequence number.
-                if body.len() >= 10 && &body[..6] == b"U9PARK" {
-                    let seq = i64::from(u32::from_be_bytes([body[6], body[7], body[8], body[9]]));
-                    if seq == last_seq {
-                        duplicates += 1;
-                    } else if seq < last_seq {
-                        out_of_order += 1;
-                    }
-                    last_seq = seq;
-                } else {
-                    malformed += 1;
-                }
             }
             // Hand the CPU back. When the parent is parked this is what lets the scheduler
             // re-select it once a drained slot has completed its sender waiter.
             let _ = yarm_user_rt::syscall::yield_now();
         }
-        OUT_OF_ORDER.store(out_of_order, Relaxed);
-        DUPLICATES.store(duplicates, Relaxed);
-        MALFORMED.store(malformed, Relaxed);
+        WRONG.fetch_add(wrong, Relaxed);
         yarm_user_rt::user_log!(
-            "IPC_RESIDUAL2_PARK_WITNESS_CHILD drained={} iterations={} last_seq={} out_of_order={} duplicates={} malformed={} result=ok",
+            "IPC_RESIDUAL2_PARK_WITNESS_CHILD drained={} iterations={} wrong={} result={}",
             drained,
             iterations,
-            last_seq,
-            out_of_order,
-            duplicates,
-            malformed
+            wrong,
+            if drained == CALLS && wrong == 0 {
+                "ok"
+            } else {
+                "fail"
+            }
         );
-        // Leave the runnable set without exiting: the parent may still be reporting.
+        CHILD_DONE.store(1, Relaxed);
+
+        let (mut answered, mut refused) = (0u32, 0u32);
+        if until(|| REPLY_NOW.load(Relaxed) == 1) {
+            for n in 0..drained {
+                let cap = REPLY_CAPS[n as usize].load(Relaxed);
+                let Ok(reply) = yarm_user_rt::ipc::Message::new(0, &numbered(REPLY, n)) else {
+                    break;
+                };
+                // SAFETY: a capability of this process; the kernel judges it.
+                answered += unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) }.is_ok() as u32;
+                // SAFETY: as above. It is used up, so nothing may be sent.
+                refused += unsafe { yarm_user_rt::syscall::ipc_reply(cap, &reply) }.is_err() as u32;
+                if !until(|| ANSWERED.load(Relaxed) > n) {
+                    break;
+                }
+            }
+        }
+        yarm_user_rt::user_log!(
+            "IPC_RESIDUAL2_PARK_REPLIES answered={} refused_again={}",
+            answered,
+            refused
+        );
+        if answered != CALLS || refused != CALLS {
+            WRONG.fetch_add(1, Relaxed);
+        }
+        REPLIED.store(1, Relaxed);
+        // This thread's stack belongs to init, so it does not exit. It sleeps.
         loop {
-            let _ = yarm_user_rt::syscall::yield_now();
+            use yarm_user_rt::syscall as sys;
+            let _ = sys::nanosleep(&sys::Timespec::from_ns(1_000_000_000), None);
+            let _ = sys::yield_now();
         }
     }
 
@@ -1962,6 +2120,8 @@ pub(super) mod ipc_residual2_park_witness {
             return;
         }
         EP_CAP.store(ep_cap, Relaxed);
+        let shared = share_the_pages();
+        SHARED_READY.store(shared as u32, Relaxed);
 
         // SAFETY: `child_entry` is a valid `extern "C" fn() -> !` for this architecture; the
         // static stack and TLS above outlive the thread, which never returns.
@@ -1979,10 +2139,11 @@ pub(super) mod ipc_residual2_park_witness {
             }
         };
         yarm_user_rt::user_log!(
-            "IPC_RESIDUAL2_PARK_WITNESS_BEGIN ep_cap={} child_tid={} calls={}",
+            "IPC_RESIDUAL2_PARK_WITNESS_BEGIN ep_cap={} child_tid={} calls={} shared={}",
             ep_cap,
             child_tid,
-            CALLS
+            CALLS,
+            shared as u32
         );
 
         // The child is Runnable but has not run: `spawn_thread` does not switch. So the calls
@@ -1992,11 +2153,8 @@ pub(super) mod ipc_residual2_park_witness {
         let mut first_err = 0u32;
         for i in 0..CALLS {
             // U9-IPC-RESIDUAL3 §3 — each request carries its own sequence number, so the child
-            // can check order and duplication rather than only counting arrivals.
-            let mut body = [0u8; 10];
-            body[..6].copy_from_slice(b"U9PARK");
-            body[6..].copy_from_slice(&i.to_be_bytes());
-            let Ok(req) = Message::new(0, &body) else {
+            // can name every request rather than only counting arrivals.
+            let Ok(req) = Message::new(0, &numbered(REQUEST, i)) else {
                 yarm_user_rt::user_log!("IPC_RESIDUAL2_PARK_WITNESS step=req_build result=fail");
                 RESULT.store(0xF2, Relaxed);
                 return;
@@ -2012,50 +2170,60 @@ pub(super) mod ipc_residual2_park_witness {
                 }
             }
         }
-        DONE.store(1, Relaxed);
-        // Let the child observe DONE and emit its own line before this cell reports.
-        let _ = yarm_user_rt::syscall::yield_now();
+        // The last call has returned: its message has a place in the queue, no more. The child takes
+        // what is left, and this thread keeps its hands off the endpoint until it has.
+        let after_calls = DRAINED.load(Relaxed);
+        until(|| CHILD_DONE.load(Relaxed) == 1);
         let drained = DRAINED.load(Relaxed);
-
-        // ESSENTIAL AUTHORITY INTACT: the endpoint init depends on still resolves after a park
-        // and a resume. Deadline 0 is the non-blocking probe (AI_AGENT_RULES §8.2).
+        // The endpoint init depends on still resolves after a park and a resume, and nothing is left
+        // in it. Deadline 0 is the non-blocking probe (AI_AGENT_RULES §8.2).
         // SAFETY: `ep_cap` carries RECEIVE.
-        let after = unsafe { yarm_user_rt::syscall::ipc_recv_with_deadline(ep_cap, 0) };
-        let caps_intact = !matches!(
-            after,
-            Err(yarm_user_rt::syscall::SyscallError::InvalidCapability)
-                | Err(yarm_user_rt::syscall::SyscallError::MissingRight)
-        );
+        let look = || unsafe { yarm_user_rt::syscall::ipc_recv_v2_timeout_quiet(ep_cap, 0) };
+        let empty = matches!(look(), Ok(None));
 
-        // The park happened iff the child ran, and the child only runs when the parent blocks.
-        // So `drained > 0` is not incidental progress — it is the proof that the sender parked
-        // and that the scheduler advanced past it.
-        let out_of_order = OUT_OF_ORDER.load(Relaxed);
-        let duplicates = DUPLICATES.load(Relaxed);
-        let malformed = MALFORMED.load(Relaxed);
-        // U9-IPC-RESIDUAL3 §3 — `drained > 0` is NOT the park evidence and is not treated as it:
-        // timer preemption and Yield can both run the child. The park is attested by the kernel's
-        // own identity-correlated chain, which the smoke script checks
-        // (`IPCCALL_PARK_SPLIT_PUBLISHED` -> `U6_BLOCKING_SEND_COMMITTED` ->
-        // `U6_BLOCKING_SEND_WRAPPER_BLOCKED` -> `U6_SEND_COMPLETION_PUBLISHED`, paired by
-        // `send_generation`). What this cell attests is the userspace half: every call returned,
-        // and the stream the receiver saw was ordered, un-duplicated and reply-capable.
-        // Reply-capability validity is NOT checked here: `ipc_recv_with_deadline` surfaces the
-        // payload only, and switching the child to the blocking `ipc_recv_v2` would publish a
-        // receiver waiter and send every later call down the DELIVERY arm instead of filling the
-        // queue. It is evidenced from the kernel side instead, which is the stronger place: each
-        // park logs its own `reply_cap` and `record_index`, and the smoke script requires those
-        // to be distinct across parks — no two parked requests may share a one-shot.
-        let stream_ok = out_of_order == 0 && duplicates == 0 && malformed == 0;
-        let all = failed == 0 && ok == CALLS && drained > 0 && caps_intact && stream_ok;
+        // Now the replies. Each is the next one, and comes from the child.
+        let mut replies = 0u32;
+        REPLY_NOW.store(1, Relaxed);
+        for _ in 0..ITERATIONS {
+            if replies == CALLS || REPLIED.load(Relaxed) == 1 {
+                break;
+            }
+            if let Ok(Some(m)) = look() {
+                let n = number_of(REPLY, m.message.as_slice());
+                if n != Some(replies) || m.sender_tid != child_tid || m.reply_cap.is_some() {
+                    WRONG.fetch_add(1, Relaxed);
+                }
+                replies += 1;
+                ANSWERED.store(replies, Relaxed);
+            }
+            let _ = yarm_user_rt::syscall::yield_now();
+        }
+        until(|| REPLIED.load(Relaxed) == 1);
+        let empty_again = matches!(look(), Ok(None));
+
+        // The park is attested by the kernel's own identity-correlated chain, which
+        // scripts/grade-ipc-residual2-park-witness.py follows for every request: call, park,
+        // completion, resumption, receipt, reply. What this cell attests is the userspace half.
+        let wrong = WRONG.load(Relaxed);
+        let all = failed == 0
+            && ok == CALLS
+            && drained == CALLS
+            && replies == CALLS
+            && shared
+            && empty
+            && empty_again
+            && wrong == 0;
         yarm_user_rt::user_log!(
-            "IPC_RESIDUAL2_PARK_WITNESS calls_ok={} calls_failed={} first_err={} drained={} intact={} stream_ok={} result={}",
+            "IPC_RESIDUAL2_PARK_WITNESS calls_ok={} calls_failed={} first_err={} drained={} after_calls={} replies={} empty={} empty_again={} wrong={} result={}",
             ok,
             failed,
             first_err,
             drained,
-            caps_intact as u32,
-            stream_ok as u32,
+            after_calls,
+            replies,
+            empty as u32,
+            empty_again as u32,
+            wrong,
             all as u32
         );
         yarm_user_rt::user_log!(

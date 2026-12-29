@@ -380,6 +380,10 @@ storage-transport-nc-no-generation = ["storage-transport-witness"]
 # per-process views, placement, the held fork, the failed fork steps); init's cell and PM's reap op
 # are the same-named feature of yarm-control-plane-servers. Accepted in every package.
 vm-shared2-witness = ["printk-witness-ring"]
+# VM-COPYOUT2A — the kernel half alone, for the full-endpoint witness: it asks for the reports of
+# receives into two pages. Init's VM-SHARED2 cell is not in that image, and this name says so to the
+# checks that a kernel and an initramfs carry the same workload.
+ipc-park-pages-witness = ["vm-shared2-witness"]
 # FUTEX-SEAL1 — the live futex seal witness (default off): the kernel half `kernel::seal_witness`
 # (the budget sequence's one induced exhaustion and its record) on top of the FUTEX-TIME1 markers;
 # init's cell is the same-named feature of yarm-control-plane-servers.

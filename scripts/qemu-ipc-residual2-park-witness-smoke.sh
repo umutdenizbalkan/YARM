@@ -16,7 +16,13 @@
 #   * the RECEIVER MAKES PROGRESS while the sender is parked — the child drains, which is only
 #     possible because the queue-advancing dispatch ran after the caller left the run queue;
 #   * and the SENDER RESUMES CORRECTLY: every one of its calls returns Ok (`calls_failed=0`),
-#     and its endpoint capability still resolves afterwards (`intact=1`).
+#     and its endpoint is empty afterwards and still works (`empty=1`, 20 replies, `empty_again=1`).
+#
+# VM-COPYOUT2A: a sender that goes on has got room for its message, no more. So the witness also
+# follows each of the twenty requests to its receiver, and scripts/grade-ipc-residual2-park-witness.py
+# correlates the kernel's record of the call with the capability the child names, the one answer, and the
+# refusal of a second. One request that waited arrives in two copy-on-write pages, which the kernel
+# reports (`ipc-park-pages-witness`, in this kernel alone; init and the other programs are the plain ones).
 #
 # The child polls with deadline 0 rather than blocking, so it never publishes a receiver waiter —
 # a blocked receiver would send the request down the DELIVERY arm and the queue would never fill.
@@ -24,15 +30,16 @@
 # And, from the kernel's own per-trap census, that NR 6 never entered the terminal broad
 # acquisition on this boot: `broad_entries=0`, with the production seal green.
 #
-# Fails on: a missing or duplicated witness line, result=fail, a call that failed, no drain, no
-# committed park, any terminal-broad entry, or any fatal trap/panic/timeout.
+# Fails on: a missing or duplicated witness line, result=fail, a call that failed, a request that did
+# not arrive once and in order, no committed park, any terminal-broad entry, or any fatal
+# trap/panic/timeout.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 ARCH=${1:-x86_64}
 case "$ARCH" in
   x86_64)
-    FEATURE=x86-shared-region-direct-oracle
+    FEATURE=x86-shared-region-direct-oracle,ipc-park-pages-witness
     KTARGET=targets/x86_64-yarm-none.json
     KPROFILE=x86-none
     KELF=target/x86_64-yarm-none/${KPROFILE}/kernel_boot
@@ -43,7 +50,7 @@ case "$ARCH" in
     NEEDS_OBJCOPY=0
     ;;
   aarch64)
-    FEATURE=aarch64-shared-region-direct-oracle
+    FEATURE=aarch64-shared-region-direct-oracle,ipc-park-pages-witness
     KTARGET=targets/aarch64-yarm-none.json
     KPROFILE=aarch64-none
     KELF=target/aarch64-yarm-none/${KPROFILE}/kernel_boot
@@ -54,7 +61,7 @@ case "$ARCH" in
     NEEDS_OBJCOPY=1
     ;;
   riscv64)
-    FEATURE=riscv-shared-region-direct-oracle
+    FEATURE=riscv-shared-region-direct-oracle,ipc-park-pages-witness
     KTARGET=riscv64gc-unknown-none-elf
     KPROFILE=release
     KELF=target/riscv64gc-unknown-none-elf/${KPROFILE}/kernel_boot
@@ -73,9 +80,12 @@ TIMEOUT_SECS=${TIMEOUT_SECS:-180}
 mkdir -p "$LOGDIR"
 BOOT_LOG="$LOGDIR/boot.log"
 
+GRADER=scripts/grade-ipc-residual2-park-witness.py
 fail=0
 note() { echo "[ipc-residual1-witness] $*"; }
 die()  { echo "[ipc-residual1-witness][fail] $*"; fail=1; }
+
+python3 -I "$GRADER" --self-test >"$LOGDIR/self-test.txt" 2>&1 || die "the grader's self-test failed"
 
 note "building base $ARCH artifacts"
 BOOTSTRAP_FEATURE_ARGS="--no-default-features" \
@@ -99,6 +109,24 @@ if (( fail )); then
   exit 1
 fi
 
+# x86_64 and RISC-V run QEMU to TIMEOUT_SECS. This stops this boot's QEMU once the witness and the
+# production seal, which comes later, are both in the log, and says so in stop.txt.
+STOP_AFTER=${STOP_AFTER_DONE_SECS:-10}
+watcher_pid=
+rm -f "$BOOT_LOG" "$LOGDIR/stop.txt"
+if [[ "$ARCH" != "aarch64" && "$STOP_AFTER" != "0" ]]; then
+  (
+    until [[ -f "$BOOT_LOG" ]] && grep -a -q 'IPC_RESIDUAL2_PARK_WITNESS_DONE' "$BOOT_LOG" \
+      && grep -a -q 'IPC_DIRECT_PRODUCTION_QUIESCENT_SEAL' "$BOOT_LOG"; do sleep 1; done
+    sleep "$STOP_AFTER"
+    for pid in $(pgrep -f "qemu-system-$ARCH .*-kernel $DEST" || true); do
+      [[ "$(readlink "/proc/$pid/cwd")" == "$PWD" ]] || continue
+      echo "stopped qemu pid=$pid ${STOP_AFTER}s after the witness and the seal at $(date -u +%FT%TZ)" >>"$LOGDIR/stop.txt"
+      kill "$pid"
+    done
+  ) &
+  watcher_pid=$!
+fi
 note "booting QEMU -smp 1 with yarm.ipc_residual2_park_witness=1"
 env \
   KERNEL_IMAGE="$KERNEL_IMAGE" \
@@ -111,6 +139,7 @@ env \
   TIMEOUT_SECS="$TIMEOUT_SECS" \
   YARM_MODE_ISOLATION=0 \
   "$SMOKE" >"$LOGDIR/core-smoke.log" 2>&1 || true
+[[ -n "$watcher_pid" ]] && kill "$watcher_pid" 2>/dev/null
 
 [[ -s "$BOOT_LOG" ]] || { echo "IPC_RESIDUAL2_PARK_SEAL arch=$ARCH result=fail reason=no_boot_log"; exit 1; }
 NORM="$LOGDIR/boot.norm.log"
@@ -123,7 +152,7 @@ have()  { grep -a -q -F -- "$1" "$NORM"; }
 [[ "$(count 'IPC_RESIDUAL2_PARK_WITNESS_BEGIN')" == "1" ]] || die "witness did not start exactly once"
 line=$(grep -a -m1 -- 'IPC_RESIDUAL2_PARK_WITNESS calls_ok=' "$NORM" || true)
 [[ -n "$line" ]] || die "the witness produced no verdict line"
-for prop in "calls_failed=0" "intact=1" "stream_ok=1" "result=1"; do
+for prop in "calls_failed=0" "drained=20" "replies=20" "empty=1" "empty_again=1" "wrong=0" "result=1"; do
   case "$line" in
     *" $prop"*) ;;
     *) die "witness missing $prop  [$line]" ;;
@@ -132,17 +161,10 @@ done
 [[ "$(count 'IPC_RESIDUAL2_PARK_WITNESS_DONE')" == "1" ]] || die "witness completion missing"
 grep -a -q 'IPC_RESIDUAL2_PARK_WITNESS_DONE .* result=ok' "$NORM" || die "witness result is not ok"
 
-# The receiver's view of the STREAM, not its size: ordered, un-duplicated, every request
-# carrying a materialized one-shot. A park that resumed a sender out of turn, delivered twice,
-# or lost its envelope shows up here and in no count.
-child=$(grep -a -m1 -- 'IPC_RESIDUAL2_PARK_WITNESS_CHILD ' "$NORM" || true)
-[[ -n "$child" ]] || die "the drainer did not report"
-for prop in "out_of_order=0" "duplicates=0" "malformed=0"; do
-  case "$child" in
-    *" $prop"*) ;;
-    *) die "drainer reports $prop violated  [$child]" ;;
-  esac
-done
+# Each request, from the call to the receiver and to its answer. A park that resumed a sender out of
+# turn, delivered twice, or lost its envelope or its tail shows up here and in no count.
+python3 -I "$GRADER" --arch "$ARCH" "$NORM" >"$LOGDIR/grade.txt" 2>&1 || die "the grader refused the boot"
+cat "$LOGDIR/grade.txt"
 
 # ── THE PARK, from the kernel's own identity-correlated chain ──
 #
@@ -228,4 +250,4 @@ if (( fail )); then
   exit 1
 fi
 note "a full endpoint parked the sender, the receiver drained, and the sender resumed"
-echo "IPC_RESIDUAL2_PARK_SEAL arch=$ARCH proposed=$proposed committed=$committed resumed=$completed stream_ok=1 broad_entries=0 result=ok"
+echo "IPC_RESIDUAL2_PARK_SEAL arch=$ARCH proposed=$proposed committed=$committed completed=$completed received=20 answered=20 broad_entries=0 result=ok"
