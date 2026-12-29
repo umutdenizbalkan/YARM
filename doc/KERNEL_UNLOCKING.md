@@ -42494,7 +42494,8 @@ profiles; 14 of 14 hosted controls. The same witness on the base loses 15 of 16 
 
 **Limits.**
 - A CALL that waits for room and is received into shared pages is not in the hosted tests, which have no route that parks an NR 6. The live
-  witness of the full endpoint has waiting CALLs, with buffers that are stored to first.
+  witness of the full endpoint has waiting CALLs, with buffers that are stored to first. *(Closed by VM-COPYOUT2A, below, which also corrects
+  what this record says about the fork test and about a full capability table.)*
 - A receive that *parks* and is completed by its sender or a reply still writes into the sleeper's memory with the old copy.
   If a sibling forks while it sleeps, it can lose the message as R1 did. The
   shared-region route and NR 30 use that copy too; this pass did not look at what a refusal costs there.
@@ -42552,6 +42553,11 @@ closes the first limit of the record above.
 - *No memory object* had no test of its own. It has now, with frames and slots to spare, at the first and at a later page.
 - *Receives that end with an error*: a bad payload pointer leaves no payload prefix, and the metadata of a short
   buffer names no capability. Both messages are consumed, as before VM-COPYOUT2.
+
+**Qualified at** `a7a26d98ec8e39dcdd391d15d75476c0d3deb749` (2026-12-29, one attempt, 23 min 50 s): the boots of
+VM-COPYOUT2 again, with every CLOCK and RECV attempt right the first time; the full-endpoint witness on each port, with 12 waits, 20
+requests and 20 answers; 7530 of 7530 `yarm` tests in each of two CI profiles; 13 of 13 hosted controls. Evidence:
+`wip/vm-copyout2a-evidence`.
 
 **Cost.** One flag of the call has a narrower meaning. No new lock, wait, allocation, invalidation or copy; the hold is the same.
 
