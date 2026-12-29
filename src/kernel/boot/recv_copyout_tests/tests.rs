@@ -214,6 +214,18 @@ fn parked(w: &Ipc, tid: u64) -> bool {
     )
 }
 
+/// What `from`'s message carried is not kept once the message is gone. No sender here has a second
+/// one under way.
+fn no_envelope_of(w: &Ipc, from: u64) {
+    let kept = w.k.with(|s| {
+        s.with_ipc_state(|ipc| {
+            let all = ipc.transfer_envelopes.iter().flatten();
+            all.filter(|e| e.source_tid.0 == from).count()
+        })
+    });
+    assert_eq!(kept, 0, "the envelope of a message that was taken");
+}
+
 fn depth(w: &Ipc) -> usize {
     w.k.with(|s| {
         s.with_ipc_state(|ipc| {
@@ -403,6 +415,7 @@ fn delivered_over(w: &Ipc, tid: u64, b: Buf, got: Got, sent: &Sent, mut want: Ve
         }
     );
     assert_eq!(r1, sent.data.len());
+    no_envelope_of(w, sent.from);
     let cap = r2 as u64;
     if sent.kind == Plain {
         assert_eq!(cap, NO_CAP);
@@ -698,7 +711,8 @@ fn the_child_receives_into_its_own_copy() {
     });
 }
 
-/// Nothing is made private for a payload that is empty, and an exact fit fits.
+/// Nothing is made private for a payload that is empty, nor for the rest of a longer buffer, and an
+/// exact fit fits.
 #[test]
 fn only_real_outputs_are_prepared() {
     run(|| {
@@ -707,18 +721,20 @@ fn only_real_outputs_are_prepared() {
             for kind in [Plain, Grant, Call] {
                 for v2 in [false, true] {
                     for len in [0, 1, 126] {
-                        cases.push((nr, kind, v2, len));
+                        for rest in [0, PG] {
+                            cases.push((nr, kind, v2, len, rest));
+                        }
                     }
                 }
             }
         }
-        each(cases, |(nr, kind, v2, len)| {
+        each(cases, |(nr, kind, v2, len, rest)| {
             let w = ipc_world(4);
             let sent = send(&w, S1, kind, &data(4, len));
             fork_sharing(&w, &ALL);
             let before = owned(&w.k);
             let b = Buf {
-                len,
+                len: len + rest,
                 ..buffers(Layout::TwoPages, v2, 0)
             };
             delivered(&w, RECEIVER, b, recv(&w, nr, b), &sent);
@@ -1509,6 +1525,7 @@ fn bad_arguments_keep_their_answers() {
                 SyscallError::PageFault
             };
             assert_eq!(got, Err(refused.code()));
+            no_envelope_of(&w, S1);
             assert_eq!(depth(&w), 1, "taken, and the next one moved up");
             assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable), "woken");
             let payload_bad = !matches!(bad, Bad::Short | Bad::Meta(_));
@@ -1660,6 +1677,7 @@ fn a_failed_grant_does_not_strand_the_next_sender() {
                 &untouched(),
                 "the receiver",
             );
+            no_envelope_of(&w, S1);
             assert_eq!(depth(&w), 1, "consumed, and the next one moved up");
             assert_eq!(status(&w.k, S2), Some(TaskStatus::Runnable), "woken");
             drop(taken);

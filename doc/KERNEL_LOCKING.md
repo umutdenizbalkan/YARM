@@ -1641,7 +1641,7 @@ For NR 2 and NR 5 with a receiver that has user memory, §0.8, §54 to §56 and 
 | commit, in the same hold as the last look: capability or reply record, metadata, payload, take and refill, envelope | as above |
 | wake the sender whose message moved up; log | ranks 2 and 1, after the hold |
 
-- The hold ascends and waits for no other CPU. A log line is written after it, never inside.
+- The hold ascends and waits for no other CPU. Its log lines are written after it.
 - `phase=before_writeback` in the sender-wake marker is `phase=after_commit` here. The wake needs ranks 2 and 1, so waking
   first would mean giving up the hold between take and write. The marker keeps its old text on the routes that keep the old order: shared
   region, NR 30, the receiver without user memory, and the broad owners.
