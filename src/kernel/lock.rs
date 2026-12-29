@@ -24,6 +24,27 @@ pub fn witness_contended_acquisitions() -> u64 {
 
 use crate::arch::irq_guard::{self, ArchIrqState};
 
+/// VM-COPYOUT2A — a test learns that one of its threads waits for a lock somebody else holds.
+#[cfg(test)]
+pub(crate) mod wait_watch {
+    extern crate std;
+    type Hook = alloc::boxed::Box<dyn FnMut(usize)>;
+    std::thread_local! {
+        static HOOK: core::cell::RefCell<Option<Hook>> = const { core::cell::RefCell::new(None) };
+    }
+    /// The hook gets the address of each `SpinLockIrq` this thread has found held, once per look.
+    pub(crate) fn watch(hook: Option<Hook>) {
+        HOOK.with(|h| *h.borrow_mut() = hook);
+    }
+    pub(super) fn waits(lock: usize) {
+        let Some(mut hook) = HOOK.with(|h| h.borrow_mut().take()) else {
+            return;
+        };
+        hook(lock);
+        HOOK.with(|h| *h.borrow_mut() = Some(hook));
+    }
+}
+
 #[inline]
 fn irq_save() -> ArchIrqState {
     irq_guard::irq_save()
@@ -172,6 +193,8 @@ impl<T> SpinLockIrq<T> {
         let mut observed_held = false;
         loop {
             while self.held.0.load(Ordering::Relaxed) {
+                #[cfg(test)]
+                wait_watch::waits(self as *const Self as usize);
                 #[cfg(feature = "lock-witness")]
                 if self.witness_id != 0 && !observed_held {
                     observed_held = true;
