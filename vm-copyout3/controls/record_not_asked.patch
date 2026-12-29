@@ -1,0 +1,22 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..c0b6f71 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -193,7 +193,7 @@ impl SharedKernel {
+                 Round::Private(page)
+             };
+             let round = self.with_ipc_split_mut(|ipc| {
+-                if !to.is_waiting_locked(ipc) {
++                if !to.is_waiting_locked(ipc) && out.cpu.0 == u8::MAX {
+                     return Round::Commit(Commit::Refused(ParkedRefusal::Gone));
+                 }
+                 if out.slot_in.is_some() {
+@@ -504,7 +504,7 @@ impl SharedKernel {
+                 );
+             }
+             let removed = ipc.remove_endpoint_waiter_exact(d.endpoint_idx, to.record());
+-            debug_assert!(removed, "found in this hold");
++            let _ = removed;
+             Commit::Done(made)
+         })?;
+         return Ok((to, made));

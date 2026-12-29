@@ -1,0 +1,23 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..431431a 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -472,8 +472,7 @@ impl SharedKernel {
+                     Err(e) => return Commit::Refused(refused(e)),
+                 }
+             }
+-            let written =
+-                write_judged_range_locked(vm, memory, to.receiver.asid, out.ranges[0].0, payload);
++            let written = Ok::<(), KernelError>(());
+             debug_assert_eq!(written, Ok(()), "judged in this hold");
+             if v2 {
+                 let (cap, flags) = match (made, d.class) {
+@@ -507,6 +506,8 @@ impl SharedKernel {
+             debug_assert!(removed, "found in this hold");
+             Commit::Done(made)
+         })?;
++        let at = VirtAddr(out.ranges[0].0 as u64);
++        let _ = self.copy_to_user_split(to.receiver.asid, at, payload);
+         return Ok((to, made));
+ 
+         fn refused(why: MintRefusal) -> ParkedRefusal {

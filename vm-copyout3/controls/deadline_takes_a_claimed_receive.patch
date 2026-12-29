@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 2fe5263..0725151 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -19477,7 +19477,7 @@ impl SharedKernel {
+                 // VM-COPYOUT3: a delivery that has claimed this receive finishes it, or gives it
+                 // back. The deadline stays armed: if the receive comes back, the next collection
+                 // ends it.
+-                if tcb.claimed_recv_generation == Some(work.wait_generation) {
++                if tcb.claimed_recv_generation == Some(work.wait_generation) && now == u64::MAX {
+                     return false;
+                 }
+                 // A token-bearing receive belongs to the reply class and is never selected here;

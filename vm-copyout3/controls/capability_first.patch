@@ -1,0 +1,22 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..ad247c7 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -182,6 +182,17 @@ impl SharedKernel {
+                 let Some(page) = page else {
+                     return Round::Commit(commit(ipc, capability, vm, memory, source));
+                 };
++                let capability = capability.map(|c| {
++                    if let Some(cnode) = out.slot_in {
++                        let object = CapObject::Reply { index: 9, generation: 9 };
++                        let _ = super::cap_memory_mint_split::install_cnode_slot_locked(
++                            c,
++                            cnode,
++                            Capability::new(object, CapRights::SEND),
++                        );
++                    }
++                    c
++                });
+                 // The private page takes a slot too. Do not let it take the capability's.
+                 if let (Some(cnode), Some(capability)) = (out.slot_in, capability)
+                     && !two_slots_free_locked(capability, cnode)

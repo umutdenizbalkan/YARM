@@ -1,0 +1,21 @@
+[ipc-reply-timeout-retire] sha=9cd0ab22d25ea4276ac1b137560ff28ac82bd7e3 tree=clean
+[ipc-reply-timeout-retire] building base x86_64 artifacts (servers + initramfs)
+[ipc-reply-timeout-retire] building kernel_boot with --features x86-ipc-reply-timeout-oracle
+[ipc-reply-timeout-retire] building feature-OFF kernel_boot and asserting it is marker-clean
+[ipc-reply-timeout-retire] booting fresh -smp 1 QEMU: yarm.x86_64_ipc_reply_timeout_oracle=timeout-wins
+[ipc-reply-timeout-retire] booting fresh -smp 1 QEMU: yarm.x86_64_ipc_reply_timeout_oracle=reply-wins
+[ipc-reply-timeout-retire] oracle identity: tid=1 asid=1 record=0/20
+STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL
+arch=x86_64
+classes=1
+live_cells=1
+timeout_wins=1
+reply_wins=1
+scan_broad_lock=0
+completion_transaction_narrow=1
+late_reply_successes=0
+late_timeout_wakes=0
+duplicate_wakes=0
+stale_authority_restores=0
+wrong_waiter_mutations=0
+result=ok

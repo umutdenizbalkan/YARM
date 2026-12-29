@@ -1,0 +1,4 @@
+[fail] PARK: VS2_PARK_END {}: 0 lines, not 1
+[fail] PARK: cases ['writable', 'plain', 'grant', 'timed', 'legacy']
+LIVE_CONTROL patch=shared_page_refused arch=x86_64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=x86_64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+rc=0

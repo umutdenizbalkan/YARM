@@ -1,0 +1,14 @@
+diff --git a/src/kernel/boot/exec_state.rs b/src/kernel/boot/exec_state.rs
+index c80f781..659ed4f 100644
+--- a/src/kernel/boot/exec_state.rs
++++ b/src/kernel/boot/exec_state.rs
+@@ -4729,8 +4729,7 @@ impl crate::runtime::SharedKernel {
+                     crate::kernel::task::WaitReason::EndpointReceive(_)
+                 )
+             );
+-            if !still_receiving || tcb.claimed_recv_generation == Some(tcb.blocked_recv_generation)
+-            {
++            if !still_receiving && outgoing_tid == u64::MAX {
+                 super::keep_saved_recv_result(&mut captured, &tcb.user_context);
+                 #[cfg(target_arch = "x86_64")]
+                 crate::yarm_log!(

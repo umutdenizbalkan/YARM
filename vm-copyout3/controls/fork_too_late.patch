@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/recv_copyout_tests/parked/tests.rs b/src/kernel/boot/recv_copyout_tests/parked/tests.rs
+index 0661116..4b36e2f 100644
+--- a/src/kernel/boot/recv_copyout_tests/parked/tests.rs
++++ b/src/kernel/boot/recv_copyout_tests/parked/tests.rs
+@@ -410,7 +410,7 @@ fn clone_at(
+         r
+     });
+     let first = first.borrow_mut().take();
+-    let waited = matches!(first, Some(Says::Waits));
++    let waited = matches!(first, Some(Says::Done(_)));
+     let mut child = match first {
+         Some(Says::Done(child)) => Some(child),
+         _ => None,

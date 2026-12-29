@@ -1,0 +1,7 @@
+[ipc-reply-timeout-retire] sha=39ef879892b693dd9d795da8404ffd691d9df042 tree=clean
+[ipc-reply-timeout-retire] building base x86_64 artifacts (servers + initramfs)
+[ipc-reply-timeout-retire] building kernel_boot with --features x86-ipc-reply-timeout-oracle
+[ipc-reply-timeout-retire] building feature-OFF kernel_boot and asserting it is marker-clean
+[ipc-reply-timeout-retire] booting fresh -smp 1 QEMU: yarm.x86_64_ipc_reply_timeout_oracle=timeout-wins
+[ipc-reply-timeout-retire][fail] forbidden marker present: FATAL
+STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=0 reply_wins=0 result=fail

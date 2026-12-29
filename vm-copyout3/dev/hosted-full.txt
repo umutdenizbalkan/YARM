@@ -1,0 +1,5 @@
+pass 7042 fail 0 ignored 3
+7045
+0
+exit 0 = 73
+fin

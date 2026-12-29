@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 2fe5263..ae8db14 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -17276,7 +17276,7 @@ impl SharedKernel {
+         if !acked {
+             // VM-COPYOUT3: one of them may keep the old translation past every request. It loads
+             // its root again before it next dispatches a thread of this space.
+-            crate::arch::hal::note_unacknowledged(targets);
++            let _ = targets;
+         }
+         acked
+     }

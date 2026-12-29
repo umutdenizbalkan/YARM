@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..48b63cf 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -281,7 +281,7 @@ impl SharedKernel {
+         endpoint_idx: usize,
+         claimed: &ClaimedReceive,
+     ) {
+-        let _ = self.restore_claimed_receive_split(claimed);
++        let _ = claimed;
+         if self.endpoint_has_work_split_read(endpoint_idx) {
+             let _ = self.wake_waiter_for_endpoint_split(cpu, endpoint_idx);
+         }

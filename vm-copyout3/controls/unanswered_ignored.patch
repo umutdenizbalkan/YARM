@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..192c659 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -230,6 +230,7 @@ impl SharedKernel {
+                         (CowRecovery::RefusedIdentityChanged, _) => {
+                             return Err(ParkedRefusal::Gone);
+                         }
++                        (CowRecovery::FailedClosedInvalidation { .. }, Err(_)) => {}
+                         (_, Err(e)) => return Err(ParkedRefusal::NotReady(e)),
+                     }
+                 }

@@ -1,0 +1,6 @@
+[serverdies:x86_64] exact commit sha=2fae1357129440600b622d68bbbfe4abac449db8 tree=6a80241ef1c4e3efa6762929cfef9b63be6bfd32 (clean)
+[serverdies:x86_64] RUN_A feature-off binary audit
+[serverdies:x86_64] RUN_A oracle_literals_present=0 production_literals_missing=0
+[serverdies:x86_64] RUN_B feature-on live cell (selector=server-dies)
+ARTIFACT_BINDING arch=x86_64 kernel=build-x86_64/kernel_boot.elf kernel_sha256=d6c44ee825a5f9047eb78c9ea1a76a7cb6cc276351e5a37bdc02b939ea3f17ee kernel_features=x86-ipc-reply-timeout-oracle kernel_resolved_features=ipc-reply-timeout-oracle-core,x86-ipc-reply-timeout-oracle kernel_nofp=pass kernel_cargo=/dev/shm/c3/w-x86_64/target/x86_64-yarm-none/x86-none/kernel_boot:fresh=1 initramfs=build-x86_64/initramfs-core.cpio initramfs_sha256=c97671a1870637066e7b6132434534df78383f2bd5d90e222787ae9cb95a677d initramfs_features=none initramfs_compile_env=none source=clean:6a80241ef1c4e3efa6762929cfef9b63be6bfd32 required=kernel=x86-ipc-reply-timeout-oracle,initramfs=none result=ok
+[serverdies:x86_64] boot cmdline: yarm.x86_64_ipc_reply_timeout_oracle=server-dies

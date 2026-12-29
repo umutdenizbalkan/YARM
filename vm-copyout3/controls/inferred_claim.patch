@@ -1,0 +1,22 @@
+diff --git a/src/kernel/boot/ipc_state.rs b/src/kernel/boot/ipc_state.rs
+index 49fc6b7..b54d5c1 100644
+--- a/src/kernel/boot/ipc_state.rs
++++ b/src/kernel/boot/ipc_state.rs
+@@ -5869,7 +5869,7 @@ impl KernelState {
+                     TaskStatus::Blocked(WaitReason::EndpointReceive(_))
+                 )
+                 && t.blocked_recv_generation == record.wait_generation
+-                && t.claimed_recv_generation == Some(record.wait_generation)
++                && t.blocked_recv_state.is_none()
+         })
+     }
+ 
+@@ -5985,7 +5985,7 @@ impl KernelState {
+                             )
+                         )
+                         && t.blocked_recv_generation == r.wait_generation
+-                        && t.claimed_recv_generation != Some(r.wait_generation)
++                        && t.blocked_recv_state.is_some()
+                 })
+             })
+         });

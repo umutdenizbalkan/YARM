@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..87ef519 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -260,7 +260,6 @@ impl SharedKernel {
+                 .find(|t| t.tid == to.receiver.tid)?;
+             tcb.status = TaskStatus::Runnable;
+             tcb.claimed_recv_generation = None;
+-            tcb.ipc_timeout_deadline = None;
+             tcb.ipc_timeout_fired = false;
+             // SCHED-LOCK1 witness only: the incarnation this owner places, under rank 2.
+             #[cfg(feature = "sched-lock1-witness")]

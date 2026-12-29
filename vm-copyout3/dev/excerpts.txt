@@ -1,0 +1,152 @@
+16:21:00 [ipc-reply-timeout-retire-aarch64] building kernel_boot with --features aarch64-ipc-reply-timeout-oracle
+16:21:00 [ipc-reply-timeout-retire-aarch64] building feature-OFF kernel_boot and asserting it is marker-clean
+16:21:00 [ipc-reply-timeout-retire-aarch64] booting fresh -smp 1 QEMU: yarm.aarch64_ipc_reply_timeout_oracle=timeout-wins
+16:21:21 x86_64 vm-shared2 rc=0 172s :: VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok
+16:23:39 aarch64 reply-timeout rc=0 192s :: result=ok
+16:23:39 riscv64 vm-shared2 rc=0 228s :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+16:26:37 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 delive
+16:26:37 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=0 reply_wins=0 result=f
+16:26:42 [ipc-displace1-witness] building base aarch64 artifacts with ipc-displace1-witness
+16:26:42 [ipc-displace1-witness] rebuilding kernel_boot with aarch64-shared-region-direct-oracle
+16:26:42 [ipc-displace1-witness] booting QEMU -smp 1 with yarm.ipc_displace1_witness=1
+16:26:42 [ipc-displace1-grade][fail] kernel IPC wakes of R1: 0 (want 16)
+16:26:42 [ipc-displace1-grade][fail] IPC wakes of R2: 0 (want 1, after the final delivery)
+16:26:42 IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=0 r1_wake_cpus=- r1_cpus=0 r2_cpus=0 cross_cpu_rounds=0 witness=fail core_smoke=ok result=fail
+16:26:42 [ipc-reply-timeout-retire] sha=2fae1357129440600b622d68bbbfe4abac449db8 tree=clean
+16:26:42 [ipc-reply-timeout-retire] building base x86_64 artifacts (servers + initramfs)
+16:26:42 [ipc-reply-timeout-retire] building kernel_boot with --features x86-ipc-reply-timeout-oracle
+16:26:42 [ipc-reply-timeout-retire] building feature-OFF kernel_boot and asserting it is marker-clean
+16:26:42 [ipc-reply-timeout-retire] booting fresh -smp 1 QEMU: yarm.x86_64_ipc_reply_timeout_oracle=timeout-wins
+16:26:42 [ipc-reply-timeout-retire][fail] forbidden marker present: FATAL
+16:26:42 STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=0 reply_wins=0 result=fail
+16:26:42 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/
+16:26:42 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeou
+16:26:42 54:  *) echo "[ipc-displace1-witness][fail] unknown arch: $ARCH"; exit 1 ;;
+16:26:42 66:die()  { echo "[ipc-displace1-witness][fail] $*"; fail=1; }
+16:26:42 85:  echo "IPC_DISPLACE1_WITNESS_SEAL arch=$ARCH smp=$SMP result=fail reason=build"
+16:28:45 30672:IPC_DIRECT_PRODUCTION_ACK_FATAL dir=nr6 entitled_reserved=0 dup_same=0 committed_other=0 later=0 unbound_reserved=0 unbound_released=0
+16:28:45 30681:IPC_DIRECT_PRODUCTION_ACK_FATAL dir=nr7 entitled_reserved=0 dup_same=0 committed_other=0 later=0 unbound_reserved=0 unbound_released=0
+16:28:52 39ef8798:src/kernel/direct_ipc_counters.rs:826:        "IPC_DIRECT_PRODUCTION_ACK_FATAL dir={} entitled_reserved={} dup_same={} committed_other={} later={} unbo
+16:28:52 scripts/grade-ipc-displace1-witness.py:196:    want("IPC wakes of R1", wake_r1, rounds)
+16:28:52 scripts/grade-ipc-displace1-witness.py:202:        fail(f"IPC wakes of R2: {len(wake_r2)} (want 1, after the final delivery)")
+16:28:57 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 e
+16:28:57 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cell
+16:29:08 scripts/grade-ipc-displace1-witness.py
+16:30:19 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=1
+16:30:19 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=0 r
+16:30:19 x86_64 displace1 rc=1 322s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 
+16:31:44 x86_64 displace1 rc=1 322s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 end
+16:35:44 riscv64 reply-timeout rc=0 657s :: result=ok
+16:36:33 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=1
+16:36:33   echo "STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=${TW_OK} reply_wins=${RW_OK} result=fail"
+16:36:36 qemu-system-aarch64: terminating on signal 15 from pid 27768 (bash)
+16:36:55 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=0 r1_wake_cpus=- r1_cpus=0 r2_cpus=0 cros
+16:38:37 SEAL="VFS_PERF_SMOKE arch=$ARCH smp=$SMP profile=$PROFILE"
+16:38:37 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=
+16:38:37 riscv64 vm-shared2 rc=0 228s :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=no
+16:38:37 riscv64 displace1 rc=1 267s :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=
+16:38:37 x86_64 vm-shared2 rc=0 172s :: VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none
+16:38:37 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64
+16:38:37 x86_64 displace1 rc=1 322s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10
+16:42:22 aarch64 settle rc=0 994s :: VFS_PERF_SMOKE arch=aarch64 smp=2 profile=sync-settle result=ok
+16:42:47 riscv64 displace1 rc=1 267s :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/
+16:42:47 x86_64 displace1 rc=1 322s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 
+16:43:13 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals
+16:43:13 riscv64 displace1 rc=1 267s :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals
+16:43:13 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=0 reply_wins=
+16:43:13 x86_64 displace1 rc=1 322s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=1
+16:45:30 aarch64 displace1 rc=1 140s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=0 r1_wake_cpus=- r1_cpus=0 r2_
+16:45:30 aarch64 server-dies rc=1 189s :: 
+16:45:30 riscv64 displace1 rc=1 267s :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=0 r1_wake_cpus=- r1_cpus=0 r2_
+16:45:30 x86_64 reply-timeout rc=1 218s :: STAGE_200C_REPLY_TIMEOUT_X86_RETIREMENT_SEAL arch=x86_64 classes=1 live_cells=1 timeout_wins=0 reply_wins=0 result=fail
+16:45:30 x86_64 displace1 rc=1 322s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=0 r1_wake_cpus=- r1_cpus=0 r2_cp
+16:45:30 x86_64 settle rc=0 870s :: VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-settle result=ok
+16:45:30 aarch64 displace1 rc=0 103s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2
+16:45:37 IPC_RECV_BLOCK_REGISTER endpoint=qemu-system-aarch64: terminating on signal 15 from pid 14798 (timeout)
+16:45:37 # ORDER CORRECTION (first real run of this prepared runner): `IPC_SERVER_DEATH_OK` was
+16:45:37 # listed AFTER `IPC_SERVER_DEATH_USER_VALIDATED`, which is causally impossible. `_OK` is the
+16:45:37 IPC_SERVER_DEATH_REQUEST_RECEIVED
+16:45:37 IPC_SERVER_DEATH_REPLY_CAP_RECEIVED
+16:45:37 IPC_SERVER_DEATH_EXIT_ENTERED nr=16 role=server
+16:45:37 IPC_SERVER_DEATH_DEFERRED_RESERVED server_tid=${SD_SERVER_TID} server_asid=${SD_SERVER_ASID}
+16:45:37 IPC_SERVER_DEATH_SCOPE_ARMED record_index=${SD_RECORD_INDEX} record_generation=${SD_RECORD_GENERATION} server_tid=${SD_SERVER_TID} server_asid=${SD_SERVER_ASID} link_present=1
+16:45:37 IPC_SERVER_DEATH_LINK_CAPTURED server_tid=${SD_SERVER_TID} server_asid=${SD_SERVER_ASID} record_index=${SD_RECORD_INDEX} record_generation=${SD_RECORD_GENERATION}
+16:45:37 IPC_SERVER_DEATH_DEFERRED_PUBLISHED server_tid=${SD_SERVER_TID} server_asid=${SD_SERVER_ASID} record_index=${SD_RECORD_INDEX} record_generation=${SD_RECORD_GENERATION}
+16:45:37 IPC_SERVER_DEATH_BROAD_LOCK_RELEASED
+16:45:37 IPC_SERVER_DEATH_POST_LOCK_DRAIN_BEGIN
+16:45:37 IPC_SERVER_DEATH_TERMINAL_CLAIM terminal=PeerDeath result=won record_index=${SD_RECORD_INDEX} record_generation=${SD_RECORD_GENERATION} caller_tid=${SD_CALLER_TID} caller_asid=${SD_CALLER_ASID}
+16:45:37 IPC_SERVER_DEATH_COMPLETION_COMMITTED code=10 caller_tid=${SD_CALLER_TID} caller_asid=${SD_CALLER_ASID} record_index=${SD_RECORD_INDEX} record_generation=${SD_RECORD_GENERATION}
+16:45:37 IPC_SERVER_DEATH_CALLER_ENQUEUED caller_tid=${SD_CALLER_TID} caller_asid=${SD_CALLER_ASID}
+16:45:37 IPC_SERVER_DEATH_OK
+16:45:37 IPC_SERVER_DEATH_TRANSITION_AUDIT vector=[1, 1, 1, 1, 1, 1, 1, 1, 1] result_before_enqueue=1 result=ok
+16:45:49 VFS_PERF_GRADE arch=x86_64 smp=2 trace=off console=verbose ipc_seal=ok result=ok failures=0
+16:45:49 VFS_PERF_SMOKE arch=x86_64 smp=2 profile=sync-settle result=ok
+16:45:49 aarch64 displace1 rc=0 103s :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/
+16:48:55 [serverdies:aarch64] RUN_B feature-on live cell (selector=server-dies)
+16:48:55 [serverdies:aarch64] staged image=build-aarch64/yarm-aarch64.bin initrd=build-aarch64/initramfs-core.cpio sha256=6a509c8dbb028dff initrd_sha256=341d855b4ae1d4f1
+16:48:55 [serverdies:aarch64] boot cmdline: yarm.aarch64_ipc_reply_timeout_oracle=server-dies
+16:48:55 [serverdies:x86_64] RUN_A oracle_literals_present=0 production_literals_missing=0
+16:48:55 [serverdies:x86_64] RUN_B feature-on live cell (selector=server-dies)
+16:48:55 [serverdies:x86_64] boot cmdline: yarm.x86_64_ipc_reply_timeout_oracle=server-dies
+16:48:55 x86_64 server-dies rc=0 191s :: 
+16:48:55 aarch64 server-dies rc=0 241s :: 
+16:49:04 IPC_SERVER_DEATH_DRAIN outcome=Woken record_index=0 record_generation=20 broad_lock=0 result=ok
+16:49:04 USER_LOG tid=1 msg=IPC_SERVER_DEATH_USER_VALIDATED result=ServerDied code=10 continuations=1 result=ok
+16:49:04 USER_LOG tid=1 msg=IPC_SERVER_DEATH_COLLECTOR_RELEASED released_by=caller result=ok
+16:49:04 USER_LOG tid=1 msg=IPC_SERVER_DEATH_SURVIVOR_PROGRESS_OK survivor=init yields=64 continuations=1 result=ok
+16:49:04 USER_LOG tid=1 msg=IPC_SERVER_DEATH_SYSTEM_HEALTH_OK arch=aarch64 survivor=init death_result=ServerDied code=10 result=ok
+16:49:04 USER_LOG tid=1 msg=IPC_SERVER_DEATH_SCENARIO_DONE server_died=1 code=10 continuations=1 result=ok
+16:49:04 IPC_SERVER_DEATH_LINK_BALANCE_QUIESCENT created=59 closed=59 live_links=0 scope=system result=ok
+16:49:04 [serverdies:aarch64] exact commit sha=9cd0ab22d25ea4276ac1b137560ff28ac82bd7e3 tree=a02cf3b523a6f34e97bf39b7a45d636032c267f8 (clean)
+16:49:04 [serverdies:aarch64] RUN_A feature-off binary audit
+16:49:04 [serverdies:aarch64] RUN_A oracle_literals_present=0 production_literals_missing=0
+16:49:04 IPC_DIRECT_PRODUCTION_ACK_FATAL dir=nr6 entitled_reserved=0 dup_same=0 committed_other=0 later=0 unbound_reserved=0 unbound_released=0
+16:49:04 IPC_DIRECT_PRODUCTION_ACK_FATAL dir=nr7 entitled_reserved=0 dup_same=0 committed_other=0 later=0 unbound_reserved=0 unbound_released=0
+16:49:04 qemu-system-aarch64: terminating on signal 15 from pid 24092 (timeout)
+16:49:10 230:377-  note() { echo "[serverdies:$ARCH_TAG] $*"; }
+16:49:10 231:378-  die() { echo "[serverdies:$ARCH_TAG][fail] $*"; fail=1; }
+16:49:18 9cd0ab2 HEAD@{2026-12-29 16:42:33 +0000}: checkout: moving from 2fae1357129440600b622d68bbbfe4abac449db8 to wip/vm-copyout3
+16:49:18 2fae135 HEAD@{2026-12-29 16:19:17 +0000}: checkout: moving from 39ef879892b693dd9d795da8404ffd691d9df042 to wip/vm-copyout3
+16:49:18   note() { echo "[serverdies:$ARCH_TAG] $*"; }
+16:49:18   die() { echo "[serverdies:$ARCH_TAG][fail] $*"; fail=1; }
+16:52:23 x86_64 displace1 rc=0 241s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2_c
+16:52:23 riscv64 vm-shared2 rc=0 228s :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=
+16:52:23 riscv64 displace1 rc=1 267s :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=1
+16:56:26 x86_64 displace1 rc=0 241s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2_cpus=0 cros
+16:56:26 x86_64 rt-exact rc=0 :: result=ok
+16:57:06 x86_64 displace1 rc=0 241s :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 w
+16:57:06 riscv64 displace1 rc=1 267s :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16
+16:57:06 riscv64 settle rc=1 985s :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-settle result=fail grade_rc=1
+16:57:06 riscv64 server-dies rc=0 190s :: 
+16:57:10 [fail] PROGRESS_FORM: full rep=1: missing VS1_FULL_T/VS1_FULL_D
+16:57:10 [fail] PROGRESS_FORM: full rep=2: missing VS1_FULL_T/VS1_FULL_D
+16:57:10 VFS_PERF_GRADE arch=riscv64 smp=2 trace=off console=verbose ipc_seal=unobserved result=fail failures=6
+16:57:10 VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-settle result=fail grade_rc=1
+16:57:17 3802406:USER_LOG tid=1 msg=VS1_FULL_D rep=0 part=1 flood_accepted=8 full=1 flood_err=0 vfs_in_send=1 statx_status=0 open_status=0 open_fd=3
+16:57:17 3802412:USER_LOG tid=1 msg=VS1_FULL_D rep=0 part=2 b_openat_delta=1 b_statx_delta=1 b_before_stall_end=1 a_after_stall_end=1 watchdog=0 a_status=0
+16:57:17 3803942:USER_LOG tid=1 msg=VS1_RECOVERY rep=0 mode=full sent=1 issue=828370895400 done=828614812600 lat=243917200 status=0
+16:57:17 3806021:USER_LOG tid=1 msg=VS1_FULL_STEPS rep=1 s0_ms=5 vq_send_ms=2 vq_reply_ms=130 vq_answered=1 reads=1
+16:57:25 3175238:USER_LOG tid=1 msg=VS1_RECOVERY rep=0 mode=held sent=1 issue=728863293200 done=729103604600 lat=240311400 status=0
+16:57:25 3181883:USER_LOG tid=1 msg=VS1_PROGRESS_T rep=1 part=1 mode=held a_issue=729280295600 a_at_backend=729389577500 b_statx_issue=729453653900 b_statx_done=729593066200
+16:57:25 3181889:USER_LOG tid=1 msg=VS1_PROGRESS_T rep=1 part=2 b_open_issue=729471089300 b_open_done=729820328700 release=729868484800 a_done=730053265900
+16:57:25 3181895:USER_LOG tid=1 msg=VS1_PROGRESS_D rep=1 part=1 mode=held statx_status=0 open_status=0 open_fd=3 b_openat_delta=1 b_statx_delta=1
+16:57:25 3181901:USER_LOG tid=1 msg=VS1_PROGRESS_D rep=1 part=2 b_before_release=1 watchdog=0 a_status=0 a_value=1448096072
+16:57:25 3183449:USER_LOG tid=1 msg=VS1_RECOVERY rep=1 mode=held sent=1 issue=730085259800 done=730275369100 lat=190109300 status=0
+16:57:25 3190196:USER_LOG tid=1 msg=VS1_PROGRESS_T rep=2 part=1 mode=held a_issue=730433478000 a_at_backend=730560537900 b_statx_issue=730593015500 b_statx_done=730752004900
+16:57:25 3190202:USER_LOG tid=1 msg=VS1_PROGRESS_T rep=2 part=2 b_open_issue=730609644300 b_open_done=731026929200 release=731076034900 a_done=731277218700
+16:57:25 3190208:USER_LOG tid=1 msg=VS1_PROGRESS_D rep=2 part=1 mode=held statx_status=0 open_status=0 open_fd=3 b_openat_delta=1 b_statx_delta=1
+16:57:25 3190214:USER_LOG tid=1 msg=VS1_PROGRESS_D rep=2 part=2 b_before_release=1 watchdog=0 a_status=0 a_value=1448096072
+16:57:25 3191819:USER_LOG tid=1 msg=VS1_RECOVERY rep=2 mode=held sent=1 issue=731338065200 done=731587686800 lat=249621600 status=0
+16:57:25 3194219:USER_LOG tid=1 msg=VS1_FULL_STEPS rep=0 s0_ms=1 vq_send_ms=45 vq_reply_ms=176 vq_answered=1 reads=1
+16:57:25 3802214:USER_LOG tid=1 msg=VS1_FULL_T rep=0 part=1 at_backend=731659651600 full_at=731725811600 a_issue=731737612700 b_statx_issue=732060048800 b_statx_done=732200599600
+16:57:25 3802220:USER_LOG tid=1 msg=VS1_FULL_T rep=0 part=2 b_open_issue=732082679100 b_open_done=732565326900 stalled_until=827687892600 a_done=828006980500
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_STEPS rep=0 s0_ms=1 vq_send_ms=1 vq_reply_ms=128 vq_answered=1 reads=1
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_T rep=0 part=1 at_backend=736848240600 full_at=736907999400 a_issue=736954993300 b_statx_issue=737246099800 b_statx_done=738132362300
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_T rep=0 part=2 b_open_issue=737325806800 b_open_done=739400588800 stalled_until=832888006300 a_done=833096776500
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_STEPS rep=1 s0_ms=0 vq_send_ms=17 vq_reply_ms=72 vq_answered=1 reads=1
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_T rep=1 part=1 at_backend=833557130500 full_at=833606378300 a_issue=833622388600 b_statx_issue=833793319700 b_statx_done=833980646500
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_T rep=1 part=2 b_open_issue=833811569900 b_open_done=834232337500 stalled_until=929576589300 a_done=930009894900
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_STEPS rep=2 s0_ms=1 vq_send_ms=1 vq_reply_ms=235 vq_answered=1 reads=1
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_T rep=2 part=1 at_backend=930870804100 full_at=930977749400 a_issue=931024235600 b_statx_issue=931454030000 b_statx_done=932376943000
+16:57:36 USER_LOG tid=1 msg=VS1_FULL_T rep=2 part=2 b_open_issue=931538478700 b_open_done=934049750200 stalled_until=1026875892300 a_done=1027346115100
+16:59:02 VM_SHARED2_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok

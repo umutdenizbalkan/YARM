@@ -1,0 +1,12 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 2943880..522e6e7 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -185,6 +185,7 @@ impl SharedKernel {
+                 // The private page takes a slot too. Do not let it take the capability's.
+                 if let (Some(cnode), Some(capability)) = (out.slot_in, capability)
+                     && !two_slots_free_locked(capability, cnode)
++                    && out.cpu.0 == u8::MAX
+                 {
+                     return Round::Commit(Commit::Refused(ParkedRefusal::NotReady(
+                         KernelError::CapabilityFull,

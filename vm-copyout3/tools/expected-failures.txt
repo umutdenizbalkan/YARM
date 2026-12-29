@@ -1,0 +1,19 @@
+inferred_claim	legacy_nr2_is_woken	a sleeper without saved state is taken for one that a delivery holds
+claim_not_returned	p1_a_refused_delivery_gives_the_receive_back	the next message is accepted and the sleeper stays asleep
+no_wake_on_give_back	a_message_queued_during_a_refused_delivery_wakes_the_receiver	nobody else would wake it
+deadline_takes_a_claimed_receive	p3_deadline_after_the_claim	the deadline took a receive that a delivery holds
+deadline_takes_a_claimed_receive	p3_deadline_collected_before_the_claim	the deadline took a receive that a delivery holds
+outputs_apart	p2_fork_during_plain	the receiver: byte 0x
+outputs_apart	p2_fork_during_grant	the receiver: byte 0x
+shared_page_refused	p1_plain	Plain Two Meta: the sender
+shared_page_refused	p1_reply	reply grant=false Two Meta: the replier
+record_not_asked	a_replaced_endpoint_gets_nothing	: the sender is told
+no_slot_rule	the_last_slot_is_the_capabilitys	no page took the slot
+unanswered_ignored	a_receiver_that_is_not_ready_finds_the_message_on_the_queue	nothing is written: byte 0x
+not_ready_is_an_error	a_receiver_that_is_not_ready_finds_the_message_on_the_queue	assertion `left == right` failed: the sender
+resident_root_trusted	a_cpu_that_did_not_answer_loads_its_root_again	first=0 cpu=0
+live_frame_wins	a_result_older_than_the_park_capture_survives_it	the sleeping call answered error
+capability_first	a_refused_delivery_shows_no_capability	  left: 12
+read_ends_the_thread	a_read_that_fell_into_the_replacement_is_run_again	  left: TerminallyUnhandled
+completed_without_the_deadline	p3_deadline_before_the_output	the deadline ended with the receive
+fork_too_late	p2_fork_during_plain	no overlap was seen, the case shows nothing

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/fault_state.rs b/src/kernel/boot/fault_state.rs
+index f3bf0e5..9652121 100644
+--- a/src/kernel/boot/fault_state.rs
++++ b/src/kernel/boot/fault_state.rs
+@@ -801,7 +801,7 @@ pub(crate) fn evaluate_page_fault_class(facts: PageFaultFacts) -> PageFaultClass
+     if facts.mapping_present
+         && match facts.access {
+             FaultAccess::Write => facts.mapping_writable,
+-            FaultAccess::Read => facts.mapping_readable,
++            FaultAccess::Read => false,
+             FaultAccess::Execute => false,
+         }
+     {
