@@ -1014,6 +1014,14 @@ def _adversarial(pg, vs, sg, rf, se, T):
         "DELIVER: delivery records [('10002', '1', '9')] are not distinct", "duplicate delivery of one record")
     why(perf(body + [seam, done, seal]), "2 reply-cap executions",
         "duplicate reply")
+    # VM-COPYOUT3: the delivery is reported once it is made, so its execution is printed before it.
+    first = [y for y in body if y not in (dl, seam, done)]
+    at_dl = body.index(dl)
+    made = first[:at_dl] + [seam, done, dl] + first[at_dl:] + [seal]
+    why(perf(made), None, "a delivery reported after its reply cap was made")
+    why(perf(made[:-1] + [seam, done, seal]), "2 reply-cap executions", "a reply cap made again after its report")
+    why(perf([seam, done] + made), "2 reply-cap executions", "a reply cap made twice before its report")
+    why(perf([y for y in made if y not in (seam, done)]), "0 reply-cap executions", "a report without its reply cap")
     why(perf([y for y in pg if y not in (seam, done)]), "0 reply-cap executions", "missing reply")
     why(perf(body + [fin1, seal]), "DELIVER: 2 NR 6 `finalized=1` dispatches for 1 IPCCALL_DELIVER_SPLIT_OK",
         "a dispatch with no delivery of its own")

@@ -347,7 +347,9 @@ def deliveries(ev, routes, fails, rule="DELIVER", servers=()):
     * Its `finalized=1` NR 6 dispatch is counted once (count + prefix pairing; the dispatch line
       carries no tid).
     * Its reply record (receiver, index, generation) is distinct from every other delivery's.
-    * That record's reply cap executed exactly once after the delivery.
+    * That record's reply cap executed exactly once in the whole boot. The kernel reports a delivery
+      once it is made (VM-COPYOUT3), so the execution comes first; older boots deferred it, and have
+      it after. A record incarnation is never used again, so one on either side is the only one.
     * Every reply-cap execution of the boot finished ok. This last check is an aggregate:
       DISPATCH_POST_WORK_DONE carries no record identity.
     `servers` widens the set of tasks whose receive endpoints make an endpoint not a route
@@ -389,7 +391,7 @@ def deliveries(ev, routes, fails, rule="DELIVER", servers=()):
             fails.append(f"{rule}: {who} is on no declared route ({'; '.join(why) or 'no route declared'})")
         rec = (w, d.get("record_index"), d.get("record_generation"))
         seen[rec] += 1
-        ran = [si for si in seams.get(rec, []) if si > di]
+        ran = seams.get(rec, [])
         if len(ran) != 1:
             fails.append(f"{rule}: {who}: {len(ran)} reply-cap executions for its record {rec[1]}/{rec[2]}, "
                          f"expected exactly 1")
