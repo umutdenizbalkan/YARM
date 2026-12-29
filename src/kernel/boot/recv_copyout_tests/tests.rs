@@ -38,7 +38,7 @@ use std::time::Duration;
 use std::vec::Vec;
 
 /// VM-COPYOUT3 — the same world with the receiver asleep.
-#[path = "parked.rs"]
+#[path = "parked/tests.rs"]
 mod parked_tests;
 
 const PG: usize = PAGE_SIZE;

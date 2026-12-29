@@ -13502,5 +13502,5 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "parked_routes.rs"]
+#[path = "parked_routes_tests/tests.rs"]
 pub(crate) mod parked_routes;

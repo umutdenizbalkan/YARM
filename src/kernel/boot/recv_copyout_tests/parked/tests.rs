@@ -840,6 +840,11 @@ fn deadline_at(site: &'static str) {
                 );
                 assert_eq!(r, (Ok(()), None), "{why}: the sender");
                 got_it(&w, form, b, resumed(&w), &m);
+                let armed = w.k.with_task_tcbs_split_mut(|tcbs| {
+                    let t = tcbs.iter().flatten().find(|t| t.tid.0 == SLEEPER);
+                    t.expect("there").ipc_timeout_deadline
+                });
+                assert_eq!(armed, None, "{why}: the deadline ended with the receive");
             }
         }
     });
@@ -963,5 +968,5 @@ fn legacy_nr2_is_woken() {
     });
 }
 
-#[path = "parked_edges.rs"]
+#[path = "../parked_edges/tests.rs"]
 mod edges;

@@ -599,11 +599,6 @@ fn a_reply_with_a_grant_and_its_deadline() {
             let bytes = data(9, 24);
             assert_eq!(reply_and_drain(&c, &bytes, true), (Ok(()), None), "{at}");
             answered(&c, Form::Timed, b, &bytes, true, None, at);
-            let armed = c.w.k.with_task_tcbs_split_mut(|tcbs| {
-                let t = tcbs.iter().flatten().find(|t| t.tid.0 == SLEEPER);
-                t.expect("there").ipc_timeout_deadline
-            });
-            assert_eq!(armed, None, "{at}: the deadline ended with the receive");
             expire(&c.w.k);
             answered(&c, Form::Timed, b, &bytes, true, None, "and later");
         }
