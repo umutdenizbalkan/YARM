@@ -1,0 +1,132 @@
+ok   x86_64 source
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 vm-shared2-smp3
+ok   x86_64 vm-copyout3
+ok   x86_64 queued-cap
+ok   x86_64 park
+ok   x86_64 lease1
+ok   x86_64 ring-quiet
+ok   x86_64 storage
+ok   x86_64 displace1
+ok   x86_64 reply-timeout
+ok   x86_64 server-dies
+FAIL x86_64 settle
+ok   x86_64 live-control
+ok   x86_64 no other step
+ok   x86_64 L1-L9, TEARDOWN and CLOCK grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 source
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 vm-copyout3
+ok   aarch64 queued-cap
+ok   aarch64 park
+ok   aarch64 ring-quiet
+ok   aarch64 displace1
+ok   aarch64 reply-timeout
+ok   aarch64 server-dies
+ok   aarch64 settle
+ok   aarch64 no other step
+ok   aarch64 L1-L9, TEARDOWN and CLOCK grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 source
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 vm-copyout3
+ok   riscv64 queued-cap
+ok   riscv64 park
+ok   riscv64 d2-settle
+ok   riscv64 ring-quiet
+ok   riscv64 displace1
+ok   riscv64 reply-timeout
+ok   riscv64 server-dies
+FAIL riscv64 settle
+ok   riscv64 live-control
+ok   riscv64 no other step
+ok   riscv64 L1-L9, TEARDOWN and CLOCK grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   x86_64 over the old limit references/distinct/past/gone 245/243/211/38 248/246/214/38 219/219/187/2
+ok   x86_64 no refused debit
+ok   aarch64 over the old limit references/distinct/past/gone 247/245/213/38 250/248/216/38 220/220/188/2
+ok   aarch64 no refused debit
+ok   riscv64 over the old limit references/distinct/past/gone 235/233/201/37 238/236/204/37 209/209/177/2
+ok   riscv64 no refused debit
+ok   x86_64 NR 18 on the first attempt attempts=7
+ok   aarch64 NR 18 on the first attempt attempts=7
+ok   riscv64 NR 18 on the first attempt attempts=7
+ok   x86_64 smp3 grade
+ok   x86_64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   aarch64 vm-shared2 ORDER cases=3 asked_before_copy=0
+ok   riscv64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   x86_64 vm-shared2-smp3 ORDER cases=4 asked_before_copy=3
+ok   x86_64 smp3 the third thread's store faulted while the copy was in hand
+ok   x86_64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   x86_64 vm-shared2 D2 and direct seal
+ok   aarch64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   aarch64 vm-shared2 D2 and direct seal
+ok   riscv64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   riscv64 vm-shared2 D2 and direct seal
+ok   x86_64 vm-shared2-smp3 RECV on the first attempt receives=16 private_copies=30
+ok   x86_64 vm-shared2-smp3 D2 and direct seal
+ok   x86_64 parked grade
+ok   x86_64 eight sleeping receives slept=8 stored=7 private_copies=12
+ok   aarch64 parked grade
+ok   aarch64 eight sleeping receives slept=8 stored=7 private_copies=12
+ok   riscv64 parked grade
+ok   riscv64 eight sleeping receives slept=8 stored=7 private_copies=12
+ok   x86_64 live control shared_page_refused LIVE_CONTROL patch=shared_page_refused arch=x86_64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=x86_64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+ok   riscv64 live control inferred_claim LIVE_CONTROL patch=inferred_claim arch=riscv64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+ok   x86_64 reply deadline
+ok   x86_64 server death
+FAIL x86_64 NR 6 settlement
+ok   x86_64 competing receiver
+ok   aarch64 reply deadline
+ok   aarch64 server death
+ok   aarch64 NR 6 settlement
+ok   aarch64 competing receiver
+ok   riscv64 reply deadline
+ok   riscv64 server death
+FAIL riscv64 NR 6 settlement
+ok   riscv64 competing receiver
+ok   x86_64 full endpoint: 20 requests, 20 answers waited=12 resumed=12
+ok   aarch64 full endpoint: 20 requests, 20 answers waited=12 resumed=12
+ok   riscv64 full endpoint: 20 requests, 20 answers waited=12 resumed=12
+ok   park grader self-test
+ok   hosted unpatched recv_copyout_tests test result: ok. 73 passed; 0 failed; 0 ignored
+ok   hosted unpatched cow_order_tests test result: ok. 15 passed; 0 failed; 0 ignored
+ok   hosted unpatched cow_lifetime_tests test result: ok. 11 passed; 0 failed; 0 ignored
+ok   hosted unpatched clock_copyout_tests test result: ok. 22 passed; 0 failed; 0 ignored
+ok   hosted unpatched, all 121
+ok   every control, once
+ok   hosted inferred_claim legacy_nr2_is_woken
+ok   hosted claim_not_returned p1_a_refused_delivery_gives_the_receive_back
+ok   hosted no_wake_on_give_back a_message_queued_during_a_refused_delivery_wakes_the_receiver
+ok   hosted deadline_takes_a_claimed_receive p3_deadline_after_the_claim
+ok   hosted deadline_takes_a_claimed_receive p3_deadline_collected_before_the_claim
+ok   hosted outputs_apart p2_fork_during_plain
+ok   hosted outputs_apart p2_fork_during_grant
+ok   hosted shared_page_refused p1_plain
+ok   hosted shared_page_refused p1_reply
+ok   hosted record_not_asked a_replaced_endpoint_gets_nothing
+ok   hosted no_slot_rule the_last_slot_is_the_capabilitys
+ok   hosted unanswered_ignored a_receiver_that_is_not_ready_finds_the_message_on_the_queue
+ok   hosted not_ready_is_an_error a_receiver_that_is_not_ready_finds_the_message_on_the_queue
+ok   hosted resident_root_trusted a_cpu_that_did_not_answer_loads_its_root_again
+ok   hosted live_frame_wins a_result_older_than_the_park_capture_survives_it
+ok   hosted capability_first a_refused_delivery_shows_no_capability
+ok   hosted read_ends_the_thread a_read_that_fell_into_the_replacement_is_run_again
+ok   hosted completed_without_the_deadline p3_deadline_before_the_output
+ok   hosted fork_too_late p2_fork_during_plain
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=4 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=12 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=5 resul
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=3 result=ok
+ok   guards
+VERDICT candidate=b623e0fbbb0e41eb4949b32d56a8ceb5cb43de26 failures=4 result=fail

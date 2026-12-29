@@ -1,0 +1,2 @@
+[ 3435.648580] Memory cgroup out of memory: Killed process 20471 (bash) total-vm:742864kB, anon-rss:603816kB, file-rss:1464kB, shmem-rss:0kB, UID:0 pgtables:1236kB oom_score_adj:0
+[ 3435.942272] Memory cgroup out of memory: Killed process 20475 (bash) total-vm:742864kB, anon-rss:603816kB, file-rss:1448kB, shmem-rss:0kB, UID:0 pgtables:1236kB oom_score_adj:0
