@@ -1,0 +1,7 @@
+base x86_64 rc=0
+cand x86_64 rc=0
+base aarch64 rc=0
+cand aarch64 rc=0
+base riscv64 rc=0
+cand riscv64 rc=0
+ALL

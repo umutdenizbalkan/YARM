@@ -4,6 +4,7 @@ is a failure. The expectations are the ones of PREDECLARATION.md."""
 import glob, os, re, sys
 O, CAND = sys.argv[1:3]
 bad = 0
+HOSTED = 70
 def read(p):
     try: return open(os.path.join(O, p), errors="replace").read()
     except OSError: return ""
@@ -78,19 +79,37 @@ for a, run in [(a, "vm-shared2") for a in STEPS] + [("x86_64", "vm-shared2-smp3"
     say(f"{a} {run} RECV on the first attempt", ok, f"receives={len(t)} private_copies={len(p)}")
     k = read(f"{a}/{run}/core-smoke.log")
     say(f"{a} {run} D2 and direct seal", "D2_PUBLISH_RACE_CHECK verdict=ok" in k and "defects=0 unverified=0 lost_records=0" in k and b.count("IPC_DIRECT_SEAL_SUMMARY v=1 result=ok why=000") == b.count("IPC_DIRECT_SEAL_SUMMARY") >= 1)
-T={}
-NAMED=()
+T = {  # control: (the named test, the assertion it has to fail), in the order of controls/expected.txt
+     "cow_refused_late": [("the_first_call_delivers_a_plain_message", "the first call answered error 8"), ("the_child_receives_into_its_own_copy", "the first call answered error 8")],
+     "failed_copy_takes": [("a_page_that_cannot_be_prepared_costs_no_message", "messages, senders and records")],
+     "split_outputs": [("a_fork_during_the_output_gets_all_or_nothing", "the child has a part of the output")],
+     "no_wake": [("a_waiting_sender_goes_on", "left: Some(Blocked(EndpointSend("), ("a_failed_grant_does_not_strand_the_next_sender", "assertion `left == right` failed: woken")],
+     "no_wake_on_failure": [("a_failed_grant_does_not_strand_the_next_sender", "assertion `left == right` failed: woken")],
+     "endpoint_by_number": [("a_replaced_endpoint_is_not_read", "right: Err(5)")],
+     "no_slot_rule": [("a_private_page_does_not_take_the_capabilitys_slot", "not made private in vain")],
+     "remembers_the_message": [("a_competing_receiver_takes_its_own_message", "the first call answered error 3")],
+     "prepares_the_whole_buffer": [("only_real_outputs_are_prepared", "assertion failed: cow(&w.k, RECEIVER, P - PG) && cow(&w.k, RECEIVER, P + 2 * PG)")],
+     "grant_not_undone": [("bad_arguments_keep_their_answers", "the capability stays only with a payload fault")],
+     "envelope_kept": [("the_first_call_delivers_a_grant", "the envelope of a message that was taken"), ("bad_arguments_keep_their_answers", "the envelope of a message that was taken")],
+     "metadata_last": [("the_payload_wins_where_the_outputs_overlap", "the receiver: byte 0x600ff6 is")],
+     "deadline_kept": [("an_answer_uses_up_the_deadline", "  left: 777\n right: 0")],
+     "two_looks_only": [("the_first_call_delivers_a_plain_message", "the first call answered error 7")]}
 hs = read("hosted-controls/summary.txt") + read("hosted-controls-2/summary.txt")
-m = re.search(r"^HOSTED control=none rc=0 test result: ok\. (\d+) passed; 0 failed; 0 ignored", hs, re.M)
-say("hosted unpatched", bool(m) and int(m[1]) == 26, m[0] if m else "")
-clean = read("hosted-controls/none.log")
-for t in sorted({t for t, _ in T.values()} | {n.split("::")[1] for n in NAMED}):
-    say(f"named test {t}", len(re.findall(rf"^test \S*::{t} \.\.\. ok$", clean, re.M)) == 1)
-say("every control, once", sorted(re.findall(r"^HOSTED control=(\w+) ", hs, re.M)) == sorted([*T, "none"]) and hs.count("HOSTED_DONE") == 2)
-for c, (t, msg) in T.items():
-    l = read(f"hosted-controls/{c}.log") or read(f"hosted-controls-2/{c}.log")
-    m = re.search(r"---- \S*" + t + r" stdout ----\n(.*?)(?=\n---- |\nfailures:)", l, re.S)
-    say(f"hosted {c}", bool(m) and msg in m[1] and len(re.findall(rf"^HOSTED control={c} rc=101 ", hs, re.M)) == 1, t)
+WANTED = {"recv_copyout_tests": 23, "cow_order_tests": None, "cow_lifetime_tests": None, "clock_copyout_tests": None}
+total = 0
+for n, w in enumerate(WANTED, 1):
+    l = read(f"hosted-controls/none.{n}.log")
+    m = re.search(r"^test result: ok\. (\d+) passed; 0 failed; 0 ignored", l, re.M)
+    total += int(m[1]) if m else 0
+    say(f"hosted unpatched {w}", bool(m) and l.endswith("RC=0\n") and int(m[1]) >= 1 and WANTED[w] in (None, int(m[1])), m[0] if m else "")
+say("hosted unpatched, all", total == HOSTED, str(total))
+rows = re.findall(r"^HOSTED control=(\w+) part=(\d) RC=(\d+) ", hs, re.M)
+say("every control, once", sorted(rows) == sorted([("none", str(n), "0") for n in (1, 2, 3, 4)] + [(c, str(n), "101") for c, t in T.items() for n in range(1, len(t) + 1)]) and hs.count("HOSTED_DONE") == 2)
+for c, tests in T.items():
+    for n, (t, msg) in enumerate(tests, 1):
+        l = read(f"hosted-controls/{c}.{n}.log") or read(f"hosted-controls-2/{c}.{n}.log")
+        m = re.search(r"---- \S*" + t + r" stdout ----\n(.*?)(?=\n---- |\nfailures:)", l, re.S)
+        say(f"hosted {c}", bool(m) and msg in m[1], t)
 for n, want in (("user-rt", 0), ("fs", 0), ("driver", 0), ("ipc-abi", 0)):
     s = read(f"suites/{n}.txt"); m = re.search(r"VERIFIED_TESTS .*selected=(\d+) passed=(\d+) .*failed=0 .*result=ok", s)
     say(f"suite {n}", bool(m) and int(m[1]) > 0 and m[1] == m[2], m[0][:140] if m else "")

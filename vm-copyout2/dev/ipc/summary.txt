@@ -1,0 +1,6 @@
+r1-aarch64 rc=0 secs=168 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=aarch64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+r1-riscv rc=0 secs=310 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=riscv64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+r1-x86 rc=0 secs=336 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=x86_64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+d2settle rc=0 secs=38 :: D2SW_SEAL arch=riscv64 cases=recv injected=recv result=pass
+lease-x86 rc=0 secs=314 :: IPC_LEASE1_WITNESS_VERDICT arch=x86_64 smp=2 rounds=4 s=10010 c=10011 t=10012 windows=4 cross_cpu_windows=4 b_retries=0,0,0,0 duplicate_release=0 not_committed=0 anomalies=committed_other=0;spent_othe
+ALL

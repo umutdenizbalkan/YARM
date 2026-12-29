@@ -1,0 +1,18 @@
+HOSTED control=cow_refused_late part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 5.66s :: result: the_first_call_delivers_a_plain_message 
+HOSTED control=cow_refused_late part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.72s :: result: the_child_receives_into_its_own_copy 
+HOSTED control=failed_copy_takes part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 17.99s :: a_page_that_cannot_be_prepared_costs_no_message result: 
+HOSTED control=split_outputs part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 9.15s :: a_fork_during_the_output_gets_all_or_nothing result: 
+HOSTED control=no_wake part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 1.22s :: a_waiting_sender_goes_on result: 
+HOSTED control=no_wake part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.65s :: a_failed_grant_does_not_strand_the_next_sender result: 
+HOSTED control=no_wake_on_failure part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.56s :: a_failed_grant_does_not_strand_the_next_sender result: 
+HOSTED control=endpoint_by_number part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.06s :: a_replaced_endpoint_is_not_read result: 
+HOSTED control=no_slot_rule part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 2.38s :: a_private_page_does_not_take_the_capabilitys_slot result: 
+HOSTED control=remembers_the_message part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 9.73s :: a_competing_receiver_takes_its_own_message result: 
+HOSTED control=prepares_the_whole_buffer part=1 RC=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 2.20s :: 
+HOSTED control=grant_not_undone part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 16.96s :: bad_arguments_keep_their_answers result: 
+HOSTED control=envelope_kept part=1 RC=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.30s :: 
+HOSTED control=envelope_kept part=2 RC=0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 11.10s :: 
+HOSTED control=metadata_last part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.08s :: result: the_payload_wins_where_the_outputs_overlap 
+HOSTED control=deadline_kept part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 0.10s :: an_answer_uses_up_the_deadline result: 
+HOSTED control=two_looks_only part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7066 filtered out; finished in 8.91s :: result: the_first_call_delivers_a_plain_message 
+HOSTED_DONE

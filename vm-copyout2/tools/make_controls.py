@@ -56,7 +56,7 @@ def prepares_the_whole_buffer():
 def grant_not_undone():
     "a capability nobody was told about stays"
     sub(RC, "                && matches!(output, Output::BadMeta | Output::Short)\n", "                && matches!(output, Output::BadMeta | Output::Short)\n                && made.cap.0 == u64::MAX\n")
-@control("a_refused_call_leaves_no_loose_ends", "the_first_call_delivers_a_grant")
+@control("the_first_call_delivers_a_grant", "bad_arguments_keep_their_answers")
 def envelope_kept():
     "the envelope of a taken message stays"
     sub(RC, "        if let Some(transfer) = self.transfer {\n            let to", "        if let Some(transfer) = self.transfer.filter(|_| false) {\n            let to")
