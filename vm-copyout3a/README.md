@@ -10,6 +10,7 @@ Base: `6b5a106f5cfd59df20f2b50ce96b21fba461d83c` (dev and `wip/vm-copyout3`). Wo
 | `EXPECTED.md` | what must happen, written before production code changed |
 | `BASE-RESULTS.md`, `base/` | the base with observation hooks and tests: patch, tests, two raw runs, first failures |
 | `PREDECLARATION.md` | candidate, bindings, checks, controls and stop rules, before qualification |
+| `PREDECLARATION-2.md` | one boot again, and why |
 | `tools/`, `controls/` | the runners and the verdict; the seventeen controls as patches and what each must fail |
 | `base/g2-premise.*` | the old grader accepts every edit of §5, the new one refuses each |
 | `base/refusal-proof.txt` | the verdict refuses the withdrawn 659-failure case and a wrong kernel image |

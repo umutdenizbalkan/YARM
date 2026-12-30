@@ -1,0 +1,5 @@
+[fail] RECV: VS2_RECV: not one attempt each and in order: ['10035', '1', '10036', '1', '10037', '1', '10038', '1', '10039', '1', '10040', '10011', '10041', '10011', '10042']
+TEARDOWN_PROOF cnode=10047 references=246 distinct=244 past_cutoff=212 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:398,slot:249,before:1/0/0,after:gone returned=246
+TEARDOWN_PROOF cnode=10048 references=249 distinct=247 past_cutoff=215 past_cutoff_gone=38 excluded_past_cutoff=12 example=object:440,slot:252,before:1/0/0,after:gone returned=249
+TEARDOWN_PROOF cnode=10049 references=219 distinct=219 past_cutoff=187 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:455,slot:231,before:2/1/0,after:1/1/0 returned=219
+VM_SHARED2_GRADE arch=aarch64 smp=2 result=fail rules_failed=RECV
