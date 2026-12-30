@@ -42689,3 +42689,10 @@ owed a wake is `Blocked`, not `Runnable`, until it has a place.
 - *A direct NR 7 can still be refused last* for another reason than room, if its caller's CPU goes offline in the call. Its slots are gone then, as before.
 - *V1 covers private copies only.* NR 3 over an existing page has the same interval, and a thread that keeps running reads until its own invalidation. Recorded, not repaired.
 - *32 retired address spaces*, as before: VM-REAP2.
+
+**Qualified at `25fd5783`** (evidence `wip/vm-copyout3a-evidence`): both CI workflows, with 7596 of 7596 tests of the `yarm` suite in each of two profiles and 3 ignored; eleven guards; 194
+receive, VM and direct-route tests; 17 temporary defects that each fail the assertion named for them. On two CPUs of every port the parked witness has a ninth sleeper. Its process has no free capability
+slot when a grant comes: one refusal, the message queued, one wake that names this thread, endpoint and wait generation, and the next ordinary receive has the grant. Two temporary defects are refused live.
+The full run queue is live only for deadlines (`sched-time`, thousands of refused placements on each port); a queued message with no place, and every race above, are hosted schedules.
+Four steps of the run did not pass as first declared, none through this kernel: a lost log line, a test module run in parallel, my own tool out of memory, and two old witnesses that no longer compile.
+`sched-lock1` stays that way. `sched-time` ran with a one-line patch to its test program. Neither is repaired here. Reasons and repeats are in the evidence (`ATTEMPTS.md`).
