@@ -8,6 +8,7 @@
 //!   that comes in between keeps what it did.
 //! * Q2: the receiver needs a place in its run queue. An accepted message never leaves it with
 //!   none and nobody to find it one.
+//! * V1: a page that another thread has just made private is not read through an old translation.
 //!
 //! Every message goes in through the production routes, by the trap entry where there is one. The
 //! sites at which another CPU gets its turn are the kernel's own test hooks.
@@ -1065,5 +1066,156 @@ fn a_revoke_report_wakes_its_receiver_with_an_answer() {
                 assert_eq!(depth(&w), 1, "{why}: the report");
             }
         }
+    });
+}
+
+// ── V1: the page of another writer ───────────────────────────────────────────────────────────
+
+/// CPU 3 as a translation cache. It read the page before the fork's other half was split off.
+struct Cache(Cell<Option<u64>>);
+
+/// The receiver's other thread makes the page of the output private. Its new mapping is there; the
+/// CPU that ran the receiver has not been asked yet, or was asked and has not answered. A message
+/// is delivered through the new mapping and the receiver is dispatched on that CPU, whose root is
+/// still loaded. What it reads is the message.
+#[test]
+fn v1_a_page_whose_invalidation_is_under_way() {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum When {
+        /// The writer has all its answers.
+        Acknowledged,
+        /// The mapping is there and nobody was asked.
+        Installed,
+        /// Asked; the answer comes after the receiver's dispatch (slow, or behind another request).
+        Delayed,
+        /// Asked; the answer never comes, and the writer does not know it yet.
+        Silent,
+        /// The writer gave up waiting before the message was sent.
+        GivenUp,
+    }
+    run(|| {
+        let mut stale = Vec::new();
+        for when in [
+            When::Acknowledged,
+            When::Installed,
+            When::Delayed,
+            When::Silent,
+            When::GivenUp,
+        ] {
+            let w = quiet_world();
+            let k = w.k.clone();
+            let b = Buf {
+                ptr: P + 64,
+                len: 24,
+                meta: None,
+            };
+            let asid = asid_of(&k, SLEEPER);
+            for cpu in 0..4 {
+                let _ = crate::arch::hal::take_unacknowledged(CpuId(cpu));
+            }
+            park(&w, Form::TimedPlain, b);
+            fork_sharing(&w, &ALL);
+            // Another thread of the process went on running there: the root is loaded.
+            crate::arch::hal::note_address_space_activated(CPU3, asid);
+            for cpu in 0..4 {
+                let _ = crate::arch::hal::take_unacknowledged(CpuId(cpu));
+            }
+            let frame_now = {
+                let k = k.clone();
+                move || {
+                    k.with_vm_then_memory_split_mut(|vm, _| {
+                        let space = vm.get(asid).expect("space");
+                        space.resolve(VirtAddr(P as u64)).expect("mapped").phys.0
+                    })
+                }
+            };
+            let cache = Rc::new(Cache(Cell::new(Some(frame_now()))));
+            let m = sent(S1, Plain, &data(12, 24));
+            // The send, the dispatch and the read, wherever the schedule puts them.
+            let read = Rc::new(RefCell::new(None));
+            let act = {
+                let (w, m, cache, read) = (clone_ipc(&w), m.clone(), cache.clone(), read.clone());
+                let frame_now = frame_now.clone();
+                Rc::new(move || {
+                    if read.borrow().is_some() {
+                        return;
+                    }
+                    assert_eq!(send_now(&w, S1, Plain, &m.data), (Ok(()), None));
+                    assert!(resumed(&w).is_ok(), "{when:?}: delivered");
+                    runs(&w);
+                    if !crate::arch::hal::may_keep_root(CPU3, asid) {
+                        cache.0.set(None);
+                    }
+                    let frame = cache.0.get().unwrap_or_else(&frame_now);
+                    let bytes = w.k.with_vm_then_memory_split_mut(|_, memory| {
+                        (0..24u64)
+                            .map(|i| {
+                                let at = frame + 64 + i;
+                                let own = memory.user_memory.get(&(asid.0, at));
+                                own.copied().unwrap_or(0)
+                            })
+                            .collect::<Vec<u8>>()
+                    });
+                    *read.borrow_mut() = Some(bytes);
+                    w.k.with(|s| s.set_current_cpu(CPU0)).expect("online");
+                })
+            };
+            let page_asked = Rc::new(Cell::new(false));
+            let installed = Rc::new(Cell::new(false));
+            {
+                let (cache, asked) = (cache.clone(), page_asked.clone());
+                let there = installed.clone();
+                let ask = act.clone();
+                cow_hook::answer_with(Some(Rc::new(move |targets, of, va| {
+                    if of != asid || va != P as u64 || !there.get() {
+                        return true;
+                    }
+                    if targets & 1 << 3 != 0 {
+                        asked.set(true);
+                    }
+                    match when {
+                        When::Delayed | When::Silent => ask(),
+                        _ => {}
+                    }
+                    if matches!(when, When::Silent | When::GivenUp) {
+                        return false;
+                    }
+                    cache.0.set(None);
+                    true
+                })));
+                let (act, there) = (act.clone(), installed.clone());
+                cow_hook::arm(Box::new(move |step| {
+                    if step == Step::Installed && !there.replace(true) && when == When::Installed {
+                        act();
+                    }
+                }));
+            }
+            let page = super::super::super::CowPage {
+                cpu: CPU0,
+                tid: RECEIVER,
+                asid,
+                page: VirtAddr(P as u64),
+                parked: None,
+            };
+            let _ = k.cow_private_copy_split(page, true);
+            cow_hook::disarm();
+            assert!(page_asked.get(), "{when:?}: premise: CPU 3 is asked");
+            act();
+            every_cpu_answers();
+            let read = read.borrow().clone().expect("the read");
+            if read != m.data {
+                stale.push(when);
+            }
+            // The next dispatch owes nothing.
+            let _ = crate::arch::hal::take_unacknowledged(CPU3);
+            assert!(
+                crate::arch::hal::may_keep_root(CPU3, asid),
+                "{when:?}: nothing is left over"
+            );
+        }
+        assert!(
+            stale.is_empty(),
+            "the receiver was told that its message is there and read the old page: {stale:?}"
+        );
     });
 }

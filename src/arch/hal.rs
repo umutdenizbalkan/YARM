@@ -66,9 +66,13 @@ pub(crate) fn note_address_space_activated(cpu: CpuId, asid: Asid) {
 ///
 /// VM-COPYOUT3: unless an invalidation of `asid` that named `cpu` was not acknowledged since. Then
 /// the root's last load is no fence, and the caller loads it again.
+///
+/// VM-COPYOUT3A: nor while a private copy is installed and its invalidation has not ended
+/// ([`PrivateCopyInstall`]). The flag above is set only when the wait for the answers has failed.
 #[cfg(all(not(feature = "hosted-dev"), target_arch = "x86_64"))]
 pub(crate) fn x86_user_root_resident(cpu: CpuId, asid: Asid) -> bool {
     active_address_space(cpu) == Some(asid)
+        && !private_copy_under_way()
         && !take_unacknowledged(cpu)
         && crate::arch::x86_64::page_table::cr3_for_asid(asid)
             .is_some_and(|cr3| cr3 == crate::arch::x86_64::page_table::read_hw_cr3())
@@ -102,6 +106,48 @@ pub(crate) fn take_unacknowledged(cpu: CpuId) -> bool {
         slot.load(core::sync::atomic::Ordering::Acquire)
             && slot.swap(false, core::sync::atomic::Ordering::AcqRel)
     })
+}
+
+/// The part of [`x86_user_root_resident`] that a hosted build has: may `cpu` run a thread of
+/// `asid` without loading its root?
+#[cfg(test)]
+pub(crate) fn may_keep_root(cpu: CpuId, asid: Asid) -> bool {
+    active_address_space(cpu) == Some(asid)
+        && !private_copy_under_way()
+        && !take_unacknowledged(cpu)
+}
+
+/// VM-COPYOUT3A — private copies between their install and the end of their invalidation, on all
+/// CPUs together.
+///
+/// In that time the page is writable for everyone who looks at the page table, and another CPU can
+/// still translate it to the page it replaced. A second writer delivers into the new page and wakes
+/// a receiver on such a CPU: x86_64 would skip the load of a root that is there already, and the
+/// receiver would read the old page. Its request may not have been sent yet, or waits for a mailbox.
+static PRIVATE_COPIES_UNDER_WAY: core::sync::atomic::AtomicUsize =
+    core::sync::atomic::AtomicUsize::new(0);
+
+/// One such copy. It begins before the hold that installs, so whoever sees the new page under that
+/// lock and wakes a thread for it is behind the count; and it ends after `note_unacknowledged`.
+pub(crate) struct PrivateCopyInstall(());
+
+impl PrivateCopyInstall {
+    pub(crate) fn begin() -> Self {
+        PRIVATE_COPIES_UNDER_WAY.fetch_add(1, core::sync::atomic::Ordering::AcqRel);
+        Self(())
+    }
+}
+
+impl Drop for PrivateCopyInstall {
+    fn drop(&mut self) {
+        PRIVATE_COPIES_UNDER_WAY.fetch_sub(1, core::sync::atomic::Ordering::AcqRel);
+    }
+}
+
+/// Asked before the flag: a copy that ended without an answer sets the flag first.
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+fn private_copy_under_way() -> bool {
+    PRIVATE_COPIES_UNDER_WAY.load(core::sync::atomic::Ordering::Acquire) != 0
 }
 
 /// The address space currently activated on `cpu`, or `None` if none has been.

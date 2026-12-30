@@ -9275,6 +9275,9 @@ impl SharedKernel {
             Exhausted,
             Failed(crate::kernel::vm::VmError),
         }
+        // VM-COPYOUT3A: until the invalidation below has ended, no CPU takes a root that it still
+        // holds for a fence.
+        let under_way = crate::arch::hal::PrivateCopyInstall::begin();
         let installed = self.with_receive_waiting_split(facts.parked, Install::Gone, || {
             self.with_capability_then_vm_memory_split_mut(|capability, vm, memory| {
                 let Some(space) = vm.get_mut(asid) else {
@@ -9351,6 +9354,7 @@ impl SharedKernel {
         // (9) The shootdown, with NO domain lock held. VM-INVALIDATION1: the requester is the CPU
         // that took the fault (`facts.cpu`, from the trap), never the ambient scheduler field.
         let shootdown_acked = self.complete_unmap_shootdown_from_split(facts.cpu, asid, page);
+        drop(under_way);
 
         // (10) rank 6 — settle the OLD frame's hold, only after the acknowledgement: release it
         // and reclaim its object if that was the last reference, by identity. Guarded, so the

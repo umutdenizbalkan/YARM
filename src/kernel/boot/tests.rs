@@ -206535,7 +206535,11 @@ mod ap_sched4_b {
         assert!(helper.contains("active_address_space(cpu) == Some(asid)\n        &&"));
         assert!(helper.contains("cr3 == crate::arch::x86_64::page_table::read_hw_cr3()"));
         // VM-COPYOUT3: not with an invalidation of this CPU outstanding.
-        assert!(helper.contains("&& !take_unacknowledged(cpu)\n        &&"));
+        // VM-COPYOUT3A: nor with a private copy installed and its invalidation under way. That is
+        // asked first: such a copy sets the flag before it ends.
+        assert!(helper.contains(
+            "&& !private_copy_under_way()\n        && !take_unacknowledged(cpu)\n        &&"
+        ));
         assert!(!helper.contains("||"));
         // The queue-advance commit's activation keeps the same rule.
         let ex = include_str!("exec_state.rs");
