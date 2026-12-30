@@ -865,11 +865,10 @@ fn q2_a_deadline_while_there_is_no_place() {
                         .filter_map(|cell| cell.committed_winner())
                         .collect::<std::vec::Vec<_>>()
                 });
-                assert!(
-                    winners
-                        .iter()
-                        .all(|w| *w == crate::kernel::terminal_ownership::TerminalClaimant::Reply),
-                    "{why}: neither its deadline nor its server's death can end it: {winners:?}"
+                assert_eq!(
+                    winners,
+                    [crate::kernel::terminal_ownership::TerminalClaimant::Reply],
+                    "{why}: neither its deadline nor its server's death can end it"
                 );
             }
             no_promises(&k, &why);
