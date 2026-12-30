@@ -66,6 +66,8 @@ const KEPT: usize = 0x3A78_0000;
 /// Two ordinary pages, an object each, for answers of NR 18, and the one address of three that has
 /// half its answer in each.
 const CLK: usize = 0x3A68_0000;
+/// Objects that only take capability slots.
+const FILL: usize = 0x3A90_0000;
 const CLK_ONE: usize = CLK + 64;
 const CLK_CHILD: usize = CLK + 128;
 const CLK_EDGE: usize = CLK + PAGE - 8;
@@ -637,10 +639,12 @@ struct ParkRow {
     grant: bool,
     /// This form is told to receive again: its message waits on the queue.
     again: bool,
+    /// The receiver's process has no free capability slot when the message is sent.
+    full: bool,
 }
 /// Long enough that no row meets it.
 const FAR: usize = 60_000;
-const PARK_ROWS: [ParkRow; 8] = {
+const PARK_ROWS: [ParkRow; 9] = {
     const fn row(
         label: &'static str,
         why: Option<&'static str>,
@@ -656,6 +660,7 @@ const PARK_ROWS: [ParkRow; 8] = {
             by,
             grant,
             again,
+            full: false,
         }
     }
     [
@@ -716,6 +721,10 @@ const PARK_ROWS: [ParkRow; 8] = {
             false,
             false,
         ),
+        ParkRow {
+            full: true,
+            ..row("full", None, (2, 0, true), By::Init, true, true)
+        },
     ]
 };
 const ANSWER_NO: u32 = 3;
@@ -727,6 +736,46 @@ fn watch_my_sleep() {
 /// That thread is asleep in one, and on no CPU. The kernel half says so, with `tag`.
 fn is_asleep(tag: u64) -> bool {
     ask(20, tag << 32)
+}
+
+/// The capability slots of a process here, as the kernel gives them out.
+const SLOTS: usize = 512;
+/// This process's capability space gets `slots` slots, if every capability it has fits.
+fn resize(slots: usize) -> bool {
+    // Not every port tells an error from an answer; no error is as large as a size asked for here.
+    slots > 32 && sys::control_plane_set_cnode_slots(1, slots).is_ok_and(|given| given == slots)
+}
+/// Leave this process, which is S's too, without a free capability slot: as few slots as its
+/// capabilities allow, and an object in each that is free. How many slots, and the objects.
+fn fill_the_space(filler: &mut [u64; 96]) -> (usize, usize) {
+    let (mut no, mut yes) = (32, SLOTS);
+    while no + 1 < yes {
+        let mid = (no + yes) / 2;
+        if resize(mid) {
+            yes = mid;
+        } else {
+            no = mid;
+        }
+    }
+    let mut n = 0;
+    while n < filler.len() {
+        // SAFETY: a range of this case's own, unmapped.
+        let Ok((_, _, cap)) = (unsafe { sys::vm_anon_map_object(FILL + n * PAGE, PAGE, RW) })
+        else {
+            break;
+        };
+        filler[n] = cap;
+        n += 1;
+    }
+    (yes, n)
+}
+/// Give everything back that [`fill_the_space`] took.
+fn free_the_space(filler: &[u64]) -> bool {
+    let mut ok = true;
+    for (n, cap) in filler.iter().enumerate() {
+        ok &= release(*cap, FILL + n * PAGE, 1);
+    }
+    resize(SLOTS) && ok
 }
 
 fn body(seed: u32, which: u32) -> [u8; BODY] {
@@ -815,7 +864,7 @@ fn poll(own: u64) -> Option<sys::ReceivedMessage> {
 /// S's part.
 fn sleeper_job() {
     let [own, seed, n] = [0, 1, 2].map(|i| S_RECEIVE[i].load(SeqCst));
-    let (row, seed) = (&PARK_ROWS[n as usize & 7], seed as u32);
+    let (row, seed) = (&PARK_ROWS[n as usize % PARK_ROWS.len()], seed as u32);
     let ok = if row.by == By::Reply {
         // Init's request, taken from the queue; then init sleeps, this thread forks, and answers.
         let cap = poll(own).and_then(|m| m.reply_cap).unwrap_or(0);
@@ -835,7 +884,9 @@ fn sleeper_job() {
         watch_my_sleep();
         S_WARM.store(1, SeqCst);
         let mut ok = sleep_in("sibling", own, row, seed, 1) == i64::from(!row.again);
+        S_TOLD.store(1, SeqCst);
         if row.again {
+            ok &= until(|| S_ROOM.load(SeqCst) == 1);
             ok &= sleep_in("sibling", own, row, seed, 2) == 1;
         }
         if row.by == By::Call {
@@ -1345,6 +1396,9 @@ const JOB_SLEEP: u32 = 5;
 /// What a receive of S's needs: the endpoint, the seed and the row; and S has its translations.
 static S_RECEIVE: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 static S_WARM: AtomicU32 = AtomicU32::new(0);
+/// S's first receive of the row has returned; it may receive again.
+static S_TOLD: AtomicU32 = AtomicU32::new(0);
+static S_ROOM: AtomicU32 = AtomicU32::new(0);
 const S: usize = 0;
 const T: usize = 1;
 /// T has its writable translation.
@@ -2424,7 +2478,8 @@ fn receive(w: &mut W) {
 /// init sleeps, for the answer to its call, and S forks and replies. The first row has no fork.
 /// The kernel half says that the receiver slept, before the fork and after it, and who delivered.
 /// Each receive is made once and returns once; the form that cannot be delivered to is told to
-/// receive again. The child has both pages as they were at the fork.
+/// receive again. So is the receiver of the last row: its process has no slot for the capability
+/// that comes with the message, until init makes room. The child has both pages as they were at the fork.
 fn park(w: &mut W) {
     let objects = [object(CLK, 1, false), object(CLK + PAGE, 1, false)];
     yarm_user_rt::user_log!("VS2_PARK_BEGIN rows={}", PARK_ROWS.len());
@@ -2436,6 +2491,8 @@ fn park(w: &mut W) {
             slot.store(v, SeqCst);
         }
         S_WARM.store(0, SeqCst);
+        S_TOLD.store(0, SeqCst);
+        S_ROOM.store(!row.full as u32, SeqCst);
         JOB_OK[S].store(0, SeqCst);
         JOB[S].store(JOB_SLEEP, SeqCst);
         S_RUN.store(1, SeqCst);
@@ -2463,6 +2520,12 @@ fn park(w: &mut W) {
         } else {
             let slept = until(|| S_WARM.load(SeqCst) == 1) && until(|| is_asleep(1));
             child = row.why.and_then(|why| w.born(why)).unwrap_or(0);
+            let mut filler = [0; 96];
+            let (slots, fillers) = if row.full {
+                fill_the_space(&mut filler)
+            } else {
+                (0, 0)
+            };
             let still = is_asleep(2);
             sent = match row.by {
                 By::Child => w.order_with(SEND, [seed, 0]).is_some_and(|a| a[0] == 1),
@@ -2478,7 +2541,23 @@ fn park(w: &mut W) {
                     m.message.as_slice() == body(seed, ANSWER_NO) && m.reply_cap.is_none()
                 });
             }
-            ready = slept && still && done();
+            let mut room = true;
+            if row.full {
+                // S is told while there is no slot, and receives again once there is.
+                let told = until(|| S_TOLD.load(SeqCst) == 1);
+                room = free_the_space(&filler[..fillers]);
+                yarm_user_rt::user_log!(
+                    "VS2_PARK_FULL label={} slots={} fillers={} told={} room={}",
+                    row.label,
+                    slots,
+                    fillers,
+                    told as u8,
+                    room as u8
+                );
+                room &= told && fillers < filler.len();
+                S_ROOM.store(1, SeqCst);
+            }
+            ready = slept && still && done() && room;
         }
         // The capability that came is this process's, and names the object.
         let granted = !row.grant

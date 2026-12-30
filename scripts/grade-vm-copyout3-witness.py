@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """Grade a boot of the VM-COPYOUT3 witness: deliveries into a receiver that sleeps.
 
-Usage: grade-vm-copyout3-witness.py [--arch A] [--smp N] [--core-rc N] LOG | --excerpt LOG | --self-test
+Usage: grade-vm-copyout3-witness.py [--arch A] [--smp N] [--core-rc N] [--rows 9|8] LOG | --excerpt LOG
+       | --self-test
+
+--rows 8 grades a boot from before VM-COPYOUT3A, which had no last row and did not name the wait in its wake.
 
   CORE     the architecture's own core smoke passed on the same boot
   FIELDS   no line gives one field twice
@@ -10,7 +13,7 @@ Usage: grade-vm-copyout3-witness.py [--arch A] [--smp N] [--core-rc N] LOG | --e
   DONE     the one case, the clean-up and VS2_DONE each once and ok, and no line of a failed helper
   RETURN   seven forks, each returning a child of its own once, and no other
   CHILD    each child is born without excluded memory and with init's ordinary pages as they were
-  PARK     eight receives that sleep, and one delivery into each by another thread. For each wait:
+  PARK     nine receives that sleep, and one delivery into each by another thread. For each wait:
              its waiter record is published; the kernel half finds the thread asleep in it, on no
              CPU, before the fork and after it, with the two pages private, then copy-on-write in the
              same frames (the writable control has no fork); the delivery names that thread, address
@@ -18,7 +21,10 @@ Usage: grade-vm-copyout3-witness.py [--arch A] [--smp N] [--core-rc N] LOG | --e
              pages were copied by it, once each, from the shared frames to the ones that are there
              after; the production route says which one it was; and the one call returns after that,
              with the exact registers, metadata words, payload and capability. The form that saved
-             nothing is told to receive again, untouched, and has the message from the queue.
+             nothing is told to receive again, untouched, and has the message from the queue. So is the
+             receiver whose process has no free capability slot for the grant that is sent to it: the
+             delivery is refused for that reason and no other, and its next receive has the grant. In
+             both rows one wake, for exactly this wait, comes after the message is in the queue
              The kernel's own lines name the same things: the park that succeeded; one endpoint and
              generation for all eight; the capability that was made and the one in the metadata; the
              reply record that the sleeping caller waits for and the one that was answered; the
@@ -48,13 +54,15 @@ META, PAY, PAY_LEN, RCV_OP, NO_CAP = CLK + 256, CLK + PAGE - 16, 66, 0x5630, 2**
 PARK_ROWS = [("writable", 2, 1, 0, "init", 66, "IPC_SEND"), ("plain", 2, 1, 1, "init", 66, "IPC_SEND"),
              ("grant", 2, 1, 1, "init", 64, "IPC_SEND_CAP"), ("timed", 5, 1, 1, "child", 66, "IPC_SEND"),
              ("legacy", 5, 0, 1, "init", 66, "IPC_SEND"), ("again", 2, 0, 1, "init", 66, "QUEUED"),
-             ("call", 2, 1, 1, "init", 64, "DIRECT_CALL"), ("reply", 2, 1, 1, "sibling", 64, "DIRECT_REPLY")]
+             ("call", 2, 1, 1, "init", 64, "DIRECT_CALL"), ("reply", 2, 1, 1, "sibling", 64, "DIRECT_REPLY"),
+             ("full", 2, 1, 0, "init", 64, "QUEUED")]
+OLD_ROWS = len(PARK_ROWS) - 1
 CHILD_FORKS = ["PARK_" + row[0] for row in PARK_ROWS if row[3] and row[0] != "reply"]
 ROUTES = {"IPC_SEND_BOUNDARY_WAKE_OK": "IPC_SEND", "IPC_SEND_CAP_BOUNDARY_WAKE_OK": "IPC_SEND_CAP",
           "IPCCALL_DIRECT_SPLIT_OK": "DIRECT_CALL", "IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED": "DIRECT_REPLY"}
 # The production lines that name what a route did, and to whom. They too count only inside the case.
 BOUND = ("IPC_RECV_BLOCK_SPLIT_DONE", "IPC_SEND_CAP_BOUNDARY_MATERIALIZE_OK", "IPC_REPLY_TERMINAL_ARMED_SPLIT",
-         "IPC_EP_ENQ", "IPC_RECV_QUEUED_DELIVERED")
+         "IPC_EP_ENQ", "IPC_RECV_QUEUED_DELIVERED", "PARKED_DELIVERY_REFUSED", "SCHED_WAKE")
 BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "VS2_BACKEND_BAD",
        "VS2_BACKEND_RECV_FAIL", "VS2_CHILD_MUTE", "VS2_TOUCH_SURVIVED", "VS2_COMMAND_UNKNOWN",
        "VS2_PROVISION_FAIL", "VS2_CLOCK_FAIL")
@@ -90,7 +98,7 @@ def records(text):
     return out
 
 
-def grade(text, core_rc, smp=2):
+def grade(text, core_rc, smp=2, rows=len(PARK_ROWS)):
     fails = []
     recs = records(text)
 
@@ -154,7 +162,7 @@ def grade(text, core_rc, smp=2):
     child = {why: f.child for why, f in child.items()}
 
     # PARK
-    park_case(need, holds, one, get, num, setup.s, child, recs)
+    park_case(need, holds, one, get, num, setup.s, child, recs, PARK_ROWS[:rows])
 
     # TEARDOWN
     gone = get("VS2_TEARDOWN")
@@ -184,22 +192,22 @@ def grade(text, core_rc, smp=2):
     return fails
 
 
-def park_case(need, holds, one, get, num, s, child, recs):
-    """VM-COPYOUT3: eight receives that sleep, seven of them while a fork takes their two pages, each
+def park_case(need, holds, one, get, num, s, child, recs, rows):
+    """VM-COPYOUT3: nine receives that sleep, seven of them while a fork takes their two pages, each
     then given its message by another thread. The kernel half says that the thread slept in this one
     wait, on no CPU, before the fork and after it; who delivered into which wait, and where; and what
     became of the pages. The receiver says what its one call returned."""
     rule = "PARK"
     begin, end = one(rule, "VS2_PARK_BEGIN"), one(rule, "VS2_PARK_END")
     cases = get("VS2_PARK_CASE")
-    if not need(rule, [r.label for r in cases] == [row[0] for row in PARK_ROWS],
+    if not need(rule, [r.label for r in cases] == [row[0] for row in rows],
                 f"cases {[r.label for r in cases]}"):
         return
     need(rule, not get("IPC_RECV_USER_COMMIT_REFUSED"), "a receive was refused with its message in the queue")
     need(rule, begin._n < cases[0]._n and cases[-1]._n < end._n, "the case is not between its ends")
-    holds(rule, end, good=len(PARK_ROWS), released=1)
+    holds(rule, end, good=len(rows), released=1)
     waits, low, places = set(), begin._n, set()
-    for (label, _nr, v2, forked, sender, length, route), case in zip(PARK_ROWS, cases):
+    for (label, _nr, v2, forked, sender, length, route), case in zip(rows, cases):
         def inside(name, **kw):
             return [r for r in get(name, **kw) if low < r._n < case._n]
 
@@ -293,6 +301,8 @@ def park_case(need, holds, one, get, num, s, child, recs):
         holds(rule, call, err=0, memory=1, around=-1)
         words = [int(w, 16) for w in meta.words.split("/")] if re.fullmatch(r"[0-9a-f]+(/[0-9a-f]+){4}", meta.words) else [-1] * 5
         cap = {"IPC_SEND_CAP": words[2], "DIRECT_CALL": words[2], "DIRECT_REPLY": 0}.get(route, NO_CAP)
+        granted = label == "full"  # from the queue, by the receiver's own second call
+        cap = words[2] if granted else cap
         # What the route says it made, answered or queued is what the receiver was given.
         for r in named:
             need(rule, r.get("result", "ok") == "ok", f"{label}: the route did not succeed: {r._line[:200]}")
@@ -323,12 +333,28 @@ def park_case(need, holds, one, get, num, s, child, recs):
             if len(put) == len(taken) == 1:
                 need(rule, second._n < put[0]._n < calls[0]._n < taken[0]._n < call._n,
                      f"{label}: out of order: {put[0]._line[:110]} -- {taken[0]._line[:110]}")
-        kind = {"IPC_SEND_CAP": 2, "DIRECT_CALL": 1}.get(route, 0)
-        opcode = RCV_OP if route in ("IPC_SEND_CAP", "DIRECT_CALL") else 0
-        owes = [0, length << 32 | opcode, cap, kind, num({"init": Rec(t="1"), "child": Rec(t=kid), "sibling": Rec(t=s)}[sender], "t")]
+                if len(rows) > OLD_ROWS:
+                    woke = only("SCHED_WAKE", tid=sleeper, undelivered_recv_v2=1)
+                    holds(rule, woke, endpoint=parked.endpoint.split("/")[0], wait_gen=parked.wait_gen)
+                    need(rule, put[0]._n < woke._n < calls[0]._n, f"{label}: out of order: {woke._line[:110]}")
+            refused = inside("PARKED_DELIVERY_REFUSED", waiter_tid=sleeper)
+            if label == "full":
+                need(rule, [(r.endpoint, r.wait_gen, r.why) for r in refused]
+                     == [(parked.endpoint.split("/")[0], parked.wait_gen, "NotReady(CapabilityFull)")],
+                     f"{label}: refused {[r._line[:200] for r in refused]}")
+                full = only("VS2_PARK_FULL")
+                holds(rule, full, told=1, room=1)
+                need(rule, refused and second._n < refused[0]._n < put[0]._n if put else False,
+                     f"{label}: refused before the message was queued")
+                need(rule, calls[0]._n < full._n < calls[1]._n, f"{label}: no room before the second receive")
+            else:
+                need(rule, not refused, f"{label}: a delivery was tried")
+        kind = 2 if granted else {"IPC_SEND_CAP": 2, "DIRECT_CALL": 1}.get(route, 0)
+        opcode = RCV_OP | 1 << 16 if granted else RCV_OP if route in ("IPC_SEND_CAP", "DIRECT_CALL") else 0
+        owes = [int(granted), length << 32 | opcode, cap, kind, num({"init": Rec(t="1"), "child": Rec(t=kid), "sibling": Rec(t=s)}[sender], "t")]
         need(rule, words == (owes if v2 else [0] * 5) and (not kind or cap not in (0, NO_CAP)),
              f"{label}: the metadata is {meta.words}")
-        holds(rule, call, ret="0/0/0" if v2 else f"{by}/{length}/{NO_CAP}")
+        holds(rule, call, ret=f"0/{length}/{cap}" if granted else "0/0/0" if v2 else f"{by}/{length}/{NO_CAP}")
         low = case._n
     need(rule, len(places) == 1, f"one endpoint for the case, not {sorted(places)}")
     for name in ("VS2_PARKED", "VS2_ASLEEP", "VS2_PARK_STORED", "VS2_PARK_PAGES", "VS2_PARK_COPY", "VS2_PARK_CALL"):
@@ -345,7 +371,8 @@ def excerpt(text):
                    if r._name in names or r._name.startswith(("VS2_PARK", "VS2_ASLEEP")))
 
 
-FIXTURES = Path(__file__).parent / "fixtures" / "vm-copyout3"
+FIXTURES = Path(__file__).parent / "fixtures"
+SETS = {"vm-copyout3": OLD_ROWS, "vm-copyout3a": len(PARK_ROWS)}
 # The rule that must refuse it, what it stands for, and the one edit.
 MUTATIONS = [
     ("PARK", "it never slept", r"VS2_PARKED tid=.*\n", ""),
@@ -387,7 +414,7 @@ MUTATIONS = [
     ("SETUP", "the second thread on init's CPU", r"(VS2_PLACE .*want=1 home=)1", r"\g<1>0"),
     ("DONE", "the case failed", r"(VS2_CASE case=PARK ok=)1", r"\g<1>0"),
     ("DONE", "a helper failed", r"(USER_LOG tid=1 msg=VS2_CLEAN)", r"USER_LOG tid=1 msg=VS2_SEND_FAIL va=0x0 err=x\n\1"),
-    ("FIELDS", "a field twice", r"(VS2_PARK_END good=8)", r"\1 good=8"),
+    ("FIELDS", "a field twice", r"(VS2_PARK_END good=\d)", r"\1 good=8"),
     ("RETURN", "a fork the case did not make", r"(USER_LOG tid=1 msg=VS2_FORK why=PARK_)(plain .*\n)", r"\1\2\1x\2"),
     ("RETURN", "one child for two forks", r"(VS2_PARK_FORK child=)\d+", r"\g<1>10012"),
     ("CHILD", "a child saw excluded memory", r"(VS2_BORN why=PARK_grant .*holes=)fffff", r"\g<1>0ffff"),
@@ -430,11 +457,32 @@ BINDINGS = [
 ]
 
 
+# The last row, and the wake of each queued message. As above.
+FULL = r"(VS2_PARK_CASE label=reply (?:.*\n)*?)"
+WAKES = [
+    ("a wake for another wait", r"(SCHED_WAKE tid=1\d{4} undelivered_recv_v2=1 endpoint=\d+ wait_gen=)(\d+)", r"\g<1>9\2", "wait_gen=9"),
+    ("a wake at another endpoint", FULL + r"(SCHED_WAKE tid=1\d{4} undelivered_recv_v2=1 endpoint=)(\d+)", r"\1\g<2>9\3", "endpoint=9"),
+    ("a wake without an answer", FULL + r"(SCHED_WAKE tid=1\d{4} undelivered_recv_v2=)1", r"\1\g<2>0", "full: SCHED_WAKE"),
+    ("refused for another reason", r"(PARKED_DELIVERY_REFUSED .*why=NotReady\()CapabilityFull", r"\1WouldBlock", "full: refused"),
+    ("refused in another wait", r"(PARKED_DELIVERY_REFUSED .*wait_gen=)(\d+)", r"\g<1>9\2", "full: refused"),
+    ("another message was taken", FULL + r"(IPC_RECV_QUEUED_DELIVERED tid=1\d{4} q=\d+/\d+/)(\d+)", r"\1\g<2>9\3", "full: queued at"),
+    ("another capability came", r"(VS2_PARK_META label=full who=sibling turn=2 words=1/[0-9a-f]+/)([0-9a-f]+)", r"\g<1>1\2", "ret=0/64/"),
+    ("the capability was lost", r"(VS2_PARK_META label=full who=sibling turn=2 words=1/[0-9a-f]+/)[0-9a-f]+", r"\g<1>0", "full: the metadata is"),
+    ("there was no room after it", r"(VS2_PARK_FULL .*room=)1", r"\g<1>0", "room=0, not 1"),
+]
+
+
 def self_test():
-    logs = sorted(FIXTURES.glob("*.txt"))
-    assert logs, f"no fixture in {FIXTURES}"
-    for path in logs:
+    logs = [(path, rows) for name, rows in SETS.items() for path in sorted((FIXTURES / name).glob("*.txt"))]
+    assert len(logs) == 3 * len(SETS), f"three fixtures for each of {sorted(SETS)}"
+
+    def grade(text, core_rc):
+        return globals()["grade"](text, core_rc, 2, rows)
+
+    for path, rows in logs:
         good = path.read_text()
+        # A boot of one witness is not a boot of the other.
+        assert globals()["grade"](good, 0, 2, OLD_ROWS + len(PARK_ROWS) - rows), path
         assert grade(good, 0) == [], (path.name, grade(good, 0)[:4])
         assert ("CORE", "core smoke rc=1") in grade(good, 1)
         for rule, why, pattern, new in MUTATIONS:
@@ -442,7 +490,7 @@ def self_test():
             assert n and bad != good, (path.name, rule, why, "changed nothing")
             got = {r for r, _ in grade(bad, 0)}
             assert rule in got, (path.name, rule, why, got)
-        for why, pattern, new, reason in BINDINGS:
+        for why, pattern, new, reason in BINDINGS + WAKES * (rows > OLD_ROWS):
             bad, n = re.subn(pattern, new, good, count=1)
             assert n and bad != good, (path.name, why, "changed nothing")
             assert sum(a != b for a, b in zip(good.split("\n"), bad.split("\n"))) == 1, (path.name, why)
@@ -453,7 +501,8 @@ def self_test():
         assert "DONE" in {r for r, _ in grade(good[: len(good) // 2], 0)}
         # A marker in the middle of another line is not a record.
         assert "DONE" in {r for r, _ in grade(good.replace("USER_LOG tid=1 msg=VS2_DONE", "x VS2_DONE"), 0)}
-    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS) + len(BINDINGS)} mutations each")
+    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS) + len(BINDINGS)} mutations each, {len(WAKES)} more for "
+          f"three")
 
 
 def main():
@@ -463,6 +512,7 @@ def main():
     ap.add_argument("--arch", default="x86_64", choices=["x86_64", "aarch64", "riscv64"])
     ap.add_argument("--smp", type=int, default=2)
     ap.add_argument("--core-rc", type=int, default=1)
+    ap.add_argument("--rows", type=int, default=len(PARK_ROWS), choices=[len(PARK_ROWS), OLD_ROWS])
     ap.add_argument("log", nargs="?")
     args = ap.parse_args()
     if args.self_test:
@@ -471,7 +521,7 @@ def main():
     if args.excerpt:
         print(excerpt(text), end="")
         return
-    fails = grade(text, args.core_rc, args.smp)
+    fails = grade(text, args.core_rc, args.smp, args.rows)
     for rule, why in fails:
         print(f"[fail] {rule}: {why}")
     failed = sorted({rule for rule, _ in fails})

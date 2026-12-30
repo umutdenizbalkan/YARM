@@ -84,6 +84,12 @@ fi
 # is not in it: only the RISC-V smoke rejects that marker, and its census owes exactly that one.
 INJECTED='FUTEX_WAIT_SPLIT_DONE tid=100[0-9][0-9] addr=(973078528|974131200|974135296|974139392|974143488|976224256|976232448|976240640|976248832|978321408|978845696|978849792) result=value_check err=UserMemoryFault cpu=[0-2]$|FORK_TXN_UNWOUND child_tid=100[0-9][0-9] phase=publish err=WrongObject delegations_released=[0-9]+ clone_rollback=Some\(Restored \{ child_runs: [0-9]+, wp_runs: [0-9]+ \}\) reservation_restored=1 reservation_canc(e|el|ell|elle|elled)$'
 
+# The last row of the parked witness sends a capability to a receiver whose process has no free slot. The kernel says so in
+# one line, which that grader requires exactly once, for exactly that wait.
+if [[ "$WITNESS" == vm-copyout3-witness ]]; then
+  INJECTED="$INJECTED"'|PARKED_DELIVERY_REFUSED cpu=0 waiter_tid=100[0-9][0-9] endpoint=[0-9]+ wait_gen=[0-9]+ class=blocked_waiter_ordinary_cap why=NotReady\(CapabilityFull\)$'
+fi
+
 # As in the storage transport witness: x86_64 and RISC-V run QEMU to TIMEOUT_SECS, so a watcher
 # stops this boot's QEMU once the witness is done and says so in stop.txt. AArch64 stops on
 # TERMINAL_IDLE_MARKER itself.
