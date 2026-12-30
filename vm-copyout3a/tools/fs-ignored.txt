@@ -1,0 +1,2 @@
+# Ignored on the base too: it needs a real ext4 image that is not in the repository.
+test:ext4_real_image_probe real_indexed_directories_support_uuid_and_stored_checksum_seeds

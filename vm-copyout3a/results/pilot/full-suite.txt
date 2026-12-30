@@ -1,0 +1,4 @@
+log00 test result: ok. 1416 passed; 0 failed; 1 ignored; 0 measured; 5722 filtered out; finished in 148.83s test result: ok. 367 passed; 0 failed; 1 ignored; 0 measured; 6771 filtered out; finished in 82.77s RC=0 
+log01 test result: ok. 1406 passed; 0 failed; 0 ignored; 0 measured; 5733 filtered out; finished in 166.58s test result: ok. 379 passed; 0 failed; 0 ignored; 0 measured; 6760 filtered out; finished in 136.76s RC=0 
+log02 test result: ok. 1405 passed; 0 failed; 0 ignored; 0 measured; 5734 filtered out; finished in 175.89s test result: ok. 380 passed; 0 failed; 0 ignored; 0 measured; 6759 filtered out; finished in 124.70s RC=0 
+log03 test result: ok. 1402 passed; 0 failed; 1 ignored; 0 measured; 5736 filtered out; finished in 187.10s test result: ok. 381 passed; 0 failed; 0 ignored; 0 measured; 6758 filtered out; finished in 57.36s RC=0 

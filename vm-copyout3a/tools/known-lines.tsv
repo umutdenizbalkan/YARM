@@ -1,0 +1,47 @@
+aarch64	build-default	[error] aux server ELF has executable/writable PT_LOAD page overlap: /process_manager
+aarch64	build-default	[error] server ELF has executable/writable PT_LOAD page overlap: /init_server
+aarch64	build-default	[error] supervisor ELF has executable/writable PT_LOAD page overlap: /supervisor
+aarch64	park	BLOCKER IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=N record_generation=N replier_tid=N reason=reply_cap err=InvalidCapability reply_copies=N caller_wakes=N
+aarch64	park	[error] BAD / BOOT BLOCKERS found:
+aarch64	reply-timeout	BLOCKER IPCREPLY_DIRECT_REFUSED_PRE_LOCK record_index=N record_generation=N replier_tid=N reason=reply_cap err=InvalidCapability reply_copies=N caller_wakes=N
+aarch64	reply-timeout	[error] BAD / BOOT BLOCKERS found:
+aarch64	ring-quiet	[error] UN-RXN AArchN reply-cap witness FAILED
+aarch64	ring-quiet	[error] UN-RXN: the blocking IpcRecv route publishes and defers -- expected at least N, got N: IPC_RECV_BLOCK_SPLIT_DONE
+aarch64	ring-quiet	[error] UN-RXN: the broad dispatcher is skipped for a published block -- expected at least N, got N: QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=N reason=publication_committed
+aarch64	ring-quiet	[error] UN-RXN: the existing DN-recv drain resumes a replacement -- expected at least N, got N: DN_RECV_GENUINE_DISPATCH_DONE result=switch
+aarch64	ring-quiet	[error] UN-RXN: the witnessed reply terminal (tid N, finite deadline) is armed exactly once -- got N
+riscv64	build-default	[error] aux server ELF has executable/writable PT_LOAD page overlap: /process_manager
+riscv64	build-default	[error] init_server ELF is missing INIT_IDLE_PARK_BEGIN; rebuild/repackage would boot stale idle-yield path: /init_server
+riscv64	build-default	[error] supervisor ELF has executable/writable PT_LOAD page overlap: /supervisor
+riscv64	park	[fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N nrN=N workload=core)
+riscv64	park	[fail] qemu-riscvN-core-smoke: N check(s) failed (qemu_status=N)
+riscv64	ring-quiet	[fail] RISCV_SCHEDULER_SMP_ONLINE must report wake_only=N and every dispatch dimension N
+riscv64	ring-quiet	[fail] YARM_BOOT_OK must report present_cpus=N present_bitmap=N online_cpus=N
+riscv64	ring-quiet	[fail] expected Nx 'RISCV_SCHEDULER_SMP_ONLINE cpu=', saw N
+riscv64	ring-quiet	[fail] required marker missing: CROSS_ARCH_DN_OK arch=riscvN
+riscv64	ring-quiet	[fail] required marker missing: CROSS_ARCH_DN_RECV_OK arch=riscvN
+riscv64	ring-quiet	[fail] required marker missing: CROSS_ARCH_DN_SEND_OK arch=riscvN
+riscv64	ring-quiet	[fail] required marker missing: CROSS_ARCH_LIVE_DONE arch=riscvN result=ok
+riscv64	ring-quiet	[fail] required marker missing: CROSS_ARCH_SYSCALL_PARITY_OK arch=riscvN
+riscv64	ring-quiet	[fail] required marker missing: CROSS_ARCH_TOPOLOGY_OK arch=riscvN reason=single_dispatcher
+riscv64	ring-quiet	[fail] required marker missing: GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscvN class=DebugLog
+riscv64	ring-quiet	[fail] required marker missing: GLOBAL_LOCK_RETIRE_CLASS_DONE arch=riscvN class=DebugLog result=ok
+riscv64	ring-quiet	[fail] required marker missing: RISCV_GLOBAL_LOCK_DROP_ACTIVE_CLEAR cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_GLOBAL_LOCK_DROP_ACTIVE_SET cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_GLOBAL_LOCK_PHASE_DONE cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_KERNEL_BOOT_OK
+riscv64	ring-quiet	[fail] required marker missing: RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+riscv64	ring-quiet	[fail] required marker missing: RISCV_POST_LOCK_DRAIN_BEGIN cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_POST_LOCK_DRAIN_DONE cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_SCHEDULER_BSP_ONLY online_cpus=N reason=riscv_smp_scheduler_not_enabled
+riscv64	ring-quiet	[fail] required marker missing: RISCV_SHARED_TRAP_ENTRY_BEGIN cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_SHARED_TRAP_ENTRY_DONE cpu=
+riscv64	ring-quiet	[fail] required marker missing: RISCV_SPLIT_ABI_IMPORT_OK nr=N
+riscv64	ring-quiet	[fail] required marker missing: RISCV_SPLIT_FINALIZE_OK nr=N result=ok
+riscv64	ring-quiet	[fail] required marker missing: RISCV_STARTUP_ARGS tid=
+riscv64	ring-quiet	[fail] required marker missing: YARM_BOOT_OK
+riscv64	ring-quiet	[fail] required marker missing: YARM_LOCK_SPLIT_DISPATCH arch=riscvN nr=N cpu=N result=ok
+riscv64	ring-quiet	[fail] required marker missing: YARM_LOCK_SPLIT_STAGENA_INSTALLED arch=riscvN shared=N raw=N
+x86_64	build-default	[error] aux server ELF has executable/writable PT_LOAD page overlap: /process_manager
+x86_64	build-default	[error] server ELF has executable/writable PT_LOAD page overlap: /init_server
+x86_64	build-default	[error] supervisor ELF has executable/writable PT_LOAD page overlap: /supervisor

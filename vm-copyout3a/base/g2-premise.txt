@@ -1,0 +1,39 @@
+x86_64 the park failed | old: accepts | new: ['result=fail, not blocked: IPC_RECV_BLOCK_SPLIT_DONE cpu=1 tid=10011 endpoint=7 wait_gen=1 result=fail'] 1
+x86_64 another endpoint generation | old: accepts | new: ["one endpoint for the case, not ['7/1', '7/91']"] 1
+x86_64 another capability in the metadata | old: accepts | new: ['grant: made 65588, received 1114164'] 1
+x86_64 another capability was made | old: accepts | new: ['grant: made 165588, received 65588'] 1
+x86_64 another reply capability in the metadata | old: accepts | new: ['call: made reply capability 65620, received 1114196'] 1
+x86_64 another reply capability was made | old: accepts | new: ['call: made reply capability 165620, received 65620'] 1
+x86_64 the call failed | old: accepts | new: ['call: the route did not succeed: IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=1 server_reply_cap=65620 record_index=0 record_generation=24 len=66 result=fail'] 1
+x86_64 another call was answered | old: accepts | new: ['reply: record 0/26 waits, 0/926 was answered'] 1
+x86_64 another message was taken | old: accepts | new: ["again: queued at ['7/1/1'], taken from ['7/1/91']"] 1
+x86_64 another record waits | old: accepts | new: ['reply: record 0/926 waits, 0/26 was answered'] 1
+x86_64 the caller waits for another thread | old: accepts | new: ['replier_tid=910011, not 10011: IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 caller_asid=1 record_index=0 record_generation=26 replier_tid=910011 blocked_recv_generation=37 finite_deadline=0 deadline_reserved=0 result=ok'] 1
+x86_64 the call went elsewhere | old: accepts | new: ['call: another call: IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=91 server_reply_cap=65620 record_index=0 record_generation=24 len=66 result=ok'] 1
+x86_64 another message was queued | old: accepts | new: ["again: queued at ['7/1/91'], taken from ['7/1/1']"] 1
+aarch64 the park failed | old: accepts | new: ['result=fail, not blocked: IPC_RECV_BLOCK_SPLIT_DONE cpu=1 tid=10011 endpoint=7 wait_gen=1 result=fail'] 1
+aarch64 another endpoint generation | old: accepts | new: ["one endpoint for the case, not ['7/1', '7/91']"] 1
+aarch64 another capability in the metadata | old: accepts | new: ['grant: made 65590, received 1114166'] 1
+aarch64 another capability was made | old: accepts | new: ['grant: made 165590, received 65590'] 1
+aarch64 another reply capability in the metadata | old: accepts | new: ['call: made reply capability 65626, received 1114202'] 1
+aarch64 another reply capability was made | old: accepts | new: ['call: made reply capability 165626, received 65626'] 1
+aarch64 the call failed | old: accepts | new: ['call: the route did not succeed: IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=1 server_reply_cap=65626 record_index=0 record_generation=25 len=66 result=fail'] 1
+aarch64 another call was answered | old: accepts | new: ['reply: record 0/27 waits, 0/927 was answered'] 1
+aarch64 another message was taken | old: accepts | new: ["again: queued at ['7/1/1'], taken from ['7/1/91']"] 1
+aarch64 another record waits | old: accepts | new: ['reply: record 0/927 waits, 0/27 was answered'] 1
+aarch64 the caller waits for another thread | old: accepts | new: ['replier_tid=910011, not 10011: IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 caller_asid=1 record_index=0 record_generation=27 replier_tid=910011 blocked_recv_generation=34 finite_deadline=0 deadline_reserved=0 result=ok'] 1
+aarch64 the call went elsewhere | old: accepts | new: ['call: another call: IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=91 server_reply_cap=65626 record_index=0 record_generation=25 len=66 result=ok'] 1
+aarch64 another message was queued | old: accepts | new: ["again: queued at ['7/1/91'], taken from ['7/1/1']"] 1
+riscv64 the park failed | old: accepts | new: ['result=fail, not blocked: IPC_RECV_BLOCK_SPLIT_DONE cpu=1 tid=10011 endpoint=7 wait_gen=1 result=fail'] 1
+riscv64 another endpoint generation | old: accepts | new: ["one endpoint for the case, not ['7/1', '7/91']"] 1
+riscv64 another capability in the metadata | old: accepts | new: ['grant: made 65589, received 1114165'] 1
+riscv64 another capability was made | old: accepts | new: ['grant: made 165589, received 65589'] 1
+riscv64 another reply capability in the metadata | old: accepts | new: ['call: made reply capability 65621, received 1114197'] 1
+riscv64 another reply capability was made | old: accepts | new: ['call: made reply capability 165621, received 65621'] 1
+riscv64 the call failed | old: accepts | new: ['call: the route did not succeed: IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=1 server_reply_cap=65621 record_index=1 record_generation=26 len=66 result=fail'] 1
+riscv64 another call was answered | old: accepts | new: ['reply: record 1/28 waits, 1/928 was answered'] 1
+riscv64 another message was taken | old: accepts | new: ["again: queued at ['7/1/1'], taken from ['7/1/91']"] 1
+riscv64 another record waits | old: accepts | new: ['reply: record 1/928 waits, 1/28 was answered'] 1
+riscv64 the caller waits for another thread | old: accepts | new: ['replier_tid=910011, not 10011: IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 caller_asid=1 record_index=1 record_generation=28 replier_tid=910011 blocked_recv_generation=37 finite_deadline=0 deadline_reserved=0 result=ok'] 1
+riscv64 the call went elsewhere | old: accepts | new: ['call: another call: IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=10011 endpoint=7 endpoint_generation=91 server_reply_cap=65621 record_index=1 record_generation=26 len=66 result=ok'] 1
+riscv64 another message was queued | old: accepts | new: ["again: queued at ['7/1/91'], taken from ['7/1/1']"] 1

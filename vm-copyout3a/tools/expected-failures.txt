@@ -1,0 +1,26 @@
+wake_by_identity	q1_a_deadline_before_the_answer	an old wake changed a later wait
+wake_by_identity	q1_a_collected_deadline_before_the_answer	an old wake changed a later wait
+wake_by_identity	q1_the_endpoint_is_replaced	assertion `left == right` failed: Legacy at queued_wake_seen
+wait_ends_without_a_place	q2_legacy_receiver_and_a_full_level	nobody queues its receiver
+wait_ends_without_a_place	q2_the_released_place_is_taken	nobody queues its receiver
+owed_and_not_paid	q2_legacy_receiver_and_a_full_cpu	nobody queues its receiver
+owed_and_not_paid	q2_others_while_there_is_no_place	nobody queues the receiver
+delivery_passes_the_queue	q1_a_later_message_does_not_pass	assertion `left == right` failed: Appeared at queued_wake_seen
+reply_leaves_the_call_open	q1_a_deadline_before_the_answer	a call that is answered expires
+reply_leaves_the_call_open	q2_a_deadline_while_there_is_no_place	Reply(false): neither its deadline nor
+direct_place_last	control_q2_a_reply_that_is_not_accepted_can_be_sent_again	assertion `left == right` failed: Two grant=false
+direct_place_last	a_full_queue_nr7_is_refused_before_the_first_write_and_never_after	Err(EnqueueRejected(QueueFull))
+promise_not_used	a_full_queue_nr6_is_refused_before_the_first_write_and_never_after	the promised place
+promise_not_used	a_full_queue_nr7_is_refused_before_the_first_write_and_never_after	the promised place
+report_wakes_by_number	a_revoke_report_wakes_its_receiver_with_an_answer	assertion `left == right` failed: TwoPlain claimed=false
+ended_thread_is_queued	q1_the_receiver_ends	it does not run again
+copy_under_way_not_counted	v1_a_page_whose_invalidation_is_under_way	was told that its message is there and read the old page
+inferred_claim	legacy_nr2_is_woken	a sleeper without saved state is taken for one that a delivery holds
+claim_not_returned	p1_a_refused_delivery_gives_the_receive_back	the next message is accepted and the sleeper stays asleep
+no_wake_on_give_back	a_message_queued_during_a_refused_delivery_wakes_the_receiver	nobody else would wake it
+deadline_takes_a_claimed_receive	p3_deadline_after_the_claim	the deadline took a receive that a delivery holds
+deadline_takes_a_claimed_receive	p3_deadline_collected_before_the_claim	the deadline took a receive that a delivery holds
+shared_page_refused	p1_plain	Plain Two Meta: the sender
+shared_page_refused	p1_reply	reply grant=false Two Meta: the replier
+not_ready_is_an_error	a_receiver_that_is_not_ready_finds_the_message_on_the_queue	assertion `left == right` failed: the sender
+resident_root_trusted	a_cpu_that_did_not_answer_loads_its_root_again	first=0 cpu=0

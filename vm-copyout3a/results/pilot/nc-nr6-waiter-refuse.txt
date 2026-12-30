@@ -1,0 +1,10 @@
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_a_claimed_receiver_is_settled_by_enqueue_and_received_once ... FAILED
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_a_full_queue_is_the_blocking_origin_not_a_refusal ... FAILED
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_a_receiver_blocked_by_the_recheck_is_claimed_woken_and_receives_once ... FAILED
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_a_second_claim_on_one_receive_finds_nothing ... ok
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_a_stale_endpoint_generation_is_refused_and_rolls_back ... ok
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_an_older_sender_keeps_its_place ... FAILED
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_the_lane_refuses_waiter_ordering_only_under_the_control ... ok
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_a_waiter_gone_before_the_recheck_is_settled_by_enqueue ... FAILED
+test kernel::boot::tests::vr1_f2_waiter_settlement::vr1_f2_repeated_cycles_return_every_record_envelope_and_capability ... FAILED
+test result: FAILED. 3 passed; 6 failed; 0 ignored; 0 measured; 7130 filtered out; finished in 0.13s

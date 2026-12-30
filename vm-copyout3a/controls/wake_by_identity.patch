@@ -1,0 +1,23 @@
+diff --git a/src/kernel/boot/queued_wake.rs b/src/kernel/boot/queued_wake.rs
+index 044ead0..4f33c3d 100644
+--- a/src/kernel/boot/queued_wake.rs
++++ b/src/kernel/boot/queued_wake.rs
+@@ -53,8 +53,6 @@ pub(crate) fn unclaimed_receive_at_locked(
+                     t.status,
+                     TaskStatus::Blocked(WaitReason::EndpointReceive(_))
+                 )
+-                && t.blocked_recv_generation == record.wait_generation
+-                && t.claimed_recv_generation != Some(record.wait_generation)
+         })
+     })
+ }
+@@ -175,9 +173,6 @@ impl SharedKernel {
+     ) -> Option<Option<DeadlineTokenHandle>> {
+         self.with_task_tcbs_split_mut(|tcbs| {
+             self.with_ipc_split_mut(|ipc| {
+-                if ipc.endpoint_waiter_record(endpoint_idx) != Some(*record) {
+-                    return None;
+-                }
+                 let at = unclaimed_receive_at_locked(tcbs, record)?;
+                 let tcb = tcbs[at].as_mut()?;
+                 let _ = ipc.remove_endpoint_waiter_exact(endpoint_idx, *record);

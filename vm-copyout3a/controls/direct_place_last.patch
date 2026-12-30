@@ -1,0 +1,13 @@
+diff --git a/src/kernel/ipccall_direct_txn.rs b/src/kernel/ipccall_direct_txn.rs
+index f44ecfd..79c92ba 100644
+--- a/src/kernel/ipccall_direct_txn.rs
++++ b/src/kernel/ipccall_direct_txn.rs
+@@ -1309,7 +1309,7 @@ impl SharedKernel {
+         // reclaimed: the replier was told to send again and held nothing to send with. Without a
+         // place the reply goes on the queue, and the caller is owed its wake.
+         let mut place = self.reserve_ipc_wake_split(ack.caller.tid.0, self.executing_cpu_split());
+-        if place.is_none() {
++        if place.is_none() && lease_commit_seq == u64::MAX {
+             self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
+             return Err(IpcReplyDirectError::ReceiverNotReady);
+         }

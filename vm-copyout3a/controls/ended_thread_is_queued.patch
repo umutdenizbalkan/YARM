@@ -1,0 +1,12 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 23ce4f3..03f14a1 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -19603,6 +19603,7 @@ impl SharedKernel {
+             if tcbs.iter().flatten().any(|t| {
+                 t.tid.0 == placement.plan.tid
+                     && matches!(t.status, S::Exited(_) | S::Faulted | S::Dead)
++                    && t.tid.0 == u64::MAX
+             }) {
+                 te::release_enqueue_reservation_on_cpu_locked(c, &placement.plan);
+                 return Ok((ReservedCommit::Refused(placement.home), c.runnable_count()));

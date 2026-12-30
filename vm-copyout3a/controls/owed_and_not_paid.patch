@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 23ce4f3..c03ae2b 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -19543,7 +19543,7 @@ impl SharedKernel {
+         send_now: u64,
+     ) {
+         let owed = self.collect_due_ipc_timeout_work(production_now, oracle_now, send_now, cpu);
+-        self.pay_owed_queued_wakes_split(cpu, &owed);
++        let _ = &owed;
+         self.drain_reply_timeout_post_work(cpu, production_now, oracle_now);
+         self.drain_send_timeout_post_work(cpu, send_now);
+         self.drain_recv_timeout_post_work(cpu, send_now);

@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/ipc_state.rs b/src/kernel/boot/ipc_state.rs
+index 5fccc9c..cfce1db 100644
+--- a/src/kernel/boot/ipc_state.rs
++++ b/src/kernel/boot/ipc_state.rs
+@@ -5878,7 +5878,7 @@ impl KernelState {
+             .endpoints
+             .get(endpoint_idx)
+             .and_then(Option::as_ref)
+-            .is_some_and(|ep| kernel_ref(ep).queued() > 0)
++            .is_some_and(|ep| kernel_ref(ep).queued() == usize::MAX)
+         {
+             return None;
+         }

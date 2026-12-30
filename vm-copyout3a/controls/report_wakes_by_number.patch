@@ -1,0 +1,16 @@
+diff --git a/src/kernel/boot/capability_lifecycle_state.rs b/src/kernel/boot/capability_lifecycle_state.rs
+index b0287c0..bf2b80b 100644
+--- a/src/kernel/boot/capability_lifecycle_state.rs
++++ b/src/kernel/boot/capability_lifecycle_state.rs
+@@ -1508,7 +1508,10 @@ impl crate::runtime::SharedKernel {
+                 .send(msg)
+                 .map_err(|_| KernelError::EndpointQueueFull)
+         })?;
+-        self.wake_waiter_for_endpoint_split(self.current_cpu_split_read(), endpoint_idx)
++        if let Some(w) = self.with_ipc_split_mut(|ipc| ipc.take_endpoint_waiter(endpoint_idx)) {
++            let _ = self.wake_tid_to_runnable_split(self.current_cpu_split_read(), w.tid);
++        }
++        Ok(())
+     }
+ 
+     /// U9-D3 §6 — obligation (4), off the broad lock: the split twin of

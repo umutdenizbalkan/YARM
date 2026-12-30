@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/queued_wake.rs b/src/kernel/boot/queued_wake.rs
+index 044ead0..be1586a 100644
+--- a/src/kernel/boot/queued_wake.rs
++++ b/src/kernel/boot/queued_wake.rs
+@@ -130,7 +130,7 @@ impl SharedKernel {
+         let tid = record.receiver.tid.0;
+         // Rank 1.
+         let Some(place) = self.reserve_ipc_wake_split(tid, cpu) else {
+-            if self.owe_queued_wake_split(endpoint_idx, &record) {
++            if self.end_receive_for_queued_message_split(endpoint_idx, &record).is_some() {
+                 crate::yarm_log!(
+                     "QUEUED_WAKE_OWED endpoint={} tid={} wait_gen={} cpu={}",
+                     endpoint_idx,

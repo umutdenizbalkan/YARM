@@ -1,0 +1,13 @@
+diff --git a/src/arch/hal.rs b/src/arch/hal.rs
+index 34d2af6..4d5e85c 100644
+--- a/src/arch/hal.rs
++++ b/src/arch/hal.rs
+@@ -147,7 +147,7 @@ impl Drop for PrivateCopyInstall {
+ /// Asked before the flag: a copy that ended without an answer sets the flag first.
+ #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+ fn private_copy_under_way() -> bool {
+-    PRIVATE_COPIES_UNDER_WAY.load(core::sync::atomic::Ordering::Acquire) != 0
++    PRIVATE_COPIES_UNDER_WAY.load(core::sync::atomic::Ordering::Acquire) == usize::MAX
+ }
+ 
+ /// The address space currently activated on `cpu`, or `None` if none has been.

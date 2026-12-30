@@ -1,0 +1,14 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 1d8cd43..fac97f4 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -214,6 +214,9 @@ impl SharedKernel {
+                 Round::Commit(Commit::ProcessOf(tid)) => {
+                     source = Some((tid, self.process_of_split(tid.0)));
+                 }
++                Round::Private(_) if out.cpu.0 != u8::MAX => {
++                    return Err(ParkedRefusal::BadOutput(0, KernelError::UserMemoryFault));
++                }
+                 Round::Private(page) => {
+                     let page = CowPage {
+                         cpu: out.cpu,

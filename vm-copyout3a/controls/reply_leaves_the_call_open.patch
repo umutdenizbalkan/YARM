@@ -1,0 +1,17 @@
+diff --git a/src/kernel/boot/ipc_state.rs b/src/kernel/boot/ipc_state.rs
+index 5fccc9c..983f123 100644
+--- a/src/kernel/boot/ipc_state.rs
++++ b/src/kernel/boot/ipc_state.rs
+@@ -2053,7 +2053,11 @@ pub(crate) fn commit_queued_reply_locked(
+         reply_endpoint_generation,
+     ) {
+         DirectReplyTerminalClaim::NotArmed => None,
+-        DirectReplyTerminalClaim::Won(owner) => Some(owner),
++        DirectReplyTerminalClaim::Won(owner) => {
++            let cell = ipc.reply_terminal_ownership.get(record_index);
++            let _ = cell.map(|c| c.release_terminal_if_retryable(&owner));
++            None
++        }
+         DirectReplyTerminalClaim::Lost(_) => return Err(KernelError::WrongObject),
+     };
+     // Admission decided first: a refused enqueue must leave the record `Available`.

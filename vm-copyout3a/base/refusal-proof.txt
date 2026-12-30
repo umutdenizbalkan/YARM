@@ -1,0 +1,19 @@
+ok   the withdrawn case: inner smoke exit 0, 659 census failures :: FAIL riscv64 settle failure lines 661 printed, 661 new, first: core-smoke.log: [fail] RISC-V vfs-perf-witness obligation: DELIVER: delivery 0 (10015 -> 10002 on 10): 0 reply-cap executions for its record 4/5, expected exact | FAIL riscv64 settle census [('fail',
+ok   the same without its [fail] lines :: FAIL riscv64 settle census [('fail', '659')]
+ok   x86_64 archived settlement images :: 
+ok   x86_64 another kernel :: FAIL x86_64 settle images initramfs-core.cpio=a95748183d45 kernel_boot.elf=cd347f18913e
+ok   x86_64 no kernel :: FAIL x86_64 settle images initramfs-core.cpio=a95748183d45 kernel_boot.elf=cd347f18913e
+ok   x86_64 no debug image :: FAIL x86_64 settle images initramfs-core.cpio=a95748183d45 kernel_boot.elf=cd347f18913e
+ok   x86_64 another initramfs :: FAIL x86_64 settle images initramfs-core.cpio=a95748183d45 kernel_boot.elf=cd347f18913e
+ok   aarch64 archived settlement images :: 
+ok   aarch64 another kernel :: FAIL aarch64 settle images initramfs-core.cpio=b743dc0420d6 yarm-aarch64.bin=7f7d7f6066bd
+ok   aarch64 no kernel :: FAIL aarch64 settle images initramfs-core.cpio=b743dc0420d6 yarm-aarch64.bin=7f7d7f6066bd
+ok   aarch64 no debug image :: FAIL aarch64 settle images initramfs-core.cpio=b743dc0420d6 yarm-aarch64.bin=7f7d7f6066bd
+ok   aarch64 another initramfs :: FAIL aarch64 settle images initramfs-core.cpio=b743dc0420d6 yarm-aarch64.bin=7f7d7f6066bd
+ok   riscv64 archived settlement images :: 
+ok   riscv64 another kernel :: FAIL riscv64 settle images initramfs-core.cpio=8ce885ed8a87 yarm-riscv64.bin=f53e09589834
+ok   riscv64 no kernel :: FAIL riscv64 settle images initramfs-core.cpio=8ce885ed8a87 yarm-riscv64.bin=f53e09589834
+ok   riscv64 no debug image :: FAIL riscv64 settle images initramfs-core.cpio=8ce885ed8a87 yarm-riscv64.bin=f53e09589834
+ok   riscv64 another initramfs :: FAIL riscv64 settle images initramfs-core.cpio=8ce885ed8a87 yarm-riscv64.bin=f53e09589834
+ok   x86_64 another debug image :: FAIL x86_64 settle images initramfs-core.cpio=a95748183d45 kernel_boot.elf=cd347f18913e
+REFUSAL_PROOF wrong=0 result=ok

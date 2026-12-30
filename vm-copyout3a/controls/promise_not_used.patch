@@ -1,0 +1,13 @@
+diff --git a/src/runtime.rs b/src/runtime.rs
+index 23ce4f3..5af1101 100644
+--- a/src/runtime.rs
++++ b/src/runtime.rs
+@@ -17960,7 +17960,7 @@ impl SharedKernel {
+                     };
+                 }
+                 // At the promised level: a priority set since then would find no room promised there.
+-                let priority = match place.take_if(|p| p.home == cpu) {
++                let priority = match place.take_if(|p| p.home == cpu && tid == u64::MAX) {
+                     Some(promised) => {
+                         crate::kernel::task_enqueue::release_enqueue_reservation_on_cpu_locked(
+                             sm,
