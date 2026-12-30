@@ -18,13 +18,18 @@ Usage: grade-vm-copyout3-witness.py [--arch A] [--smp N] [--core-rc N] LOG | --e
              pages were copied by it, once each, from the shared frames to the ones that are there
              after; the production route says which one it was; and the one call returns after that,
              with the exact registers, metadata words, payload and capability. The form that saved
-             nothing is told to receive again, untouched, and has the message from the queue
+             nothing is told to receive again, untouched, and has the message from the queue.
+             The kernel's own lines name the same things: the park that succeeded; one endpoint and
+             generation for all eight; the capability that was made and the one in the metadata; the
+             reply record that the sleeping caller waits for and the one that was answered; the
+             place in the queue that the message got and the one it was taken from
   TEARDOWN every child's address space goes when it is reaped, and its capabilities with it
   INJECTED the refused probes of excluded memory are the ones the children owe
   LEDGER   at the end no excluded object, envelope or transfer is left, and no page or object that
            is not one of the private copies init still maps
 
 NR 1 delivers plain messages and capabilities itself. NR 6 and NR 7 here take their direct routes.
+The caller in the reply row sent its request with NR 6 before, and sleeps in an NR 2 of its own.
 Not in this witness: NR 7 or NR 6 by the queue into a sleeping receiver, a timeout that meets a
 delivery, and a CPU that does not answer. The hosted tests force those.
 """
@@ -47,13 +52,16 @@ PARK_ROWS = [("writable", 2, 1, 0, "init", 66, "IPC_SEND"), ("plain", 2, 1, 1, "
 CHILD_FORKS = ["PARK_" + row[0] for row in PARK_ROWS if row[3] and row[0] != "reply"]
 ROUTES = {"IPC_SEND_BOUNDARY_WAKE_OK": "IPC_SEND", "IPC_SEND_CAP_BOUNDARY_WAKE_OK": "IPC_SEND_CAP",
           "IPCCALL_DIRECT_SPLIT_OK": "DIRECT_CALL", "IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED": "DIRECT_REPLY"}
+# The production lines that name what a route did, and to whom. They too count only inside the case.
+BOUND = ("IPC_RECV_BLOCK_SPLIT_DONE", "IPC_SEND_CAP_BOUNDARY_MATERIALIZE_OK", "IPC_REPLY_TERMINAL_ARMED_SPLIT",
+         "IPC_EP_ENQ", "IPC_RECV_QUEUED_DELIVERED")
 BAD = ("VS2_UNEXPECTED", "VS2_HEAR_FAIL", "VS2_SEND_FAIL", "VS2_OBJECT_FAIL", "VS2_BACKEND_BAD",
        "VS2_BACKEND_RECV_FAIL", "VS2_CHILD_MUTE", "VS2_TOUCH_SURVIVED", "VS2_COMMAND_UNKNOWN",
        "VS2_PROVISION_FAIL", "VS2_CLOCK_FAIL")
 # Two logs can share a line under SMP: a marker is a record only at the start of one, or after the
 # user runtime's prefix.
 RECORD = re.compile(r"^(?:USER_LOG tid=(\d+) msg=)?((?:VS2|VM_COW|REAP_GRANT_REFS_REFUSED|PAGE_FAULT_UNHANDLED|"
-                    r"FUTEX_WAIT_SPLIT_DONE|IPC_RECV_USER_COMMIT_REFUSED|" + "|".join(ROUTES) + r")\w*)(?: |$)(.*)$")
+                    r"FUTEX_WAIT_SPLIT_DONE|IPC_RECV_USER_COMMIT_REFUSED|" + "|".join([*ROUTES, *BOUND]) + r")\w*)(?: |$)(.*)$")
 
 
 class Rec(dict):
@@ -69,7 +77,7 @@ def records(text):
             continue
         # The routes' own lines come throughout a boot. Those of the case count.
         parking = parking and m.group(2) != "VS2_PARK_END" or m.group(2) == "VS2_PARK_BEGIN"
-        if m.group(2) in ROUTES and not parking:
+        if m.group(2) in (*ROUTES, *BOUND) and not parking:
             continue
         if m.group(2) == "FUTEX_WAIT_SPLIT_DONE" and "err=UserMemoryFault" not in line:
             continue
@@ -190,7 +198,7 @@ def park_case(need, holds, one, get, num, s, child, recs):
     need(rule, not get("IPC_RECV_USER_COMMIT_REFUSED"), "a receive was refused with its message in the queue")
     need(rule, begin._n < cases[0]._n and cases[-1]._n < end._n, "the case is not between its ends")
     holds(rule, end, good=len(PARK_ROWS), released=1)
-    waits, low = set(), begin._n
+    waits, low, places = set(), begin._n, set()
     for (label, _nr, v2, forked, sender, length, route), case in zip(PARK_ROWS, cases):
         def inside(name, **kw):
             return [r for r in get(name, **kw) if low < r._n < case._n]
@@ -220,6 +228,10 @@ def park_case(need, holds, one, get, num, s, child, recs):
         need(rule, num(parked, "wait_gen") > 0 and (sleeper, parked.wait_gen) not in waits,
              f"{label}: the wait is not a new one: {parked._line[:160]}")
         waits.add((sleeper, parked.wait_gen))
+        # The park itself says that it succeeded, for this wait. One endpoint serves the whole case.
+        done = only("IPC_RECV_BLOCK_SPLIT_DONE", tid=sleeper, wait_gen=parked.wait_gen)
+        holds(rule, done, result="blocked", endpoint=parked.endpoint.split("/")[0])
+        places.add(parked.endpoint)
         first, second = only("VS2_ASLEEP", tag=1), only("VS2_ASLEEP", tag=2)
         for r in (first, second):
             holds(rule, r, seen_by_cpu=1 if reply else 0, **wait)
@@ -273,6 +285,7 @@ def park_case(need, holds, one, get, num, s, child, recs):
             need(rule, times[0] > 0 and times == sorted(times), f"{label}: the times are {times}")
             order += inside("VS2_PARK_COPY") + [stored, state]
         order += [call, meta]
+        need(rule, parked._n < done._n < call._n, f"{label}: out of order: {done._line[:110]}")
         for a, b in zip(order, order[1:]):
             need(rule, 0 <= a._n < b._n, f"{label}: out of order: {a._line[:110]} -- {b._line[:110]}")
 
@@ -280,6 +293,36 @@ def park_case(need, holds, one, get, num, s, child, recs):
         holds(rule, call, err=0, memory=1, around=-1)
         words = [int(w, 16) for w in meta.words.split("/")] if re.fullmatch(r"[0-9a-f]+(/[0-9a-f]+){4}", meta.words) else [-1] * 5
         cap = {"IPC_SEND_CAP": words[2], "DIRECT_CALL": words[2], "DIRECT_REPLY": 0}.get(route, NO_CAP)
+        # What the route says it made, answered or queued is what the receiver was given.
+        for r in named:
+            need(rule, r.get("result", "ok") == "ok", f"{label}: the route did not succeed: {r._line[:200]}")
+        if route == "IPC_SEND_CAP":
+            made = only("IPC_SEND_CAP_BOUNDARY_MATERIALIZE_OK", waiter_tid=sleeper)
+            need(rule, num(made, "local_cap") == cap, f"{label}: made {made.local_cap}, received {cap}")
+            if stored:
+                need(rule, stored._n < made._n, f"{label}: out of order: {made._line[:110]}")
+        elif route == "DIRECT_CALL" and len(named) == 1:
+            need(rule, num(named[0], "server_reply_cap") == cap,
+                 f"{label}: made reply capability {named[0].server_reply_cap}, received {cap}")
+            need(rule, f"{named[0].endpoint}/{named[0].endpoint_generation}" == parked.endpoint
+                 and named[0].caller_tid == by, f"{label}: another call: {named[0]._line[:200]}")
+        elif reply:
+            armed = only("IPC_REPLY_TERMINAL_ARMED_SPLIT", caller_tid=sleeper, blocked_recv_generation=parked.wait_gen)
+            holds(rule, armed, caller_asid=parked.asid, replier_tid=s, result="ok")
+            for r in (r for r in named if r.replier_tid == s):
+                need(rule, (r.record_index, r.record_generation) == (armed.record_index, armed.record_generation),
+                     f"{label}: record {armed.record_index}/{armed.record_generation} waits, "
+                     f"{r.record_index}/{r.record_generation} was answered")
+                need(rule, r.replier_ok == r.caller_ok == "1", f"{label}: a capability was left: {r._line[:200]}")
+                need(rule, armed._n < r._n < call._n, f"{label}: out of order: {r._line[:110]}")
+        elif route == "QUEUED":
+            put = [r for r in inside("IPC_EP_ENQ", sender=by) if r.q.rpartition("/")[0] == parked.endpoint]
+            taken = inside("IPC_RECV_QUEUED_DELIVERED", tid=sleeper)
+            need(rule, len(put) == len(taken) == 1 and put[0].q == taken[0].q,
+                 f"{label}: queued at {[r.q for r in put]}, taken from {[r.q for r in taken]}")
+            if len(put) == len(taken) == 1:
+                need(rule, second._n < put[0]._n < calls[0]._n < taken[0]._n < call._n,
+                     f"{label}: out of order: {put[0]._line[:110]} -- {taken[0]._line[:110]}")
         kind = {"IPC_SEND_CAP": 2, "DIRECT_CALL": 1}.get(route, 0)
         opcode = RCV_OP if route in ("IPC_SEND_CAP", "DIRECT_CALL") else 0
         owes = [0, length << 32 | opcode, cap, kind, num({"init": Rec(t="1"), "child": Rec(t=kid), "sibling": Rec(t=s)}[sender], "t")]
@@ -287,6 +330,7 @@ def park_case(need, holds, one, get, num, s, child, recs):
              f"{label}: the metadata is {meta.words}")
         holds(rule, call, ret="0/0/0" if v2 else f"{by}/{length}/{NO_CAP}")
         low = case._n
+    need(rule, len(places) == 1, f"one endpoint for the case, not {sorted(places)}")
     for name in ("VS2_PARKED", "VS2_ASLEEP", "VS2_PARK_STORED", "VS2_PARK_PAGES", "VS2_PARK_COPY", "VS2_PARK_CALL"):
         need(rule, all(begin._n < r._n < end._n for r in get(name)), f"a {name} outside the case")
 
@@ -296,7 +340,7 @@ def excerpt(text):
     names = tuple(BAD) + ("VS2_SETUP", "VS2_PLACE", "VS2_LEDGER", "VS2_OBJECT", "VS2_CASE", "VS2_DONE",
                           "VS2_CLEAN", "VS2_BACKEND_EXIT", "VS2_FORK", "VS2_BORN", "VS2_TEARDOWN", "VS2_RECV_COPY",
                           "VM_COW_SPLIT_COMMITTED", "FUTEX_WAIT_SPLIT_DONE", "REAP_GRANT_REFS_REFUSED",
-                          "PAGE_FAULT_UNHANDLED", "IPC_RECV_USER_COMMIT_REFUSED") + tuple(ROUTES)
+                          "PAGE_FAULT_UNHANDLED", "IPC_RECV_USER_COMMIT_REFUSED") + tuple(ROUTES) + BOUND
     return "".join(r._line + "\n" for r in records(text)
                    if r._name in names or r._name.startswith(("VS2_PARK", "VS2_ASLEEP")))
 
@@ -355,6 +399,37 @@ MUTATIONS = [
 ]
 
 
+# One edit each to a log that passes, and the reason of its own for which it must be refused.
+S_ROW = r"(VS2_PARK_META label={} who=sibling .*words=[0-9a-f]+/[0-9a-f]+/)([0-9a-f]+)"
+PARKED = r"(VS2_PARKED tid=(\d+) asid=\d+ wait_gen=(\d+) (?:.*\n)+?"
+BINDINGS = [
+    ("the park failed", PARKED + r"IPC_RECV_BLOCK_SPLIT_DONE cpu=\d+ tid=\2 endpoint=\d+ wait_gen=\3 result=)blocked",
+     r"\1fail", "result=fail, not blocked"),
+    ("another endpoint generation", r"(VS2_PARKED .*endpoint=\d+/)(\d+)", r"\g<1>9\2", "one endpoint for the case"),
+    ("another capability in the metadata", S_ROW.format("grant"), r"\g<1>1\2", "grant: made "),
+    ("another capability was made", r"(IPC_SEND_CAP_BOUNDARY_MATERIALIZE_OK waiter_tid=1\d{4} local_cap=)(\d+)",
+     r"\g<1>1\2", "grant: made "),
+    ("another reply capability in the metadata", S_ROW.format("call"), r"\g<1>1\2", "call: made reply capability"),
+    ("another reply capability was made", r"(IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=1\d{4} .*server_reply_cap=)(\d+)",
+     r"\g<1>1\2", "call: made reply capability"),
+    ("the call failed", r"(IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=1\d{4} .*result=)ok", r"\1fail",
+     "call: the route did not succeed"),
+    ("another call was answered", r"(IPC_REPLY_DIRECT_AUTHORITY_RECLAIMED record_index=\d+ record_generation=)"
+     r"(\d+)( replier_tid=1\d{4} )", r"\g<1>9\2\3", "was answered"),
+    ("another message was taken", r"(IPC_RECV_QUEUED_DELIVERED tid=1\d{4} q=\d+/\d+/)(\d+)( route=user_plain\n)",
+     r"\g<1>9\2\3", "again: queued at"),
+    # And the ones beside them.
+    ("another record waits", r"(IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 .*record_generation=)(\d+)"
+     r"( replier_tid=1\d{4} )", r"\g<1>9\2\3", "was answered"),
+    ("the caller waits for another thread", r"(IPC_REPLY_TERMINAL_ARMED_SPLIT caller_tid=1 .*replier_tid=)(1\d{4} )",
+     r"\g<1>9\2", "replier_tid=9"),
+    ("the call went elsewhere", r"(IPCCALL_DIRECT_SPLIT_OK caller_tid=1 server_tid=1\d{4} .*endpoint_generation=)(\d+)",
+     r"\g<1>9\2", "call: another call"),
+    ("another message was queued", r"(IPC_EP_ENQ q=\d+/\d+/)(\d+)( sender=1 kind=msg\n(?:(?!IPC_EP_ENQ q=\S+ sender=1 ).*\n)*?USER_LOG "
+     r"tid=\d+ msg=VS2_PARK_CALL label=again)", r"\g<1>9\2\3", "again: queued at"),
+]
+
+
 def self_test():
     logs = sorted(FIXTURES.glob("*.txt"))
     assert logs, f"no fixture in {FIXTURES}"
@@ -367,12 +442,18 @@ def self_test():
             assert n and bad != good, (path.name, rule, why, "changed nothing")
             got = {r for r, _ in grade(bad, 0)}
             assert rule in got, (path.name, rule, why, got)
+        for why, pattern, new, reason in BINDINGS:
+            bad, n = re.subn(pattern, new, good, count=1)
+            assert n and bad != good, (path.name, why, "changed nothing")
+            assert sum(a != b for a, b in zip(good.split("\n"), bad.split("\n"))) == 1, (path.name, why)
+            got = grade(bad, 0)
+            assert any(rule == "PARK" and reason in text for rule, text in got), (path.name, why, got)
         # Nothing at all, and half a log, are not a pass.
         assert {"DONE", "PARK", "LEDGER"} <= {r for r, _ in grade("", 0)}
         assert "DONE" in {r for r, _ in grade(good[: len(good) // 2], 0)}
         # A marker in the middle of another line is not a record.
         assert "DONE" in {r for r, _ in grade(good.replace("USER_LOG tid=1 msg=VS2_DONE", "x VS2_DONE"), 0)}
-    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS)} mutations each")
+    print(f"self-test ok: {len(logs)} logs, {len(MUTATIONS) + len(BINDINGS)} mutations each")
 
 
 def main():
