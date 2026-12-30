@@ -1676,7 +1676,29 @@ regions and for the broad owners only.
 - *Price.* As in §0.7a: rank 3 is held while ranks 5 and 6 are taken, so IPC can wait for a fork's clone.
 - *A CPU that did not acknowledge* the new page loads its root again before it dispatches a thread there (`note_unacknowledged`,
   `src/arch/hal.rs`). x86_64 skips the load for a root that is already there, and that is the only fence such a CPU has when its request
-  was never posted or was written over.
+  was never posted or was written over. VM-COPYOUT3A: nor does it skip the load while any private copy is between its install and the end of
+  its invalidation (`PrivateCopyInstall`, a counter without a lock). The flag is known only when the wait for the answer has failed.
+
+### 0.7c) VM-COPYOUT3A — the wake beside a queued message (current)
+
+Every route that queues a message beside a sleeping receiver ends in `src/kernel/boot/queued_wake.rs`: NR 1, NR 6 and its settlement, NR 7, the
+fault and revoke reports, and a claimant that gives the receive back.
+
+| Step | Locks |
+|---|---|
+| the message is on the queue | rank 3, released |
+| who sleeps there, and has nobody claimed it | 2 → 3 |
+| a place in its run queue is promised | rank 1 |
+| the end of exactly this wait generation: waiter record, `WouldBlock`, deadline, `Runnable` | 2 → 3, one hold |
+| the reply-deadline token of that wait is retired | rank 3 |
+| the promised place is used, or given up if the thread has ended | rank 1 with 2 inside; the IPI after it |
+| no place: the wake is written into the TCB for this wait generation (`queued_wake_owed`) | 2 |
+
+- *Who pays an owed wake.* `collect_due_ipc_timeout_work` reads the field in the rank-2 hold it takes anyway, in the same window of 64 TCBs. Up to
+  eight a scan go through the steps above from the promise on, before the drains. Every trap scans. There is no loop that waits and no new lock.
+- *The queued reply* claims and commits the terminal of the call in the rank-3 hold that queues it. It is released if the queue is full.
+- *NR 6 and NR 7 on their direct routes* are promised the place before their first write. The final enqueue releases the promise and uses it in one
+  rank-1 hold. Unused, it is given up on every way out.
 
 ### 0.8) Stage 187A (IPC-RECV-DELIVERY-BOUNDARY-SPLIT) — LIVE queued-recv boundary split
 

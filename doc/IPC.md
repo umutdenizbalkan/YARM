@@ -777,6 +777,22 @@ receive back therefore looks at the queue and wakes the receiver itself.
 NR 7 with a capability used to be left for the end of the replier's trap, and on x86_64 and AArch64 nothing ran it there. It is now delivered
 in the call, like the rest. Only shared regions still use that deferred step.
 
+#### A message queued beside a sleeping receiver wakes that wait, once (VM-COPYOUT3A)
+
+When the message goes on the queue instead, `src/kernel/boot/queued_wake.rs` tells the receiver. It is the only owner of that wake, for NR 1, NR 6, NR 7, the
+kernel's fault and revoke reports, and a claimant that gives the receive back.
+
+- *One wait.* The wake names the waiter record it saw: thread, address space, wait generation. It ends that wait in one hold if the record is still there and nobody has
+  claimed the receive. A deadline, an exit or the end of the endpoint that comes first removes the record, and the wake does nothing. A later wait of the same thread
+  has another generation.
+- *A place first.* The slot in the run queue is promised before the wait ends. With no slot the wait goes on as it was, its deadline too, and the wake is owed to it in
+  the TCB. The deadline scan pays it when there is room. An accepted message therefore always has a receiver that is asleep, owed a wake, or queued to run.
+- *Order.* A receive cannot be claimed while messages are queued at its endpoint, so no delivery passes them.
+- *The message is the endpoint's.* It keeps its place, its rights and its envelope. Another receiver may take it before the woken one asks again.
+- *A queued reply* settles its call in the hold that queues it. The reply deadline and the server's death come before that, and the reply is refused, or do nothing.
+- *The direct routes of NR 6 and NR 7* are promised the receiver's place before they write anything. Without one, NR 6 answers `WouldBlock` and has used nothing; NR 7
+  queues the reply, and the caller is owed its wake.
+
 ### 8.6.2 The direct-transaction disposition contract
 
 Every direct NR6/NR7 outcome is classified, never discarded. `src/kernel/direct_disposition.rs`

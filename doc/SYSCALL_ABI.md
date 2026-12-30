@@ -1155,12 +1155,18 @@ What a receiver that sleeps can count on (VM-COPYOUT3; `doc/IPC.md` §8.6.1):
   `WouldBlock`. Receiving again brings it, by the rules above. The sender's call has succeeded: the message was accepted.
 - *`IpcRecv` without metadata* saves nothing to deliver into, by design. It is always answered this way: `WouldBlock`, and the message is
   in the queue. So `WouldBlock` from a blocking receive means "receive again", with or without a message there.
+- *Told to receive again* (VM-COPYOUT3A), it was told so for this call and no other, once. The message is the endpoint's, not the
+  receiver's: another receiver may take it first, and the next receive then sleeps or answers `WouldBlock` as on any empty endpoint.
+- *No room in the receiver's run queue.* A sender that delivers itself gets `WouldBlock` and has used nothing. For a message that was
+  accepted into the queue, the receive goes on, with its deadline, and ends with `WouldBlock` once there is room. No further
+  send is needed. A deadline that passes first ends it with `TimedOut`, and the message is in the queue.
 - *A bad output is the sender's error*, as it always was: memory that is not mapped or may not be written (`PageFault`), a payload
   buffer shorter than the message (`InvalidArgs`). Nothing is written, nothing is queued, and the receiver sleeps on for the next one.
 - *A deadline and a delivery*: one of them ends the call. A receiver that was told `TimedOut` gets nothing afterwards, and a
   message that came too late is on the queue.
 - *`IpcReply` to a caller that sleeps without metadata, or whose pages cannot be prepared*: the reply is accepted, uses the
   one-shot capability, and waits in the queue of the caller's reply endpoint. The caller is told to receive again.
+  An accepted reply has answered the call: neither the reply deadline nor the server's end reports it as failed afterwards.
 
 One live receiver per endpoint (IPC-DISPLACE1, `doc/IPC.md` §8.7):
 

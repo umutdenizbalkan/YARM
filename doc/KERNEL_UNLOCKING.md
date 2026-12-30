@@ -42644,3 +42644,48 @@ with two shared pages. That is emulation time with a verbose console, not hardwa
 - The live witness orders the fork before the delivery. A fork *during* the output, exhaustion, refused invalidations, deadlines and exits are
   hosted schedules, where no translation buffer exists. NR 7 with a capability and the fault report have no live row.
 - Shared regions, NR 30, NR 23 and NR 29 were not looked at.
+
+## VM-COPYOUT3A: a queued message still needs a wake
+
+**Asked.** VM-COPYOUT3 made a direct delivery one step. A message that is queued beside the sleeping receiver instead was not looked at closely: does its wake end the
+wait it was meant for, and can the receiver lose its place in the run queue? Base `6b5a106f`. Reproduced there on production owners and syscall routes before any repair
+(evidence `wip/vm-copyout3a-evidence`, `BASE-RESULTS.md`; two runs, equal).
+
+**Found.**
+
+- **Q1.** The wake took the waiter record, then published `WouldBlock` by `{tid, asid}`, then made the thread `Runnable` by TID. The deadline of the same wait could end it
+  in between. The thread ran, took the message and slept again, elsewhere or on the same endpoint, and the old wake ended *that* wait. 36 of 48 schedules, and 30 of 30 with a
+  deadline that had been collected before. In the 12 others, NR 7, the wake always won.
+- **Q2.** Room in the run queue was asked for last. With none the thread was `Runnable`, on no queue, without record or deadline, beside an accepted message. The legacy
+  NR 2 with a full level or a full CPU; every route that refuses a delivery after giving up its place; NR 6 and NR 7 whose receiver appeared in between.
+- **Q2, direct NR 7.** The queue was found full after both reply slots had been revoked. The replier got an error and could not send again: the capability was gone.
+- **Revoke report.** The kernel's report of a revoked transfer woke its receiver by TID with no answer in its registers.
+- **V1** (modelled translation state). A second writer can see a new private page before its invalidation ends, deliver into it, and wake a receiver on a CPU that keeps its root.
+
+**Repair.** `src/kernel/boot/queued_wake.rs` is the one owner; order and locks are in `doc/KERNEL_LOCKING.md` §0.7c. The place is promised first. One hold ends exactly the
+recorded, unclaimed wait generation. Without a place nothing changes and the wake is owed to that wait, in its TCB, and the deadline scan pays it. No delivery passes a
+message that is queued. An accepted reply settles the call, so its deadline or the server's end cannot fail it later. The direct routes of NR 6 and NR 7 ask for the
+place before they write. V1 is a commit of its own in `src/arch/hal.rs`.
+
+**Changed answers.** A direct NR 6 whose server has no place is `WouldBlock` now; it was `Internal`. A direct NR 7 in that state is accepted and queued. A thread that is
+owed a wake is `Blocked`, not `Runnable`, until it has a place.
+
+**Cost.**
+
+| | Base | Now |
+|---|---|---|
+| wake beside a queued message | ranks 2→3, 2, 2, 1 | 2→3, 1, 2→3, 1: one hold less that names the thread only |
+| promise of a place | none | from before the end of the wait to the enqueue; two short holds in between |
+| direct NR 6 and NR 7 | enqueue | one more rank-1 hold before the claim; release and enqueue share the last one |
+| no place | the thread was lost | one rank-2 hold to write it down; one retry for each scan that finds it |
+| scan | – | one `Option` test for each TCB of the window |
+| state | – | one `Option` of two words for each TCB; one counter for the machine |
+| x86_64 dispatch with a private copy under way anywhere | the root may stay | the root is loaded |
+
+**Limits.**
+
+- *Another receiver can take the message* before the one that was told to receive again. It is the endpoint's.
+- *An owed wake waits for a trap* on some CPU and for its window of 64 TCBs. It is bounded by progress, not by time.
+- *A direct NR 7 can still be refused last* for another reason than room, if its caller's CPU goes offline in the call. Its slots are gone then, as before.
+- *V1 covers private copies only.* NR 3 over an existing page has the same interval, and a thread that keeps running reads until its own invalidation. Recorded, not repaired.
+- *32 retired address spaces*, as before: VM-REAP2.
