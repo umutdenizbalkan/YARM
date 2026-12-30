@@ -1999,9 +1999,11 @@ pub(crate) fn enqueue_reply_into_endpoint_locked(
 ///   * the endpoint incarnation is live and admits the message.
 ///
 /// The absence of a claimable blocked-caller acknowledgement is the caller's to check before
-/// entering this owner — it lives in a different store — and the endpoint-waiter take inside
-/// `enqueue_reply_into_endpoint_locked` closes the race in the other direction: a caller that
-/// blocks between classification and commit is returned here as the waiter to wake.
+/// entering this owner — it lives in a different store. A caller that blocks between
+/// classification and commit is named here as the waiter to wake.
+///
+/// VM-COPYOUT3A: named, not taken. This hold cannot see whether a delivery has claimed that receive
+/// (rank 2), and a waiter taken here was woken later by identity alone.
 pub(crate) fn commit_queued_reply_locked(
     ipc: &mut IpcSubsystem,
     record_index: usize,
@@ -2038,8 +2040,39 @@ pub(crate) fn commit_queued_reply_locked(
     {
         return Err(KernelError::WrongObject);
     }
+    // VM-COPYOUT3A: the caller may be asleep with a deadline, or with a server that can die, and its
+    // wake comes after this hold, much later if it has no place to run. The reply wins that wait
+    // here, with its place on the queue. Otherwise the caller could still be told `TimedOut` for a
+    // call whose one reply was accepted, and find that reply in a later call.
+    let terminal = match claim_direct_reply_terminal_locked(
+        ipc,
+        record_index,
+        record_generation,
+        replier,
+        reply_endpoint_index,
+        reply_endpoint_generation,
+    ) {
+        DirectReplyTerminalClaim::NotArmed => None,
+        DirectReplyTerminalClaim::Won(owner) => Some(owner),
+        DirectReplyTerminalClaim::Lost(_) => return Err(KernelError::WrongObject),
+    };
     // Admission decided first: a refused enqueue must leave the record `Available`.
-    let woken = enqueue_reply_into_endpoint_locked(ipc, reply_endpoint_index, msg)?;
+    let queued = match ipc.endpoints.get_mut(reply_endpoint_index) {
+        Some(Some(ep)) => kernel_mut(ep)
+            .send(msg)
+            .map_err(|_| KernelError::EndpointQueueFull),
+        _ => Err(KernelError::WrongObject),
+    };
+    if let (Some(owner), Some(cell)) = (&terminal, ipc.reply_terminal_ownership.get(record_index)) {
+        let _ = match queued {
+            Ok(_) => cell.commit_terminal(owner),
+            Err(_) => cell.release_terminal_if_retryable(owner),
+        };
+    }
+    queued?;
+    let woken = ipc
+        .endpoint_waiter_record(reply_endpoint_index)
+        .map(|r| r.receiver);
     // The one-shot is spent only now, bound to the enqueue that succeeded. The record is left
     // `Consumed` — PRESENT, not freed — which is the same post-state the blocked transaction
     // leaves, so both reply modes end in one shape and share one release owner.
@@ -5804,6 +5837,9 @@ impl KernelState {
     /// incarnation, still `Blocked(EndpointReceive)`, at the record's wait generation, with its
     /// state still present. `None`: no such receive is claimable here — another delivery took it,
     /// it ended, or it is not this endpoint's — and NOTHING was consumed.
+    ///
+    /// VM-COPYOUT3A: nor is one beside a queued message. Its wake is on the way or owed, and a
+    /// delivery now would pass the older message. The new one follows it onto the queue.
     pub(crate) fn claim_endpoint_receive_locked(
         tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
         ipc: &IpcSubsystem,
@@ -5836,6 +5872,14 @@ impl KernelState {
             return None;
         };
         if tcb.blocked_recv_generation != record.wait_generation {
+            return None;
+        }
+        if ipc
+            .endpoints
+            .get(endpoint_idx)
+            .and_then(Option::as_ref)
+            .is_some_and(|ep| kernel_ref(ep).queued() > 0)
+        {
             return None;
         }
         let state = tcb.blocked_recv_state.take()?;
@@ -5934,16 +5978,14 @@ impl KernelState {
     ///     that claimed it (whose executor clears it and wakes the receiver), and waking it here
     ///     could let the receiver run before that delivery has published its result. The
     ///     receiver's next receive finds the request;
-    ///   - **receiver blocked** (the exact recv-v2 receive the record names, unclaimed) — the
-    ///     receive is CLAIMED here, in this section: its blocked state is taken (so no other
-    ///     delivery can claim it), the canonical `WouldBlock` is published into its saved context
-    ///     (the undelivered-waiter contract of `wake_taken_endpoint_waiter_split`: the runtime
-    ///     receives again) and its exact record is removed. The caller wakes it once, after
-    ///     release. It never delivers directly: a delivery is a second claim, which is the race.
+    ///   - **receiver blocked** (the exact receive the record names, unclaimed) — it is named to
+    ///     the caller, which wakes it after release (`wake_waiter_for_endpoint_split`: told
+    ///     `WouldBlock`, it receives again). No delivery can claim it meanwhile: the queue is not
+    ///     empty (`claim_endpoint_receive_locked`).
     ///
     /// A receiver is only ever blocked on an empty queue, so the request becomes the head.
     pub(crate) fn settle_request_after_waiter_appeared_locked(
-        tcbs: &mut [Option<crate::kernel::task::ThreadControlBlock>],
+        tcbs: &[Option<crate::kernel::task::ThreadControlBlock>],
         ipc: &mut IpcSubsystem,
         endpoint_idx: usize,
         expected_generation: u64,
@@ -5969,26 +6011,10 @@ impl KernelState {
             .iter()
             .any(Option::is_some);
         let record = ipc.endpoint_waiter_record(endpoint_idx);
-        // The exact receive the record names: same `{tid, asid}` (absent ASID normalised to 0,
-        // as `ReceiverWaiterIdentity` publishes it), blocked in a receive, at the record's own
-        // generation, not claimed by a delivery. VM-COPYOUT3: whatever form that receive has. One
-        // that saved no recv-v2 state was passed over here and slept on beside the message.
-        let blocked_at = record.and_then(|r| {
-            tcbs.iter().position(|slot| {
-                slot.as_ref().is_some_and(|t| {
-                    t.tid == r.receiver.tid
-                        && t.asid.unwrap_or(crate::kernel::vm::Asid(0)) == r.receiver.asid
-                        && matches!(
-                            t.status,
-                            crate::kernel::task::TaskStatus::Blocked(
-                                crate::kernel::task::WaitReason::EndpointReceive(_)
-                            )
-                        )
-                        && t.blocked_recv_generation == r.wait_generation
-                        && t.claimed_recv_generation != Some(r.wait_generation)
-                })
-            })
-        });
+        // VM-COPYOUT3: whatever form that receive has. One that saved no recv-v2 state was passed
+        // over here and slept on beside the message.
+        let blocked_at =
+            record.and_then(|r| super::queued_wake::unclaimed_receive_at_locked(tcbs, &r));
         let found = match (record, blocked_at) {
             (None, _) => F::WaiterGone,
             (Some(_), None) => F::ReceiverNotClaimable,
@@ -6015,23 +6041,10 @@ impl KernelState {
                 Ok(false) => return S::QueueFull { found },
                 Err(_) => return S::EndpointMissing,
             }
-            let woken = match (record, blocked_at) {
-                (Some(r), Some(i)) => {
-                    let tcb = tcbs[i].as_mut().expect("position guarantees Some");
-                    // No delivery can take this receive once its state is gone.
-                    let _ = tcb.blocked_recv_state.take();
-                    publish_blocked_recv_timeout_result_with_identity(
-                        tcb,
-                        crate::kernel::syscall::SyscallError::WouldBlock.code() as u64,
-                        r.receiver.tid.0,
-                        r.receiver.asid,
-                    );
-                    let removed = ipc.remove_endpoint_waiter_exact(endpoint_idx, r);
-                    debug_assert!(removed, "the record was read in this same section");
-                    Some(r.receiver)
-                }
-                _ => None,
-            };
+            // VM-COPYOUT3A: its wait is ended by the wake of every queued message, all of it in one
+            // step. Here only its result was written and its record taken; a deadline could still
+            // end it, and the thread could sleep again before the rest of the wake came.
+            let woken = record.filter(|_| blocked_at.is_some()).map(|r| r.receiver);
             S::Enqueued { found, woken }
         }
     }

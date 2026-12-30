@@ -154,7 +154,7 @@ fn sl2b_same_asid_tid_reuse_is_stale_for_every_reader_and_owner() {
     assert!(!k.restore_current_exact_split(CPU1, tid, s1, TaskPriority::Normal));
     assert_eq!(k.current_tid_split_read(CPU1), None, "nothing restored");
     assert!(matches!(
-        k.sr_enqueue_committed_receiver_reconciled_split(tid, s1, Some(CPU1)),
+        k.sr_enqueue_committed_receiver_reconciled_split(tid, s1, Some(CPU1), &mut None),
         ReceiverEnqueue::Rejected {
             error: crate::kernel::scheduler::SchedulerError::CpuOffline,
             reconciled: None,
@@ -169,7 +169,7 @@ fn sl2b_same_asid_tid_reuse_is_stale_for_every_reader_and_owner() {
 
     // The replacement's own stamp is admitted, bound and placed on that home.
     assert!(matches!(
-        k.sr_enqueue_committed_receiver_reconciled_split(tid, s2, Some(CPU1)),
+        k.sr_enqueue_committed_receiver_reconciled_split(tid, s2, Some(CPU1), &mut None),
         ReceiverEnqueue::Enqueued { cpu } if cpu == CPU1
     ));
     assert_eq!(home(&k, tid), Some(CPU1));
@@ -425,10 +425,11 @@ fn sl2b_a_homeless_incarnation_racing_its_first_placement() {
                 seen
             });
             // The direct-IPC committed enqueue is a first placement that binds the home.
-            let placed_on = match k.sr_enqueue_committed_receiver_reconciled_split(tid, s, None) {
-                ReceiverEnqueue::Enqueued { cpu } => cpu,
-                other => panic!("first placement: {other:?}"),
-            };
+            let placed_on =
+                match k.sr_enqueue_committed_receiver_reconciled_split(tid, s, None, &mut None) {
+                    ReceiverEnqueue::Enqueued { cpu } => cpu,
+                    other => panic!("first placement: {other:?}"),
+                };
             (reader.join().expect("reader"), placed_on)
         });
         assert!(seen.iter().all(|m| *m != M::Stale));

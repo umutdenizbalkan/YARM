@@ -1472,12 +1472,12 @@ impl crate::runtime::SharedKernel {
     /// `send_message_to_endpoint_and_wake` specialised to `SUPERVISOR_OP_TRANSFER_REVOKED`.
     ///
     /// The lock ordering is the one that function's own doc comment mandates and is preserved
-    /// exactly: the message is enqueued under the IPC lock (rank 3) so it is visible before the
-    /// lock is released, the waiter is TAKEN under that same rank-3 acquisition, and the wake —
-    /// which reaches rank 2 then rank 1 — happens only after rank 3 is dropped.
+    /// exactly: the message is enqueued under the IPC lock (rank 3), and the wake — which reaches
+    /// rank 1 and rank 2 — happens only after rank 3 is dropped. VM-COPYOUT3A: it is the wake of every
+    /// queued message. It was one by thread number, without an answer.
     ///
     /// An absent supervisor endpoint is a silent `Ok(())`, exactly as in the broad form.
-    fn report_transfer_revoke_to_supervisor_split(
+    pub(super) fn report_transfer_revoke_to_supervisor_split(
         &self,
         owner_pid: u64,
         cap: u64,
@@ -1498,24 +1498,17 @@ impl crate::runtime::SharedKernel {
             &encode_transfer_revoked_event(owner_pid, cap, base, len),
         )
         .map_err(|_| KernelError::WrongObject)?;
-        // rank 3: enqueue, then take the waiter in the SAME acquisition.
-        let waiter = self.with_ipc_split_mut(|ipc| {
+        // rank 3.
+        self.with_ipc_split_mut(|ipc| {
             let Some(ep_storage) = ipc.endpoints.get_mut(endpoint_idx).and_then(Option::as_mut)
             else {
                 return Err(KernelError::WrongObject);
             };
             kernel_mut(ep_storage)
                 .send(msg)
-                .map_err(|_| KernelError::EndpointQueueFull)?;
-            Ok(ipc.take_endpoint_waiter(endpoint_idx))
+                .map_err(|_| KernelError::EndpointQueueFull)
         })?;
-        // rank 3 released. rank 2 → rank 1: the wake, keyed by the waiter identity rank 3 returned.
-        if let Some(waiter) = waiter {
-            crate::yarm_log!("SCHED_WAKE tid={}", waiter.tid.0);
-            let cpu = self.current_cpu_split_read();
-            let _ = self.wake_tid_to_runnable_split(cpu, waiter.tid);
-        }
-        Ok(())
+        self.wake_waiter_for_endpoint_split(self.current_cpu_split_read(), endpoint_idx)
     }
 
     /// U9-D3 §6 — obligation (4), off the broad lock: the split twin of

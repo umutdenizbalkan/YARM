@@ -8334,6 +8334,8 @@ fn try_split_ipccall_queued_into_frame(
 
     // (Q) rank 3 — PUBLISH. The endpoint incarnation and the admission question are both terms
     // of this same acquisition.
+    #[cfg(test)]
+    crate::kernel::direct_ack_store::race_hook::fire("call_before_publication");
     match shared.enqueue_request_if_no_waiter_split(send_eidx, send_egen, msg) {
         QueuedRequestOutcome::Enqueued => {
             crate::yarm_log!(
@@ -8444,7 +8446,7 @@ fn try_split_ipccall_queued_into_frame(
                         crate::kernel::direct_disposition::DirectDisposition::Completed,
                     );
                     if let Some(receiver) = woken
-                        && let Err(err) = shared.wake_taken_endpoint_waiter_split(cpu, receiver)
+                        && let Err(err) = shared.wake_waiter_for_endpoint_split(cpu, send_eidx)
                     {
                         crate::yarm_log!(
                             "IPCCALL_QUEUED_SPLIT_SETTLED_WAKE_FAILED tid={} receiver={} err={:?}",
@@ -10207,6 +10209,8 @@ fn nr7_queued_reply_lane(
         );
     };
     let authority = shared.reply_authority_slots_split_read(rec_idx, rec_gen);
+    #[cfg(test)]
+    crate::kernel::direct_ack_store::race_hook::fire("reply_before_commit");
     return match shared
         .commit_queued_reply_split(rec_idx, rec_gen, replier, reply_eidx, reply_egen, msg)
     {
@@ -10236,18 +10240,18 @@ fn nr7_queued_reply_lane(
                 len,
                 woken.map(|w| w.tid.0).unwrap_or(0)
             );
-            // A receiver that blocked between classification and commit was taken out of
-            // the waiter table by the commit, so waking it is this transaction's to do —
-            // the same contract the broad path's `SchedulerWakePlain::Wake` carries.
+            // A receiver that blocked between classification and commit sleeps beside the reply,
+            // so waking it is this transaction's to do — the same contract the broad path's
+            // `SchedulerWakePlain::Wake` carries.
             //
-            // VFS-SESSION1 (VS1-K1): through the undelivered-waiter wake, not a bare scheduler
+            // VFS-SESSION1 (VS1-K1): through the wake of a queued message, not a bare scheduler
             // enqueue. The message is on the endpoint's queue, not in the receiver's frame, so a
             // recv-v2 receiver is told `WouldBlock` (it receives again and finds the reply) and is
             // made `Runnable` before it is placed. The bare enqueue left it `Blocked` — refused
             // by the dispatcher — and, being out of the waiter table, it was never woken again:
             // a call whose reply was accepted (NR 7 returned `Ok`) and never received.
             if let Some(w) = woken
-                && let Err(err) = shared.wake_taken_endpoint_waiter_split(cpu, w)
+                && let Err(err) = shared.wake_waiter_for_endpoint_split(cpu, reply_eidx)
             {
                 crate::yarm_log!(
                     "IPC_REPLY_QUEUED_WAKE_FAILED record_index={} record_generation={} caller_tid={} err={:?}",

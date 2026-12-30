@@ -4100,6 +4100,13 @@ reply-capability messages. It took over this transition from `wake_tid_to_runnab
 by TID. It acts on one receive only: thread, address space and wait generation, still
 `Blocked(EndpointReceive)` and still claimed, after its waiter record was removed under rank 3.
 
+**VM-COPYOUT3A — `queued_wake.rs` `end_receive_for_queued_message_split`** (1 site, after this table
+was counted). The end of a receive beside a message that was queued: NR 1, NR 6, NR 7, the kernel's
+reports, and a delivery that gave the receive back. It too took over from `wake_tid_to_runnable_split`.
+It acts on one receive only: thread, address space and wait generation, `Blocked(EndpointReceive)`,
+not claimed, in the hold (ranks 2 → 3) that removes its waiter record. A slot of its run queue was
+promised before, so the `Runnable` it writes always gets its entry.
+
 **U9-RX3 — `recv_block_unwind_exact_split`** (U9-RECV-BLOCK1 §3 renamed it from
 `recv_block_unwind_race_split` when it was made exact; see the note below this paragraph).
 The split form of the reversal

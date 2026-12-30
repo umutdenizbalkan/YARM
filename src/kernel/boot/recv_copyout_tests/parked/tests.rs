@@ -970,3 +970,6 @@ fn legacy_nr2_is_woken() {
 
 #[path = "../parked_edges/tests.rs"]
 mod edges;
+
+#[path = "../queued_wake/tests.rs"]
+mod queued_wake;

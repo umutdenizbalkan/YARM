@@ -97,6 +97,7 @@ pub(crate) use orchestrator_state::x86_smp_unlock_audit_claimed;
 /// FUTEX-FOUND1: futex keys, the keyed waiter table and its rank-local owners.
 pub(crate) mod futex;
 pub(crate) mod parked_delivery;
+pub(crate) mod queued_wake;
 pub(crate) mod process_cnode_txn;
 pub(crate) mod provisional_cap;
 pub(crate) mod reap_claim;
@@ -374,8 +375,7 @@ pub(crate) enum WaiterAppearedState {
 #[cfg_attr(feature = "nc-nr6-waiter-refuse", allow(dead_code))]
 pub(crate) enum WaiterAppearedSettlement {
     /// Published on the endpoint's queue, behind whatever was already queued. `woken` is the
-    /// blocked receiver this settlement claimed in the same section — its receive was ended with
-    /// the canonical `WouldBlock` and its record removed — which the caller must wake after the
+    /// receiver found asleep beside it in the same section, which the caller must wake after the
     /// locks are released, so its runtime receives again and finds the request.
     Enqueued {
         found: WaiterAppearedState,

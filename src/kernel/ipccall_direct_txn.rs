@@ -628,6 +628,16 @@ impl SharedKernel {
             }
         }
 
+        // (4b) VM-COPYOUT3A — THE SERVER'S PLACE in its run queue, promised before the claim, as
+        // every other delivery into a sleeper does it. Without one nothing has been written yet,
+        // and the request follows normal admission. The place used to be asked for last: a full
+        // queue then undid a request whose bytes were in the server's buffers already.
+        let mut place = self.reserve_ipc_wake_split(ack.server.tid.0, self.executing_cpu_split());
+        if place.is_none() {
+            self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
+            return Err(IpcCallDirectError::ReceiverNotReady);
+        }
+
         // (4c) F3 — CLAIM THE RECEIVE, before the first mutation. The acknowledgement lease says
         // which server this request may go to; it is not the receive's owner. Every delivery
         // into a blocked receive owns it through ONE token — its `blocked_recv_state`, taken for
@@ -653,6 +663,7 @@ impl SharedKernel {
                     ack.server.tid.0,
                     ack.endpoint_index
                 );
+                self.release_unused_place_split(place);
                 self.settle_lease_pre_claim(ack, lease, lease_commit_seq);
                 return Err(IpcCallDirectError::WouldBlock);
             };
@@ -673,7 +684,9 @@ impl SharedKernel {
             lease_commit_seq,
             reply_endpoint,
             claimed.as_ref(),
+            &mut place,
         );
+        self.release_unused_place_split(place);
         // F3 — an undelivered claim goes back, exactly and only while it is still that receive
         // (a rollback that already returned it, or a receive that moved on, makes this a no-op).
         if result.is_err()
@@ -704,6 +717,7 @@ impl SharedKernel {
         lease_commit_seq: u64,
         reply_endpoint: CapObject,
         claimed: Option<&crate::kernel::boot::ClaimedReceive>,
+        place: &mut Option<crate::runtime::IpcWakePlacement>,
     ) -> Result<IpcCallDirectSuccess, IpcCallDirectError> {
         // (4d) IPC-LEASE1 — the DESTINATIONS are the claimed receive's own. The receive state
         // this route owns (F3) is the authority for where its delivery lands; the
@@ -949,6 +963,7 @@ impl SharedKernel {
                     ack.server.tid.0,
                     ack.server_incarnation,
                     affinity,
+                    place,
                 );
                 let ReceiverEnqueue::Enqueued {
                     cpu: wake_target_cpu,
@@ -1289,6 +1304,16 @@ impl SharedKernel {
             return Err(IpcReplyDirectError::ReservePreconditionFailed);
         }
 
+        // (3a) VM-COPYOUT3A — the caller's place in its run queue, before the claim: see the NR 6
+        // twin. The refusal used to come last, when both slots of the reply capability had been
+        // reclaimed: the replier was told to send again and held nothing to send with. Without a
+        // place the reply goes on the queue, and the caller is owed its wake.
+        let mut place = self.reserve_ipc_wake_split(ack.caller.tid.0, self.executing_cpu_split());
+        if place.is_none() {
+            self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
+            return Err(IpcReplyDirectError::ReceiverNotReady);
+        }
+
         // (3b) IPC-LEASE1 / F3 — CLAIM THE CALLER'S RECEIVE, the acknowledgement's own, before
         // the first write into the caller. The record reservation above arbitrates WHICH reply
         // answers the call; this claim makes the receive this route's for the whole delivery,
@@ -1308,8 +1333,14 @@ impl SharedKernel {
                 ack.endpoint_index,
                 ack.receive_generation
             );
+            self.release_unused_place_split(place);
             self.settle_reply_after_reserve(ack, idx, rgen, lease, lease_commit_seq);
-            return Err(IpcReplyDirectError::WaiterLost);
+            // VM-COPYOUT3A: beside a queued message nothing is delivered. The reply follows it.
+            return Err(if self.endpoint_has_queued_split_read(ack.endpoint_index) {
+                IpcReplyDirectError::ReceiverNotReady
+            } else {
+                IpcReplyDirectError::WaiterLost
+            });
         };
         let result = self.ipc_reply_direct_txn_claimed(
             snapshot,
@@ -1319,7 +1350,9 @@ impl SharedKernel {
             idx,
             rgen,
             &claimed,
+            &mut place,
         );
+        self.release_unused_place_split(place);
         // F3 — an undelivered claim goes back, exactly and only while it is still that receive
         // (see the NR 6 twin), and a message queued meanwhile is handed to it.
         if result.is_err() {
@@ -1344,6 +1377,7 @@ impl SharedKernel {
         idx: usize,
         rgen: u64,
         claimed: &crate::kernel::boot::ClaimedReceive,
+        place: &mut Option<crate::runtime::IpcWakePlacement>,
     ) -> Result<IpcReplyDirectSuccess, IpcReplyDirectError> {
         // (3c) IPC-LEASE1 — the destinations are the claimed receive's own, and the reply must
         // fit them (see `DirectDestination`). A mismatch is a decline before any write.
@@ -1518,6 +1552,7 @@ impl SharedKernel {
                     ack.caller.tid.0,
                     ack.caller_incarnation,
                     affinity,
+                    place,
                 );
                 let ReceiverEnqueue::Enqueued {
                     cpu: wake_target_cpu,

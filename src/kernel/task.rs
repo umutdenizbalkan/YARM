@@ -417,6 +417,9 @@ pub struct ThreadControlBlock {
     /// be mistaken for one of that block. A receive without `blocked_recv_state` is not a claimed
     /// one for that: a register-only NR 2 never has any.
     pub claimed_recv_generation: Option<u64>,
+    /// VM-COPYOUT3A — a message is queued beside this blocked receive and its thread found no place
+    /// in its run queue. Of this block only, by its wait generation.
+    pub queued_wake_owed: Option<crate::kernel::boot::queued_wake::OwedQueuedWake>,
     /// Stage 200C1 — the EXACT Stage 200B deadline-token handle for a reply-receive
     /// timeout. This REFERENCES the token in the single deadline-registration store
     /// from the existing per-TCB timeout "queue" (it is NOT a second queue, and NOT a
@@ -1267,6 +1270,7 @@ impl ThreadControlBlock {
             ipc_timeout_fired: false,
             blocked_recv_state: None,
             claimed_recv_generation: None,
+            queued_wake_owed: None,
             reply_timeout_token: None,
             reply_timeout_clock: crate::kernel::deadline_token::ReplyDeadlineClock::ProductionTick,
             server_reply_link: None,

@@ -83460,11 +83460,16 @@ mod stage199a2b2d_direct_request_txn {
     #[test]
     fn a_refused_placement_rolls_the_whole_nr6_publication_back() {
         let fx = blocked_server_fixture();
-        fx.k.with(|s| {
-            s.mark_cpu_wake_only(CpuId(1), true).expect("wake-only");
-            s.bring_up_cpu(CpuId(1)).expect("cpu 1 online");
-            s.rehome_unplaced_task_for_test(2, CpuId(1))
-                .expect("pin the server to cpu 1");
+        // VM-COPYOUT3A: after the server's place was promised. Before that, nothing is written.
+        let k: *const SharedKernel = &fx.k;
+        crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+            // SAFETY: the hook fires inside the call below, while `fx` lives.
+            unsafe { &*k }.with(|s| {
+                s.mark_cpu_wake_only(CpuId(1), true).expect("wake-only");
+                s.bring_up_cpu(CpuId(1)).expect("cpu 1 online");
+                s.rehome_unplaced_task_for_test(2, CpuId(1))
+                    .expect("pin the server to cpu 1");
+            });
         });
         let snap = snapshot_for(&fx, b"request!");
         let ack = ack_for(&fx);
@@ -83575,24 +83580,18 @@ mod stage199a2b2d_direct_request_txn {
                 let bogus = CpuId(crate::kernel::scheduler::MAX_CPUS as u8);
                 k.with(|s| s.rehome_unplaced_task_for_test(2, bogus).expect("pin"));
             }),
-            (SchedulerError::QueueFull, |k: &SharedKernel| {
-                // Fill the local queue the unpinned enqueue would use.
-                let here = k.current_cpu_split_read();
-                k.with(|s| {
-                    for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
-                        s.register_task(tid).expect("filler");
-                    }
-                });
-                for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
-                    let _ = k.sr_enqueue_committed_receiver_split(tid, Some(here));
-                }
-            }),
         ] {
             let fx = blocked_server_fixture();
             let recv_cap =
                 fx.k.blocked_recv_cap_split_read(2, fx.server_aspace_asid)
                     .expect("the server's original recv cap");
-            prepare(&fx.k);
+            // VM-COPYOUT3A: the place is promised before the first write. So the home has to go
+            // after that, for the last step to be refused at all.
+            let k: *const SharedKernel = &fx.k;
+            crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+                // SAFETY: the hook fires inside the call below, while `fx` lives.
+                prepare(unsafe { &*k });
+            });
             let snap = snapshot_for(&fx, b"request!");
             let ack = ack_for(&fx);
             let mut lease = claimed_lease(200);
@@ -83605,6 +83604,57 @@ mod stage199a2b2d_direct_request_txn {
             );
             assert_nr6_fully_restored(&fx, recv_cap);
             assert!(lease.is_available(), "{reason:?} is retryable");
+        }
+    }
+
+    /// VM-COPYOUT3A — **no place for the receiver is found out before anything is written**, and a
+    /// queue that fills after the promise refuses nothing.
+    #[test]
+    fn a_full_queue_nr6_is_refused_before_the_first_write_and_never_after() {
+        let fill: fn(&SharedKernel) = |k| {
+            // Fill the local queue the unpinned enqueue would use.
+            let here = k.current_cpu_split_read();
+            k.with(|s| {
+                for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
+                    s.register_task(tid).expect("filler");
+                }
+            });
+            for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
+                let _ = k.sr_enqueue_committed_receiver_split(tid, Some(here));
+            }
+        };
+        for first in [true, false] {
+            let fx = blocked_server_fixture();
+            if first {
+                fill(&fx.k);
+            } else {
+                let k: *const SharedKernel = &fx.k;
+                crate::kernel::direct_ack_store::race_hook::arm(
+                    "post_commit_pre_enqueue",
+                    // SAFETY: the hook fires inside the call below, while `fx` lives.
+                    move || fill(unsafe { &*k }),
+                );
+            }
+            let snap = snapshot_for(&fx, b"request!");
+            let ack = ack_for(&fx);
+            let mut lease = claimed_lease(200);
+            let out =
+                fx.k.ipc_call_direct_request_txn(&snap, &ack, &mut lease, 200);
+            if first {
+                assert!(
+                    matches!(out, Err(IpcCallDirectError::ReceiverNotReady)),
+                    "{out:?}"
+                );
+                assert!(lease.is_available(), "the acknowledgement is not used up");
+                assert!(fx.k.with(|s| matches!(s.task_status(2), Some(TaskStatus::Blocked(_)))));
+            } else {
+                assert!(out.is_ok(), "the promised place: {out:?}");
+            }
+            assert_eq!(
+                fx.k.with(|s| s.task_present_in_any_runqueue(2)),
+                !first,
+                "placed once, or not at all"
+            );
         }
     }
 
@@ -84878,11 +84928,16 @@ mod stage199a2b3_direct_reply_txn {
     #[test]
     fn a_refused_placement_rolls_the_nr7_caller_back_and_keeps_the_record_spent() {
         let fx = blocked_caller_fixture();
-        fx.k.with(|s| {
-            s.mark_cpu_wake_only(CpuId(1), true).expect("wake-only");
-            s.bring_up_cpu(CpuId(1)).expect("cpu 1 online");
-            s.rehome_unplaced_task_for_test(1, CpuId(1))
-                .expect("pin the caller to cpu 1");
+        // VM-COPYOUT3A: after the caller's place was promised. Before that, nothing is written.
+        let k: *const SharedKernel = &fx.k;
+        crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+            // SAFETY: the hook fires inside the call below, while `fx` lives.
+            unsafe { &*k }.with(|s| {
+                s.mark_cpu_wake_only(CpuId(1), true).expect("wake-only");
+                s.bring_up_cpu(CpuId(1)).expect("cpu 1 online");
+                s.rehome_unplaced_task_for_test(1, CpuId(1))
+                    .expect("pin the caller to cpu 1");
+            });
         });
         let snap = snapshot_for(&fx, b"replyOK!");
         let ack = fx.published_ack;
@@ -85056,23 +85111,18 @@ mod stage199a2b3_direct_reply_txn {
                 let bogus = CpuId(crate::kernel::scheduler::MAX_CPUS as u8);
                 k.with(|s| s.rehome_unplaced_task_for_test(1, bogus).expect("pin"));
             }),
-            (SchedulerError::QueueFull, |k: &SharedKernel| {
-                let here = k.current_cpu_split_read();
-                k.with(|s| {
-                    for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
-                        s.register_task(tid).expect("filler");
-                    }
-                });
-                for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
-                    let _ = k.sr_enqueue_committed_receiver_split(tid, Some(here));
-                }
-            }),
         ] {
             let fx = blocked_caller_fixture();
             let recv_cap =
                 fx.k.blocked_recv_cap_split_read(1, fx.caller_asid)
                     .expect("the caller's original recv cap");
-            prepare(&fx.k);
+            // VM-COPYOUT3A: the place is promised before the first write. So the home has to go
+            // after that, for the last step to be refused at all.
+            let k: *const SharedKernel = &fx.k;
+            crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+                // SAFETY: the hook fires inside the call below, while `fx` lives.
+                prepare(unsafe { &*k });
+            });
             let snap = snapshot_for(&fx, b"replyOK!");
             let ack = fx.published_ack;
             let mut lease = claimed_lease(210);
@@ -85109,6 +85159,56 @@ mod stage199a2b3_direct_reply_txn {
                 "{reason:?}: the one-shot authority is restored"
             );
             assert!(lease.is_available(), "{reason:?} is retryable");
+            teardown();
+        }
+    }
+
+    /// VM-COPYOUT3A — **no place for the receiver is found out before anything is written**, and a
+    /// queue that fills after the promise refuses nothing.
+    #[test]
+    fn a_full_queue_nr7_is_refused_before_the_first_write_and_never_after() {
+        let fill: fn(&SharedKernel) = |k| {
+            let here = k.current_cpu_split_read();
+            k.with(|s| {
+                for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
+                    s.register_task(tid).expect("filler");
+                }
+            });
+            for tid in 100..100 + crate::kernel::scheduler::MAX_RUN_QUEUE as u64 {
+                let _ = k.sr_enqueue_committed_receiver_split(tid, Some(here));
+            }
+        };
+        for first in [true, false] {
+            let fx = blocked_caller_fixture();
+            if first {
+                fill(&fx.k);
+            } else {
+                let k: *const SharedKernel = &fx.k;
+                crate::kernel::direct_ack_store::race_hook::arm(
+                    "post_commit_pre_enqueue",
+                    // SAFETY: the hook fires inside the call below, while `fx` lives.
+                    move || fill(unsafe { &*k }),
+                );
+            }
+            let snap = snapshot_for(&fx, b"replyOK!");
+            let ack = fx.published_ack;
+            let mut lease = claimed_lease(210);
+            let out = fx.k.ipc_reply_direct_txn(&snap, &ack, &mut lease, 210);
+            if first {
+                assert!(
+                    matches!(out, Err(IpcReplyDirectError::ReceiverNotReady)),
+                    "{out:?}"
+                );
+                assert!(lease.is_available(), "the acknowledgement is not used up");
+                assert!(fx.k.with(|s| matches!(s.task_status(1), Some(TaskStatus::Blocked(_)))));
+            } else {
+                assert!(out.is_ok(), "the promised place: {out:?}");
+            }
+            assert_eq!(
+                fx.k.with(|s| s.task_present_in_any_runqueue(1)),
+                !first,
+                "placed once, or not at all"
+            );
             teardown();
         }
     }
@@ -121120,7 +121220,7 @@ mod stage199d_receiver_enqueue_outcome {
     /// The direct-IPC seam: the only one that reconciles. Every membership expectation below
     /// goes through it, because the generic seam deliberately does not.
     fn enqueue_reconciled(k: &SharedKernel, tid: u64, affinity: Option<CpuId>) -> ReceiverEnqueue {
-        k.sr_enqueue_committed_receiver_reconciled_split(tid, 0, affinity)
+        k.sr_enqueue_committed_receiver_reconciled_split(tid, 0, affinity, &mut None)
     }
 
     /// A rejection with no pre-existing membership — the shape the four non-membership
@@ -121365,7 +121465,7 @@ mod stage199d_receiver_enqueue_outcome {
                 .collect::<alloc::vec::Vec<_>>()
                 .join(" ");
             let bind = alloc::format!(
-                "let outcome = self.sr_enqueue_committed_receiver_reconciled_split( {direction}, {stamp}, affinity, ); let ReceiverEnqueue::Enqueued {{ cpu: wake_target_cpu, }} = outcome else {{"
+                "let outcome = self.sr_enqueue_committed_receiver_reconciled_split( {direction}, {stamp}, affinity, place, ); let ReceiverEnqueue::Enqueued {{ cpu: wake_target_cpu, }} = outcome else {{"
             );
             let bind = bind
                 .split_whitespace()
@@ -123728,6 +123828,7 @@ mod stage199d_wa2a_ownership_boundary {
             // record removed. It takes over `complete_blocked_waiter_delivery_split`'s wake for
             // the plain, ordinary-cap and reply-cap deliveries, which went by TID.
             ("src/kernel/boot/parked_delivery.rs", 1),
+            ("src/kernel/boot/queued_wake.rs", 1),
             ("src/kernel/boot/reap_claim.rs", 2),
             // U9-REAP1 §2: 4 -> 3. `reap_faulted_task_noalloc_cleanup`'s direct
             // `tcb.status = Dead` moved into the claim above, which is the reap's linearization
@@ -123869,7 +123970,8 @@ mod stage199d_wa2a_ownership_boundary {
             // twin's placement-safe wake (`sr_place_receiver_locked`), which replaced two calls
             // into `wake_tid_to_runnable`.
             // VM-COPYOUT3: 43 -> 44 — `complete_claimed_receive_split`.
-            44,
+            // VM-COPYOUT3A: one more, the end of a wait beside a queued message.
+            45,
             "40 raw writes — FUTEX-TIME1 added the timeout claim `claim_futex_timeout_locked`, \
              39 -> 40, a new terminal owner of a futex wait cycle — \
              39 before it — U9-FUTEX-WAIT-FINAL §3 added the exact UNDO of the futex \
@@ -124418,6 +124520,16 @@ mod stage199d_wa2b_wake_owner_census {
         (
             "src/kernel/boot/parked_delivery.rs",
             "complete_claimed_receive_split",
+            1,
+            Verdict::Can,
+        ),
+        // ── queued_wake.rs (1) — VM-COPYOUT3A ───────────────────────────────────────────────
+        //
+        // `Can`, by its purpose: it ends one unclaimed receive, named by thread, address space
+        // and wait generation, in the hold that takes that receive's waiter record.
+        (
+            "src/kernel/boot/queued_wake.rs",
+            "end_receive_for_queued_message_split",
             1,
             Verdict::Can,
         ),
@@ -125052,6 +125164,15 @@ mod stage199d_wa2b_wake_owner_census {
             ".find(|t| t.tid == to.receiver.tid)?;",
             "tcb.claimed_recv_generation = None;",
         ),
+        // VM-COPYOUT3A: after the result is published for the exact unclaimed receive.
+        (
+            "src/kernel/boot/queued_wake.rs",
+            "end_receive_for_queued_message_split",
+            "tcb.status",
+            "TaskStatus::Runnable",
+            ");",
+            "tcb.ipc_timeout_deadline = None;",
+        ),
         (
             "src/kernel/boot/reap_claim.rs",
             "claim_faulted_task_for_reap_locked",
@@ -125133,7 +125254,7 @@ mod stage199d_wa2b_wake_owner_census {
             "src/kernel/task.rs",
             "new",
             "status:",
-            "TaskStatus::Runnable, asid, tls_ptr: None, user_entry: None, user_stack_top: None, user_context: UserRegisterContext::default(), user_fpu: crate::kernel::user_fpu::UserFpuState::initial(), detach_state: ThreadDetachState::Joinable, fault_policy_override: None, restart: RestartState::default(), kernel_context: KernelExecutionContext::default(), cpu_affinity: None, ipc_timeout_deadline: None, ipc_timeout_fired: false, blocked_recv_state: None, claimed_recv_generation: None, reply_timeout_token: None, reply_timeout_clock: crate::kernel::deadline_token::ReplyDeadlineClock::ProductionTick, server_reply_link: None, blocked_recv_generation: 0, first_resume_consumed: false, blocked_send_generation: 0, futex_wait_generation: 0, pending_syscall_completion: None, async_preempted: None, async_preempt_generation: 0, spawn_reservation: None, } } /// Stage 199D-WA3B: a NON-LIVE spawn reservation. /// /// Deliberately a separate constructor from [`Self::new`]: ordinary registration must not /// silently acquire spawn-reservation semantics, and a reservation must not silently be an /// ordinary live task. The only difference is the status and the reservation record — every /// other field is the same default, so the pre-spawn provisioning bootstrap needs /// (CNode/process association, class, kernel stack and kernel context) works unchanged. pub fn reserved(tid: ThreadId, reservation: SpawnReservation) -> Self { let mut tcb = Self::new(tid, None)",
+            "TaskStatus::Runnable, asid, tls_ptr: None, user_entry: None, user_stack_top: None, user_context: UserRegisterContext::default(), user_fpu: crate::kernel::user_fpu::UserFpuState::initial(), detach_state: ThreadDetachState::Joinable, fault_policy_override: None, restart: RestartState::default(), kernel_context: KernelExecutionContext::default(), cpu_affinity: None, ipc_timeout_deadline: None, ipc_timeout_fired: false, blocked_recv_state: None, claimed_recv_generation: None, queued_wake_owed: None, reply_timeout_token: None, reply_timeout_clock: crate::kernel::deadline_token::ReplyDeadlineClock::ProductionTick, server_reply_link: None, blocked_recv_generation: 0, first_resume_consumed: false, blocked_send_generation: 0, futex_wait_generation: 0, pending_syscall_completion: None, async_preempted: None, async_preempt_generation: 0, spawn_reservation: None, } } /// Stage 199D-WA3B: a NON-LIVE spawn reservation. /// /// Deliberately a separate constructor from [`Self::new`]: ordinary registration must not /// silently acquire spawn-reservation semantics, and a reservation must not silently be an /// ordinary live task. The only difference is the status and the reservation record — every /// other field is the same default, so the pre-spawn provisioning bootstrap needs /// (CNode/process association, class, kernel stack and kernel context) works unchanged. pub fn reserved(tid: ThreadId, reservation: SpawnReservation) -> Self { let mut tcb = Self::new(tid, None)",
             "thread_group_id: ThreadGroupId(tid.0),",
             "asid,",
         ),
@@ -125333,7 +125454,8 @@ mod stage199d_wa2b_wake_owner_census {
             // SCHED-TIME-FOUNDATION1 C: 36 -> 37 — the sleep witness exit fixture.
             // SR-PLACE1: 37 -> 38 — `sr_wake_receiver_split`'s exact invariant-break inverse.
             // VM-COPYOUT3: 38 -> 39 — `complete_claimed_receive_split`.
-            39,
+            // VM-COPYOUT3A: one more, the end of a wait beside a queued message.
+            40,
             "FUTEX-TIME1: 35 -> 36 — the timeout claim `claim_futex_timeout_locked` is a genuinely \
              new writer: a new terminal owner of a futex wait cycle. \
              FUTEX-FOUND1: 37 -> 35 — the five futex writes (two broad, three split) became the \
@@ -125427,7 +125549,8 @@ mod stage199d_wa2b_wake_owner_census {
             // SCHED-TIME-FOUNDATION1 C: 46 -> 47 — a new CANNOT writer, the witness exit fixture.
             // SR-PLACE1: 47 -> 48 — `sr_wake_receiver_split` 1 -> 2 (its exact inverse, CAN).
             // VM-COPYOUT3: 48 -> 49 — `complete_claimed_receive_split`, CAN.
-            49,
+            // VM-COPYOUT3A: one more, the end of a wait beside a queued message.
+            50,
             "FUTEX-TIME1: 45 -> 46, the timeout claim is a new CANNOT writer. \
              FUTEX-FOUND1: 47 -> 45, the five futex writes became three keyed owners. \
              U9-FUTEX-WAIT-FINAL §3 added the exact UNDO of the futex registration, 46 -> 47, \
@@ -125459,7 +125582,8 @@ mod stage199d_wa2b_wake_owner_census {
             // SCHED-TIME-FOUNDATION1 C: 46 -> 47 — the sleep witness exit fixture.
             // SR-PLACE1: 47 -> 48 — `sr_wake_receiver_split`'s exact inverse.
             // VM-COPYOUT3: 48 -> 49 — `complete_claimed_receive_split`.
-            49,
+            // VM-COPYOUT3A: one more, the end of a wait beside a queued message.
+            50,
             "FUTEX-TIME1: 45 -> 46, the timeout claim is a new writer. \
              FUTEX-FOUND1: 47 -> 45, the five futex writes became three keyed owners. \
              U9-FUTEX-WAIT-FINAL §3 added the futex registration's exact undo, 46 -> 47 — the \
@@ -125821,7 +125945,8 @@ mod stage199d_wa2b_wake_owner_census {
             // SCHED-TIME-FOUNDATION1 C: 46 -> 47 — CANNOT +1 (the sleep witness exit fixture).
             // SR-PLACE1: 47 -> 48 — CAN +1 (`sr_wake_receiver_split`'s exact inverse).
             // VM-COPYOUT3: 48 -> 49 — CAN +1 (`complete_claimed_receive_split`).
-            49,
+            // VM-COPYOUT3A: 49 -> 50 — CAN +1 (`end_receive_for_queued_message_split`).
+            50,
             "the classes must partition the enumerated sites"
         );
         // Stage 199D-WA3A moved eight Group-3 sites CAN → CANNOT by production enforcement.
@@ -125896,7 +126021,8 @@ mod stage199d_wa2b_wake_owner_census {
             // status it captured in the same function (only `Blocked(_)` or `Runnable`), so it
             // CAN write `Blocked(EndpointReceive)` — classified with its forward write.
             // VM-COPYOUT3: CAN 16 -> 17.
-            (17, 20, 9, 2, 1)
+            // VM-COPYOUT3A: CAN 17 -> 18.
+            (18, 20, 9, 2, 1)
         );
 
         // The verdict is derived, not written down.
@@ -133697,38 +133823,27 @@ mod u3_ordinary_cap_sender_wake {
         let code = code_of(RUNTIME);
         assert_eq!(
             code.matches("self.wake_tid_to_runnable_split(").count(),
-            3,
-            "exactly three production callers: the blocked-waiter completion, the sender wake, \
-             and (199G-C4 §3) the off-lock endpoint-waiter wake — all one body, which is the \
-             property this test exists to hold"
+            2,
+            "exactly two production callers: the blocked-waiter completion and the sender wake"
         );
-        // The third caller is the off-lock counterpart of `wake_waiter_for_endpoint`, and it
-        // wakes only AFTER releasing rank 3, exactly as the broad owner documents it must.
-        // VFS-SESSION1 (VS1-K1): its wake half is `wake_taken_endpoint_waiter_split`, which the
-        // queued NR 7 lane also uses for the waiter its commit took; the body is still one.
-        let epw = body_of("pub(crate) fn wake_waiter_for_endpoint_split");
-        // F3: the take is rank 3 nested in rank 2, decided together with the claim test — a
-        // receive another delivery has claimed is left to that delivery.
-        let claimed = epw
-            .find("endpoint_receive_claimed_locked(tcbs, &record)")
-            .expect("the claim test");
-        let take = epw
-            .find("ipc.take_endpoint_waiter(endpoint_idx)")
-            .expect("rank-3 take");
-        assert!(claimed < take, "a claimed receive is never taken");
-        let wake = epw
-            .find("self.wake_taken_endpoint_waiter_split(")
-            .expect("the taken-waiter wake");
-        assert!(
-            take < wake,
-            "the waiter is taken under rank 3, then woken with rank 3 released"
-        );
-        let taken = body_of("pub(crate) fn wake_taken_endpoint_waiter_split");
-        assert!(taken.contains("self.wake_tid_to_runnable_split(cpu, waiter.tid)"));
-        assert!(
-            !taken.contains("with_ipc_split_mut"),
-            "the taken-waiter wake acquires no rank 3: its waiter was taken already"
-        );
+        // VM-COPYOUT3A: the wake of a queued message has its own one body. The refusable enqueue
+        // of `wake_tid_to_runnable_split` comes after `Runnable`, and that is what it cannot use.
+        let queued = include_str!("queued_wake.rs");
+        assert!(!queued.contains("wake_tid_to_runnable_split("));
+        let wake = queued
+            .split("fn wake_for_queued_message_split(")
+            .nth(1)
+            .expect("the wake")
+            .split("\n    }\n")
+            .next()
+            .expect("its body");
+        let order = [
+            "self.reserve_ipc_wake_split(",
+            "self.end_receive_for_queued_message_split(",
+            "self.commit_ipc_wake_split(place)",
+        ]
+        .map(|step| wake.find(step).expect(step));
+        assert!(order.is_sorted(), "place, end of the wait, enqueue");
         // The blocked-waiter completion still binds the CPU itself — it must not bind twice.
         let bw = body_of("pub(crate) fn complete_blocked_waiter_delivery_split");
         assert!(
@@ -147006,8 +147121,8 @@ mod u9f_split_capability_revocation {
     }
 
     /// The supervisor report is the split twin of `send_message_to_endpoint_and_wake`, and it
-    /// preserves that function's mandated ordering: enqueue and take the waiter under rank 3, wake
-    /// only after rank 3 is released.
+    /// preserves that function's mandated ordering: enqueue under rank 3, wake only after rank 3 is
+    /// released. VM-COPYOUT3A: through the wake of every queued message, which knows the wait.
     #[test]
     fn the_supervisor_report_enqueues_under_rank_three_and_wakes_after() {
         let body = body_of(
@@ -147019,24 +147134,16 @@ mod u9f_split_capability_revocation {
             .find("self.with_ipc_split_mut(|ipc| {")
             .expect("the rank-3 acquisition");
         let send = body.find(".send(msg)").expect("the enqueue");
-        let take = body
-            .find("ipc.take_endpoint_waiter(endpoint_idx)")
-            .expect("the waiter is TAKEN in the same acquisition");
         let wake = body
-            .find("self.wake_tid_to_runnable_split(cpu, waiter.tid)")
+            .find("self.wake_waiter_for_endpoint_split(")
             .expect("the wake");
         assert!(
-            seam < send && send < take && take < wake,
-            "enqueue then take under rank 3, then wake after releasing it"
+            seam < send && send < wake,
+            "enqueue under rank 3, then wake after releasing it"
         );
-        assert!(
-            body[..take].matches("with_ipc_split_mut").count() == 1,
-            "the enqueue and the take must share ONE rank-3 acquisition"
-        );
-        assert!(
-            !body[wake..].contains("with_ipc_split_mut"),
-            "no rank-3 acquisition may be held across the wake"
-        );
+        assert_eq!(body.matches("with_ipc_split_mut").count(), 1);
+        assert!(!body.contains("take_endpoint_waiter("));
+        assert!(!body.contains("wake_tid_to_runnable_split("));
         assert!(
             body.contains("let Some(endpoint_idx) = self.supervisor_endpoint_split() else"),
             "an absent supervisor endpoint is a silent Ok(()), exactly as in the broad form"
@@ -203985,6 +204092,8 @@ mod ap_sched1 {
             });
             s.with_tcb_mut(tid, |tcb| {
                 tcb.status = TaskStatus::Blocked(WaitReason::EndpointReceive(recv_cap));
+                // The record's wait generation, as the production park publishes it.
+                tcb.blocked_recv_generation = 1;
                 tcb.user_context.arg0 = recv_cap.0 as usize;
                 if recv_v2 {
                     tcb.blocked_recv_state = Some(crate::kernel::task::BlockedRecvState {
@@ -204036,33 +204145,31 @@ mod ap_sched1 {
         );
     }
 
-    /// VFS-SESSION1 (VS1-K1) — **a waiter the queued NR 7 commit took is woken, not merely
-    /// enqueued.** The commit takes a receiver that registered between the replier's
-    /// classification and its commit, in the same acquisition that queues the reply on the
-    /// endpoint. Woken through the undelivered-waiter wake it is `Runnable`, told `WouldBlock`
-    /// (so its runtime receives again and finds the queued reply) and placed once.
+    /// VFS-SESSION1 (VS1-K1) — **a waiter beside a queued reply is woken, not merely enqueued.**
+    /// It registered between the replier's classification and its commit. Woken through the wake
+    /// of a queued message it is `Runnable`, told `WouldBlock` (so its runtime receives again and
+    /// finds the queued reply) and placed once.
     #[test]
     fn vs1_k1_a_waiter_taken_by_the_queued_reply_commit_is_woken_with_would_block() {
         let k = SharedKernel::new(Bootstrap::init().expect("init"));
-        let (endpoint_idx, asid) = blocked_receiver(&k, 84, true);
-        // What `enqueue_reply_into_endpoint_locked` does inside the commit: the reply joins the
-        // endpoint's queue and the waiter is taken, in one rank-3 acquisition.
-        let taken = k
-            .with_ipc_split_mut(|ipc| {
-                crate::kernel::boot::enqueue_reply_into_endpoint_locked(
+        let (endpoint_idx, _asid) = blocked_receiver(&k, 84, true);
+        assert!(
+            k.with_ipc_split_mut(|ipc| {
+                crate::kernel::boot::KernelState::ipc_endpoint_enqueue_authoritative_locked(
                     ipc,
                     endpoint_idx,
                     Message::new(9, b"ok").expect("reply"),
                 )
             })
             .expect("queued")
-            .expect("the receiver that blocked in between is taken");
-        assert_eq!(
-            taken,
-            crate::kernel::boot::ReceiverWaiterIdentity::new(ThreadId(84), asid)
         );
-        k.wake_taken_endpoint_waiter_split(CPU0, taken)
+        k.wake_waiter_for_endpoint_split(CPU0, endpoint_idx)
             .expect("wake");
+        assert!(
+            k.with_ipc_split_mut(|ipc| ipc.endpoint_waiter_tid(endpoint_idx))
+                .is_none(),
+            "its wait is over"
+        );
         k.with(|s| {
             s.with_tcb_mut(84, |tcb| {
                 assert_eq!(tcb.status, TaskStatus::Runnable, "made runnable");
@@ -204114,8 +204221,8 @@ mod ap_sched1 {
         );
     }
 
-    /// VS1-K1, from source: the queued NR 7 lane wakes a taken receiver through the
-    /// undelivered-waiter wake and never through the bare enqueue seam.
+    /// VS1-K1, from source: the queued NR 7 lane wakes a receiver through the wake of a queued
+    /// message and never through the bare enqueue seam.
     #[test]
     fn vs1_k1_the_queued_reply_lane_wakes_through_the_undelivered_waiter_wake() {
         let src = include_str!("../syscall_split.rs");
@@ -204124,7 +204231,7 @@ mod ap_sched1 {
             .nth(1)
             .expect("the queued lane");
         let body = &body[..body.find("\n}\n").expect("its end")];
-        assert!(body.contains("shared.wake_taken_endpoint_waiter_split(cpu, w)"));
+        assert!(body.contains("shared.wake_waiter_for_endpoint_split(cpu, reply_eidx)"));
         assert!(!body.contains("sr_enqueue_committed_receiver_split("));
         assert!(body.contains("IPC_REPLY_QUEUED_WAKE_FAILED"));
     }
@@ -225873,10 +225980,9 @@ mod vr1_f2_waiter_settlement {
     }
 
     /// **The receiver changes state the other way**: not yet blocked at the admission read,
-    /// blocked (and unclaimed) by the recheck. The settlement claims that exact receive itself —
-    /// state taken, `WouldBlock` published, record removed — and enqueues; the wake makes it
-    /// runnable, and its runtime's next receive takes the request once. No second delivery can
-    /// claim the receive in between: its state is already gone.
+    /// blocked (and unclaimed) by the recheck. The settlement enqueues and names it; the wake
+    /// ends its receive in one step, and its runtime's next receive takes the request once. No
+    /// delivery can claim the receive in between: the queue is not empty (VM-COPYOUT3A).
     #[test]
     fn vr1_f2_a_receiver_blocked_by_the_recheck_is_claimed_woken_and_receives_once() {
         let w = world();
@@ -225903,20 +226009,20 @@ mod vr1_f2_waiter_settlement {
             receiver(&w),
             (
                 TaskStatus::Blocked(WaitReason::EndpointReceive(w.recv_cap)),
-                false,
-                Some(crate::kernel::syscall::SyscallError::WouldBlock.code() as u64)
+                true,
+                None
             ),
-            "claimed here: told to receive again, its state gone"
+            "it sleeps on until it is woken in one step"
         );
         assert!(
             w.k.claim_blocked_recv_state_split(RECEIVER, w.eidx)
                 .is_none(),
-            "so no delivery can claim it a second time"
+            "and no delivery can pass the request"
         );
-        assert!(!counts(&w).3, "its record removed");
         let queued_before = w.k.with(|s| s.runnable_count_on_cpu(CPU0));
-        w.k.wake_taken_endpoint_waiter_split(CPU0, record.receiver)
+        w.k.wake_waiter_for_endpoint_split(CPU0, w.eidx)
             .expect("wake");
+        assert!(!counts(&w).3, "its record removed");
         assert_eq!(receiver(&w).0, TaskStatus::Runnable);
         assert_eq!(
             w.k.with(|s| s.runnable_count_on_cpu(CPU0)),
@@ -226122,7 +226228,7 @@ mod vr1_f2_waiter_settlement {
                 }
                 _ => {
                     let p = prepare(&w, &payload);
-                    let r = block_receiver(&w);
+                    let _r = block_receiver(&w);
                     assert_eq!(
                         w.k.enqueue_request_if_no_waiter_split(w.eidx, w.egen, p.msg),
                         QueuedRequestOutcome::WaiterAppeared
@@ -226134,7 +226240,7 @@ mod vr1_f2_waiter_settlement {
                             woken: Some(_)
                         }
                     ));
-                    w.k.wake_taken_endpoint_waiter_split(CPU0, r.receiver)
+                    w.k.wake_waiter_for_endpoint_split(CPU0, w.eidx)
                         .expect("wake");
                     assert_eq!(receive(&w), Some(p.msg));
                     consume_and_settle(&w, &p);
@@ -227587,7 +227693,7 @@ mod ipc_lease1 {
             Some(fx.server),
             "B's receive ended and its server is woken"
         );
-        fx.k.wake_taken_endpoint_waiter_split(CPU0, fx.server)
+        fx.k.wake_waiter_for_endpoint_split(CPU0, fx.eidx)
             .expect("wake");
         server_takes_queued_into(&fx, SRV_B);
         let (bytes, x_cap, sender) = delivered(&fx, fx.server.asid, SRV_B);
@@ -228631,8 +228737,12 @@ mod ipc_lease1 {
             let before = records(&fx);
             let occ_before = server_cnode_occupancy(&fx);
             let (ack_a, seq_a) = nr6_claims_ack(&fx);
-            pin_server_offline(&fx);
-            let attempt = capture_attempt_record(&fx, &before, || {});
+            // VM-COPYOUT3A: after its place was promised.
+            let fxp: *const Fx = &fx;
+            let attempt = capture_attempt_record(&fx, &before, move || {
+                // SAFETY: the hook fires inside the drain below, while `fx` lives.
+                pin_server_offline(unsafe { &*fxp });
+            });
             assert_eq!(
                 nr6_drain(&fx, ack_a, seq_a, X_REQ),
                 Err(IpcCallDirectError::EnqueueRejected(
@@ -228692,9 +228802,14 @@ mod ipc_lease1 {
             let _d = Drainer::arm();
             server_blocks_in(&fx, SRV_A);
             let before = records(&fx);
-            pin_server_offline(&fx);
             for i in 0..MAX_REPLY_CAPS + 8 {
+                pin_server_home(&fx);
                 let (ack, seq) = nr6_claims_ack(&fx);
+                let fxp: *const Fx = &fx;
+                crate::kernel::direct_ack_store::race_hook::arm("waiter_claimed", move || {
+                    // SAFETY: the hook fires inside the drain below, while `fx` lives.
+                    pin_server_offline(unsafe { &*fxp });
+                });
                 let out = nr6_drain(&fx, ack, seq, X_REQ);
                 assert_eq!(
                     out,

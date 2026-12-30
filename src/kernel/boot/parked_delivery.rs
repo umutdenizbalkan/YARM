@@ -275,6 +275,7 @@ impl SharedKernel {
 
     /// A claimed receive that took nothing goes back to sleep as it was. Who queued a message
     /// while it was claimed left the wake to the claimant, so the receiver is woken for it now.
+    /// Its promised place is gone by then; the wake asks for one of its own, and is owed if there is none.
     pub(crate) fn give_back_receive_split(
         &self,
         cpu: CpuId,
@@ -341,6 +342,8 @@ impl SharedKernel {
             Ok(done) => done,
             Err(why) => {
                 self.release_ipc_wake_split(placement);
+                #[cfg(test)]
+                crate::kernel::direct_ack_store::race_hook::fire("parked_refused");
                 self.give_back_receive_split(d.cpu, d.endpoint_idx, &claimed);
                 crate::yarm_log!(
                     "PARKED_DELIVERY_REFUSED cpu={} waiter_tid={} endpoint={} wait_gen={} class={} why={:?}",

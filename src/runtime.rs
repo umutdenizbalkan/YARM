@@ -7736,6 +7736,7 @@ impl SharedKernel {
             tcb.status = TaskStatus::Blocked(WaitReason::EndpointReceive(recv_cap));
             tcb.ipc_timeout_deadline = deadline;
             tcb.ipc_timeout_fired = false;
+            tcb.queued_wake_owed = None;
             tcb.blocked_recv_state = state;
             Some(next)
         })?;
@@ -15834,60 +15835,6 @@ impl SharedKernel {
         self.with_ipc_split_mut(|ipc| ipc.endpoint_waiter_tid(endpoint_idx))
     }
 
-    /// 199G-C4 §3 — the OFF-LOCK counterpart of `wake_waiter_for_endpoint`: take the endpoint's
-    /// waiter under rank 3, then wake it under rank 2/1 with rank 3 already released.
-    ///
-    /// The two-step shape is the lock-order requirement the broad owner documents, not a
-    /// convenience: `wake_tid_to_runnable` takes ranks below IPC, so it must never run while the
-    /// IPC lock is held.
-    ///
-    /// # AP-SCHED1 — a recv-v2 waiter woken here is told to receive again
-    ///
-    /// Every caller wakes the waiter WITHOUT a delivery: the message is already queued on the
-    /// endpoint. That is the contract of a legacy (pre-recv-v2) waiter, which re-runs its receive.
-    /// A recv-v2 waiter cannot: it left its frame and resumes AFTER its `ecall` with whatever its
-    /// saved context holds — its own syscall arguments, so `a0` read back as the capability
-    /// number. On one CPU no recv-v2 waiter reaches this wake: a user send finds a published waiter
-    /// and delivers into it directly. With two dispatching CPUs one can — a receiver that
-    /// publishes itself on one CPU between a send's waiter check and its enqueue on the other —
-    /// and was measured live doing so. So before the wake, in one rank-2 acquisition keyed on the
-    /// waiter's exact `{tid, asid}` and only while it is still blocked in that receive, the
-    /// canonical `WouldBlock` is published into its saved context through the one owner every
-    /// remote receive completion uses ([`crate::kernel::boot::publish_blocked_recv_timeout_result`]'s
-    /// identity form). `WouldBlock` with the metadata untouched is the receive's existing
-    /// "nothing yet" answer — the same one the receiver-side half of this race settles with —
-    /// and the user runtime receives again, finding the queued message.
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
-    pub(crate) fn wake_waiter_for_endpoint_split(
-        &self,
-        cpu: CpuId,
-        endpoint_idx: usize,
-    ) -> Result<(), KernelError> {
-        // F3: rank 2 with rank 3 nested, so the claim test and the take are one decision. A
-        // receive another delivery has claimed is that delivery's to complete (or return): its
-        // record stays and its task is not woken here — waking it would make it Runnable before
-        // the claimed delivery's copy lands. The message just queued is found by its next receive.
-        let waiter = self.with_task_tcbs_split_mut(|tcbs| {
-            self.with_ipc_split_mut(|ipc| {
-                let record = ipc.endpoint_waiter_record(endpoint_idx)?;
-                if KernelState::endpoint_receive_claimed_locked(tcbs, &record) {
-                    crate::yarm_log!(
-                        "ENDPOINT_WAKE_LEFT_TO_CLAIMANT endpoint={} tid={} wait_gen={}",
-                        endpoint_idx,
-                        record.receiver.tid.0,
-                        record.wait_generation
-                    );
-                    return None;
-                }
-                ipc.take_endpoint_waiter(endpoint_idx)
-            })
-        });
-        if let Some(waiter) = waiter {
-            self.wake_taken_endpoint_waiter_split(cpu, waiter)?;
-        }
-        Ok(())
-    }
-
     /// F3 — does `endpoint_idx` hold queued messages? (rank 3, read-only)
     pub(crate) fn endpoint_has_queued_split_read(&self, endpoint_idx: usize) -> bool {
         self.with_ipc_split_mut(|ipc| {
@@ -15896,60 +15843,6 @@ impl SharedKernel {
                 .and_then(Option::as_ref)
                 .is_some_and(|ep| crate::kernel::boot::kernel_ref(ep).queued() > 0)
         })
-    }
-
-    /// VFS-SESSION1 (VS1-K1) — the wake half of [`Self::wake_waiter_for_endpoint_split`], for a
-    /// waiter some other owner already TOOK from the waiter table in the same acquisition that
-    /// queued a message on its endpoint (the queued NR 7 commit, `commit_queued_reply_split`).
-    ///
-    /// The taken waiter is blocked in its receive, or still finishing that block on its own CPU,
-    /// with nothing delivered into it: the message is on the endpoint's queue. So it is woken
-    /// exactly as an undelivered waiter is woken: a recv-v2 waiter (exact `{tid, asid}`, still
-    /// blocked in that receive) first has the canonical `WouldBlock` published into its saved
-    /// context, so its runtime receives again and finds the queued message; then
-    /// `wake_tid_to_runnable_split` makes it `Runnable` and places it. A bare scheduler enqueue
-    /// is not a wake: it leaves the status `Blocked`, which the dispatcher refuses
-    /// (`BlockedUnfinalized`), and the receiver — already out of the waiter table — is then never
-    /// woken by anyone.
-    #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
-    pub(crate) fn wake_taken_endpoint_waiter_split(
-        &self,
-        cpu: CpuId,
-        waiter: crate::kernel::boot::ReceiverWaiterIdentity,
-    ) -> Result<(), KernelError> {
-        let republished = self.with_task_tcbs_split_mut(|tcbs| {
-            let Some(tcb) = tcbs
-                .iter_mut()
-                .flatten()
-                .find(|t| t.tid == waiter.tid && t.asid == Some(waiter.asid))
-            else {
-                return false;
-            };
-            let receiving = matches!(
-                tcb.status,
-                crate::kernel::task::TaskStatus::Blocked(
-                    crate::kernel::task::WaitReason::EndpointReceive(_)
-                )
-            );
-            // VM-COPYOUT3: whatever form its receive has. One that returns in registers resumes
-            // after its syscall too, and read its own arguments back as a message.
-            if !receiving {
-                return false;
-            }
-            crate::kernel::boot::publish_blocked_recv_timeout_result_with_identity(
-                tcb,
-                crate::kernel::syscall::SyscallError::WouldBlock.code() as u64,
-                waiter.tid.0,
-                waiter.asid,
-            );
-            true
-        });
-        crate::yarm_log!(
-            "SCHED_WAKE tid={} undelivered_recv_v2={}",
-            waiter.tid.0,
-            u8::from(republished)
-        );
-        self.wake_tid_to_runnable_split(cpu, waiter.tid)
     }
 
     /// 199G-C4 §3 — the OFF-LOCK waiting-receiver enqueue: the split entry to THE policy the
@@ -17945,7 +17838,7 @@ impl SharedKernel {
         // SCHED-LOCK2B: the generic seam's callers (the queued-reply wake, hosted fixtures) hold
         // the receiver as a rank-3 waiter record `{tid, asid}` with no stamp, so this admits the
         // incarnation the TID names at the committing 1L (`0`), as SCHED-LOCK2A did.
-        self.enqueue_committed_receiver_inner(tid, 0, priority, affinity, false)
+        self.enqueue_committed_receiver_inner(tid, 0, priority, affinity, false, &mut None)
     }
 
     /// rank 1 — Stage 199D: the **direct-IPC-only** enqueue seam. Identical to
@@ -17961,11 +17854,17 @@ impl SharedKernel {
     /// the committing 1L both refuse any other incarnation, so a TID reused since — inside the same
     /// address space included — is never bound a home or placed by this transaction; the refusal
     /// is the existing `Rejected { CpuOffline }` and the caller's rollback runs.
+    ///
+    /// VM-COPYOUT3A: `place` is the slot the transaction was promised before it claimed the
+    /// receive. It is given up and used in the one acquisition of this enqueue, so a queue that
+    /// filled meanwhile cannot refuse it. On any other refusal it is still in `place`, or gone
+    /// with the acquisition that refused.
     pub(crate) fn sr_enqueue_committed_receiver_reconciled_split(
         &self,
         tid: u64,
         stamp: u64,
         affinity: Option<CpuId>,
+        place: &mut Option<IpcWakePlacement>,
     ) -> ReceiverEnqueue {
         // Test-only: inject the post-copy membership collision here rather than in the
         // transaction, so the transaction file stays free of every fault-injection construct
@@ -17987,7 +17886,7 @@ impl SharedKernel {
         self.with_task_tcbs_split_mut(|tcbs| {
             crate::kernel::schedlock1_witness::stage_from_tcbs(tcbs, tid)
         });
-        self.enqueue_committed_receiver_inner(tid, stamp, priority, affinity, true)
+        self.enqueue_committed_receiver_inner(tid, stamp, priority, affinity, true, place)
     }
 
     /// The shared body. `reconcile` is set ONLY by the direct-IPC seam above; the parameter is
@@ -17999,6 +17898,7 @@ impl SharedKernel {
         priority: crate::kernel::scheduler::TaskPriority,
         affinity: Option<CpuId>,
         reconcile: bool,
+        place: &mut Option<IpcWakePlacement>,
     ) -> ReceiverEnqueue {
         use crate::kernel::ipc::ThreadId;
         // SCHED-LOCK2B: a stamped caller's incarnation must still be what the TID names BEFORE a
@@ -18055,6 +17955,17 @@ impl SharedKernel {
                         reconciled: None,
                     };
                 }
+                // At the promised level: a priority set since then would find no room promised there.
+                let priority = match place.take_if(|p| p.home == cpu) {
+                    Some(promised) => {
+                        crate::kernel::task_enqueue::release_enqueue_reservation_on_cpu_locked(
+                            sm,
+                            &promised.plan,
+                        );
+                        promised.plan.priority
+                    }
+                    None => priority,
+                };
                 match sm.enqueue_with_priority(ThreadId(tid), priority) {
                     Ok(()) => ReceiverEnqueue::Enqueued { cpu },
                     // Pre-existing membership. When the caller owns a rollback that can complete it,
@@ -18787,7 +18698,7 @@ impl SharedKernel {
         oracle_now: u64,
         send_now: u64,
         cpu: CpuId,
-    ) {
+    ) -> crate::kernel::boot::queued_wake::OwedWakes {
         use crate::kernel::deadline_token::ReplyDeadlineClock;
         use crate::kernel::task::{TaskStatus, WaitReason};
         // Stage 200C2C2C-R2B — the CAUSAL reply-wins gate. While held, publish NO REPLY work, so
@@ -18815,6 +18726,8 @@ impl SharedKernel {
             crate::kernel::boot::CT_POST_WORK_SLOTS] =
             [None; crate::kernel::boot::CT_POST_WORK_SLOTS];
         let mut recv_n = 0usize;
+        let mut owed = [None; crate::kernel::boot::queued_wake::OWED_WAKES_PER_SCAN];
+        let mut owed_n = 0usize;
         let mut scanned = 0usize;
         self.with_task_tcbs_split_mut(|tcbs| {
             let len = tcbs.len();
@@ -18831,6 +18744,14 @@ impl SharedKernel {
                     continue;
                 };
                 examined += 1;
+                // VM-COPYOUT3A: a queued message whose receiver had no place to run. It may have no
+                // deadline, and may have one that is due as well: whichever drain is first ends it.
+                if owed_n < owed.len()
+                    && let Some(wake) = crate::kernel::boot::queued_wake::owed_wake_of(tcb)
+                {
+                    owed[owed_n] = Some(wake);
+                    owed_n += 1;
+                }
                 let Some(deadline) = tcb.ipc_timeout_deadline else {
                     continue;
                 };
@@ -18962,6 +18883,7 @@ impl SharedKernel {
         for work in recv_due.iter().flatten() {
             let _ = crate::kernel::boot::recv_timeout_work_publish(cpu_idx, *work);
         }
+        owed
     }
 
     /// Stage 200C2B — the OFF-LOCK drain. Runs the SINGLE Stage 200C1 completion
@@ -19616,7 +19538,8 @@ impl SharedKernel {
         oracle_now: u64,
         send_now: u64,
     ) {
-        self.collect_due_ipc_timeout_work(production_now, oracle_now, send_now, cpu);
+        let owed = self.collect_due_ipc_timeout_work(production_now, oracle_now, send_now, cpu);
+        self.pay_owed_queued_wakes_split(cpu, &owed);
         self.drain_reply_timeout_post_work(cpu, production_now, oracle_now);
         self.drain_send_timeout_post_work(cpu, send_now);
         self.drain_recv_timeout_post_work(cpu, send_now);
@@ -19666,9 +19589,20 @@ impl SharedKernel {
 
     /// IPC-TIMEOUT-CAP1 — fill a promise after its owner's claim committed. It cannot be refused
     /// for capacity; the destination's 1L only, the IPI after its release.
+    ///
+    /// VM-COPYOUT3A: a thread that ended between the claim and this commit gets no entry. Whoever
+    /// ended it found it on no queue.
     pub(crate) fn commit_ipc_wake_split(&self, placement: IpcWakePlacement) -> Option<QueuedWake> {
         use crate::kernel::task_enqueue::{self as te, ReservedCommit};
         match self.with_cpu_sched_and_tcbs_split(placement.home, |c, tcbs| {
+            use crate::kernel::task::TaskStatus as S;
+            if tcbs.iter().flatten().any(|t| {
+                t.tid.0 == placement.plan.tid
+                    && matches!(t.status, S::Exited(_) | S::Faulted | S::Dead)
+            }) {
+                te::release_enqueue_reservation_on_cpu_locked(c, &placement.plan);
+                return Ok((ReservedCommit::Refused(placement.home), c.runnable_count()));
+            }
             te::commit_reserved_enqueue_on_cpu_locked(c, &placement.plan, tcbs)
                 .map(|done| (done, c.runnable_count()))
         }) {
@@ -19706,6 +19640,13 @@ impl SharedKernel {
                 &placement.plan,
             )
         });
+    }
+
+    /// VM-COPYOUT3A — the same for a direct transaction, which may have used its promise.
+    pub(crate) fn release_unused_place_split(&self, place: Option<IpcWakePlacement>) {
+        if let Some(place) = place {
+            self.release_ipc_wake_split(place);
+        }
     }
 
     /// Stage 200C1 — the NR7 reply-win deadline-disarm hook. When reply obtains
@@ -20639,10 +20580,9 @@ impl SharedKernel {
     /// acquisition; see `enqueue_request_if_no_waiter_locked`.
     /// VR1-F2 — the settlement of NR 6's queued lane after its publication reported
     /// `WaiterAppeared`: rank 2 with rank 3 nested (ascending), one section; see
-    /// `KernelState::settle_request_after_waiter_appeared_locked`. A receiver it claims is
-    /// returned in `Enqueued { woken }` and woken through
-    /// [`Self::wake_taken_endpoint_waiter_split`] (its `WouldBlock` is already published and its
-    /// receive state gone, so that wake only makes it `Runnable` and places it).
+    /// `KernelState::settle_request_after_waiter_appeared_locked`. A receiver asleep beside the
+    /// request is named in `Enqueued { woken }`, and the caller wakes it through
+    /// [`Self::wake_waiter_for_endpoint_split`].
     #[cfg_attr(feature = "hosted-dev", allow(dead_code))]
     pub(crate) fn settle_request_after_waiter_appeared_split(
         &self,
