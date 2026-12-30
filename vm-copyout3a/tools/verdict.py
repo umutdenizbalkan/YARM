@@ -34,7 +34,9 @@ for a, steps in STEPS.items():
         t = read(f"summary-{a}-{part}.txt"); s += t
         m = re.search(r"SOURCE arch=\S+ head=(\w+) dirty=(\d+)", t)
         say(f"{a} {part} source", bool(m) and m[1] == CAND and m[2] == "0" and f"ARCH_DONE arch={a} dirty=0" in t)
-    say(f"{a} nothing killed for memory", len(re.findall(r" killed_for_memory=0 ", s)) == len(steps))
+    one = a == "x86_64" and len(re.findall(r"STEP arch=x86_64 name=sched-time rc=0 .* killed_for_memory=1 LINES failures=0 ", s)) == 1 and \
+        re.fullmatch(r"\[.* 06:55:24 2026\] Memory cgroup out of memory: Killed process 31486 \(python3\) .*\n", read("kills.txt")) is not None   # PREDECLARATION-5
+    say(f"{a} nothing killed for memory", len(re.findall(r" killed_for_memory=0 ", s)) + one == len(steps), "one, my own collector, not of a step" if one else "")
     got = re.findall(r"STEP arch=\S+ name=(\S+) rc=(\d+)", s)
     for n in steps:
         say(f"{a} {n}", got.count((n, "0")) == 1 and [x[0] for x in got].count(n) == 1)

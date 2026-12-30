@@ -9,8 +9,10 @@ lines below `BAD / BOOT BLOCKERS found:`. scripts/qemu-riscv64-core-smoke.sh pri
 import glob, gzip, os, re, sys
 SKIP = re.compile(r"(boot|build|kbuild|stage|run-b|tw|rw|norm|boot-.*|.*norm|kbuild-.*|build-.*)\.log(\.gz)?$")
 START = re.compile(r"^(\[fail\]|\[error\]|.*STOP-SHIP)")
-def read(p):
-    return (gzip.open(p, "rt", errors="replace") if p.endswith(".gz") else open(p, errors="replace")).read().replace("\r", "\n")
+def read(p):   # line by line: a settlement log read whole took 5 GB and was killed (PREDECLARATION-5.md)
+    with (gzip.open(p, "rt", errors="replace", newline="\n") if p.endswith(".gz") else open(p, errors="replace", newline="\n")) as f:
+        for l in f:
+            yield from l.rstrip("\n").split("\r")
 def texts(d):
     for p in sorted(glob.glob(f"{d}/*")):
         n = os.path.basename(p)
@@ -20,7 +22,7 @@ def failures(d):
     out = []
     for n, t in texts(d):
         below = False
-        for l in t.split("\n"):
+        for l in t:
             if START.match(l):
                 out.append(f"{n}: {l[:400]}"); below = "BOOT BLOCKERS found" in l
             elif below and re.match(r"^\d+:", l):
@@ -34,7 +36,7 @@ def normal(line):
     line = re.sub(r"/\S*/", "/", line)
     return re.sub(r"0x[0-9a-f]+|\d+", "N", line)
 def bindings(d):
-    return sorted({l for _, t in texts(d) for l in t.split("\n") if l.startswith("ARTIFACT_BINDING ")})
+    return sorted({l for _, t in texts(d) for l in t if l.startswith("ARTIFACT_BINDING ")})
 if __name__ == "__main__":
     if sys.argv[1] == "collect":
         d = sys.argv[2]; f = failures(d); b = bindings(d)

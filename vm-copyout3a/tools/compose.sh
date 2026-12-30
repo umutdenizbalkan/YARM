@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Umut Deniz Balkan
-# compose.sh QROOT : QROOT/final = the first run, with the replacements of PREDECLARATION-2 to -4 and nothing else.
+# compose.sh QROOT : QROOT/final = the first run, with the replacements of PREDECLARATION-2 to -5 and nothing else.
 set -eu
 Q=$1; F=$Q/final; [ -e "$F" ] && { echo exists; exit 1; }
 cp -al "$Q/out" "$F"; for f in "$F"/summary-*.txt; do cp "$f" "$f.t"; mv "$f.t" "$f"; done
@@ -12,3 +12,5 @@ grep ^STEP "$Q/out2/summary.txt" >>"$F/summary-aarch64-boots.txt"
 for a in x86_64 aarch64 riscv64; do cp -al "$Q/sat2/$a/sched-time" "$F/$a/"; grep "^STEP arch=$a " "$Q/sat2/summary.txt" >>"$F/summary-$a-boots.txt"; done
 cp "$Q/out2/summary.txt" "$F/summary-repeat.txt"; cp "$Q/sat2/summary.txt" "$F/summary-saturation.txt"
 mkdir "$F/hosted-single"; cp "$Q"/single/none.*.log "$Q/single/summary.txt" "$F/hosted-single/"
+rm -rf "$F/x86_64/settle"; cp -al "$Q/again/out/x86_64/settle" "$F/x86_64/"; cp "$Q/again/out/summary-x86_64-settle.txt" "$F/"
+dmesg -T | grep -a 'Killed process' >"$F/kills.txt"
