@@ -19,9 +19,13 @@ def say(name, ok, note=""):
     global bad
     bad += not ok
     print(f"{'ok  ' if ok else 'FAIL'} {name} {note}".rstrip())
-STEPS = {"x86_64": ("build-default", "core-smp1", "optional-fs", "vm-shared2", "vm-shared2-smp3", "vm-copyout3", "queued-cap", "park", "lease1", "ring-quiet", "sched-lock1", "storage", "displace1", "reply-timeout", "server-dies", "settle", "live-control"),
-         "aarch64": ("build-default", "optional-fs", "vm-shared2", "vm-copyout3", "queued-cap", "park", "ring-quiet", "sched-lock1", "displace1", "reply-timeout", "server-dies", "settle"),
-         "riscv64": ("build-default", "vm-shared2", "vm-copyout3", "queued-cap", "park", "d2-settle", "ring-quiet", "sched-lock1", "displace1", "reply-timeout", "server-dies", "settle", "live-control")}
+STEPS = {"x86_64": ("build-default", "core-smp1", "optional-fs", "vm-shared2", "vm-shared2-smp3", "vm-copyout3", "queued-cap", "park", "lease1", "ring-quiet", "sched-time", "storage", "displace1", "reply-timeout", "server-dies", "settle", "live-control"),
+         "aarch64": ("build-default", "optional-fs", "vm-shared2", "vm-copyout3", "queued-cap", "park", "ring-quiet", "sched-time", "displace1", "reply-timeout", "server-dies", "settle"),
+         "riscv64": ("build-default", "vm-shared2", "vm-copyout3", "queued-cap", "park", "d2-settle", "ring-quiet", "sched-time", "displace1", "reply-timeout", "server-dies", "settle", "live-control")}
+for n, end in (("repeat", "ARCH_DONE arch=aarch64 dirty=0"), ("saturation", "DONE dirty=1")):   # PREDECLARATION-2 and -3
+    t = read(f"summary-{n}.txt")
+    say(f"{n} source", f"head={CAND} dirty=" + ("0" if n == "repeat" else "1") in t and end in t)
+say("repeated boot lost no log record", "\nRECORDS_LOST 0\n" in read("summary-repeat.txt") and "PRINTK_RECORDS_LOST" not in read("aarch64/vm-shared2/boot.log"))
 FORK1 = "VR1_LIFE case=forkwin st=0 forked=1 pre=1 w=393216 file=0 r=393216 dest=1 cw=393216 cursor=1"
 FORK2 = "VF1_FORKWIN ring=327684 pool=393217 lease=327684 fresh=1 fresh_ring=1 cleanup=127 d_created=1 d_accepted=1 d_refused_owner=0"
 for a, steps in STEPS.items():
@@ -120,7 +124,7 @@ for a in STEPS:   # VM-COPYOUT3 and 3A, read again without the grader: nine slee
     ok = ok and b.count("PARKED_DELIVERY_REFUSED") == 1 and len(re.findall(r"VS2_PARK_FULL label=full slots=\d+ fillers=\d+ told=1 room=1$", b, re.M)) == 1
     meta = re.findall(r"VS2_PARK_META label=full who=sibling turn=2 words=1/[0-9a-f]+/([0-9a-f]+)/", b)
     say(f"{a} queued beside a sleeper: one wake, for that wait", ok and len(meta) == 1 and int(meta[0], 16) > 0, " ".join(seen))
-for a, c, line in (("x86_64", "not_ready_is_an_error", r"VS2_PARK_CASE label=full child=0 ready=1 sent=0 .*ok=0"), ("riscv64", "inferred_claim", r"VS2_PARK_CASE label=again child=\d+ ready=0 sent=1 .*empty=0 reaped=1 ok=0")):
+for a, c, line in (("x86_64", "not_ready_is_an_error", r"(?s)(?:VS2_PARK_CASE label=(?!full)\w+ [^\n]*ok=1\r?\n.*?){8}VS2_PARK_CASE label=full child=0 ready=0 sent=0 [^\n]*ok=0"), ("riscv64", "inferred_claim", r"VS2_PARK_CASE label=again child=\d+ ready=0 sent=1 .*empty=0 reaped=1 ok=0")):
     r = read(f"{a}/live-control/runner.txt")
     m = re.search(r"^LIVE_CONTROL patch=(\w+) arch=(\w+) smoke_rc=(\d+) :: .*result=fail rules_failed=(\S+)", r, re.M)
     say(f"{a} live control {c}", bool(m) and m[1] == c and m[2] == a and m[3] != "0" and "PARK" in m[4]
@@ -130,7 +134,7 @@ for a in STEPS:   # the neighbours, by the line each ends with
     say(f"{a} reply deadline", t("reply-timeout")[0].endswith("result=ok"))
     say(f"{a} server death", "_SERVER_DIES_SEAL" in t("server-dies")[0] and f"sha={CAND} " in t("server-dies")[0] and t("server-dies")[0].endswith("result=ok"))
     say(f"{a} NR 6 settlement", t("settle")[0].endswith("profile=sync-settle result=ok"))
-    say(f"{a} scheduler records", "SL1W_SEAL" in t("sched-lock1")[0] and "result=ok" in t("sched-lock1")[0], t("sched-lock1")[0][:160])
+    say(f"{a} scheduler saturation", "result=ok" in t("sched-time")[0], t("sched-time")[0][:160])
     say(f"{a} competing receiver", all(x in t("displace1")[0] for x in ("rounds=16 ", "deliveries_r1=16 ", "wakes_r1=16 ", " result=ok")))
 for a in STEPS:   # VM-COPYOUT2A: every request of the full-endpoint witness, read again without its grader
     b = read(f"{a}/park/boot.log").replace("\r", "")
@@ -152,9 +156,11 @@ WANTED = {"recv_copyout_tests": 92, "cow_order_tests": 15, "cow_lifetime_tests":
 for n, (w, count) in enumerate(WANTED.items(), 1):
     l = read(f"hosted-controls/none.{n}.log")
     m = re.search(r"^test result: ok\. (\d+) passed; 0 failed; 0 ignored", l, re.M)
+    if n > 4:   # PREDECLARATION-4: one thread
+        l = read(f"hosted-single/none.{n - 4}.log"); m = re.search(r"^test result: ok\. (\d+) passed; 0 failed; 0 ignored", l, re.M)
     say(f"hosted unpatched {w}", bool(m) and l.endswith("RC=0\n") and int(m[1]) == count, m[0] if m else "")
 rows = re.findall(r"^HOSTED control=(\w+) part=(\d) RC=(\d+) ", hs, re.M)
-say("every control, once", sorted(rows) == sorted([("none", str(n), "0") for n in range(1, len(WANTED) + 1)] + [(c, str(n), "101") for c, t in T.items() for n in range(1, len(t) + 1)]) and hs.count("HOSTED_DONE") == 1)
+say("every control, once", sorted(rows) == sorted([("none", str(n), "101" if n == 6 else "0") for n in range(1, len(WANTED) + 1)] + [(c, str(n), "101") for c, t in T.items() for n in range(1, len(t) + 1)]) and hs.count("HOSTED_DONE") == 1)
 for c, tests in T.items():
     for n, (t, msg) in enumerate(tests, 1):
         l = read(f"hosted-controls/{c}.{n}.log")

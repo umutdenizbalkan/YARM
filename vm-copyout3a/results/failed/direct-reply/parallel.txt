@@ -1,0 +1,6 @@
+direct_reply_txn, whole module, failed runs. base = 6b5a106f, candidate = 25fd5783. All six series ran at the same time on 4 CPUs.
+threads  base            candidate
+2        31/100 44/100   39/100 32/100
+1        0/100           0/100
+4        40/40 (base, alone)
+Among the tests that fail on the base: a_post_copy_already_queued_…, caller_payload_copy_fault_…, reservation_lifecycle_…, the_composed_restore_…; typical message: WaiterLost.

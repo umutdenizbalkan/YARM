@@ -1,0 +1,13 @@
+diff --git a/crates/yarm-control-plane-servers/src/control_plane/init/service.rs b/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+index 70c1bec..a14fb60 100644
+--- a/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
++++ b/crates/yarm-control-plane-servers/src/control_plane/init/service.rs
+@@ -5299,7 +5299,7 @@ pub(super) mod sched_time_witness {
+     static SPARE_PASS_IDLE: AtomicU32 = AtomicU32::new(0);
+     /// SCHED-SAT-EVIDENCE1 — the endpoint R receives on (init's PM reply receive endpoint, idle
+     /// while the witness runs: nobody sends to it, so every receive ends by its deadline).
+-    pub(super) static R_EP: AtomicU32 = AtomicU32::new(0);
++    pub(super) static R_EP: AtomicU64 = AtomicU64::new(0);
+     /// R's calibrated tick estimate (ns).
+     static R_TICK_NS: AtomicU64 = AtomicU64::new(0);
+     /// H: every queue is full and W has left its CPU — R may enter its graded receive.

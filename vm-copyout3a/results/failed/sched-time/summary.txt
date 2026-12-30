@@ -1,0 +1,5 @@
+SOURCE head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 start=2026-12-30T06:39:47Z
+STEP arch=x86_64 name=sched-time rc=1 secs=84 killed_for_memory=0 LINES failures=0 bindings=0 lost= :: SCHED_TIME_WITNESS_SEAL arch=x86_64 smp=2 result=fail reason=build
+STEP arch=aarch64 name=sched-time rc=1 secs=83 killed_for_memory=0 LINES failures=0 bindings=0 lost= :: SCHED_TIME_WITNESS_SEAL arch=aarch64 smp=2 result=fail reason=build
+STEP arch=riscv64 name=sched-time rc=1 secs=114 killed_for_memory=0 LINES failures=0 bindings=0 lost= :: SCHED_TIME_WITNESS_SEAL arch=riscv64 smp=2 result=fail reason=build
+DONE dirty=0 end=2026-12-30T06:44:28Z
