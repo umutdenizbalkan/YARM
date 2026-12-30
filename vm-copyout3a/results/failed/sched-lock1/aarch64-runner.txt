@@ -1,0 +1,3 @@
+SL1W self-test: 19 cases, 2 accepted, 17 rejected, 0 wrong
+APSW_WITNESS_SEAL arch=aarch64 result=fail reason=kernel_build
+SL1W_SEAL arch=aarch64 smp=2 host=idle result=fail reason=no_boot_log apsched_rc=1
