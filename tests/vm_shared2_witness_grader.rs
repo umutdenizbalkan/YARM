@@ -27,7 +27,7 @@ fn the_grader_passes_its_four_boots_and_refuses_every_mutation() {
 
 /// The same for the grader of deliveries into a sleeping receiver (VM-COPYOUT3).
 #[test]
-fn the_parked_delivery_grader_passes_its_three_boots_and_refuses_every_mutation() {
+fn the_parked_delivery_grader_passes_its_six_boots_and_refuses_every_mutation() {
     let out = Command::new("python3")
         .arg("-I")
         .arg(Path::new(ROOT).join("scripts/grade-vm-copyout3-witness.py"))
@@ -36,7 +36,7 @@ fn the_parked_delivery_grader_passes_its_three_boots_and_refuses_every_mutation(
         .expect("python3 must be available");
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     assert!(out.status.success(), "{text}");
-    assert!(text.contains("self-test ok: 3 logs, "), "{text}");
+    assert!(text.contains("self-test ok: 6 logs, "), "{text}");
 }
 
 /// Default off in every package, and no core smoke or witness smoke but its own turns it on.
