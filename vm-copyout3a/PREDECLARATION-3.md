@@ -2,7 +2,7 @@
 <!-- Copyright 2026 Umut Deniz Balkan -->
 # A step that cannot be built, and the one that takes its place
 
-Written at 06:16 UTC, while the first run was still going, before any result of the new step.
+Written at 06:13 UTC, while the first run was still going, before any result of the new step.
 
 **`sched-lock1` is withdrawn.** It was not in any earlier qualification of this series; I declared it without trying it. Its feature does not compile: three casts of `TaskPriority` in
 `src/kernel/schedlock1_witness.rs`, a type that has not been castable since the RT priorities came. **The base `6b5a106f` gives the same three errors** (checked with `cargo check`, AArch64), and

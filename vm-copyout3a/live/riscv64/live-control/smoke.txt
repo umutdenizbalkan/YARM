@@ -1,0 +1,37 @@
+[vm-copyout3-witness] building riscv64 artifacts with vm-copyout3-witness
+[vm-copyout3-witness] booting QEMU -smp 2
+[fail] DONE: VS2_CASE {}: 0 lines, not 1
+[fail] DONE: case=None, not PARK: (no VS2_CASE)
+[fail] DONE: ok=None, not 1: (no VS2_CASE)
+[fail] DONE: VS2_DONE {}: 0 lines, not 1
+[fail] DONE: ok=None, not 1: (no VS2_DONE)
+[fail] DONE: failed=None, not 0: (no VS2_DONE)
+[fail] DONE: VS2_CLEAN {}: 0 lines, not 1
+[fail] DONE: unregistered=None, not 1: (no VS2_CLEAN)
+[fail] DONE: backend_exited=None, not 1: (no VS2_CLEAN)
+[fail] DONE: backend_reaped=None, not 1: (no VS2_CLEAN)
+[fail] DONE: released=None, not 1: (no VS2_CLEAN)
+[fail] DONE: VS2_BACKEND_EXIT {}: 0 lines, not 1
+[fail] DONE: given_back=None, not 1: (no VS2_BACKEND_EXIT)
+[fail] RETURN: VS2_PARK_FORK {}: 0 lines, not 1
+[fail] RETURN: a child's TID: (no VS2_PARK_FORK)
+[fail] CHILD: VS2_BORN {'why': 'PARK_reply'}: 0 lines, not 1
+[fail] CHILD: tid=None, not ?: (no VS2_BORN)
+[fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+[fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+[fail] CHILD: ok=None, not 1: (no VS2_BORN)
+[fail] CHILD: the probe tells mapped memory from a hole
+[fail] PARK: VS2_PARK_END {}: 0 lines, not 1
+[fail] PARK: cases ['writable', 'plain', 'grant', 'timed', 'legacy', 'again', 'call']
+[fail] TEARDOWN: spaces ['10012', '10013', '10014', '10015', '10016', '10017']
+[fail] INJECTED: 30 refused probes, not the 35 owed
+[fail] LEDGER: VS2_LEDGER {'tag': 10}: 0 lines, not 1
+[fail] LEDGER: excluded=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: envelopes=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: transfers=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: unmatched=None, not 0: (no VS2_LEDGER)
+[fail] LEDGER: tasks=None, not 15: (no VS2_LEDGER)
+[fail] LEDGER: cnodes=None, not 12: (no VS2_LEDGER)
+VM_COPYOUT3_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+VM_COPYOUT3_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=fail grade_rc=1

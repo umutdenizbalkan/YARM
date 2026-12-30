@@ -1,0 +1,1 @@
+SCHED_TIME_WITNESS_SEAL arch=riscv64 smp=2 result=ok full_refusals=1925 full_proving=2 fillers=127 idle_current0=2 cross_cpu=27 kthread_beats=22 done_during_kthread=35 ipc_proving=3 ipc_topup=none ipc_deferrals=705 late_max_ns=33477349700 late_median_ns=77981400 calls=40

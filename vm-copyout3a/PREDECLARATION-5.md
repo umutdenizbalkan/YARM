@@ -2,7 +2,7 @@
 <!-- Copyright 2026 Umut Deniz Balkan -->
 # My own collector ran out of memory
 
-Written at 07:17 UTC, before the repeat.
+Written at 07:14 UTC, before the repeat.
 
 `settle` on x86_64 ended with exit 0 and `result=ok`. Then my `tools/lines.py`, which reads what the step printed, loaded its logs whole, took 5 GB and was killed at 06:55:24 (pid 31486, `python3`; the only
 kill of the day in `results/failed/x86_64-settle/kills.txt`). Two builds of mine were in memory at the time. So the step has no list of printed failure lines, and it counts one process killed for memory. By

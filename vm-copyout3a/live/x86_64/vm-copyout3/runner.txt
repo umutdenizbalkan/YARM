@@ -1,0 +1,5 @@
+[vm-copyout3-witness] building x86_64 artifacts with vm-copyout3-witness,timer-contract-witness
+[vm-copyout3-witness] booting QEMU -smp 2
+[vm-copyout3-witness] stopped qemu pid=17854 15s after VS2_DONE at 2026-12-30T06:08:45Z
+VM_COPYOUT3_GRADE arch=x86_64 smp=2 result=ok rules_failed=none
+VM_COPYOUT3_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok

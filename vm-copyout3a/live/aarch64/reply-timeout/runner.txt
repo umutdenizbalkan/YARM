@@ -1,0 +1,25 @@
+[ipc-reply-timeout-retire-aarch64] sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=clean
+[ipc-reply-timeout-retire-aarch64] building base aarch64 artifacts (servers + initramfs)
+[ipc-reply-timeout-retire-aarch64] building kernel_boot with --features aarch64-ipc-reply-timeout-oracle
+[ipc-reply-timeout-retire-aarch64] building feature-OFF kernel_boot and asserting it is marker-clean
+[ipc-reply-timeout-retire-aarch64] booting fresh -smp 1 QEMU: yarm.aarch64_ipc_reply_timeout_oracle=timeout-wins
+[ipc-reply-timeout-retire-aarch64] oracle identity: tid=1 asid=1 record=0/20
+[ipc-reply-timeout-retire-aarch64] booting fresh -smp 1 QEMU: yarm.aarch64_ipc_reply_timeout_oracle=reply-wins
+[ipc-reply-timeout-retire-aarch64] oracle identity: tid=1 asid=1 record=0/20
+STAGE_200C_REPLY_TIMEOUT_AARCH64_RETIREMENT_SEAL
+arch=aarch64
+classes=1
+live_cells=1
+timeout_wins=1
+reply_wins=1
+canonical_timeout_result=1
+completion_reentry=1
+elr_single_advance=1
+scan_broad_lock=0
+completion_transaction_narrow=1
+late_reply_successes=0
+late_timeout_wakes=0
+duplicate_wakes=0
+stale_authority_restores=0
+wrong_waiter_mutations=0
+result=ok

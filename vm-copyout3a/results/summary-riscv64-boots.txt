@@ -1,0 +1,14 @@
+SOURCE arch=riscv64 head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 start=2026-12-30T05:55:29Z
+STEP arch=riscv64 name=build-default rc=0 secs=147 killed_for_memory=0 LINES failures=3 bindings=1 :: [next] run smoke boot: scripts/qemu-riscv64-core-smoke.sh
+STEP arch=riscv64 name=vm-shared2 rc=0 secs=238 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+STEP arch=riscv64 name=vm-copyout3 rc=0 secs=126 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_COPYOUT3_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok
+STEP arch=riscv64 name=queued-cap rc=0 secs=230 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=riscv64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+STEP arch=riscv64 name=park rc=0 secs=69 killed_for_memory=0 LINES failures=2 bindings=1 :: IPC_RESIDUAL2_PARK_SEAL arch=riscv64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok
+STEP arch=riscv64 name=d2-settle rc=0 secs=71 killed_for_memory=0 LINES failures=0 bindings=1 :: D2SW_SEAL arch=riscv64 cases=recv injected=recv result=pass
+STEP arch=riscv64 name=ring-quiet rc=0 secs=96 killed_for_memory=0 LINES failures=28 bindings=1 :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=ring-quiet result=ok
+STEP arch=riscv64 name=displace1 rc=0 secs=255 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_DISPLACE1_WITNESS_SEAL arch=riscv64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2_cpus=0 cross_cpu_rounds=0 witn
+STEP arch=riscv64 name=reply-timeout rc=0 secs=583 killed_for_memory=0 LINES failures=0 bindings=1 :: result=ok
+STEP arch=riscv64 name=server-dies rc=0 secs=191 killed_for_memory=0 LINES failures=0 bindings=1 :: STAGE_200D2B1C_RISCV64_SERVER_DIES_SEAL arch=riscv64 sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=a6a6594056115c10c2f37d250fa3916d8665ce18 live_cells=1 caller_wakes=1 peer_death_winners=1 exit_re
+STEP arch=riscv64 name=live-control rc=0 secs=262 killed_for_memory=0 LINES failures=71 bindings=1 :: LIVE_CONTROL patch=inferred_claim arch=riscv64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+ARCH_DONE arch=riscv64 dirty=0 end=2026-12-30T06:33:32Z
+STEP arch=riscv64 name=sched-time rc=0 secs=995 killed_for_memory=0 LINES failures=0 bindings=1 lost=0 :: SCHED_TIME_WITNESS_SEAL arch=riscv64 smp=2 result=ok full_refusals=1925 full_proving=2 fillers=127 idle_current0=2 cross_cpu=27 kthread_beats=22 done_during_kthread=35 ipc_proving=3 ipc_topup=none ipc_deferrals=705 late_max_ns=33477349700 late_median_ns=77981400 calls=40

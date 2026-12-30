@@ -1,0 +1,3 @@
+runner.txt: [error] server ELF has executable/writable PT_LOAD page overlap: /dev/shm/q/tree-aarch64-boots/target/aarch64-yarm-user-none/aarch64-none/init_server
+runner.txt: [error] aux server ELF has executable/writable PT_LOAD page overlap: /dev/shm/q/tree-aarch64-boots/target/aarch64-yarm-user-none/aarch64-none/process_manager
+runner.txt: [error] supervisor ELF has executable/writable PT_LOAD page overlap: /dev/shm/q/tree-aarch64-boots/target/aarch64-yarm-user-none/aarch64-none/supervisor

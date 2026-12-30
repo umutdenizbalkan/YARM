@@ -1,0 +1,33 @@
+HOSTED control=none part=1 RC=0 test result: ok. 92 passed; 0 failed; 0 ignored; 0 measured; 7047 filtered out; finished in 480.02s :: 
+HOSTED control=none part=2 RC=0 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 7124 filtered out; finished in 23.55s :: 
+HOSTED control=none part=3 RC=0 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 7128 filtered out; finished in 57.16s :: 
+HOSTED control=none part=4 RC=0 test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 7117 filtered out; finished in 30.26s :: 
+HOSTED control=none part=5 RC=0 test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 7115 filtered out; finished in 0.62s :: 
+HOSTED control=none part=6 RC=101 test result: FAILED. 29 passed; 1 failed; 0 ignored; 0 measured; 7109 filtered out; finished in 0.77s :: a_full_queue_nr7_is_refused_before_the_first_write_and_never_after 
+HOSTED control=wake_by_identity part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 2.10s :: q1_a_deadline_before_the_answer 
+HOSTED control=wake_by_identity part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 1.64s :: q1_a_collected_deadline_before_the_answer 
+HOSTED control=wake_by_identity part=3 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.04s :: q1_the_endpoint_is_replaced 
+HOSTED control=wait_ends_without_a_place part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.05s :: q2_legacy_receiver_and_a_full_level 
+HOSTED control=wait_ends_without_a_place part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.06s :: q2_the_released_place_is_taken 
+HOSTED control=owed_and_not_paid part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.09s :: q2_legacy_receiver_and_a_full_cpu 
+HOSTED control=owed_and_not_paid part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.06s :: q2_others_while_there_is_no_place 
+HOSTED control=delivery_passes_the_queue part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.17s :: q1_a_later_message_does_not_pass 
+HOSTED control=reply_leaves_the_call_open part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 1.51s :: q1_a_deadline_before_the_answer 
+HOSTED control=reply_leaves_the_call_open part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.15s :: q2_a_deadline_while_there_is_no_place 
+HOSTED control=direct_place_last part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.05s :: control_q2_a_reply_that_is_not_accepted_can_be_sent_again 
+HOSTED control=direct_place_last part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.04s :: a_full_queue_nr7_is_refused_before_the_first_write_and_never_after 
+HOSTED control=promise_not_used part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.06s :: a_full_queue_nr6_is_refused_before_the_first_write_and_never_after 
+HOSTED control=promise_not_used part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.04s :: a_full_queue_nr7_is_refused_before_the_first_write_and_never_after 
+HOSTED control=report_wakes_by_number part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.05s :: a_revoke_report_wakes_its_receiver_with_an_answer 
+HOSTED control=ended_thread_is_queued part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.11s :: q1_the_receiver_ends 
+HOSTED control=copy_under_way_not_counted part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.24s :: v1_a_page_whose_invalidation_is_under_way 
+HOSTED control=inferred_claim part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.04s :: legacy_nr2_is_woken 
+HOSTED control=claim_not_returned part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.04s :: p1_a_refused_delivery_gives_the_receive_back 
+HOSTED control=no_wake_on_give_back part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.03s :: a_message_queued_during_a_refused_delivery_wakes_the_receiver 
+HOSTED control=deadline_takes_a_claimed_receive part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.05s :: p3_deadline_after_the_claim 
+HOSTED control=deadline_takes_a_claimed_receive part=2 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.03s :: p3_deadline_collected_before_the_claim 
+HOSTED control=shared_page_refused part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.34s :: p1_plain 
+HOSTED control=shared_page_refused part=2 RC=101 test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 7137 filtered out; finished in 0.48s :: p1_reply p1_reply_with_grant 
+HOSTED control=not_ready_is_an_error part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 14.11s :: a_receiver_that_is_not_ready_finds_the_message_on_the_queue 
+HOSTED control=resident_root_trusted part=1 RC=101 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7138 filtered out; finished in 0.13s :: a_cpu_that_did_not_answer_loads_its_root_again 
+HOSTED_DONE

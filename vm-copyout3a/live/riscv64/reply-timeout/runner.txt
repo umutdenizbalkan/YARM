@@ -1,0 +1,43 @@
+[ipc-reply-timeout-retire-riscv64] sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=clean
+[ipc-reply-timeout-retire-riscv64] building base riscv64 artifacts (servers + initramfs)
+[ipc-reply-timeout-retire-riscv64] building kernel_boot with --features riscv64-ipc-reply-timeout-oracle
+[ipc-reply-timeout-retire-riscv64] building feature-OFF kernel_boot and asserting it is marker-clean
+[ipc-reply-timeout-retire-riscv64] booting fresh -smp 1 QEMU: yarm.riscv_ipc_reply_timeout_oracle=timeout-wins
+[ipc-reply-timeout-retire-riscv64] oracle identity: tid=1 asid=1 record=1/19
+[ipc-reply-timeout-retire-riscv64] [timeout-wins] boot-instance witnesses: opensbi=1 kernel_entry=1 boot_ok=1 qemu_launches=1
+[ipc-reply-timeout-retire-riscv64] booting fresh -smp 1 QEMU: yarm.riscv_ipc_reply_timeout_oracle=reply-wins [reply-wins]
+[ipc-reply-timeout-retire-riscv64] oracle identity: tid=1 asid=1 record=1/19
+[ipc-reply-timeout-retire-riscv64] [reply-wins] boot-instance witnesses: opensbi=1 kernel_entry=1 boot_ok=1 qemu_launches=1
+[ipc-reply-timeout-retire-riscv64] booting fresh -smp 1 QEMU: yarm.riscv_ipc_reply_timeout_oracle=reply-wins [reply-wins-repeat]
+[ipc-reply-timeout-retire-riscv64] oracle identity: tid=1 asid=1 record=1/19
+[ipc-reply-timeout-retire-riscv64] [reply-wins-repeat] boot-instance witnesses: opensbi=1 kernel_entry=1 boot_ok=1 qemu_launches=1
+STAGE_200C_REPLY_TIMEOUT_RISCV64_RETIREMENT_SEAL
+arch=riscv64
+classes=1
+live_cells=1
+timeout_wins=1
+reply_wins=1
+reply_wins_repeat=1
+canonical_timeout_result=1
+completion_resume=1
+sepc_single_advance=1
+scan_broad_lock=0
+completion_transaction_narrow=1
+late_reply_successes=0
+late_timeout_wakes=0
+duplicate_wakes=0
+stale_authority_restores=0
+wrong_waiter_mutations=0
+result=ok
+STAGE_200_RISCV_REPLY_WIN_CAUSAL_SEAL
+arch=riscv64
+reply_eligibility_depends_on_deadline_value=0
+terminal_ownership_is_single_authority=1
+deadline_bookkeeping_declines=0
+collector_gate_held_before_terminal_claim=1
+collector_gate_released_by_userspace_validation=1
+late_scan_ran_ungated=1
+reply_wins_live_runs=2
+boot_instances_per_run=1
+timeout_wins_preserved=1
+result=ok

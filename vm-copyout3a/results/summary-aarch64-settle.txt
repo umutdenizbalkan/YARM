@@ -1,0 +1,4 @@
+SOURCE arch=aarch64 head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 start=2026-12-30T06:19:01Z
+MEMORY free_gb=10
+STEP arch=aarch64 name=settle rc=0 secs=1136 killed_for_memory=0 LINES failures=0 bindings=1 :: VFS_PERF_SMOKE arch=aarch64 smp=2 profile=sync-settle result=ok
+ARCH_DONE arch=aarch64 dirty=0 end=2026-12-30T06:37:57Z

@@ -2,7 +2,7 @@
 <!-- Copyright 2026 Umut Deniz Balkan -->
 # One boot again
 
-Written at 06:10 UTC, pushed before the repeat. The AArch64 step `vm-shared2` **failed** its grader: rule RECV found 15 `VS2_RECV` lines, not 16. Kept in `results/failed/aarch64-vm-shared2/`.
+Written at 06:07 UTC, pushed before the repeat. The AArch64 step `vm-shared2` **failed** its grader: rule RECV found 15 `VS2_RECV` lines, not 16. Kept in `results/failed/aarch64-vm-shared2/`.
 
 **Cause: the log lost that one line.** Line numbers are of `boot.log`.
 

@@ -1,0 +1,1 @@
+REGRADE arch=riscv64 head=b623e0fbbb0e41eb4949b32d56a8ceb5cb43de26 rc=0 core_rc=0 failed_lines=661 same_log=yes killed_for_memory=0 :: VFS_PERF_SMOKE arch=riscv64 smp=2 profile=sync-settle result=ok

@@ -1,0 +1,1 @@
+self-test ok: 6 logs, 61 mutations each, 9 more for three

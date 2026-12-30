@@ -1,0 +1,3 @@
+runner.txt: [error] init_server ELF is missing INIT_IDLE_PARK_BEGIN; rebuild/repackage would boot stale idle-yield path: /dev/shm/q/tree-riscv64-boots/target/riscv64-yarm-user-none/release/init_server
+runner.txt: [error] aux server ELF has executable/writable PT_LOAD page overlap: /dev/shm/q/tree-riscv64-boots/target/riscv64-yarm-user-none/release/process_manager
+runner.txt: [error] supervisor ELF has executable/writable PT_LOAD page overlap: /dev/shm/q/tree-riscv64-boots/target/riscv64-yarm-user-none/release/supervisor

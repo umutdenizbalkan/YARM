@@ -1,0 +1,13 @@
+diff --git a/src/kernel/boot/parked_delivery.rs b/src/kernel/boot/parked_delivery.rs
+index 1d8cd43..746146e 100644
+--- a/src/kernel/boot/parked_delivery.rs
++++ b/src/kernel/boot/parked_delivery.rs
+@@ -356,7 +356,7 @@ impl SharedKernel {
+                 );
+                 return match why {
+                     ParkedRefusal::Gone => Ok(BlockedWaiterDelivery::ClaimLost),
+-                    ParkedRefusal::NotReady(_) => Ok(BlockedWaiterDelivery::NotReady),
++                    ParkedRefusal::NotReady(e) => Err(e.into()),
+                     ParkedRefusal::BadOutput(_, e) => Err(e.into()),
+                     ParkedRefusal::BadMessage(e) => Err(e),
+                 };

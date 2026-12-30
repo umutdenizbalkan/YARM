@@ -1,0 +1,10 @@
+[serverdies:riscv64] exact commit sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=a6a6594056115c10c2f37d250fa3916d8665ce18 (clean)
+[serverdies:riscv64] RUN_A feature-off binary audit
+[serverdies:riscv64] RUN_A oracle_literals_present=0 production_literals_missing=0
+[serverdies:riscv64] RUN_B feature-on live cell (selector=server-dies)
+[serverdies:riscv64] staged image=build-riscv64/yarm-riscv64.bin initrd=build-riscv64/initramfs-core.cpio sha256=169a5fa8b2adc89c initrd_sha256=8430150507bdd101
+ARTIFACT_BINDING arch=riscv64 kernel=build-riscv64/yarm-riscv64.bin kernel_sha256=169a5fa8b2adc89c82f7e8807bdbbabb0e25ed22f022b1ca060cd1f1e2894c4a kernel_features=riscv64-ipc-reply-timeout-oracle kernel_resolved_features=ipc-reply-timeout-oracle-core,riscv64-ipc-reply-timeout-oracle kernel_nofp=pass kernel_cargo=/dev/shm/q/tree-riscv64-boots/target/riscv64gc-unknown-none-elf/release/kernel_boot:fresh=1 initramfs=build-riscv64/initramfs-core.cpio initramfs_sha256=8430150507bdd101c46b0f7dfdeaf35ccc3f5fc2842ded0570f1dcd6ff134eb3 initramfs_features=none initramfs_compile_env=none source=clean:a6a6594056115c10c2f37d250fa3916d8665ce18 required=kernel=riscv64-ipc-reply-timeout-oracle,initramfs=none result=ok
+[serverdies:riscv64] boot cmdline: yarm.riscv_ipc_reply_timeout_oracle=server-dies
+[serverdies:riscv64] RUN_B witnessed scenario: server={10010,1} caller={1,1} record={1,19}
+[serverdies:riscv64] RUN_B caller_wakes=1 peer_death_winners=1
+STAGE_200D2B1C_RISCV64_SERVER_DIES_SEAL arch=riscv64 sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=a6a6594056115c10c2f37d250fa3916d8665ce18 live_cells=1 caller_wakes=1 peer_death_winners=1 exit_returns=0 feature_off_oracle_literals=0 result=ok

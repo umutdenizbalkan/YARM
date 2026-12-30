@@ -1,0 +1,4 @@
+SOURCE arch=aarch64 head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 start=2026-12-30T06:55:29Z
+STEP arch=aarch64 name=vm-shared2 rc=0 secs=206 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_SHARED2_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok
+RECORDS_LOST 0
+ARCH_DONE arch=aarch64 dirty=0 end=2026-12-30T06:58:55Z

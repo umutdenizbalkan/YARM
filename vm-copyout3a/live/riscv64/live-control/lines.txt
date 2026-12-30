@@ -1,0 +1,71 @@
+core-smoke.log: [fail] RISC-V vm-copyout3-witness obligation: WITNESS: VS2_DONE: 0 records, expected exactly 1
+core-smoke.log: [fail] RISC-V vm-copyout3-witness workload is not reconciled: its spawns, forks, exits, deliveries, parks and reaps are not each its own task's (nr29=5 nr12=7 nr16=6 nr6=0 nr31=6)
+core-smoke.log: [fail] qemu-riscv64-core-smoke: 1 check(s) failed (qemu_status=124)
+grade.txt: [fail] DONE: VS2_CASE {}: 0 lines, not 1
+grade.txt: [fail] DONE: case=None, not PARK: (no VS2_CASE)
+grade.txt: [fail] DONE: ok=None, not 1: (no VS2_CASE)
+grade.txt: [fail] DONE: VS2_DONE {}: 0 lines, not 1
+grade.txt: [fail] DONE: ok=None, not 1: (no VS2_DONE)
+grade.txt: [fail] DONE: failed=None, not 0: (no VS2_DONE)
+grade.txt: [fail] DONE: VS2_CLEAN {}: 0 lines, not 1
+grade.txt: [fail] DONE: unregistered=None, not 1: (no VS2_CLEAN)
+grade.txt: [fail] DONE: backend_exited=None, not 1: (no VS2_CLEAN)
+grade.txt: [fail] DONE: backend_reaped=None, not 1: (no VS2_CLEAN)
+grade.txt: [fail] DONE: released=None, not 1: (no VS2_CLEAN)
+grade.txt: [fail] DONE: VS2_BACKEND_EXIT {}: 0 lines, not 1
+grade.txt: [fail] DONE: given_back=None, not 1: (no VS2_BACKEND_EXIT)
+grade.txt: [fail] RETURN: VS2_PARK_FORK {}: 0 lines, not 1
+grade.txt: [fail] RETURN: a child's TID: (no VS2_PARK_FORK)
+grade.txt: [fail] CHILD: VS2_BORN {'why': 'PARK_reply'}: 0 lines, not 1
+grade.txt: [fail] CHILD: tid=None, not ?: (no VS2_BORN)
+grade.txt: [fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+grade.txt: [fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+grade.txt: [fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+grade.txt: [fail] CHILD: ok=None, not 1: (no VS2_BORN)
+grade.txt: [fail] CHILD: the probe tells mapped memory from a hole
+grade.txt: [fail] PARK: VS2_PARK_END {}: 0 lines, not 1
+grade.txt: [fail] PARK: cases ['writable', 'plain', 'grant', 'timed', 'legacy', 'again', 'call']
+grade.txt: [fail] TEARDOWN: spaces ['10012', '10013', '10014', '10015', '10016', '10017']
+grade.txt: [fail] INJECTED: 30 refused probes, not the 35 owed
+grade.txt: [fail] LEDGER: VS2_LEDGER {'tag': 10}: 0 lines, not 1
+grade.txt: [fail] LEDGER: excluded=None, not 0: (no VS2_LEDGER)
+grade.txt: [fail] LEDGER: envelopes=None, not 0: (no VS2_LEDGER)
+grade.txt: [fail] LEDGER: transfers=None, not 0: (no VS2_LEDGER)
+grade.txt: [fail] LEDGER: unmatched=None, not 0: (no VS2_LEDGER)
+grade.txt: [fail] LEDGER: tasks=None, not 15: (no VS2_LEDGER)
+grade.txt: [fail] LEDGER: cnodes=None, not 12: (no VS2_LEDGER)
+runner.txt: [fail] PARK: VS2_PARK_END {}: 0 lines, not 1
+runner.txt: [fail] PARK: cases ['writable', 'plain', 'grant', 'timed', 'legacy', 'again', 'call']
+smoke.txt: [fail] DONE: VS2_CASE {}: 0 lines, not 1
+smoke.txt: [fail] DONE: case=None, not PARK: (no VS2_CASE)
+smoke.txt: [fail] DONE: ok=None, not 1: (no VS2_CASE)
+smoke.txt: [fail] DONE: VS2_DONE {}: 0 lines, not 1
+smoke.txt: [fail] DONE: ok=None, not 1: (no VS2_DONE)
+smoke.txt: [fail] DONE: failed=None, not 0: (no VS2_DONE)
+smoke.txt: [fail] DONE: VS2_CLEAN {}: 0 lines, not 1
+smoke.txt: [fail] DONE: unregistered=None, not 1: (no VS2_CLEAN)
+smoke.txt: [fail] DONE: backend_exited=None, not 1: (no VS2_CLEAN)
+smoke.txt: [fail] DONE: backend_reaped=None, not 1: (no VS2_CLEAN)
+smoke.txt: [fail] DONE: released=None, not 1: (no VS2_CLEAN)
+smoke.txt: [fail] DONE: VS2_BACKEND_EXIT {}: 0 lines, not 1
+smoke.txt: [fail] DONE: given_back=None, not 1: (no VS2_BACKEND_EXIT)
+smoke.txt: [fail] RETURN: VS2_PARK_FORK {}: 0 lines, not 1
+smoke.txt: [fail] RETURN: a child's TID: (no VS2_PARK_FORK)
+smoke.txt: [fail] CHILD: VS2_BORN {'why': 'PARK_reply'}: 0 lines, not 1
+smoke.txt: [fail] CHILD: tid=None, not ?: (no VS2_BORN)
+smoke.txt: [fail] CHILD: holes=None, not fffff: (no VS2_BORN)
+smoke.txt: [fail] CHILD: o1_differs=None, not -1: (no VS2_BORN)
+smoke.txt: [fail] CHILD: o2_differs=None, not -1: (no VS2_BORN)
+smoke.txt: [fail] CHILD: ok=None, not 1: (no VS2_BORN)
+smoke.txt: [fail] CHILD: the probe tells mapped memory from a hole
+smoke.txt: [fail] PARK: VS2_PARK_END {}: 0 lines, not 1
+smoke.txt: [fail] PARK: cases ['writable', 'plain', 'grant', 'timed', 'legacy', 'again', 'call']
+smoke.txt: [fail] TEARDOWN: spaces ['10012', '10013', '10014', '10015', '10016', '10017']
+smoke.txt: [fail] INJECTED: 30 refused probes, not the 35 owed
+smoke.txt: [fail] LEDGER: VS2_LEDGER {'tag': 10}: 0 lines, not 1
+smoke.txt: [fail] LEDGER: excluded=None, not 0: (no VS2_LEDGER)
+smoke.txt: [fail] LEDGER: envelopes=None, not 0: (no VS2_LEDGER)
+smoke.txt: [fail] LEDGER: transfers=None, not 0: (no VS2_LEDGER)
+smoke.txt: [fail] LEDGER: unmatched=None, not 0: (no VS2_LEDGER)
+smoke.txt: [fail] LEDGER: tasks=None, not 15: (no VS2_LEDGER)
+smoke.txt: [fail] LEDGER: cnodes=None, not 12: (no VS2_LEDGER)

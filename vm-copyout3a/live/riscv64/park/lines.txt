@@ -1,0 +1,2 @@
+core-smoke.log: [fail] RISC-V split-dispatch serviced a syscall outside the retired set (total=633 nr15=1 nr10=1 nr9=14 nr20=11 nr5=369 nr2=126 nr1=6 nr23=3 nr29=5 nr0=83 nr12=0 nr16=0 nr6=0 nr31=0 workload=core)
+core-smoke.log: [fail] qemu-riscv64-core-smoke: 1 check(s) failed (qemu_status=0)

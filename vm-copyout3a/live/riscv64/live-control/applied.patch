@@ -1,0 +1,26 @@
+diff --git a/src/kernel/boot/ipc_state.rs b/src/kernel/boot/ipc_state.rs
+index 5fccc9c..5173397 100644
+--- a/src/kernel/boot/ipc_state.rs
++++ b/src/kernel/boot/ipc_state.rs
+@@ -5913,7 +5913,7 @@ impl KernelState {
+                     TaskStatus::Blocked(WaitReason::EndpointReceive(_))
+                 )
+                 && t.blocked_recv_generation == record.wait_generation
+-                && t.claimed_recv_generation == Some(record.wait_generation)
++                && t.blocked_recv_state.is_none()
+         })
+     }
+ 
+diff --git a/src/kernel/boot/queued_wake.rs b/src/kernel/boot/queued_wake.rs
+index 044ead0..a14f418 100644
+--- a/src/kernel/boot/queued_wake.rs
++++ b/src/kernel/boot/queued_wake.rs
+@@ -54,7 +54,7 @@ pub(crate) fn unclaimed_receive_at_locked(
+                     TaskStatus::Blocked(WaitReason::EndpointReceive(_))
+                 )
+                 && t.blocked_recv_generation == record.wait_generation
+-                && t.claimed_recv_generation != Some(record.wait_generation)
++                && t.blocked_recv_state.is_some()
+         })
+     })
+ }

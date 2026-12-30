@@ -1,0 +1,21 @@
+grade.txt: [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=PARK ok=0
+grade.txt: [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+grade.txt: [fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+grade.txt: [fail] PARK: good=8, not 9: USER_LOG tid=1 msg=VS2_PARK_END good=8 released=1
+grade.txt: [fail] PARK: ready=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+grade.txt: [fail] PARK: sent=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+grade.txt: [fail] PARK: granted=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+grade.txt: [fail] PARK: ok=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+grade.txt: [fail] PARK: full: []
+runner.txt: [fail] PARK: good=8, not 9: USER_LOG tid=1 msg=VS2_PARK_END good=8 released=1
+runner.txt: [fail] PARK: ready=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+runner.txt: [fail] PARK: sent=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+smoke.txt: [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_CASE case=PARK ok=0
+smoke.txt: [fail] DONE: ok=0, not 1: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+smoke.txt: [fail] DONE: failed=1, not 0: USER_LOG tid=1 msg=VS2_DONE ok=0 failed=1
+smoke.txt: [fail] PARK: good=8, not 9: USER_LOG tid=1 msg=VS2_PARK_END good=8 released=1
+smoke.txt: [fail] PARK: ready=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+smoke.txt: [fail] PARK: sent=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+smoke.txt: [fail] PARK: granted=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+smoke.txt: [fail] PARK: ok=0, not 1: USER_LOG tid=1 msg=VS2_PARK_CASE label=full child=0 ready=0 sent=0 mine=1 granted=0 around=-1 child_kept=-1 empty=1 reaped=1 ok=0
+smoke.txt: [fail] PARK: full: []

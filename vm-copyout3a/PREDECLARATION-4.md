@@ -2,7 +2,7 @@
 <!-- Copyright 2026 Umut Deniz Balkan -->
 # One test module in the wrong mode, and a second witness that does not build
 
-Written at 06:58 UTC, before the two runs below.
+Written at 06:47 UTC, before the two runs below.
 
 **1. `direct_reply_txn` failed one of 30 tests** (`a_full_queue_nr7_…`, `WaiterLost`) in my hosted runner, and nothing else in it failed. Kept in `results/failed/direct-reply/`. The module uses one process-wide store,
 `ipcreply_direct_ack::STORE`, and its tests reset it. CI runs each test in a process of its own; my runner used two threads. Measured under one and the same load, failed runs of the module with

@@ -1,0 +1,9 @@
+[vm-shared2-witness] building riscv64 artifacts with vm-shared2-witness
+[vm-shared2-witness] booting QEMU -smp 2
+[vm-shared2-witness] stopped qemu pid=24150 15s after VS2_DONE at 2026-12-30T06:01:51Z
+stopped qemu pid=24152 15s after VS2_DONE at 2026-12-30T06:01:51Z
+TEARDOWN_PROOF cnode=10047 references=240 distinct=238 past_cutoff=206 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:376,slot:243,before:1/0/0,after:gone returned=240
+TEARDOWN_PROOF cnode=10048 references=243 distinct=241 past_cutoff=209 past_cutoff_gone=37 excluded_past_cutoff=12 example=object:417,slot:246,before:1/0/0,after:gone returned=243
+TEARDOWN_PROOF cnode=10049 references=214 distinct=214 past_cutoff=182 past_cutoff_gone=2 excluded_past_cutoff=2 example=object:435,slot:226,before:2/1/0,after:1/1/0 returned=214
+VM_SHARED2_GRADE arch=riscv64 smp=2 result=ok rules_failed=none
+VM_SHARED2_WITNESS_SMOKE arch=riscv64 smp=2 expect_rule=none result=ok

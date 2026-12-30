@@ -1,0 +1,28 @@
+core-smoke.log: [fail] required marker missing: YARM_BOOT_OK
+core-smoke.log: [fail] required marker missing: RISCV_KERNEL_BOOT_OK
+core-smoke.log: [fail] required marker missing: RISCV_SCHEDULER_BSP_ONLY online_cpus=1 reason=riscv_smp_scheduler_not_enabled
+core-smoke.log: [fail] required marker missing: RISCV_STARTUP_ARGS tid=
+core-smoke.log: [fail] required marker missing: RISCV_KERNEL_IDLE_WAITING_FOR_IO reason=no_runnable_task all_services_blocked
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_TOPOLOGY_OK arch=riscv64 reason=single_dispatcher
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_D2_RECV_OK arch=riscv64
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_D2_SEND_OK arch=riscv64
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_D6_OK arch=riscv64
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_D3_OK arch=riscv64
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_SYSCALL_PARITY_OK arch=riscv64
+core-smoke.log: [fail] required marker missing: CROSS_ARCH_LIVE_DONE arch=riscv64 result=ok
+core-smoke.log: [fail] required marker missing: RISCV_SHARED_TRAP_ENTRY_BEGIN cpu=
+core-smoke.log: [fail] required marker missing: RISCV_GLOBAL_LOCK_DROP_ACTIVE_SET cpu=
+core-smoke.log: [fail] required marker missing: RISCV_GLOBAL_LOCK_PHASE_DONE cpu=
+core-smoke.log: [fail] required marker missing: RISCV_GLOBAL_LOCK_DROP_ACTIVE_CLEAR cpu=
+core-smoke.log: [fail] required marker missing: RISCV_POST_LOCK_DRAIN_BEGIN cpu=
+core-smoke.log: [fail] required marker missing: RISCV_POST_LOCK_DRAIN_DONE cpu=
+core-smoke.log: [fail] required marker missing: RISCV_SHARED_TRAP_ENTRY_DONE cpu=
+core-smoke.log: [fail] required marker missing: YARM_LOCK_SPLIT_STAGE196A_INSTALLED arch=riscv64 shared=1 raw=0
+core-smoke.log: [fail] required marker missing: RISCV_SPLIT_ABI_IMPORT_OK nr=15
+core-smoke.log: [fail] required marker missing: YARM_LOCK_SPLIT_DISPATCH arch=riscv64 nr=15 cpu=0 result=ok
+core-smoke.log: [fail] required marker missing: GLOBAL_LOCK_RETIRE_CLASS_BEGIN arch=riscv64 class=DebugLog
+core-smoke.log: [fail] required marker missing: GLOBAL_LOCK_RETIRE_CLASS_DONE arch=riscv64 class=DebugLog result=ok
+core-smoke.log: [fail] required marker missing: RISCV_SPLIT_FINALIZE_OK nr=15 result=ok
+core-smoke.log: [fail] YARM_BOOT_OK must report present_cpus=2 present_bitmap=0x3 online_cpus=2
+core-smoke.log: [fail] expected 1x 'RISCV_SCHEDULER_SMP_ONLINE cpu=', saw 0
+core-smoke.log: [fail] RISCV_SCHEDULER_SMP_ONLINE must report wake_only=1 and every dispatch dimension 0

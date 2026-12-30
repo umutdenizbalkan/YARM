@@ -1,0 +1,6 @@
+tree=a6a6594056115c10c2f37d250fa3916d8665ce18 head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 kernel_features=--no-default-features --features riscv64-d2-settle-witness userspace_features=--no-default-features
+qemu=QEMU emulator version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20) machine=virt cpu=rv64 cmdline=console=ttyS0 rdinit=/init
+56a87e7b18553cb613150c554f738be3c0d29dd9f5c52904bcca3c558ff428b9  /dev/shm/q/out/riscv64/d2-settle/build/yarm-riscv64-d2sw.bin
+d13845222018dc5fa32a4052ef6364754df235b87c8881d87c91fd9622718e48  /dev/shm/q/out/riscv64/d2-settle/build/yarm-riscv64-d2sw.elf
+8430150507bdd101c46b0f7dfdeaf35ccc3f5fc2842ded0570f1dcd6ff134eb3  /dev/shm/q/out/riscv64/d2-settle/build/initramfs-core.cpio
+171a91cceeb419d5cf238008c77641a13c4783d2540fec9294b1ba969bfa095d  /dev/shm/q/out/riscv64/d2-settle/build/opensbi-fw_dynamic.bin

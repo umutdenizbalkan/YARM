@@ -1,0 +1,13 @@
+SOURCE arch=aarch64 head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 start=2026-12-30T05:55:29Z
+STEP arch=aarch64 name=build-default rc=0 secs=168 killed_for_memory=0 LINES failures=3 bindings=1 :: [ok] kernel binary image: build-aarch64/yarm-aarch64.bin
+STEP arch=aarch64 name=optional-fs rc=0 secs=123 killed_for_memory=0 LINES failures=0 bindings=1 :: [ok] aarch64 optional-FS smoke: all checks passed (status=124)
+STEP arch=aarch64 name=vm-copyout3 rc=0 secs=124 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_COPYOUT3_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok
+STEP arch=aarch64 name=queued-cap rc=0 secs=65 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=aarch64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+STEP arch=aarch64 name=park rc=0 secs=77 killed_for_memory=0 LINES failures=21 bindings=1 :: IPC_RESIDUAL2_PARK_SEAL arch=aarch64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok
+STEP arch=aarch64 name=ring-quiet rc=0 secs=78 killed_for_memory=0 LINES failures=5 bindings=1 :: VFS_PERF_SMOKE arch=aarch64 smp=2 profile=ring-quiet result=ok
+STEP arch=aarch64 name=displace1 rc=0 secs=94 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_DISPLACE1_WITNESS_SEAL arch=aarch64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2_cpus=0 cross_cpu_rounds=0 witn
+STEP arch=aarch64 name=reply-timeout rc=0 secs=150 killed_for_memory=0 LINES failures=2 bindings=1 :: result=ok
+STEP arch=aarch64 name=server-dies rc=0 secs=192 killed_for_memory=0 LINES failures=0 bindings=1 :: STAGE_200D2B1C_AARCH64_SERVER_DIES_SEAL arch=aarch64 sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=a6a6594056115c10c2f37d250fa3916d8665ce18 live_cells=1 caller_wakes=1 peer_death_winners=1 exit_re
+ARCH_DONE arch=aarch64 dirty=0 end=2026-12-30T06:19:01Z
+STEP arch=aarch64 name=vm-shared2 rc=0 secs=206 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_SHARED2_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok
+STEP arch=aarch64 name=sched-time rc=0 secs=215 killed_for_memory=0 LINES failures=0 bindings=1 lost=0 :: SCHED_TIME_WITNESS_SEAL arch=aarch64 smp=2 result=ok full_refusals=22684 full_proving=3 fillers=127 idle_current0=3 cross_cpu=1 kthread_beats=19 done_during_kthread=37 ipc_proving=4 ipc_topup=none ipc_deferrals=9160 late_max_ns=32601869920 late_median_ns=2642224 calls=40

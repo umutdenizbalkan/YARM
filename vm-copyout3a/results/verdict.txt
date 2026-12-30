@@ -1,0 +1,220 @@
+ok   repeat source
+ok   saturation source
+ok   repeated boot lost no log record
+ok   x86_64 boots source
+ok   x86_64 settle source
+ok   x86_64 nothing killed for memory one, my own collector, not of a step
+ok   x86_64 build-default
+ok   x86_64 core-smp1
+ok   x86_64 optional-fs
+ok   x86_64 vm-shared2
+ok   x86_64 vm-shared2-smp3
+ok   x86_64 vm-copyout3
+ok   x86_64 queued-cap
+ok   x86_64 park
+ok   x86_64 lease1
+ok   x86_64 ring-quiet
+ok   x86_64 sched-time
+ok   x86_64 storage
+ok   x86_64 displace1
+ok   x86_64 reply-timeout
+ok   x86_64 server-dies
+ok   x86_64 settle
+ok   x86_64 live-control
+ok   x86_64 no other step
+ok   x86_64 L1-L9, TEARDOWN and CLOCK grade
+ok   x86_64 nine cases
+ok   x86_64 FORKWIN lines
+ok   aarch64 boots source
+ok   aarch64 settle source
+ok   aarch64 nothing killed for memory
+ok   aarch64 build-default
+ok   aarch64 optional-fs
+ok   aarch64 vm-shared2
+ok   aarch64 vm-copyout3
+ok   aarch64 queued-cap
+ok   aarch64 park
+ok   aarch64 ring-quiet
+ok   aarch64 sched-time
+ok   aarch64 displace1
+ok   aarch64 reply-timeout
+ok   aarch64 server-dies
+ok   aarch64 settle
+ok   aarch64 no other step
+ok   aarch64 L1-L9, TEARDOWN and CLOCK grade
+ok   aarch64 nine cases
+ok   aarch64 FORKWIN lines
+ok   riscv64 boots source
+ok   riscv64 settle source
+ok   riscv64 nothing killed for memory
+ok   riscv64 build-default
+ok   riscv64 vm-shared2
+ok   riscv64 vm-copyout3
+ok   riscv64 queued-cap
+ok   riscv64 park
+ok   riscv64 d2-settle
+ok   riscv64 ring-quiet
+ok   riscv64 sched-time
+ok   riscv64 displace1
+ok   riscv64 reply-timeout
+ok   riscv64 server-dies
+ok   riscv64 settle
+ok   riscv64 live-control
+ok   riscv64 no other step
+ok   riscv64 L1-L9, TEARDOWN and CLOCK grade
+ok   riscv64 nine cases
+ok   riscv64 FORKWIN lines
+ok   x86_64 over the old limit references/distinct/past/gone 246/244/212/38 249/247/215/38 220/220/188/2
+ok   x86_64 no refused debit
+ok   aarch64 over the old limit references/distinct/past/gone 247/245/213/38 250/248/216/38 220/220/188/2
+ok   aarch64 no refused debit
+ok   riscv64 over the old limit references/distinct/past/gone 240/238/206/37 243/241/209/37 214/214/182/2
+ok   riscv64 no refused debit
+ok   x86_64 NR 18 on the first attempt attempts=7
+ok   aarch64 NR 18 on the first attempt attempts=7
+ok   riscv64 NR 18 on the first attempt attempts=7
+ok   x86_64 smp3 grade
+ok   x86_64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   aarch64 vm-shared2 ORDER cases=3 asked_before_copy=0
+ok   riscv64 vm-shared2 ORDER cases=3 asked_before_copy=1
+ok   x86_64 vm-shared2-smp3 ORDER cases=4 asked_before_copy=3
+ok   x86_64 smp3 the third thread's store faulted while the copy was in hand
+ok   x86_64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   x86_64 vm-shared2 D2 and direct seal
+ok   aarch64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   aarch64 vm-shared2 D2 and direct seal
+ok   riscv64 vm-shared2 RECV on the first attempt receives=16 private_copies=30
+ok   riscv64 vm-shared2 D2 and direct seal
+ok   x86_64 vm-shared2-smp3 RECV on the first attempt receives=16 private_copies=30
+ok   x86_64 vm-shared2-smp3 D2 and direct seal
+ok   x86_64 parked grade
+ok   x86_64 nine sleeping receives slept=9 stored=7 private_copies=12
+ok   x86_64 queued beside a sleeper: one wake, for that wait 10011/6 10011/8
+ok   aarch64 parked grade
+ok   aarch64 nine sleeping receives slept=9 stored=7 private_copies=12
+ok   aarch64 queued beside a sleeper: one wake, for that wait 10011/6 10011/8
+ok   riscv64 parked grade
+ok   riscv64 nine sleeping receives slept=9 stored=7 private_copies=12
+ok   riscv64 queued beside a sleeper: one wake, for that wait 10011/6 10011/8
+ok   x86_64 live control not_ready_is_an_error LIVE_CONTROL patch=not_ready_is_an_error arch=x86_64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=x86_64 smp=2 result=fail rules_failed=DONE,PARK
+ok   riscv64 live control inferred_claim LIVE_CONTROL patch=inferred_claim arch=riscv64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=riscv64 smp=2 result=fail rules_failed=CHILD,DONE,INJECTED,LEDGER,PARK,RETURN,TEARDOWN
+ok   x86_64 reply deadline
+ok   x86_64 server death
+ok   x86_64 NR 6 settlement
+ok   x86_64 scheduler saturation SCHED_TIME_WITNESS_SEAL arch=x86_64 smp=2 result=ok full_refusals=7855 full_proving=3 fillers=126 idle_current0=3 cross_cpu=9 kthread_beats=30 done_during_kthre
+ok   x86_64 competing receiver
+ok   aarch64 reply deadline
+ok   aarch64 server death
+ok   aarch64 NR 6 settlement
+ok   aarch64 scheduler saturation SCHED_TIME_WITNESS_SEAL arch=aarch64 smp=2 result=ok full_refusals=22684 full_proving=3 fillers=127 idle_current0=3 cross_cpu=1 kthread_beats=19 done_during_kth
+ok   aarch64 competing receiver
+ok   riscv64 reply deadline
+ok   riscv64 server death
+ok   riscv64 NR 6 settlement
+ok   riscv64 scheduler saturation SCHED_TIME_WITNESS_SEAL arch=riscv64 smp=2 result=ok full_refusals=1925 full_proving=2 fillers=127 idle_current0=2 cross_cpu=27 kthread_beats=22 done_during_kth
+ok   riscv64 competing receiver
+ok   x86_64 full endpoint: 20 requests, 20 answers waited=12 resumed=12
+ok   aarch64 full endpoint: 20 requests, 20 answers waited=12 resumed=12
+ok   riscv64 full endpoint: 20 requests, 20 answers waited=12 resumed=12
+ok   park grader self-test
+ok   hosted unpatched recv_copyout_tests test result: ok. 92 passed; 0 failed; 0 ignored
+ok   hosted unpatched cow_order_tests test result: ok. 15 passed; 0 failed; 0 ignored
+ok   hosted unpatched cow_lifetime_tests test result: ok. 11 passed; 0 failed; 0 ignored
+ok   hosted unpatched clock_copyout_tests test result: ok. 22 passed; 0 failed; 0 ignored
+ok   hosted unpatched direct_request_txn test result: ok. 24 passed; 0 failed; 0 ignored
+ok   hosted unpatched direct_reply_txn test result: ok. 30 passed; 0 failed; 0 ignored
+ok   every control, once
+ok   hosted wake_by_identity q1_a_deadline_before_the_answer
+ok   hosted wake_by_identity q1_a_collected_deadline_before_the_answer
+ok   hosted wake_by_identity q1_the_endpoint_is_replaced
+ok   hosted wait_ends_without_a_place q2_legacy_receiver_and_a_full_level
+ok   hosted wait_ends_without_a_place q2_the_released_place_is_taken
+ok   hosted owed_and_not_paid q2_legacy_receiver_and_a_full_cpu
+ok   hosted owed_and_not_paid q2_others_while_there_is_no_place
+ok   hosted delivery_passes_the_queue q1_a_later_message_does_not_pass
+ok   hosted reply_leaves_the_call_open q1_a_deadline_before_the_answer
+ok   hosted reply_leaves_the_call_open q2_a_deadline_while_there_is_no_place
+ok   hosted direct_place_last control_q2_a_reply_that_is_not_accepted_can_be_sent_again
+ok   hosted direct_place_last a_full_queue_nr7_is_refused_before_the_first_write_and_never_after
+ok   hosted promise_not_used a_full_queue_nr6_is_refused_before_the_first_write_and_never_after
+ok   hosted promise_not_used a_full_queue_nr7_is_refused_before_the_first_write_and_never_after
+ok   hosted report_wakes_by_number a_revoke_report_wakes_its_receiver_with_an_answer
+ok   hosted ended_thread_is_queued q1_the_receiver_ends
+ok   hosted copy_under_way_not_counted v1_a_page_whose_invalidation_is_under_way
+ok   hosted inferred_claim legacy_nr2_is_woken
+ok   hosted claim_not_returned p1_a_refused_delivery_gives_the_receive_back
+ok   hosted no_wake_on_give_back a_message_queued_during_a_refused_delivery_wakes_the_receiver
+ok   hosted deadline_takes_a_claimed_receive p3_deadline_after_the_claim
+ok   hosted deadline_takes_a_claimed_receive p3_deadline_collected_before_the_claim
+ok   hosted shared_page_refused p1_plain
+ok   hosted shared_page_refused p1_reply
+ok   hosted not_ready_is_an_error a_receiver_that_is_not_ready_finds_the_message_on_the_queue
+ok   hosted resident_root_trusted a_cpu_that_did_not_answer_loads_its_root_again
+ok   suite user-rt VERIFIED_TESTS mode=suite package=yarm-user-rt features=default targets=4 selected=176 passed=176 ignored=0 failed=0 seconds=3 result=ok
+ok   suite fs VERIFIED_TESTS mode=suite package=yarm-fs-servers features=default targets=7 selected=666 passed=666 ignored=1 failed=0 seconds=8 result=ok
+ok   suite driver VERIFIED_TESTS mode=suite package=yarm-driver-servers features=default targets=10 selected=103 passed=103 ignored=0 failed=0 seconds=4 resul
+ok   suite control-plane VERIFIED_TESTS mode=suite package=yarm-control-plane-servers features=default targets=2 selected=6 passed=6 ignored=0 failed=0 seconds=6 res
+ok   suite ipc-abi VERIFIED_TESTS mode=suite package=yarm-ipc-abi features=default targets=1 selected=229 passed=229 ignored=0 failed=0 seconds=1 result=ok
+ok   guards
+ok   x86_64 build-default failure lines 3 printed, 0 new
+ok   x86_64 core-smp1 failure lines 0 printed, 0 new
+ok   x86_64 optional-fs failure lines 0 printed, 0 new
+ok   x86_64 vm-shared2 failure lines 0 printed, 0 new
+ok   x86_64 vm-shared2-smp3 failure lines 0 printed, 0 new
+ok   x86_64 vm-copyout3 failure lines 0 printed, 0 new
+ok   x86_64 queued-cap failure lines 0 printed, 0 new
+ok   x86_64 park failure lines 0 printed, 0 new
+ok   x86_64 lease1 failure lines 0 printed, 0 new
+ok   x86_64 ring-quiet failure lines 0 printed, 0 new
+ok   x86_64 sched-time failure lines 0 printed, 0 new
+ok   x86_64 storage failure lines 0 printed, 0 new
+ok   x86_64 displace1 failure lines 0 printed, 0 new
+ok   x86_64 reply-timeout failure lines 0 printed, 0 new
+ok   x86_64 server-dies failure lines 0 printed, 0 new
+ok   x86_64 settle failure lines 0 printed, 0 new
+ok   x86_64 vm-shared2 images initramfs-core.cpio=4ca11e38961f kernel_boot.elf=f30028321777
+ok   x86_64 vm-shared2 registration 1 seals
+ok   x86_64 vm-copyout3 images initramfs-core.cpio=459947198641 kernel_boot.elf=d8a3f7093c0c
+ok   x86_64 vm-copyout3 registration 1 seals
+ok   x86_64 settle images initramfs-core.cpio=a95748183d45 kernel_boot.elf=e405675017e1
+ok   x86_64 settle registration 1 seals
+ok   aarch64 build-default failure lines 3 printed, 0 new
+ok   aarch64 optional-fs failure lines 0 printed, 0 new
+ok   aarch64 vm-shared2 failure lines 0 printed, 0 new
+ok   aarch64 vm-copyout3 failure lines 0 printed, 0 new
+ok   aarch64 queued-cap failure lines 0 printed, 0 new
+ok   aarch64 park failure lines 21 printed, 0 new
+ok   aarch64 ring-quiet failure lines 5 printed, 0 new
+ok   aarch64 sched-time failure lines 0 printed, 0 new
+ok   aarch64 displace1 failure lines 0 printed, 0 new
+ok   aarch64 reply-timeout failure lines 2 printed, 0 new
+ok   aarch64 server-dies failure lines 0 printed, 0 new
+ok   aarch64 settle failure lines 0 printed, 0 new
+ok   aarch64 vm-shared2 images initramfs-core.cpio=75875b0e7e85 yarm-aarch64.bin=2a0395ddc897
+ok   aarch64 vm-shared2 registration 1 seals
+ok   aarch64 vm-copyout3 images initramfs-core.cpio=1f69b37d14aa yarm-aarch64.bin=9068de2e5cc9
+ok   aarch64 vm-copyout3 registration 1 seals
+ok   aarch64 settle images initramfs-core.cpio=b743dc0420d6 yarm-aarch64.bin=15db6958e7ce
+ok   aarch64 settle registration 1 seals
+ok   riscv64 build-default failure lines 3 printed, 0 new
+ok   riscv64 vm-shared2 failure lines 0 printed, 0 new
+ok   riscv64 vm-copyout3 failure lines 0 printed, 0 new
+ok   riscv64 queued-cap failure lines 0 printed, 0 new
+ok   riscv64 park failure lines 2 printed, 0 new
+ok   riscv64 d2-settle failure lines 0 printed, 0 new
+ok   riscv64 ring-quiet failure lines 28 printed, 0 new
+ok   riscv64 sched-time failure lines 0 printed, 0 new
+ok   riscv64 displace1 failure lines 0 printed, 0 new
+ok   riscv64 reply-timeout failure lines 0 printed, 0 new
+ok   riscv64 server-dies failure lines 0 printed, 0 new
+ok   riscv64 settle failure lines 0 printed, 0 new
+ok   riscv64 vm-shared2 images initramfs-core.cpio=c7939743dc0b yarm-riscv64.bin=d55688afb55c
+ok   riscv64 vm-shared2 census [('ok', '0')]
+ok   riscv64 vm-shared2 registration 1 seals
+ok   riscv64 vm-copyout3 images initramfs-core.cpio=5830b8a16e45 yarm-riscv64.bin=005b4094da10
+ok   riscv64 vm-copyout3 census [('ok', '0')]
+ok   riscv64 vm-copyout3 registration 1 seals
+ok   riscv64 settle images initramfs-core.cpio=8ce885ed8a87 yarm-riscv64.bin=53b8f4a33da4
+ok   riscv64 settle census [('ok', '0')]
+ok   riscv64 settle registration 1 seals
+VERDICT candidate=25fd5783b38cf88cbdd3b10d44f85121095e696f failures=0 result=ok

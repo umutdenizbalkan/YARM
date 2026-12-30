@@ -18,3 +18,6 @@ Base: `6b5a106f5cfd59df20f2b50ce96b21fba461d83c` (dev and `wip/vm-copyout3`). Wo
 | `base/g2-premise.*` | the old grader accepts every edit of §5, the new one refuses each |
 | `base/refusal-proof.txt` | the verdict refuses the withdrawn 659-failure case and a wrong kernel image |
 | `results/pilot/` | runs before the declaration: whole suite, integration tests, controls |
+| `RESULTS.md`, `DISPOSITION.md`, `ATTEMPTS.md`, `DELIVERY.md` | what was found, what was done, what went wrong, what was delivered |
+| `live/`, `results/` | raw logs of the judged boots and runs, the verdict, CI, sizes; `results/failed/`: the steps that did not pass at first |
+| `MANIFEST.sha256` | every file of this branch; check with `tools/manifest.sh check ROOT` |

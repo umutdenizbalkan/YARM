@@ -1,0 +1,1 @@
+IPC_RESIDUAL2_PARK_GRADE arch=riscv64 calls=20 parked=12 completed=12 resumed=12 bound_to_child=20 received=20 answered=20 result=ok

@@ -1,0 +1,18 @@
+SOURCE arch=x86_64 head=25fd5783b38cf88cbdd3b10d44f85121095e696f dirty=0 start=2026-12-30T05:55:29Z
+STEP arch=x86_64 name=build-default rc=0 secs=166 killed_for_memory=0 LINES failures=3 bindings=1 :: [next] run smoke boot: scripts/qemu-x86_64-core-smoke.sh
+STEP arch=x86_64 name=core-smp1 rc=0 secs=63 killed_for_memory=0 LINES failures=0 bindings=1 :: [ok] x86_64 boot markers detected
+STEP arch=x86_64 name=optional-fs rc=0 secs=121 killed_for_memory=0 LINES failures=0 bindings=1 :: [ok] x86_64 optional-FS smoke: all checks passed (status=124)
+STEP arch=x86_64 name=vm-shared2 rc=0 secs=219 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok
+STEP arch=x86_64 name=vm-shared2-smp3 rc=0 secs=127 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_SHARED2_WITNESS_SMOKE arch=x86_64 smp=3 expect_rule=none result=ok
+STEP arch=x86_64 name=vm-copyout3 rc=0 secs=105 killed_for_memory=0 LINES failures=0 bindings=1 :: VM_COPYOUT3_WITNESS_SMOKE arch=x86_64 smp=2 expect_rule=none result=ok
+STEP arch=x86_64 name=queued-cap rc=0 secs=236 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_RESIDUAL1_QUEUED_CAP_SEAL arch=x86_64 buffered_call=1 queued_cap_reply=1 broad_entries=0 result=ok
+STEP arch=x86_64 name=park rc=0 secs=68 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_RESIDUAL2_PARK_SEAL arch=x86_64 proposed=12 committed=12 completed=12 received=20 answered=20 broad_entries=0 result=ok
+STEP arch=x86_64 name=lease1 rc=0 secs=349 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_LEASE1_WITNESS_VERDICT arch=x86_64 smp=2 rounds=4 s=10010 c=10011 t=10012 windows=4 cross_cpu_windows=4 b_retries=0,0,0,0 duplicate_release=0 not_committed=0 anomalies=committed_other=0;spent_othe
+STEP arch=x86_64 name=ring-quiet rc=0 secs=133 killed_for_memory=0 LINES failures=0 bindings=1 :: VFS_PERF_SMOKE arch=x86_64 smp=2 profile=ring-quiet result=ok
+STEP arch=x86_64 name=storage rc=0 secs=149 killed_for_memory=0 LINES failures=0 bindings=1 :: STORAGE_TRANSPORT_WITNESS_SMOKE arch=x86_64 smp=2 profile=witness result=ok
+STEP arch=x86_64 name=displace1 rc=0 secs=243 killed_for_memory=0 LINES failures=0 bindings=1 :: IPC_DISPLACE1_WITNESS_SEAL arch=x86_64 smp=1 rounds=16 r1=10011 r2=10010 s=1 endpoint=6/1 blocks=16 refusals=16 deliveries_r1=16 wakes_r1=16 r1_wake_cpus=0 r1_cpus=0 r2_cpus=0 cross_cpu_rounds=0 witne
+STEP arch=x86_64 name=reply-timeout rc=0 secs=230 killed_for_memory=0 LINES failures=0 bindings=1 :: result=ok
+STEP arch=x86_64 name=server-dies rc=0 secs=192 killed_for_memory=0 LINES failures=0 bindings=1 :: STAGE_200D2B1C_X86_64_SERVER_DIES_SEAL arch=x86_64 sha=25fd5783b38cf88cbdd3b10d44f85121095e696f tree=a6a6594056115c10c2f37d250fa3916d8665ce18 live_cells=1 caller_wakes=1 peer_death_winners=1 exit_retu
+STEP arch=x86_64 name=live-control rc=0 secs=235 killed_for_memory=0 LINES failures=21 bindings=1 :: LIVE_CONTROL patch=not_ready_is_an_error arch=x86_64 smoke_rc=1 :: VM_COPYOUT3_GRADE arch=x86_64 smp=2 result=fail rules_failed=DONE,PARK
+ARCH_DONE arch=x86_64 dirty=0 end=2026-12-30T06:39:44Z
+STEP arch=x86_64 name=sched-time rc=0 secs=1030 killed_for_memory=1 LINES failures=0 bindings=1 lost=0 :: SCHED_TIME_WITNESS_SEAL arch=x86_64 smp=2 result=ok full_refusals=7855 full_proving=3 fillers=126 idle_current0=3 cross_cpu=9 kthread_beats=30 done_during_kthread=37 ipc_proving=3 ipc_topup=none ipc_deferrals=3125 late_max_ns=38571654481 late_median_ns=2594840 calls=40

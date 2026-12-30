@@ -1,0 +1,4 @@
+[vm-copyout3-witness] building aarch64 artifacts with vm-copyout3-witness
+[vm-copyout3-witness] booting QEMU -smp 2
+VM_COPYOUT3_GRADE arch=aarch64 smp=2 result=ok rules_failed=none
+VM_COPYOUT3_WITNESS_SMOKE arch=aarch64 smp=2 expect_rule=none result=ok

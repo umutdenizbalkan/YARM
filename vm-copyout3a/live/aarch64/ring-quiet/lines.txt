@@ -1,0 +1,5 @@
+core-smoke.log: [error] U9-RX4: the witnessed reply terminal (tid 2, finite deadline) is armed exactly once -- got 0
+core-smoke.log: [error] U9-RX4: the blocking IpcRecv route publishes and defers -- expected at least 1, got 0: IPC_RECV_BLOCK_SPLIT_DONE
+core-smoke.log: [error] U9-RX4: the broad dispatcher is skipped for a published block -- expected at least 1, got 0: QUEUE_ADVANCE_BROAD_DISPATCH_SKIPPED cpu=0 reason=publication_committed
+core-smoke.log: [error] U9-RX4: the existing D2-recv drain resumes a replacement -- expected at least 1, got 0: D2_RECV_GENUINE_DISPATCH_DONE result=switch
+core-smoke.log: [error] U9-RX4 AArch64 reply-cap witness FAILED
