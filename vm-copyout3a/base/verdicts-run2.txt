@@ -1,0 +1,20 @@
+RC=101
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::a_revoke_report_wakes_its_receiver_with_an_answer ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::control_q1_the_deadline_comes_after_the_wake ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::control_q2_a_reply_that_is_not_accepted_can_be_sent_again ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::control_q2_a_request_that_is_not_accepted_can_be_sent_again ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q1_a_collected_deadline_after_the_answer ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q1_a_collected_deadline_before_the_answer ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q1_a_deadline_after_the_answer ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q1_a_deadline_before_the_answer ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q1_a_later_message_does_not_pass ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q1_the_receiver_ends ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_a_deadline_while_there_is_no_place ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_a_receiver_that_appeared_and_a_full_level ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_an_end_while_there_is_no_place ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_legacy_receiver_and_a_full_cpu ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_legacy_receiver_and_a_full_level ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_others_while_there_is_no_place ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_the_released_place_is_taken ... FAILED
+test kernel::boot::recv_copyout_tests::parked_tests::queued_wake::v1_a_page_whose_invalidation_is_under_way ... FAILED
+test result: FAILED. 4 passed; 14 failed; 0 ignored; 0 measured; 7118 filtered out; finished in 7.92s

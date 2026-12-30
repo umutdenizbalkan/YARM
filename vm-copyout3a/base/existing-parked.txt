@@ -1,0 +1,47 @@
+== edges
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_bad_destination_is_the_senders_error ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_caller_that_is_not_ready_finds_the_reply_on_the_queue ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_cpu_that_did_not_answer_loads_its_root_again ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_fault_report_reaches_a_sleeping_supervisor ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_message_queued_during_a_refused_delivery_wakes_the_receiver ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_given_back_receive_still_expires ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_receiver_that_ends_is_not_woken ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_receiver_that_is_not_ready_finds_the_message_on_the_queue ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_refused_delivery_shows_no_capability ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_replaced_endpoint_gets_nothing ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_reply_with_a_grant_and_its_deadline ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_result_older_than_the_park_capture_survives_it ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::a_second_sender_does_not_get_in_between ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::an_empty_message_needs_no_payload_buffer ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::another_owner_of_the_page_wins ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::every_layout_arrives_whole ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::no_place_to_run_is_the_senders_to_retry ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::the_last_slot_is_the_capabilitys ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::edges::the_metadata_wins_where_the_outputs_overlap ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 7117 filtered out; finished in 33.18s
+RC=0
+== p1
+test kernel::boot::recv_copyout_tests::parked_tests::p1_a_refused_delivery_gives_the_receive_back ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p1_call ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p1_grant ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p1_reply ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p1_plain ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p1_reply_with_grant ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 7130 filtered out; finished in 3.53s
+RC=0
+== p2
+test kernel::boot::recv_copyout_tests::parked_tests::p2_fork_during_call ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p2_fork_during_grant ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p2_fork_during_plain ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p2_fork_during_reply ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p2_fork_during_reply_with_grant ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p2_no_slot_for_the_capability ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 7130 filtered out; finished in 4.30s
+RC=0
+== p3
+test kernel::boot::recv_copyout_tests::parked_tests::p3_an_old_delivery_and_a_new_receive ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p3_deadline_after_the_claim ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p3_deadline_before_the_output ... ok
+test kernel::boot::recv_copyout_tests::parked_tests::p3_deadline_collected_before_the_claim ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 7132 filtered out; finished in 0.35s
+RC=0

@@ -1,0 +1,60 @@
+thread '<unnamed>' (28305) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:985:21:
+assertion `left == right` failed: TwoPlain claimed=false
+  left: Ok((0, 0, 0))
+ right: Err(7)
+thread '<unnamed>' (28308) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:905:21:
+assertion `left == right` failed: Two grant=false
+  left: (Ok(()), Some(3))
+ right: (Ok(()), None)
+join: Any { .. }
+thread '<unnamed>' (28318) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:459:9:
+an old wake changed a later wait in 30 cases, first NotReady(Plain) Timed Elsewhere at queued_wake_published collected=true: queued=true 
+  before Blocked(EndpointReceive(CapId(65554))) gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 9, tid: 6, asid: Asid(1), blocked_generation: 1 }) regs=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+  after  Runnable gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 9, tid: 6, asid: Asid(1), blocked_generation: 1 }) regs=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+join: Any { .. }
+thread '<unnamed>' (28326) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:459:9:
+an old wake changed a later wait in 36 cases, first NotReady(Plain) Timed Elsewhere at queued_wake_published collected=false: queued=true 
+  before Blocked(EndpointReceive(CapId(65554))) gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 9, tid: 6, asid: Asid(1), blocked_generation: 1 }) regs=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+  after  Runnable gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 9, tid: 6, asid: Asid(1), blocked_generation: 1 }) regs=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+join: Any { .. }
+thread '<unnamed>' (28320) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:459:9:
+an old wake changed a later wait in 30 cases, first NotReady(Plain) Timed Elsewhere at queued_wake_seen collected=true: queued=true 
+  before Blocked(EndpointReceive(CapId(65554))) gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 9, tid: 6, asid: Asid(1), blocked_generation: 1 }) regs=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+  after  Runnable gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 7, tid: 6, asid: Asid(1), blocked_generation: 2 }) regs=[0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+join: Any { .. }
+thread '<unnamed>' (28330) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:459:9:
+an old wake changed a later wait in 36 cases, first NotReady(Plain) Timed Elsewhere at queued_wake_seen collected=false: queued=true 
+  before Blocked(EndpointReceive(CapId(65554))) gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 9, tid: 6, asid: Asid(1), blocked_generation: 1 }) regs=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+  after  Runnable gen=2 claimed=None deadline=None fired=false token=false state=Some(BlockedRecvState { recv_cap: CapId(65554), payload_user_ptr: 7340288, payload_user_len: 64, meta_user_ptr: 7340544, meta_user_len: 40, recv_abi: RecvV2 }) pending=Some(BlockedSyscallCompletion { syscall_class: IpcRecv, result: 7, tid: 6, asid: Asid(1), blocked_generation: 2 }) regs=[0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] waiter=Some(EndpointWaiterRecord { receiver: ReceiverWaiterIdentity { tid: ThreadId(6), asid: Asid(1) }, wait_generation: 2 })
+join: Any { .. }
+thread '<unnamed>' (28342) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:790:13:
+NotReady(Plain): nobody queues the receiver
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_a_receiver_that_appeared_and_a_full_level stdout ----
+thread '<unnamed>' (28350) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:676:5:
+Appeared Two: the message was accepted, places are free, and nobody queues its receiver (Runnable without a place: true; now Some(Runnable))
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_an_end_while_there_is_no_place stdout ----
+thread '<unnamed>' (28354) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:873:17:
+the end of the endpoint wakes its receiver
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_legacy_receiver_and_a_full_cpu stdout ----
+thread '<unnamed>' (28356) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:676:5:
+legacy, CPU: the message was accepted, places are free, and nobody queues its receiver (Runnable without a place: true; now Some(Runnable))
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_legacy_receiver_and_a_full_level stdout ----
+thread '<unnamed>' (28362) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:676:5:
+legacy, level: the message was accepted, places are free, and nobody queues its receiver (Runnable without a place: true; now Some(Runnable))
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_others_while_there_is_no_place stdout ----
+thread '<unnamed>' (28366) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:825:13:
+taken=false: nobody queues the receiver
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::q2_the_released_place_is_taken stdout ----
+thread '<unnamed>' (28368) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:676:5:
+NotReady(Plain) Two: the message was accepted, places are free, and nobody queues its receiver (Runnable without a place: true; now Some(Runnable))
+join: Any { .. }
+---- kernel::boot::recv_copyout_tests::parked_tests::queued_wake::v1_a_page_whose_invalidation_is_under_way stdout ----
+thread '<unnamed>' (28370) panicked at src/kernel/boot/recv_copyout_tests/parked/../queued_wake/tests.rs:1137:9:
+the receiver was told that its message is there and read the old page: [Installed, Delayed, Silent]
+join: Any { .. }
